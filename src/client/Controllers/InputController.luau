@@ -1,0 +1,77 @@
+--!strict
+-- Binds gameplay actions from Config.Input through ContextActionService, so a
+-- menu can sink them by binding the same keys at a higher priority.
+-- Listeners return true to consume the input; `passThrough` actions otherwise
+-- fall through to Roblox defaults (e.g. Jump still jumps when nothing vaulted).
+
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local InputConfig = require(ReplicatedStorage.Shared.Config.Input)
+
+type Action = InputConfig.Action
+export type Listener = (pressed: boolean) -> boolean?
+
+local listeners: { [Action]: { Listener } } = {}
+local held: { [Action]: boolean } = {}
+
+local InputController = { priority = 10 }
+
+-- Subscribes to an action. Returns a function that unsubscribes.
+function InputController.on(action: Action, listener: Listener): () -> ()
+	local list = listeners[action]
+	if list == nil then
+		list = {}
+		listeners[action] = list
+	end
+	table.insert(list, listener)
+	return function()
+		local index = table.find(list, listener)
+		if index then
+			table.remove(list, index)
+		end
+	end
+end
+
+function InputController.isHeld(action: Action): boolean
+	return held[action] == true
+end
+
+local function dispatch(
+	action: Action,
+	binding: InputConfig.Binding,
+	inputState: Enum.UserInputState
+): Enum.ContextActionResult
+	local pressed = inputState == Enum.UserInputState.Begin
+	if not pressed and inputState ~= Enum.UserInputState.End and inputState ~= Enum.UserInputState.Cancel then
+		return Enum.ContextActionResult.Pass
+	end
+
+	held[action] = pressed
+	local consumed = not binding.passThrough
+	local list = listeners[action]
+	if list then
+		for _, listener in list do
+			if listener(pressed) then
+				consumed = true
+			end
+		end
+	end
+	return if consumed then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
+end
+
+function InputController.init()
+	for action, binding in InputConfig.BINDINGS do
+		ContextActionService:BindActionAtPriority(
+			`AG_{action}`,
+			function(_: string, inputState: Enum.UserInputState, _: InputObject): Enum.ContextActionResult
+				return dispatch(action :: Action, binding, inputState)
+			end,
+			false,
+			InputConfig.PRIORITY,
+			table.unpack(binding.keys)
+		)
+	end
+end
+
+return InputController

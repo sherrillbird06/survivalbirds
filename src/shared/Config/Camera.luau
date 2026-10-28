@@ -1,0 +1,32 @@
+--!strict
+-- Over-the-shoulder camera tuning (brief §3.1). Distances are in studs, angles in radians.
+
+return table.freeze({
+	FOCUS_HEIGHT = 1.6, -- eye height above HumanoidRootPart when standing
+	SHOULDER_OFFSET = Vector3.new(2.1, 0.35, 5.5), -- x = shoulder side, z = distance behind
+	COLLISION_RADIUS = 0.45,
+	PITCH_MIN = math.rad(-75),
+	PITCH_MAX = math.rad(70),
+
+	MOUSE_RADIANS_PER_PIXEL = math.rad(0.25),
+	GAMEPAD_RADIANS_PER_SECOND = math.rad(220),
+	GAMEPAD_DEADZONE = 0.15,
+
+	AIM_FOV_SCALE = 0.72, -- ADS field of view = settings.fieldOfView * this (sights override in M2)
+	SPRINT_FOV_BONUS = 6,
+
+	LEAN_OFFSET = 1.4, -- sideways peek distance
+	LEAN_ROLL = math.rad(9),
+
+	-- Spring tuning: frequency (Hz-ish angular speed) and damping ratio.
+	SHOULDER_SPRING = table.freeze({ frequency = 9, damping = 1 }),
+	AIM_SPRING = table.freeze({ frequency = 14, damping = 1 }),
+	LEAN_SPRING = table.freeze({ frequency = 10, damping = 0.85 }),
+	HEIGHT_SPRING = table.freeze({ frequency = 8, damping = 1 }),
+	FOV_SPRING = table.freeze({ frequency = 10, damping = 1 }),
+
+	-- Camera shake (trauma model): shake = trauma^2 * max angle, trauma decays per second.
+	SHAKE_MAX_ANGLE = math.rad(4),
+	SHAKE_DECAY = 1.6,
+	SHAKE_FREQUENCY = 18,
+})

@@ -1,0 +1,102 @@
+--!strict
+-- Typed remotes. Every remote is declared once at the bottom of this file with
+-- its payload type and rate limit; the server creates the instances and the
+-- client waits for them. One payload per remote keeps validation to one check.
+--
+-- Server: Net.X:onServer(validate, handler)  -- validate returns nil to drop
+--         Net.X:fireClient(player, payload) / Net.X:fireAll(payload)
+-- Client: Net.X:fireServer(payload) / Net.X:onClient(handler)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Types = require(script.Parent.Types)
+local RateLimiter = require(script.Parent.Util.RateLimiter)
+
+export type Remote<T> = {
+	name: string,
+	fireClient: (self: Remote<T>, player: Player, payload: T) -> (),
+	fireAll: (self: Remote<T>, payload: T) -> (),
+	onServer: (
+		self: Remote<T>,
+		validate: (payload: unknown) -> T?,
+		handler: (player: Player, payload: T) -> ()
+	) -> RBXScriptConnection,
+	fireServer: (self: Remote<T>, payload: T) -> (),
+	onClient: (self: Remote<T>, handler: (payload: T) -> ()) -> RBXScriptConnection,
+}
+
+type Options = {
+	rate: number?, -- client->server calls per second (default 4)
+	burst: number?, -- bucket size (default rate * 2)
+	unreliable: boolean?, -- UnreliableRemoteEvent for high-frequency, loss-tolerant data
+}
+
+local IS_SERVER = RunService:IsServer()
+local FOLDER_NAME = "Remotes"
+
+local folder: Instance
+if IS_SERVER then
+	folder = Instance.new("Folder")
+	folder.Name = FOLDER_NAME
+	folder.Parent = ReplicatedStorage
+else
+	folder = ReplicatedStorage:WaitForChild(FOLDER_NAME)
+end
+
+local function define(name: string, options: Options): any
+	local instance: any
+	if IS_SERVER then
+		instance = Instance.new(if options.unreliable then "UnreliableRemoteEvent" else "RemoteEvent")
+		instance.Name = name
+		instance.Parent = folder
+	else
+		instance = folder:WaitForChild(name)
+	end
+
+	local rate = options.rate or 4
+	local limiter = if IS_SERVER then RateLimiter.new(rate, options.burst or rate * 2) else nil
+	local remote = { name = name }
+
+	function remote.fireClient(_, player: Player, payload: unknown)
+		instance:FireClient(player, payload)
+	end
+
+	function remote.fireAll(_, payload: unknown)
+		instance:FireAllClients(payload)
+	end
+
+	function remote.onServer(_, validate: (unknown) -> unknown?, handler: (Player, unknown) -> ())
+		assert(limiter, `[Net] {name}:onServer called on the client`)
+		return instance.OnServerEvent:Connect(function(player: Player, payload: unknown)
+			if not limiter.take(player) then
+				return
+			end
+			local valid = validate(payload)
+			if valid == nil then
+				warn(`[Net] rejected {name} payload from {player.Name} ({player.UserId})`)
+				return
+			end
+			handler(player, valid)
+		end)
+	end
+
+	function remote.fireServer(_, payload: unknown)
+		instance:FireServer(payload)
+	end
+
+	function remote.onClient(_, handler: (unknown) -> ())
+		return instance.OnClientEvent:Connect(handler)
+	end
+
+	return remote
+end
+
+return table.freeze({
+	-- server -> owning client: public profile slice after load and after every change
+	ProfileSnapshot = define("ProfileSnapshot", {}) :: Remote<Types.PublicProfile>,
+	-- client -> server: partial settings update, checked against Config.Settings.RULES
+	UpdateSettings = define("UpdateSettings", { rate = 2, burst = 6 }) :: Remote<Types.SettingsPatch>,
+	-- client -> server: current stance, for hitboxes and stance replication to other clients
+	SetStance = define("SetStance", { rate = 6, burst = 12 }) :: Remote<Types.Stance>,
+})
