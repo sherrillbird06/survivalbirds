@@ -27,6 +27,7 @@ local Cover = require(script.Cover)
 local Navigator = require(script.Navigator)
 local NpcFactory = require(script.NpcFactory)
 local Perception = require(script.Perception)
+local Hostility = require(script.Parent.Parent.Util.Hostility)
 
 type Agent = AgentTypes.Agent
 type Squad = AgentTypes.Squad
@@ -134,6 +135,7 @@ function AiService.spawn(spec: SpawnSpec): Agent?
 		investigate = nil,
 		alertUntil = 0,
 		lastHitAt = -math.huge,
+		lastAttacker = nil,
 		suppressedUntil = 0,
 		cover = nil,
 		coverCheckAt = 0,
@@ -191,8 +193,8 @@ function AiService.spawnSquad(spec: SquadSpec): Squad
 	return squad
 end
 
--- Hostile, living player characters (other factions join when faction relations land).
-local function collectTargets(): { Model }
+-- Living player characters: AI runs at full rate only near players.
+local function playerCharacters(): { Model }
 	local targets = {}
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -244,13 +246,14 @@ function AiService.start()
 
 	RunService.Heartbeat:Connect(function(dt: number)
 		local now = os.clock()
-		local targets = collectTargets()
+		local players = playerCharacters()
+		local combatants = Hostility.living() -- Perception keeps only the ones hostile to each agent
 		for _, agent in agents do
 			if now >= agent.nextThinkAt then
-				local distance = nearestDistance(agent.root.Position, targets)
+				local distance = nearestDistance(agent.root.Position, players)
 				agent.active = distance < ACTIVE_RANGE
 				agent.nextThinkAt = now + thinkInterval(distance)
-				Agent.think(agent, now, targets)
+				Agent.think(agent, now, combatants)
 			end
 			if agent.active then
 				Agent.step(agent, dt, now)

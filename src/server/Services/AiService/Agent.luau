@@ -36,6 +36,8 @@ local MOVING_TARGET_ERROR = 0.08 -- extra degrees per stud/s of target speed, sc
 local PATROL_PAUSE = 2
 local FOLLOW_DISTANCE = 10
 local MEDIC_SEARCH = 40
+local CREATURE_BACKOFF_DISTANCE = 9
+local CREATURE_BACKOFF_STEP = 10
 
 local Agent = {}
 
@@ -229,9 +231,33 @@ local function exposedThink(agent: Agent)
 	end
 end
 
+-- Mutants charge rather than trade fire, so peeking from cover is pointless: plant your feet
+-- and shoot, backing off when one gets too close.
+local function holdAgainstCreature(agent: Agent, target: Model)
+	releaseCover(agent)
+	agent.phase = "Exposed"
+	setStance(agent, "Stand")
+	local root = target:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return
+	end
+	local offset = agent.root.Position - root.Position
+	local away = flat(offset)
+	if away and offset.Magnitude < CREATURE_BACKOFF_DISTANCE then
+		moveTo(agent, leash(agent, agent.root.Position + away * CREATURE_BACKOFF_STEP), RUN_SPEED)
+	elseif Navigator.isMoving(agent.mover) then
+		Navigator.stop(agent.mover)
+	end
+end
+
 local function combatThink(agent: Agent, now: number, retreating: boolean)
 	local threatEye = agent.lastKnown
 	if threatEye == nil then
+		return
+	end
+	local target = agent.target
+	if target and target:GetAttribute("Creature") and not retreating then
+		holdAgainstCreature(agent, target)
 		return
 	end
 	if not agent.config.useCover then
@@ -370,7 +396,7 @@ local function alertThink(agent: Agent, now: number)
 	end
 end
 
--- Brain tick. `candidates` are hostile models currently in the world.
+-- Brain tick. `candidates` are all living combatants; Perception keeps the hostile ones.
 function Agent.think(agent: Agent, now: number, candidates: { Model })
 	Perception.update(agent, now, candidates)
 	local cfg = agent.config

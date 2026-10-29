@@ -18,6 +18,7 @@ local Creatures = require(ReplicatedStorage.Shared.Config.Creatures)
 local CombatService = require(script.Parent.CombatService)
 local Navigator = require(script.Parent.AiService.Navigator)
 local CreatureFactory = require(script.CreatureFactory)
+local Hostility = require(script.Parent.Parent.Util.Hostility)
 
 type Def = Creatures.CreatureDef
 type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee"
@@ -63,8 +64,10 @@ local MEMORY_SECONDS = 8
 local HEARING_RANGE = 150
 local CHASE_FACTOR = 2.5 -- beyond circleRadius * this, path straight to the target
 local FLEE_DISTANCE = 45
+local FLEE_ANGLES = { 0, 45, -45, 90, -90 }
 local BODY_LIFETIME = 8
 local BITE_HEIGHT = 3.5 -- max vertical gap between jaw and target root for a bite to land
+local STICKINESS = 12 -- studs of preference for the current prey, so the pack doesn't flip-flop
 
 local packs: { Pack } = {}
 local hunterPack: { [Model]: Pack } = {}
@@ -168,21 +171,51 @@ local function wander(pack: Pack, hunter: Hunter, now: number)
 	end
 end
 
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- Somewhere to run that has ground under it: straight away from the threat if possible,
+-- otherwise angled away, otherwise back home.
+local function fleeGoal(pack: Pack, hunter: Hunter, away: Vector3): Vector3
+	groundParams.FilterDescendantsInstances = { hunter.model }
+	for _, angle in FLEE_ANGLES do
+		local direction = CFrame.Angles(0, math.rad(angle), 0):VectorToWorldSpace(away)
+		local goal = hunter.root.Position + direction * FLEE_DISTANCE
+		if Workspace:Raycast(goal + Vector3.yAxis * 10, Vector3.yAxis * -30, groundParams) then
+			return goal
+		end
+	end
+	return pack.home
+end
+
 local function think(pack: Pack, now: number, candidates: { Model })
 	local def = pack.def
 	if pack.target and not alive(pack.target) then
 		pack.target = nil
 	end
 
-	for _, hunter in pack.members do
-		for _, candidate in candidates do
-			if (pack.target == nil or candidate == pack.target) and canSee(def, hunter, candidate) then
-				if pack.target == nil then
-					howl(pack, hunter, candidate, now)
+	-- Prey is any human the pack can see (players and faction NPCs alike): the nearest one to
+	-- any member wins, with some stickiness so the pack commits to a kill.
+	local best: Model? = nil
+	local bestScore = math.huge
+	local spotter: Hunter? = nil
+	for _, candidate in candidates do
+		local root = rootOf(candidate)
+		if root and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(candidate)) then
+			for _, hunter in pack.members do
+				local score = (root.Position - hunter.root.Position).Magnitude
+					- (if candidate == pack.target then STICKINESS else 0)
+				if score < bestScore and canSee(def, hunter, candidate) then
+					best, bestScore, spotter = candidate, score, hunter
 				end
-				setTarget(pack, candidate, now)
 			end
 		end
+	end
+	if best and spotter then
+		if pack.target == nil then
+			howl(pack, spotter, best, now)
+		end
+		setTarget(pack, best, now)
 	end
 	if pack.target and now - pack.lastSeenAt > MEMORY_SECONDS then
 		pack.target = nil
@@ -214,8 +247,7 @@ local function think(pack: Pack, now: number, candidates: { Model })
 			if hunter.state ~= "Flee" then
 				hunter.state = "Flee"
 				hunter.humanoid.WalkSpeed = def.runSpeed
-				local away = flat(-offset) or Vector3.xAxis
-				Navigator.moveTo(hunter.mover, hunter.root.Position + away * FLEE_DISTANCE)
+				Navigator.moveTo(hunter.mover, fleeGoal(pack, hunter, flat(-offset) or Vector3.xAxis))
 			end
 		elseif hunter.state == "Lunge" or (hunter.state == "Recover" and now < hunter.stateUntil) then
 			continue
@@ -253,6 +285,9 @@ local function step(pack: Pack, now: number)
 	local target = pack.target
 	local targetRoot = target and rootOf(target)
 	for _, hunter in pack.members do
+		if hunter.root.Parent == nil and hunter.humanoid.Health > 0 then
+			hunter.humanoid.Health = 0 -- fell out of the world; let the normal death path clean up
+		end
 		if hunter.state == "Lunge" then
 			-- Reach is horizontal; the height window covers a target crouching or standing tall.
 			local reach = targetRoot and targetRoot.Position - hunter.head.Position
@@ -356,15 +391,16 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 	return pack
 end
 
-local function collectTargets(): { Model }
-	local targets = {}
+-- Living player characters: packs think at full rate only near players.
+local function playerCharacters(): { Model }
+	local characters = {}
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		if character and alive(character) then
-			table.insert(targets, character)
+			table.insert(characters, character)
 		end
 	end
-	return targets
+	return characters
 end
 
 local function nearestDistance(position: Vector3, targets: { Model }): number
@@ -395,14 +431,14 @@ function CreatureService.start()
 				end
 			end
 		end
-		if attacker and Players:GetPlayerFromCharacter(attacker) then
+		if attacker and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(attacker)) then
 			setTarget(pack, attacker, os.clock())
 		end
 	end)
 
 	-- Gunfire draws nearby idle packs toward the shooter.
 	CombatService.ShotHeard:Connect(function(shooter: Model, origin: Vector3)
-		if Players:GetPlayerFromCharacter(shooter) == nil then
+		if not Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(shooter)) then
 			return
 		end
 		local now = os.clock()
@@ -420,14 +456,15 @@ function CreatureService.start()
 
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
-		local targets = collectTargets()
+		local players = playerCharacters()
+		local combatants = Hostility.living() -- think() keeps the humans
 		for _, pack in packs do
 			if now >= pack.nextThinkAt then
 				local leader = pack.members[1]
 				local awake = pack.target ~= nil
-					or (leader ~= nil and nearestDistance(leader.root.Position, targets) < WAKE_RANGE)
+					or (leader ~= nil and nearestDistance(leader.root.Position, players) < WAKE_RANGE)
 				pack.nextThinkAt = now + (if awake then THINK_INTERVAL else IDLE_THINK_INTERVAL)
-				think(pack, now, targets)
+				think(pack, now, combatants)
 			end
 			step(pack, now)
 		end

@@ -4,7 +4,7 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.3.2",
+	VERSION = "0.3.3",
 
 	Data = table.freeze({
 		STORE_NAME = "PlayerProfile",

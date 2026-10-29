@@ -47,6 +47,7 @@ export type Agent = {
 	investigate: Vector3?,
 	alertUntil: number,
 	lastHitAt: number,
+	lastAttacker: Model?,
 	suppressedUntil: number,
 
 	-- cover
