@@ -61,6 +61,10 @@ function MovementController.getState(): State
 	return state
 end
 
+function MovementController.getStance(): Types.Stance
+	return stance
+end
+
 function MovementController.getStamina(): (number, number)
 	return stamina, Stamina.MAX
 end

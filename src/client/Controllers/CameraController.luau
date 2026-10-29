@@ -79,6 +79,16 @@ function CameraController.getYaw(): number
 	return yaw
 end
 
+-- Look pitch in radians including recoil (+ = up), for the upper-body pose.
+function CameraController.getPitch(): number
+	return pitch + recoil.position.X
+end
+
+-- Smoothed lean, -1 (left) .. 1 (right).
+function CameraController.getLean(): number
+	return lean.position
+end
+
 -- Where shots start: the eye at stance height, shifted by lean. Updated every frame.
 function CameraController.getEyePosition(): Vector3
 	return eyePosition

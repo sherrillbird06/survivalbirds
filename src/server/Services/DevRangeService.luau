@@ -3,6 +3,8 @@
 -- the M6 greybox). In front of spawn (-Z): one obstacle per traversal case
 -- (step, vault, mantle, too tall). Behind spawn (+Z): training dummies for
 -- gunplay at short and long range, plus one that patrols for moving-target checks.
+-- East (x 100..200): an AI arena with tall and low cover, a Scavenger squad
+-- (one of each role) camped at its far end, and a patrolling rusher.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -11,6 +13,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
+local AiService = require(script.Parent.AiService)
+
+local SQUAD_ORIGIN = Vector3.new(183, 0, 8)
+local SQUAD_RESPAWN_SECONDS = 15
+local PATROL_ROUTE =
+	{ Vector3.new(105, 0, 45), Vector3.new(160, 0, 48), Vector3.new(160, 0, 60), Vector3.new(105, 0, 60) }
 
 local CONCRETE = Color3.fromRGB(120, 122, 118)
 local RUST = Color3.fromRGB(122, 74, 52)
@@ -29,12 +37,17 @@ local function spawnDummy(parent: Instance, position: Vector3, patrol: { Vector3
 		Enum.HumanoidRigType.R15
 	)
 	model.Name = "TrainingDummy"
+	local stockAnimate = model:FindFirstChild("Animate")
+	if stockAnimate then
+		stockAnimate:Destroy()
+	end
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	humanoid.DisplayName = "Training Dummy"
 	humanoid.MaxHealth = DUMMY_HEALTH
 	humanoid.Health = DUMMY_HEALTH
 	humanoid.WalkSpeed = 10
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3)) -- facing -Z, toward spawn
 	CollectionService:AddTag(model, CombatConfig.COMBATANT_TAG)
 	model.Parent = parent
@@ -59,17 +72,6 @@ local function spawnDummy(parent: Instance, position: Vector3, patrol: { Vector3
 			spawnDummy(parent, position, patrol)
 		end
 	end)
-end
-
-function DevRangeService.start()
-	local range = Workspace:FindFirstChild("DevRange")
-	if range == nil then
-		return
-	end
-	for _, spot in DUMMY_SPOTS do
-		task.spawn(spawnDummy, range, spot, nil)
-	end
-	task.spawn(spawnDummy, range, PATROL[1], PATROL)
 end
 
 local function block(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3): Part
@@ -123,7 +125,109 @@ function DevRangeService.init()
 	block(range, "Pillar", Vector3.new(3, 12, 3), Vector3.new(-20, 6, 45), CONCRETE)
 	block(range, "Container", Vector3.new(8, 8.5, 20), Vector3.new(25, 4.25, 45), RUST)
 
+	-- AI arena (east): tall and low cover tagged for cover-point generation.
+	local arena: { { name: string, size: Vector3, position: Vector3, color: Color3 } } = {
+		{
+			name = "ContainerA",
+			size = Vector3.new(8, 8.5, 20),
+			position = Vector3.new(130, 4.25, -15),
+			color = RUST,
+		},
+		{
+			name = "ContainerB",
+			size = Vector3.new(20, 8.5, 8),
+			position = Vector3.new(172, 4.25, 22),
+			color = RUST,
+		},
+		{
+			name = "Barrier1",
+			size = Vector3.new(10, 4, 1.5),
+			position = Vector3.new(112, 2, 18),
+			color = CONCRETE,
+		},
+		{
+			name = "Barrier2",
+			size = Vector3.new(1.5, 4, 10),
+			position = Vector3.new(148, 2, 8),
+			color = CONCRETE,
+		},
+		{
+			name = "Barrier3",
+			size = Vector3.new(10, 4, 1.5),
+			position = Vector3.new(158, 2, -32),
+			color = CONCRETE,
+		},
+		{
+			name = "Barrier4",
+			size = Vector3.new(10, 4, 1.5),
+			position = Vector3.new(186, 2, -6),
+			color = CONCRETE,
+		},
+		{
+			name = "Barrier5",
+			size = Vector3.new(1.5, 4, 10),
+			position = Vector3.new(120, 2, -40),
+			color = CONCRETE,
+		},
+		{
+			name = "Pillar1",
+			size = Vector3.new(3, 12, 3),
+			position = Vector3.new(142, 6, 36),
+			color = CONCRETE,
+		},
+		{
+			name = "Pillar2",
+			size = Vector3.new(3, 12, 3),
+			position = Vector3.new(176, 6, -42),
+			color = CONCRETE,
+		},
+	}
+	for _, spec in arena do
+		local part = block(range, spec.name, spec.size, spec.position, spec.color)
+		CollectionService:AddTag(part, "CoverObject")
+	end
+
 	range.Parent = Workspace
+end
+
+local function spawnScavengers()
+	AiService.spawnSquad({
+		faction = "Scavengers",
+		origin = SQUAD_ORIGIN,
+		roles = { "Suppressor", "Flanker", "Rusher", "Sniper", "Medic" },
+		onWiped = function()
+			task.delay(SQUAD_RESPAWN_SECONDS, spawnScavengers)
+		end,
+	})
+end
+
+local function spawnPatrol()
+	local agent = AiService.spawn({
+		faction = "Scavengers",
+		role = "Rusher",
+		position = PATROL_ROUTE[1],
+		config = { commands = { patrol = PATROL_ROUTE } },
+	})
+	if agent then
+		agent.humanoid.Died:Once(function()
+			task.delay(SQUAD_RESPAWN_SECONDS, spawnPatrol)
+		end)
+	end
+end
+
+function DevRangeService.start()
+	local range = Workspace:FindFirstChild("DevRange")
+	if range == nil then
+		return
+	end
+	for _, spot in DUMMY_SPOTS do
+		task.spawn(spawnDummy, range, spot, nil)
+	end
+	task.spawn(spawnDummy, range, PATROL[1], PATROL)
+
+	task.wait(1) -- let AiService generate cover points first
+	spawnScavengers()
+	spawnPatrol()
 end
 
 return DevRangeService

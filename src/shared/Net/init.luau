@@ -99,6 +99,8 @@ return table.freeze({
 	UpdateSettings = define("UpdateSettings", { rate = 2, burst = 6 }) :: Remote<Types.SettingsPatch>,
 	-- client -> server: current stance, for hitboxes and stance replication to other clients
 	SetStance = define("SetStance", { rate = 6, burst = 12 }) :: Remote<Types.Stance>,
+	-- client -> server: look pitch and lean (~10 Hz while changing), shown on other clients
+	AimState = define("AimState", { rate = 14, burst = 20, unreliable = true }) :: Remote<Types.AimState>,
 
 	-- client -> server: hotbar slot to equip (0 = holster); equipping the held slot holsters
 	Equip = define("Equip", { rate = 6, burst = 8 }) :: Remote<number>,

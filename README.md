@@ -11,7 +11,7 @@ Built with Rojo + Wally, strict Luau everywhere.
    Or build a place file: `rojo build -o build/aftergrowth-dev.rbxlx` and open it in Studio. Use a new file name each time: Studio saves the open place back over its file when the window closes.
 
 In Studio, if the place has no `Workspace.Map` yet, a movement test range (`DevRange`) is built
-automatically when you press Play: traversal obstacles in front of spawn, training dummies behind it.
+automatically when you press Play: traversal obstacles in front of spawn, training dummies behind it, and an AI arena to the east (x 100–200) with a Scavenger squad and a patrol.
 
 ## Checks
 

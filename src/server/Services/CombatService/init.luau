@@ -8,6 +8,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Signal = require(ReplicatedStorage.Packages.Signal)
 
@@ -39,8 +40,13 @@ local MAX_COORDINATE = 100_000
 local states: { [Player]: CombatState } = {}
 
 local CombatService = {
-	-- Fires (victim: Model, killer: Player, weaponId: string, headshot: boolean).
+	priority = 20,
+	-- Fires (victim: Model, killer: Model?, weaponId: string, headshot: boolean).
 	Killed = Signal.new(),
+	-- Fires (victim: Model, attacker: Model?, damage: number) for every damaging hit.
+	Damaged = Signal.new(),
+	-- Fires (shooter: Model, origin: Vector3, endPoint: Vector3) for every round fired, for AI hearing.
+	ShotHeard = Signal.new(),
 }
 
 local function fullAmmo(): { [string]: Ammo }
@@ -130,6 +136,32 @@ local function reject(player: Player, reason: string)
 	warn(`[Combat] rejected shot from {player.Name} ({player.UserId}): {reason}`)
 end
 
+-- Applies damage from any source. Returns whether this hit killed the victim.
+function CombatService.damage(
+	victim: Model,
+	amount: number,
+	attacker: Model?,
+	weaponId: string,
+	headshot: boolean
+): boolean
+	local humanoid = victim:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.Health <= 0 then
+		return false
+	end
+	humanoid:TakeDamage(amount)
+	local killed = humanoid.Health <= 0
+	CombatService.Damaged:Fire(victim, attacker, amount)
+	if killed then
+		CombatService.Killed:Fire(victim, attacker, weaponId, headshot)
+	end
+	return killed
+end
+
+-- True when nothing solid (combatants excluded) lies between the two points.
+function CombatService.lineOfSight(from: Vector3, to: Vector3): boolean
+	return HitValidation.clearLine(from, to)
+end
+
 local function applyHit(
 	player: Player,
 	def: WeaponDef,
@@ -141,14 +173,14 @@ local function applyHit(
 	if humanoid == nil or humanoid.Health <= 0 then
 		return
 	end
-	if Players:GetPlayerFromCharacter(victim) and not CombatConfig.PVP_ENABLED then
+	local victimIsPlayer = Players:GetPlayerFromCharacter(victim) ~= nil
+	if victimIsPlayer and not CombatConfig.PVP_ENABLED then
 		return
 	end
 
 	local headshot = HitValidation.isHeadshot(part)
 	local damage = Ballistics.damageAt(def, (shot.endPoint - shot.origin).Magnitude, headshot)
-	humanoid:TakeDamage(damage)
-	local killed = humanoid.Health <= 0
+	local killed = CombatService.damage(victim, damage, player.Character, def.id, headshot)
 
 	Net.HitConfirm:fireClient(player, {
 		position = shot.endPoint,
@@ -156,32 +188,70 @@ local function applyHit(
 		headshot = headshot,
 		killed = killed,
 		targetName = if humanoid.DisplayName ~= "" then humanoid.DisplayName else victim.Name,
-		targetIsPlayer = Players:GetPlayerFromCharacter(victim) ~= nil,
+		targetIsPlayer = victimIsPlayer,
 	})
-	if killed then
-		CombatService.Killed:Fire(victim, player, def.id, headshot)
-	end
 end
 
-local function replicateShot(shooter: Player, def: WeaponDef, shot: Types.ShotPayload, hitCharacter: boolean)
+-- Tracers for nearby players (never the shooting player, who drew their own) and hearing for AI.
+local function replicateShot(
+	shooter: Model,
+	weaponId: string,
+	origin: Vector3,
+	endPoint: Vector3,
+	hitCharacter: boolean
+)
 	local payload: Types.ShotReplication = {
 		shooter = shooter,
-		weaponId = def.id,
-		origin = shot.origin,
-		endPoint = shot.endPoint,
+		weaponId = weaponId,
+		origin = origin,
+		endPoint = endPoint,
 		hitCharacter = hitCharacter,
 	}
+	local shooterPlayer = Players:GetPlayerFromCharacter(shooter)
 	for _, other in Players:GetPlayers() do
 		local character = other.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if
-			other ~= shooter
+			other ~= shooterPlayer
 			and root
-			and (root.Position - shot.origin).Magnitude <= CombatConfig.SHOT_REPLICATION_RANGE
+			and (root.Position - origin).Magnitude <= CombatConfig.SHOT_REPLICATION_RANGE
 		then
 			Net.ShotFired:fireClient(other, payload)
 		end
 	end
+	CombatService.ShotHeard:Fire(shooter, origin, endPoint)
+end
+
+local npcParams = RaycastParams.new()
+npcParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- An NPC fires one round. The server is the authority here, so it raycasts itself;
+-- `canDamage` lets the caller skip allies. Returns what the round hit.
+function CombatService.fireFromNpc(
+	shooter: Model,
+	def: WeaponDef,
+	origin: Vector3,
+	direction: Vector3,
+	damageScale: number,
+	canDamage: (victim: Model) -> boolean
+): RaycastResult?
+	npcParams.FilterDescendantsInstances = { shooter }
+	local result = Workspace:Raycast(origin, direction.Unit * def.range, npcParams)
+	local endPoint = if result then result.Position else origin + direction.Unit * def.range
+	local hitCharacter = false
+	if result then
+		local victim = HitValidation.findCombatant(result.Instance)
+		if victim and victim ~= shooter then
+			hitCharacter = true
+			if canDamage(victim) then
+				local headshot = HitValidation.isHeadshot(result.Instance)
+				local damage = Ballistics.damageAt(def, result.Distance, headshot) * damageScale
+				CombatService.damage(victim, damage, shooter, def.id, headshot)
+			end
+		end
+	end
+	replicateShot(shooter, def.id, origin, endPoint, hitCharacter)
+	return result
 end
 
 local function onFire(player: Player, shot: Types.ShotPayload)
@@ -235,7 +305,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 			applyHit(player, def, shot, victim, part)
 		end
 	end
-	replicateShot(player, def, shot, hitCharacter)
+	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
 end
 
 local function onReload(player: Player, weaponId: string)

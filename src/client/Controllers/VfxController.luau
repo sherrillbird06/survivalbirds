@@ -1,8 +1,9 @@
 --!strict
--- Shot visuals: muzzle flash, tracer, impact puff and bullet holes, for local
--- shots (immediately) and other players' replicated shots. Effects are pooled
--- client-only parts under the camera, so they never replicate or block rays.
--- Flipbook textures, sounds and per-material impacts come with the polish pass.
+-- Shot visuals: muzzle flash and smoke, tracer, impact puff, bullet holes and
+-- blood splats, for local shots (immediately) and replicated player/NPC shots.
+-- Effects are pooled client-only parts under the camera, so they never
+-- replicate or block rays. Flipbooks, sounds and per-material impacts come
+-- with the polish pass.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,13 +18,15 @@ local CameraController = require(script.Parent.CameraController)
 local ViewmodelController = require(script.Parent.ViewmodelController)
 local WeaponController = require(script.Parent.WeaponController)
 
-type Fade = { startedAt: number, duration: number, from: number }
+type Fade = { startedAt: number, duration: number, from: number, startSize: Vector3, grow: Vector3? }
 
 local TRACER_TIME = 0.07
 local FLASH_TIME = 0.05
 local PUFF_TIME = 0.14
+local SMOKE_TIME = 0.6
 local FLASH_COLOR = Color3.fromRGB(255, 196, 110)
 local DUST_COLOR = Color3.fromRGB(196, 186, 168)
+local SMOKE_COLOR = Color3.fromRGB(170, 170, 166)
 local BLOOD_COLOR = Color3.fromRGB(120, 12, 12)
 
 local player = Players.LocalPlayer
@@ -69,9 +72,11 @@ local function take(name: string): BasePart
 	return part
 end
 
-local function fade(part: BasePart, from: number, duration: number)
+-- Fades `part` from `from` transparency to invisible over `duration`, optionally growing by `grow`.
+local function fade(part: BasePart, from: number, duration: number, grow: Vector3?)
 	part.Transparency = from
-	fades[part] = { startedAt = os.clock(), duration = duration, from = from }
+	fades[part] =
+		{ startedAt = os.clock(), duration = duration, from = from, startSize = part.Size, grow = grow }
 	local light = part:FindFirstChildOfClass("PointLight")
 	if light then
 		light.Enabled = true
@@ -91,6 +96,10 @@ local function updateFades()
 			end
 		else
 			part.Transparency = entry.from + (1 - entry.from) * alpha
+			local grow = entry.grow
+			if grow then
+				part.Size = entry.startSize + grow * alpha
+			end
 		end
 	end
 end
@@ -125,6 +134,29 @@ local function tracer(from: Vector3, to: Vector3)
 	fade(part, 0.3, TRACER_TIME)
 end
 
+local function muzzleSmoke(position: Vector3)
+	local smoke = take("Smoke")
+	smoke.Size = Vector3.one * 0.4
+	smoke.CFrame = CFrame.new(position + Vector3.yAxis * 0.1)
+	fade(smoke, 0.55, SMOKE_TIME, Vector3.one * 1.6)
+end
+
+-- A flat splat on the floor under a body hit; stays until the pool recycles it.
+local function bloodSplat(position: Vector3)
+	normalParams.FilterDescendantsInstances = { folder, Workspace.CurrentCamera :: Instance }
+	local floor = Workspace:Raycast(position, -Vector3.yAxis * 8, normalParams)
+	if floor == nil or not floor.Instance.Anchored then
+		return
+	end
+	local splat = take("Blood")
+	local size = 0.9 + math.random() * 1.1
+	splat.Size = Vector3.new(0.03, size, size * (0.7 + math.random() * 0.5))
+	splat.CFrame = CFrame.lookAlong(floor.Position + floor.Normal * 0.02, floor.Normal)
+		* CFrame.Angles(0, math.pi / 2, 0)
+		* CFrame.Angles(math.random() * math.pi * 2, 0, 0)
+	splat.Transparency = 0.1
+end
+
 local function impact(position: Vector3, normal: Vector3?, hitPart: BasePart?, hitCharacter: boolean)
 	local puff = take("Puff")
 	puff.Color = if hitCharacter then BLOOD_COLOR else DUST_COLOR
@@ -132,8 +164,10 @@ local function impact(position: Vector3, normal: Vector3?, hitPart: BasePart?, h
 	puff.CFrame = CFrame.new(position)
 	fade(puff, 0.2, PUFF_TIME)
 
-	-- Holes only on static geometry; they'd float off anything that moves.
-	if normal and hitPart and hitPart.Anchored and not hitCharacter then
+	if hitCharacter then
+		bloodSplat(position)
+	elseif normal and hitPart and hitPart.Anchored then
+		-- Holes only on static geometry; they'd float off anything that moves.
 		local hole = take("Hole")
 		hole.CFrame = CFrame.lookAlong(position + normal * 0.012, normal) * CFrame.Angles(0, math.pi / 2, 0)
 		hole.Transparency = 0.05
@@ -145,6 +179,7 @@ local function onLocalShot(_def: Weapons.WeaponDef, endPoint: Vector3, result: R
 		or toolMuzzle(player.Character)
 		or CameraController.getEyePosition()
 	muzzleFlash(muzzle)
+	muzzleSmoke(muzzle)
 	tracer(muzzle, endPoint)
 	if result then
 		impact(result.Position, result.Normal, result.Instance, isCharacterPart(result.Instance))
@@ -152,8 +187,9 @@ local function onLocalShot(_def: Weapons.WeaponDef, endPoint: Vector3, result: R
 end
 
 local function onRemoteShot(shot: Types.ShotReplication)
-	local muzzle = toolMuzzle(shot.shooter.Character) or shot.origin
+	local muzzle = toolMuzzle(shot.shooter) or shot.origin
 	muzzleFlash(muzzle)
+	muzzleSmoke(muzzle)
 	tracer(muzzle, shot.endPoint)
 
 	-- The server only relays the end point; probe it locally for a surface normal.
@@ -188,6 +224,12 @@ function VfxController.init()
 	end)
 	definePool("Puff", 16, function(): BasePart
 		return newPart(Enum.PartType.Ball, DUST_COLOR, Enum.Material.SmoothPlastic)
+	end)
+	definePool("Smoke", 16, function(): BasePart
+		return newPart(Enum.PartType.Ball, SMOKE_COLOR, Enum.Material.SmoothPlastic)
+	end)
+	definePool("Blood", 30, function(): BasePart
+		return newPart(Enum.PartType.Cylinder, Color3.fromRGB(86, 8, 8), Enum.Material.SmoothPlastic)
 	end)
 	definePool("Hole", 60, function(): BasePart
 		local hole = newPart(Enum.PartType.Cylinder, Color3.fromRGB(18, 18, 18), Enum.Material.SmoothPlastic)

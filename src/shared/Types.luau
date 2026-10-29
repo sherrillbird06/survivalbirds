@@ -104,9 +104,15 @@ export type HitConfirm = {
 	targetIsPlayer: boolean,
 }
 
--- Another player's shot, for tracers and impacts.
+-- Look pitch and lean, so other clients can pose this character's upper body.
+export type AimState = {
+	pitch: number,
+	lean: number,
+}
+
+-- Another combatant's shot (player or NPC), for tracers and impacts.
 export type ShotReplication = {
-	shooter: Player,
+	shooter: Model,
 	weaponId: string,
 	origin: Vector3,
 	endPoint: Vector3,

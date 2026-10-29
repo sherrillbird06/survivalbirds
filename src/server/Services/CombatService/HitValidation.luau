@@ -65,6 +65,16 @@ function HitValidation.checkOrigin(root: BasePart, origin: Vector3): string?
 	return nil
 end
 
+-- True when no world geometry (combatants excluded) lies between the two points.
+function HitValidation.clearLine(from: Vector3, to: Vector3): boolean
+	local offset = to - from
+	local distance = offset.Magnitude
+	if distance < 0.5 then
+		return true
+	end
+	return Workspace:Raycast(from, offset.Unit * (distance - 0.25), worldParams) == nil
+end
+
 -- The claimed hit must be near where the server sees the part, with clear line of sight.
 function HitValidation.checkHit(shot: Types.ShotPayload, part: BasePart): string?
 	local slack = part.Size.Magnitude / 2
