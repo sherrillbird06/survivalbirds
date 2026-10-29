@@ -13,7 +13,6 @@ return table.freeze({
 	HEALTH = Color3.fromRGB(110, 196, 112),
 	STAMINA = Color3.fromRGB(104, 150, 230),
 	AMMO = Color3.fromRGB(90, 230, 220),
-	CRIT = Color3.fromRGB(255, 206, 84),
 	FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
 	FONT_BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold),
 })

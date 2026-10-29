@@ -156,6 +156,7 @@ local function applyHit(
 		headshot = headshot,
 		killed = killed,
 		targetName = if humanoid.DisplayName ~= "" then humanoid.DisplayName else victim.Name,
+		targetIsPlayer = Players:GetPlayerFromCharacter(victim) ~= nil,
 	})
 	if killed then
 		CombatService.Killed:Fire(victim, player, def.id, headshot)

@@ -24,5 +24,5 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
 - **ADS view:** a client-only viewmodel puts the Sight attachment on screen center; the red dot is a UI dot at center, iron sights need no overlay. Scope vignette and mil-dot arrive with the first scoped weapon.
 - **Greybox weapons:** `Util/WeaponModel` builds part greyboxes from config, and automatically prefers `ReplicatedStorage.Assets.Weapons/<id>` (Blender export with Handle + Muzzle/Sight attachments) when present.
 - **VFX/audio placeholders:** neon-part flash, tracer, puff and cylinder bullet holes (pooled, client-only); flipbooks, decals and sounds (`sounds` slots in weapon config) come in the polish pass.
-- **Hit feedback is server-confirmed:** hitmarkers and damage numbers wait for `HitConfirm` (one round trip) so they never lie about damage.
+- **Hit feedback:** hitmarkers only, server-confirmed via `HitConfirm`. No damage numbers and no headshot popup; the kill popup shows only for player kills (user direction, overrides brief §7.2 damage numbers).
 - **Studio builds:** build to a fresh file name per session (`build/<name>-<tag>.rbxlx`): closing a Studio window saves its place back over the file it opened.

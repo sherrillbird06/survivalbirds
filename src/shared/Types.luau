@@ -45,7 +45,6 @@ export type Settings = {
 	rightShoulder: boolean,
 	toggleAim: boolean,
 	toggleCrouch: boolean,
-	damageNumbers: boolean,
 }
 
 -- Persistent player profile (brief §10). Bump via Migrations, never by editing in place.
@@ -102,6 +101,7 @@ export type HitConfirm = {
 	headshot: boolean,
 	killed: boolean,
 	targetName: string,
+	targetIsPlayer: boolean,
 }
 
 -- Another player's shot, for tracers and impacts.

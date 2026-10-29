@@ -14,7 +14,6 @@ local DEFAULTS: Types.Settings = {
 	rightShoulder = true,
 	toggleAim = false,
 	toggleCrouch = true,
-	damageNumbers = true,
 }
 
 local RULES: { [string]: Rule } = {
@@ -24,7 +23,6 @@ local RULES: { [string]: Rule } = {
 	rightShoulder = { kind = "boolean" },
 	toggleAim = { kind = "boolean" },
 	toggleCrouch = { kind = "boolean" },
-	damageNumbers = { kind = "boolean" },
 }
 
 return table.freeze({
