@@ -114,4 +114,18 @@ return table.freeze({
 	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
 	-- server -> nearby players: someone else's shot, for tracers
 	ShotFired = define("ShotFired", { unreliable = true }) :: Remote<Types.ShotReplication>,
+
+	-- server -> owner: full inventory, stash, equipped items and gear stats after every change
+	InventorySnapshot = define("InventorySnapshot", {}) :: Remote<Types.InventorySnapshot>,
+	-- client -> server: equip / unequip / store / take / discard / use one item
+	InventoryAction = define("InventoryAction", { rate = 8, burst = 16 }) :: Remote<Types.InventoryAction>,
+	-- server -> owner: open the inventory in a mode ("Stash")
+	OpenInventory = define("OpenInventory", {}) :: Remote<string>,
+	-- server -> owner: a personal loot drop appeared / went away (id)
+	LootDropped = define("LootDropped", {}) :: Remote<Types.LootDrop>,
+	LootRemoved = define("LootRemoved", {}) :: Remote<string>,
+	-- client -> server: pick up a personal loot drop (id)
+	LootPickup = define("LootPickup", { rate = 6, burst = 10 }) :: Remote<string>,
+	-- server -> owner: toast (loot picked up, inventory full, ...)
+	Notify = define("Notify", {}) :: Remote<Types.Notice>,
 })

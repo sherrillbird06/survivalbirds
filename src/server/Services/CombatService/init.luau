@@ -3,7 +3,9 @@
 -- for responsiveness and report each round; the server checks equip state, fire
 -- rate, ammo, origin, range and the claimed hit against its own world state
 -- (position tolerance and line of sight), then applies damage and confirms.
--- Ammo lives here; clients only predict it and are corrected through AmmoState.
+-- Weapons are the player's equipped Primary/Sidearm items (InventoryService);
+-- loaded rounds are tracked here per item, spare rounds are inventory ammo.
+-- Clients only predict ammo and are corrected through AmmoState.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -17,18 +19,22 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Ballistics = require(Shared.Util.Ballistics)
+local GearStats = require(Shared.Util.GearStats)
 local WeaponModel = require(Shared.Util.WeaponModel)
+local Items = require(Shared.Config.Items)
 local Weapons = require(Shared.Config.Weapons)
 local CombatConfig = require(Shared.Config.Combat)
 
 local HitValidation = require(script.HitValidation)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
+local InventoryService = require(script.Parent.InventoryService)
 
 type WeaponDef = Weapons.WeaponDef
-type Ammo = { mag: number, reserve: number }
 type CombatState = {
-	ammo: { [string]: Ammo },
+	mags: { [string]: number }, -- loaded rounds by weapon item id; kept across deaths
 	equipped: WeaponDef?,
+	item: Types.ItemInstance?, -- the held weapon item
+	slot: number, -- hotbar slot it was drawn from
 	tool: Tool?,
 	reloading: boolean,
 	reloadToken: number, -- bumped to cancel a pending reload
@@ -50,17 +56,6 @@ local CombatService = {
 	ShotHeard = Signal.new(),
 }
 
-local function fullAmmo(): { [string]: Ammo }
-	local ammo: { [string]: Ammo } = {}
-	for _, weaponId in Weapons.STARTER_LOADOUT do
-		local def = Weapons.get(weaponId)
-		if def then
-			ammo[weaponId] = { mag = def.magSize, reserve = def.reserveMax }
-		end
-	end
-	return ammo
-end
-
 local function aliveCharacter(player: Player): (Model?, Humanoid?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -70,17 +65,24 @@ local function aliveCharacter(player: Player): (Model?, Humanoid?)
 	return character, humanoid
 end
 
+local function reloadTime(player: Player, state: CombatState, def: WeaponDef): number
+	local stats = InventoryService.getStats(player)
+	local item = state.item
+	return if stats and item then GearStats.reloadTime(stats, item, def.reloadTime) else def.reloadTime
+end
+
 local function sendAmmo(player: Player, state: CombatState)
 	local def = state.equipped
-	if def == nil then
+	local item = state.item
+	if def == nil or item == nil then
 		return
 	end
-	local ammo = state.ammo[def.id]
 	Net.AmmoState:fireClient(player, {
 		weaponId = def.id,
-		mag = ammo.mag,
-		reserve = ammo.reserve,
+		mag = state.mags[item.id] or 0,
+		reserve = InventoryService.countAmmo(player, def.caliber),
 		reloading = state.reloading,
+		reloadTime = reloadTime(player, state, def),
 	})
 end
 
@@ -92,6 +94,7 @@ local function holster(player: Player, state: CombatState)
 		state.tool = nil
 	end
 	state.equipped = nil
+	state.item = nil
 	if player.Character then
 		player.Character:SetAttribute("Weapon", nil)
 	end
@@ -103,19 +106,27 @@ local function equip(player: Player, slot: number)
 	if state == nil or character == nil or humanoid == nil then
 		return
 	end
-	local previous = state.equipped
+	local previous = state.item
 	holster(player, state)
 
-	local weaponId = Weapons.STARTER_LOADOUT[slot]
-	local def = if weaponId then Weapons.get(weaponId) else nil
-	if def == nil or previous == def then
+	local slotName = Items.HOTBAR_SLOTS[slot]
+	local item = if slotName then InventoryService.getEquipped(player, slotName) else nil
+	local template = if item then Items.get(item.itemId) else nil
+	local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
+	if item == nil or def == nil or (previous and previous.id == item.id) then
 		return -- holster slot, empty slot, or pressing the held slot again
+	end
+	if state.mags[item.id] == nil then
+		-- first draw of this weapon: load a magazine from inventory ammo
+		state.mags[item.id] = InventoryService.consumeAmmo(player, def.caliber, def.magSize)
 	end
 
 	local tool = WeaponModel.buildTool(def)
 	humanoid:EquipTool(tool)
 	state.tool = tool
 	state.equipped = def
+	state.item = item
+	state.slot = slot
 	character:SetAttribute("Weapon", def.id)
 	sendAmmo(player, state)
 end
@@ -146,10 +157,20 @@ function CombatService.damage(
 	headshot: boolean
 ): boolean
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
-	if humanoid == nil or humanoid.Health <= 0 then
-		return false
+	if humanoid == nil or humanoid.Health <= 0 or victim:FindFirstChildOfClass("ForceField") then
+		return false -- dead, or spawn-protected (TakeDamage would ignore it, so armor must too)
 	end
-	humanoid:TakeDamage(amount)
+	-- gear armor (players) soaks damage before health
+	local armor = victim:GetAttribute("Armor")
+	local toHealth = amount
+	if type(armor) == "number" and armor > 0 then
+		local absorbed = math.min(armor, amount)
+		victim:SetAttribute("Armor", armor - absorbed)
+		toHealth -= absorbed
+	end
+	if toHealth > 0 then
+		humanoid:TakeDamage(toHealth)
+	end
 	local killed = humanoid.Health <= 0
 	CombatService.Damaged:Fire(victim, attacker, amount)
 	if killed then
@@ -163,8 +184,24 @@ function CombatService.lineOfSight(from: Vector3, to: Vector3): boolean
 	return HitValidation.clearLine(from, to)
 end
 
+-- A kill with a refill talent tops the magazine up from inventory ammo, no reload needed.
+local function refillOnKill(player: Player, state: CombatState, def: WeaponDef)
+	local stats = InventoryService.getStats(player)
+	local item = state.item
+	local fraction = if stats and item then GearStats.refillOnKill(stats, item) else 0
+	if item == nil or fraction <= 0 then
+		return
+	end
+	local mag = state.mags[item.id] or 0
+	local wanted = math.min(math.ceil(def.magSize * fraction), def.magSize - mag)
+	if wanted > 0 then
+		state.mags[item.id] = mag + InventoryService.consumeAmmo(player, def.caliber, wanted)
+	end
+end
+
 local function applyHit(
 	player: Player,
+	state: CombatState,
 	def: WeaponDef,
 	shot: Types.ShotPayload,
 	victim: Model,
@@ -181,7 +218,21 @@ local function applyHit(
 
 	local headshot = HitValidation.isHeadshot(part)
 	local damage = Ballistics.damageAt(def, (shot.endPoint - shot.origin).Magnitude, headshot)
+	local stats = InventoryService.getStats(player)
+	local item = state.item
+	if stats and item then
+		local stance = if player.Character then player.Character:GetAttribute("Stance") else nil
+		damage *= GearStats.damageMultiplier(stats, item, {
+			headshot = headshot,
+			creature = victim:GetAttribute("Creature") ~= nil,
+			crouched = stance == "Crouch" or stance == "Prone",
+		})
+	end
 	local killed = CombatService.damage(victim, damage, player.Character, def.id, headshot)
+	if killed then
+		refillOnKill(player, state, def)
+		sendAmmo(player, state)
+	end
 
 	Net.HitConfirm:fireClient(player, {
 		position = shot.endPoint,
@@ -259,11 +310,12 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	local state = states[player]
 	local character = aliveCharacter(player)
 	local def = state and state.equipped
-	if state == nil or character == nil or def == nil or def.id ~= shot.weaponId then
+	local item = state and state.item
+	if state == nil or character == nil or def == nil or item == nil or def.id ~= shot.weaponId then
 		return -- in flight across a weapon swap or death; nothing to correct
 	end
-	local ammo = state.ammo[def.id]
-	if state.reloading or ammo.mag <= 0 then
+	local mag = state.mags[item.id] or 0
+	if state.reloading or mag <= 0 then
 		sendAmmo(player, state)
 		return
 	end
@@ -272,7 +324,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		sendAmmo(player, state)
 		return
 	end
-	ammo.mag -= 1
+	state.mags[item.id] = mag - 1
 
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root == nil then
@@ -303,7 +355,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		if hitError then
 			reject(player, hitError)
 		else
-			applyHit(player, def, shot, victim, part)
+			applyHit(player, state, def, shot, victim, part)
 		end
 	end
 	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
@@ -312,11 +364,11 @@ end
 local function onReload(player: Player, weaponId: string)
 	local state = states[player]
 	local def = state and state.equipped
-	if state == nil or def == nil or def.id ~= weaponId or state.reloading then
+	local item = state and state.item
+	if state == nil or def == nil or item == nil or def.id ~= weaponId or state.reloading then
 		return
 	end
-	local ammo = state.ammo[def.id]
-	if ammo.mag >= def.magSize or ammo.reserve <= 0 then
+	if (state.mags[item.id] or 0) >= def.magSize or InventoryService.countAmmo(player, def.caliber) <= 0 then
 		sendAmmo(player, state)
 		return
 	end
@@ -326,13 +378,12 @@ local function onReload(player: Player, weaponId: string)
 	local token = state.reloadToken
 	sendAmmo(player, state)
 
-	task.delay(def.reloadTime, function()
+	task.delay(reloadTime(player, state, def), function()
 		if states[player] ~= state or state.reloadToken ~= token then
 			return -- cancelled by a swap, death or leaving
 		end
-		local moved = math.min(def.magSize - ammo.mag, ammo.reserve)
-		ammo.mag += moved
-		ammo.reserve -= moved
+		local mag = state.mags[item.id] or 0
+		state.mags[item.id] = mag + InventoryService.consumeAmmo(player, def.caliber, def.magSize - mag)
 		state.reloading = false
 		sendAmmo(player, state)
 	end)
@@ -369,8 +420,10 @@ end
 
 local function onPlayerAdded(player: Player)
 	local state: CombatState = {
-		ammo = fullAmmo(),
+		mags = {},
 		equipped = nil,
+		item = nil,
+		slot = 0,
 		tool = nil,
 		reloading = false,
 		reloadToken = 0,
@@ -381,7 +434,6 @@ local function onPlayerAdded(player: Player)
 
 	local function onCharacterAdded(character: Model)
 		holster(player, state)
-		state.ammo = fullAmmo() -- ammo becomes an inventory item in M4; until then it refills on spawn
 		CollectionService:AddTag(character, CombatConfig.COMBATANT_TAG)
 		CollisionGroups.character(character)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -412,6 +464,22 @@ function CombatService.start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
+	end)
+	-- Holster a weapon that was unequipped, stored or dropped; otherwise refresh
+	-- the spare-round count after ammo was picked up or used.
+	InventoryService.Changed:Connect(function(player: Player)
+		local state = states[player]
+		local item = state and state.item
+		if state == nil or item == nil then
+			return
+		end
+		local slotName = Items.HOTBAR_SLOTS[state.slot]
+		local current = if slotName then InventoryService.getEquipped(player, slotName) else nil
+		if current == nil or current.id ~= item.id then
+			holster(player, state)
+		else
+			sendAmmo(player, state)
+		end
 	end)
 end
 

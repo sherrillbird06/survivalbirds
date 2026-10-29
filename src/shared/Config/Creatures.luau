@@ -30,6 +30,7 @@ export type CreatureDef = {
 	howlRadius: number, -- other packs this close join the hunt
 	wanderRadius: number,
 	nightOnly: boolean, -- spawners skip it in daylight (dev range ignores this)
+	lootTable: string, -- Config.LootTables id rolled for each player who helped kill one
 }
 
 local PACK_HUNTER: CreatureDef = {
@@ -56,6 +57,7 @@ local PACK_HUNTER: CreatureDef = {
 	howlRadius = 120,
 	wanderRadius = 25,
 	nightOnly = true,
+	lootTable = "PackHunter",
 }
 
 local Creatures = {}

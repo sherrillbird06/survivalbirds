@@ -1,5 +1,6 @@
 --!strict
--- Health (green) and stamina (blue) bars side by side above the hotbar.
+-- Health (green) and stamina (blue) bars side by side above the hotbar, with a
+-- thin armor bar (white) over health when gear armor is equipped.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local MovementController = require(script.Parent.Parent.MovementController)
 local Style = require(script.Parent.Style)
 
 local BAR_HEIGHT = 5
+local ARMOR_HEIGHT = 3
 local BAR_GAP = 8
 
 local player = Players.LocalPlayer
@@ -33,11 +35,26 @@ function Vitals.mount(gui: ScreenGui): ((dt: number) -> ())?
 	local healthFill = Style.fill(health, Theme.HEALTH)
 	local staminaFill = Style.fill(stamina, Theme.STAMINA)
 
+	-- Gear armor sits on top of health and is lost first; hidden with no armor equipped.
+	local armor = Style.panel(row, UDim2.fromOffset(barWidth, ARMOR_HEIGHT))
+	armor.Name = "Armor"
+	armor.Position = UDim2.fromOffset(0, -(ARMOR_HEIGHT + 3))
+	local armorFill = Style.fill(armor, Theme.ARMOR)
+
 	return function()
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local ratio = if humanoid and humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 0
 		healthFill.Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1)
+
+		local armorValue = character and character:GetAttribute("Armor")
+		local armorMax = character and character:GetAttribute("MaxArmor")
+		local hasArmor = type(armorValue) == "number" and type(armorMax) == "number" and armorMax > 0
+		armor.Visible = hasArmor
+		if hasArmor then
+			armorFill.Size =
+				UDim2.fromScale(math.clamp((armorValue :: number) / (armorMax :: number), 0, 1), 1)
+		end
 
 		local current, max = MovementController.getStamina()
 		staminaFill.Size = UDim2.fromScale(current / max, 1)

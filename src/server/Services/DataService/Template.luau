@@ -21,7 +21,7 @@ local template: Types.Profile = {
 	xp = 0,
 	skills = skills,
 	currency = { scrip = 0, credits = 0 },
-	characters = {},
+	characters = { { appearance = {}, equipped = {} } },
 	stash = {},
 	inventory = {},
 	blueprints = {},
@@ -34,6 +34,7 @@ local template: Types.Profile = {
 	crewId = "",
 	rogueStatus = { active = false, bounty = 0, expiresAt = 0 },
 	settings = table.clone(SettingsConfig.DEFAULTS),
+	grants = {},
 }
 
 return template

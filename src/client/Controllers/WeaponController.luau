@@ -35,6 +35,7 @@ local equipped: WeaponDef? = nil
 local ammo: { [string]: Ammo } = {}
 local reloading = false
 local reloadStartedAt = 0
+local reloadDuration = 1 -- server-sent, includes gear reload speed
 local triggerHeld = false
 local triggerReset = true -- semi-auto needs the trigger released between shots
 local nextShotAt = 0
@@ -72,7 +73,7 @@ function WeaponController.getReloadProgress(): number?
 	if not reloading or def == nil then
 		return nil
 	end
-	return math.clamp((os.clock() - reloadStartedAt) / def.reloadTime, 0, 1)
+	return math.clamp((os.clock() - reloadStartedAt) / reloadDuration, 0, 1)
 end
 
 -- os.clock() of the last shot, reload or equip (the HUD fades the ammo panel after it).
@@ -103,8 +104,11 @@ local function setEquipped(weaponId: string?)
 	equipped = def
 	reloading = false
 	bloom = 0
-	if def and ammo[def.id] == nil then
-		ammo[def.id] = { mag = def.magSize, reserve = def.reserveMax }
+	if def then
+		reloadDuration = def.reloadTime
+		if ammo[def.id] == nil then
+			ammo[def.id] = { mag = 0, reserve = 0 } -- until the server's AmmoState for this draw arrives
+		end
 	end
 	CameraController.setAimEnabled(def ~= nil, if def then def.ads.fovScale else nil)
 	lastActivityAt = os.clock()
@@ -197,7 +201,7 @@ local function step(dt: number)
 		return
 	end
 	local now = os.clock()
-	if reloading and now > reloadStartedAt + def.reloadTime + RELOAD_TIMEOUT then
+	if reloading and now > reloadStartedAt + reloadDuration + RELOAD_TIMEOUT then
 		reloading = false
 	end
 	if not triggerHeld then
@@ -214,7 +218,7 @@ local function step(dt: number)
 end
 
 local function onCharacterAdded(character: Model)
-	ammo = {} -- the server refills on spawn
+	ammo = {} -- the server resends ammo on every draw
 	setEquipped(nil)
 	character:GetAttributeChangedSignal("Weapon"):Connect(function()
 		local weaponId = character:GetAttribute("Weapon")
@@ -248,6 +252,7 @@ function WeaponController.init()
 		ammo[state.weaponId] = { mag = state.mag, reserve = state.reserve }
 		local def = equipped
 		if def and def.id == state.weaponId then
+			reloadDuration = state.reloadTime
 			if state.reloading and not reloading then
 				reloadStartedAt = os.clock()
 			end

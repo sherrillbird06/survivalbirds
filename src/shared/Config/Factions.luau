@@ -11,6 +11,7 @@ export type Faction = {
 	clothing: { torso: { Color3 }, legs: { Color3 } }, -- body-color stand-ins until outfits are modeled
 	ai: { [string]: any }, -- baseline for members; role presets refine it (see Config.AiRoles)
 	hostileTo: { string }, -- other faction ids; players are always hostile
+	lootTable: string, -- Config.LootTables id rolled for each player who helped kill one
 }
 
 local FACTIONS: { [string]: Faction } = {
@@ -32,6 +33,7 @@ local FACTIONS: { [string]: Faction } = {
 		-- Scavengers rush and flank in groups: quick to react, loose aim, few hold back.
 		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15 },
 		hostileTo = {},
+		lootTable = "Scavenger",
 	},
 }
 

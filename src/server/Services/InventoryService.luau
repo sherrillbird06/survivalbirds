@@ -1,0 +1,522 @@
+--!strict
+-- Inventory, stash and equipped items (brief §4.3, §10), stored in the player's
+-- profile. The server is the only place items are created (each with a fresh
+-- GUID) or destroyed; moves between inventory and stash move the same entry,
+-- so nothing can be duplicated. Equipped gear sets armor and max health; ammo
+-- is an inventory item that CombatService draws on for reloads.
+
+local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Signal = require(ReplicatedStorage.Packages.Signal)
+
+local Shared = ReplicatedStorage.Shared
+local Types = require(Shared.Types)
+local Net = require(Shared.Net)
+local Guard = require(Shared.Util.Guard)
+local GearStats = require(Shared.Util.GearStats)
+local ItemRoll = require(Shared.Util.ItemRoll)
+local Items = require(Shared.Config.Items)
+local Rarities = require(Shared.Config.Rarities)
+local DataService = require(script.Parent.DataService)
+
+type Item = Types.ItemInstance
+
+local BASE_HEALTH = 100
+local STASH_TAG = "StashStation"
+local AMMO_TAG = "AmmoStation"
+local STATION_RANGE = 14 -- studs from a station to use it
+local RESUPPLY: { [string]: number } = { Ammo556 = 240, Ammo9mm = 96 }
+local STARTER_KIT: { { item: string, rarity: string?, count: number? } } = {
+	{ item = "R4Carbine", rarity = "Standard" },
+	{ item = "P9Sidearm", rarity = "Standard" },
+	{ item = "Ammo556", count = 150 },
+	{ item = "Ammo9mm", count = 60 },
+	{ item = "ArmorKit", count = 2 },
+}
+
+local stats: { [Player]: Types.PlayerStats } = {}
+
+local InventoryService = {
+	priority = 10,
+	-- Fires (player) after any change to the inventory, equipped items or stats.
+	Changed = Signal.new(),
+}
+
+local function equippedMap(profile: Types.Profile): { [string]: string }
+	return profile.characters[1].equipped
+end
+
+local function findIn(list: { Item }, itemId: string): (Item?, number?)
+	for index, item in list do
+		if item.id == itemId then
+			return item, index
+		end
+	end
+	return nil, nil
+end
+
+local function isEquipped(profile: Types.Profile, itemId: string): boolean
+	for _, equippedId in equippedMap(profile) do
+		if equippedId == itemId then
+			return true
+		end
+	end
+	return false
+end
+
+local function nearTag(player: Player, tag: string): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return false
+	end
+	for _, station in CollectionService:GetTagged(tag) do
+		if station:IsA("BasePart") and (station.Position - root.Position).Magnitude <= STATION_RANGE then
+			return true
+		end
+	end
+	return false
+end
+
+function InventoryService.notify(
+	player: Player,
+	text: string,
+	kind: "Loot" | "Info" | "Warning",
+	rarity: string?
+)
+	Net.Notify:fireClient(player, { text = text, kind = kind, rarity = rarity })
+end
+
+function InventoryService.getStats(player: Player): Types.PlayerStats?
+	return stats[player]
+end
+
+function InventoryService.getEquipped(player: Player, slot: string): Item?
+	local profile = DataService.get(player)
+	if profile == nil then
+		return nil
+	end
+	local itemId = equippedMap(profile)[slot]
+	return if itemId then (findIn(profile.inventory, itemId)) else nil
+end
+
+local function maxWeight(player: Player): number
+	local current = stats[player]
+	return if current then current.carry else Items.BASE_CARRY
+end
+
+local function sendSnapshot(player: Player)
+	local profile = DataService.get(player)
+	local current = stats[player]
+	if profile == nil or current == nil then
+		return
+	end
+	Net.InventorySnapshot:fireClient(player, {
+		inventory = profile.inventory,
+		stash = profile.stash,
+		equipped = equippedMap(profile),
+		weight = GearStats.weight(profile.inventory),
+		maxWeight = current.carry,
+		stats = current,
+		atStash = nearTag(player, STASH_TAG),
+	})
+	InventoryService.Changed:Fire(player)
+end
+
+-- Recomputes gear stats and applies armor and max health to the character.
+local function refreshStats(player: Player, refill: boolean)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local gear = {}
+	for _, slot in Items.GEAR_SLOTS do
+		local item = InventoryService.getEquipped(player, slot)
+		if item then
+			table.insert(gear, item)
+		end
+	end
+	local computed = GearStats.compute(gear)
+	stats[player] = computed
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character and humanoid and humanoid.Health > 0 then
+		local maxHealth = BASE_HEALTH + computed.health
+		local ratio = humanoid.Health / humanoid.MaxHealth
+		humanoid.MaxHealth = maxHealth
+		humanoid.Health = if refill then maxHealth else math.min(maxHealth, ratio * maxHealth)
+		-- Armor keeps its fill ratio across gear swaps (so swapping can't refill it),
+		-- except at a stash, where the safehouse tops it up.
+		local armor = character:GetAttribute("Armor")
+		local oldMax = character:GetAttribute("MaxArmor")
+		local fill = if type(armor) == "number"
+				and type(oldMax) == "number"
+				and oldMax > 0
+			then armor / oldMax
+			else 0
+		local current = if refill or nearTag(player, STASH_TAG)
+			then computed.armor
+			else math.floor(fill * computed.armor + 0.5)
+		character:SetAttribute("MaxArmor", computed.armor)
+		character:SetAttribute("Armor", current)
+	end
+end
+
+-- Adds rolled items. Stackables merge into existing stacks. Returns the rolls that didn't fit.
+function InventoryService.grant(
+	player: Player,
+	rolls: { ItemRoll.Roll },
+	announce: boolean
+): { ItemRoll.Roll }
+	local profile = DataService.get(player)
+	if profile == nil then
+		return rolls
+	end
+	local overflow = {}
+	local weight = GearStats.weight(profile.inventory)
+	local limit = maxWeight(player)
+	for _, roll in rolls do
+		local template = Items.get(roll.itemId)
+		if template then
+			local count = roll.count or 1
+			local added = template.weight * count
+			if weight + added > limit + 1e-6 then
+				table.insert(overflow, roll)
+			else
+				weight += added
+				local stacked = false
+				if template.maxStack then
+					for _, item in profile.inventory do
+						if item.itemId == template.id and (item.count or 0) + count <= template.maxStack then
+							item.count = (item.count or 0) + count
+							stacked = true
+							break
+						end
+					end
+				end
+				if not stacked then
+					table.insert(profile.inventory, {
+						id = HttpService:GenerateGUID(false),
+						itemId = roll.itemId,
+						rarity = roll.rarity,
+						level = roll.level,
+						rolls = roll.rolls,
+						talent = roll.talent,
+						count = roll.count,
+					})
+				end
+				if announce then
+					local rarity = Rarities.get(roll.rarity)
+					local label = if template.maxStack
+						then `+{count} {template.displayName}`
+						else `{string.upper(rarity.displayName)} {template.displayName}`
+					InventoryService.notify(player, label, "Loot", roll.rarity)
+				end
+			end
+		end
+	end
+	if #overflow > 0 and announce then
+		InventoryService.notify(player, "INVENTORY FULL", "Warning")
+	end
+	sendSnapshot(player)
+	return overflow
+end
+
+function InventoryService.countAmmo(player: Player, caliber: string): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	local total = 0
+	for _, item in profile.inventory do
+		local template = Items.get(item.itemId)
+		if template and template.caliber == caliber then
+			total += item.count or 0
+		end
+	end
+	return total
+end
+
+-- Removes up to `amount` rounds of `caliber`; returns how many were taken.
+function InventoryService.consumeAmmo(player: Player, caliber: string, amount: number): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	local taken = 0
+	for index = #profile.inventory, 1, -1 do
+		local item = profile.inventory[index]
+		local template = Items.get(item.itemId)
+		if taken < amount and template and template.caliber == caliber then
+			local use = math.min(item.count or 0, amount - taken)
+			item.count = (item.count or 0) - use
+			taken += use
+			if (item.count or 0) <= 0 then
+				table.remove(profile.inventory, index)
+			end
+		end
+	end
+	if taken > 0 then
+		sendSnapshot(player)
+	end
+	return taken
+end
+
+local function useConsumable(player: Player, item: Item, template: Items.ItemTemplate): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return false
+	end
+	local amount = template.amount or 0
+	if template.use == "Heal" then
+		if humanoid.Health >= humanoid.MaxHealth then
+			InventoryService.notify(player, "HEALTH FULL", "Info")
+			return false
+		end
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	elseif template.use == "Armor" then
+		local armor = character:GetAttribute("Armor")
+		local maxArmor = character:GetAttribute("MaxArmor")
+		if type(armor) ~= "number" or type(maxArmor) ~= "number" or armor >= maxArmor then
+			InventoryService.notify(
+				player,
+				if maxArmor == 0 then "NO ARMOR EQUIPPED" else "ARMOR FULL",
+				"Info"
+			)
+			return false
+		end
+		character:SetAttribute("Armor", math.min(maxArmor, armor + amount))
+	else
+		return false
+	end
+	item.count = (item.count or 1) - 1
+	return true
+end
+
+local function moveStack(from: { Item }, index: number, to: { Item })
+	local item = table.remove(from, index) :: Item
+	local template = Items.get(item.itemId)
+	if template and template.maxStack then
+		for _, existing in to do
+			if
+				existing.itemId == item.itemId
+				and (existing.count or 0) + (item.count or 0) <= template.maxStack
+			then
+				existing.count = (existing.count or 0) + (item.count or 0)
+				return
+			end
+		end
+	end
+	table.insert(to, item)
+end
+
+local function handleAction(player: Player, request: Types.InventoryAction)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local equipped = equippedMap(profile)
+	local item, index = findIn(profile.inventory, request.itemId)
+	local action = request.action
+
+	if action == "Take" then
+		local stored, stashIndex = findIn(profile.stash, request.itemId)
+		if stored and stashIndex and nearTag(player, STASH_TAG) then
+			local template = Items.get(stored.itemId)
+			local added = if template then template.weight * (stored.count or 1) else 0
+			if GearStats.weight(profile.inventory) + added > maxWeight(player) + 1e-6 then
+				InventoryService.notify(player, "TOO HEAVY TO CARRY", "Warning")
+			else
+				moveStack(profile.stash, stashIndex, profile.inventory)
+			end
+		end
+		sendSnapshot(player)
+		return
+	end
+
+	if item == nil or index == nil then
+		return
+	end
+	local template = Items.get(item.itemId)
+	if template == nil then
+		return
+	end
+
+	if action == "Equip" and template.slot then
+		equipped[template.slot] = item.id
+		refreshStats(player, false)
+	elseif action == "Unequip" and template.slot and equipped[template.slot] == item.id then
+		equipped[template.slot] = nil
+		refreshStats(player, false)
+	elseif action == "Store" then
+		if not nearTag(player, STASH_TAG) then
+			InventoryService.notify(player, "GO TO A STASH", "Info")
+		elseif isEquipped(profile, item.id) then
+			InventoryService.notify(player, "UNEQUIP IT FIRST", "Info")
+		elseif #profile.stash >= Items.STASH_CAPACITY then
+			InventoryService.notify(player, "STASH FULL", "Warning")
+		else
+			moveStack(profile.inventory, index, profile.stash)
+		end
+	elseif action == "Discard" then
+		if isEquipped(profile, item.id) then
+			InventoryService.notify(player, "UNEQUIP IT FIRST", "Info")
+		else
+			table.remove(profile.inventory, index)
+		end
+	elseif action == "Use" and template.use then
+		if useConsumable(player, item, template) and (item.count or 0) <= 0 then
+			table.remove(profile.inventory, index)
+		end
+	end
+	sendSnapshot(player)
+end
+
+local function validateAction(payload: unknown): Types.InventoryAction?
+	local raw = Guard.table(payload, 2)
+	if raw == nil then
+		return nil
+	end
+	local action = Guard.oneOf(raw.action, { "Equip", "Unequip", "Store", "Take", "Discard", "Use" })
+	local itemId = Guard.string(raw.itemId, 64)
+	if action == nil or itemId == nil then
+		return nil
+	end
+	return { action = action :: any, itemId = itemId }
+end
+
+local function grantStarterKit(player: Player, profile: Types.Profile)
+	if profile.grants.starterKit then
+		return
+	end
+	local rng = Random.new()
+	local rolls = {}
+	for _, entry in STARTER_KIT do
+		local template = Items.get(entry.item)
+		if template then
+			table.insert(
+				rolls,
+				if template.maxStack
+					then ItemRoll.stack(template, entry.count or 1)
+					else ItemRoll.equipment(template, entry.rarity or "Standard", 100, rng)
+			)
+		end
+	end
+	InventoryService.grant(player, rolls, false)
+	for _, item in profile.inventory do
+		local template = Items.get(item.itemId)
+		if
+			template
+			and template.kind == "Weapon"
+			and template.slot
+			and equippedMap(profile)[template.slot] == nil
+		then
+			equippedMap(profile)[template.slot] = item.id
+		end
+	end
+	profile.grants.starterKit = true
+end
+
+local function promptOn(
+	station: Instance,
+	actionText: string,
+	objectText: string,
+	onTriggered: (Player) -> ()
+)
+	if not station:IsA("BasePart") then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp -- X is dive roll
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 10
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = station
+	prompt.Triggered:Connect(onTriggered)
+end
+
+local function resupply(player: Player)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local rolls = {}
+	for itemId, target in RESUPPLY do
+		local template = Items.get(itemId)
+		local have = if template and template.caliber
+			then InventoryService.countAmmo(player, template.caliber)
+			else 0
+		if template and have < target then
+			table.insert(rolls, ItemRoll.stack(template, target - have))
+		end
+	end
+	if #rolls == 0 then
+		InventoryService.notify(player, "AMMO FULL", "Info")
+		return
+	end
+	InventoryService.grant(player, rolls, true)
+end
+
+function InventoryService.init()
+	Net.InventoryAction:onServer(validateAction, handleAction)
+end
+
+function InventoryService.start()
+	local function onProfile(player: Player, profile: Types.Profile)
+		refreshStats(player, true)
+		grantStarterKit(player, profile)
+		refreshStats(player, true)
+		sendSnapshot(player)
+	end
+	DataService.ProfileLoaded:Connect(onProfile)
+	for _, player in Players:GetPlayers() do
+		local profile = DataService.get(player)
+		if profile then
+			onProfile(player, profile)
+		end
+	end
+
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(function(character: Model)
+			character:WaitForChild("Humanoid")
+			refreshStats(player, true) -- full health and armor on respawn
+			sendSnapshot(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		stats[player] = nil
+	end)
+
+	local function stashStation(station: Instance)
+		promptOn(station, "Open Stash", "Stash", function(player: Player)
+			sendSnapshot(player)
+			Net.OpenInventory:fireClient(player, "Stash")
+		end)
+	end
+	CollectionService:GetInstanceAddedSignal(STASH_TAG):Connect(stashStation)
+	for _, station in CollectionService:GetTagged(STASH_TAG) do
+		stashStation(station)
+	end
+
+	local function ammoStation(station: Instance)
+		promptOn(station, "Resupply", "Ammo", resupply)
+	end
+	CollectionService:GetInstanceAddedSignal(AMMO_TAG):Connect(ammoStation)
+	for _, station in CollectionService:GetTagged(AMMO_TAG) do
+		ammoStation(station)
+	end
+end
+
+return InventoryService

@@ -6,7 +6,16 @@
 type Data = { [string]: any }
 
 local MIGRATIONS: { (data: Data) -> () } = {
-	-- [1] = function(data) data.example = data.oldExample; data.oldExample = nil end, -- v1 -> v2
+	-- v1 -> v2 (M4 loot): every profile gets character slot 1 to hold its equipped items.
+	[1] = function(data: Data)
+		if type(data.characters) ~= "table" then
+			data.characters = {}
+		end
+		if data.characters[1] == nil then
+			data.characters[1] = { appearance = {}, equipped = {} }
+		end
+		data.grants = data.grants or {}
+	end,
 }
 
 local Migrations = {}

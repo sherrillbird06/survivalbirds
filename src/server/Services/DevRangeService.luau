@@ -6,6 +6,8 @@
 -- East (x 100..200): an AI arena with tall and low cover, a Scavenger squad
 -- (one of each role) camped at its far end, and a patrolling rusher.
 -- South-west (around -130, -120): an Ashjaw pack, spawned regardless of time of day.
+-- West of spawn: a safehouse corner with a stash locker and ammo resupply; supply
+-- crates by the safehouse, in the Scavenger camp and near the Ashjaw den.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,6 +29,10 @@ local PATROL_ROUTE =
 local CONCRETE = Color3.fromRGB(120, 122, 118)
 local RUST = Color3.fromRGB(122, 74, 52)
 local MOSS = Color3.fromRGB(78, 96, 62)
+local STEEL = Color3.fromRGB(84, 92, 98)
+local OLIVE = Color3.fromRGB(86, 90, 58)
+
+local CRATE_SPOTS = { Vector3.new(-40, 0, 50), Vector3.new(194, 0, 14), Vector3.new(-110, 0, -98) }
 
 local DUMMY_HEALTH = 150
 local DUMMY_RESPAWN_SECONDS = 3
@@ -189,6 +195,23 @@ function DevRangeService.init()
 	for _, spec in arena do
 		local part = block(range, spec.name, spec.size, spec.position, spec.color)
 		CollectionService:AddTag(part, "CoverObject")
+	end
+
+	-- Safehouse corner (west of spawn): stash locker and ammo resupply.
+	block(range, "SafehouseWall", Vector3.new(1.5, 9, 24), Vector3.new(-46, 4.5, 30), CONCRETE)
+	local stash = block(range, "StashLocker", Vector3.new(2, 6, 4), Vector3.new(-44, 3, 24), STEEL)
+	stash.Material = Enum.Material.DiamondPlate
+	CollectionService:AddTag(stash, "StashStation")
+	local ammo = block(range, "AmmoCrate", Vector3.new(4, 2.5, 3), Vector3.new(-43, 1.25, 36), OLIVE)
+	ammo.Material = Enum.Material.Wood
+	CollectionService:AddTag(ammo, "AmmoStation")
+
+	-- Supply crates: one by the safehouse, one in the Scavenger camp, one near the Ashjaw den.
+	for index, spot in CRATE_SPOTS do
+		local crate =
+			block(range, `SupplyCrate{index}`, Vector3.new(4, 3, 3), spot + Vector3.yAxis * 1.5, OLIVE)
+		crate.Material = Enum.Material.Wood
+		CollectionService:AddTag(crate, "LootCrate")
 	end
 
 	range.Parent = Workspace

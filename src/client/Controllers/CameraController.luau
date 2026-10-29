@@ -34,6 +34,7 @@ local gamepadLook = Vector2.zero
 local characterHidden = false
 local eyePosition = Vector3.zero
 local recoilTarget = Vector3.zero -- x = pitch, y = yaw (radians), decays back to zero
+local menuOpen = false -- free cursor, no look input
 
 local function newSpring(initial: number, tuning: { frequency: number, damping: number })
 	return Spring.new(initial, tuning.frequency, tuning.damping)
@@ -113,6 +114,14 @@ function CameraController.setAimEnabled(enabled: boolean, fovScale: number?)
 end
 
 -- Weapon kick in radians. Part of it moves the aim for good; the rest springs back.
+-- While a menu is open the cursor is free and mouse movement doesn't turn the camera.
+function CameraController.setMenuOpen(open: boolean)
+	menuOpen = open
+	if open then
+		aimRequested = false
+	end
+end
+
 function CameraController.recoil(pitchKick: number, yawKick: number)
 	local permanent = CameraConfig.RECOIL_PERMANENT
 	pitch = math.clamp(pitch + pitchKick * permanent, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
@@ -191,11 +200,15 @@ local function update(dt: number)
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Scriptable
 	end
-	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-	UserInputService.MouseIconEnabled = false
+	UserInputService.MouseBehavior = if menuOpen
+		then Enum.MouseBehavior.Default
+		else Enum.MouseBehavior.LockCenter
+	UserInputService.MouseIconEnabled = menuOpen
 
 	local settings = ProfileController.settings()
-	readLookInput(dt, settings)
+	if not menuOpen then
+		readLookInput(dt, settings)
+	end
 
 	local aiming = isAiming()
 	shoulder.target = if rightShoulder then 1 else -1

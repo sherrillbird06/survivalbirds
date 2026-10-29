@@ -199,12 +199,6 @@ end
 
 local Weapons = {}
 
--- Hotbar slot -> weapon id. Replaced by the player's inventory in M4.
-Weapons.STARTER_LOADOUT = table.freeze({
-	[1] = "R4Carbine",
-	[2] = "P9Sidearm",
-} :: { [number]: string })
-
 function Weapons.get(id: string): WeaponDef?
 	return byId[id]
 end

@@ -1,0 +1,189 @@
+--!strict
+-- Studio-only QA hook for automated playtests. Studio's command bar has its own
+-- module cache, so it can't reach the live services; it invokes this
+-- BindableFunction instead: ServerStorage.AG_DevQA:Invoke(command, ...).
+-- It lives in ServerStorage (clients can't see it) and is never created
+-- outside Studio.
+--
+--   "profile"                  -> inventory, stash and equipped summary
+--   "grant", itemId, rarity?   -> adds one rolled item (or a stack of `rarity` count for stackables)
+--   "drop", tableId            -> rolls a loot table as a personal drop at the player's feet
+--   "kill"                     -> kills the nearest enemy as if the player shot it
+--   "teleport", position       -> moves the player's character
+--   "hurt", amount             -> damages the player through the shared damage path (armor first)
+--   "search"                   -> searches the nearest supply crate as the player
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Items = require(Shared.Config.Items)
+local CombatConfig = require(Shared.Config.Combat)
+local ItemRoll = require(Shared.Util.ItemRoll)
+local DataService = require(script.Parent.DataService)
+local CombatService = require(script.Parent.CombatService)
+local InventoryService = require(script.Parent.InventoryService)
+local LootService = require(script.Parent.LootService)
+
+local DevQaService = { priority = 90 }
+
+local function rootOf(model: Model?): BasePart?
+	return if model then model:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+end
+
+local function profileSummary(player: Player): string
+	local profile = DataService.get(player)
+	if profile == nil then
+		return "no profile"
+	end
+	local lines = {}
+	local function dump(title: string, list: { any })
+		table.insert(lines, `{title} ({#list})`)
+		for _, item in list do
+			local rolls = {}
+			for statId, value in item.rolls do
+				table.insert(rolls, `{statId}={value}`)
+			end
+			table.insert(
+				lines,
+				`  {item.itemId} {item.rarity} L{item.level} x{item.count or 1} {item.talent or ""} {table.concat(
+					rolls,
+					" "
+				)} [{string.sub(item.id, 1, 8)}]`
+			)
+		end
+	end
+	dump("inventory", profile.inventory)
+	dump("stash", profile.stash)
+	local equipped = {}
+	for slot, id in profile.characters[1].equipped do
+		table.insert(equipped, `{slot}={string.sub(id, 1, 8)}`)
+	end
+	table.insert(lines, `equipped: {table.concat(equipped, " ")}`)
+	local stats = InventoryService.getStats(player)
+	if stats then
+		table.insert(
+			lines,
+			`stats: armor={stats.armor} health={stats.health} wd={stats.weaponDamage} carry={stats.carry}`
+		)
+	end
+	local character = player.Character
+	if character then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		table.insert(
+			lines,
+			`character: armor={character:GetAttribute("Armor")}/{character:GetAttribute("MaxArmor")} health={humanoid and humanoid.Health}/{humanoid and humanoid.MaxHealth}`
+		)
+	end
+	return table.concat(lines, "\n")
+end
+
+local function nearestEnemy(player: Player): Model?
+	local root = rootOf(player.Character)
+	if root == nil then
+		return nil
+	end
+	local best: Model? = nil
+	local bestDistance = math.huge
+	for _, tagged in CollectionService:GetTagged(CombatConfig.COMBATANT_TAG) do
+		local model = tagged :: Model
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local targetRoot = rootOf(model)
+		local enemy = model:GetAttribute("Faction") ~= nil or model:GetAttribute("Creature") ~= nil
+		if enemy and humanoid and humanoid.Health > 0 and targetRoot then
+			local distance = (targetRoot.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = model, distance
+			end
+		end
+	end
+	return best
+end
+
+local function invoke(command: string, ...: any): any
+	local player = Players:GetPlayers()[1]
+	if player == nil then
+		return "no player"
+	end
+	local args = { ... }
+	if command == "profile" then
+		return profileSummary(player)
+	elseif command == "grant" then
+		local template = Items.get(args[1])
+		if template == nil then
+			return "unknown item"
+		end
+		local roll = if template.maxStack
+			then ItemRoll.stack(template, tonumber(args[2]) or 1)
+			else ItemRoll.equipment(template, args[2] or "HighEnd", 100, Random.new())
+		local overflow = InventoryService.grant(player, { roll }, true)
+		return if #overflow == 0 then "granted" else "did not fit"
+	elseif command == "drop" then
+		local root = rootOf(player.Character)
+		if root == nil then
+			return "no character"
+		end
+		local rolls = ItemRoll.loot(args[1] or "Crate", Random.new())
+		LootService.drop(player, rolls, root.Position + root.CFrame.LookVector * 4)
+		return `dropped {#rolls}`
+	elseif command == "kill" then
+		local target = nearestEnemy(player)
+		if target == nil or player.Character == nil then
+			return "no target"
+		end
+		CombatService.damage(target, 1e6, player.Character, "R4Carbine", false)
+		return `killed {target.Name}`
+	elseif command == "search" then
+		local root = rootOf(player.Character)
+		local nearest: BasePart? = nil
+		for _, crate in CollectionService:GetTagged("LootCrate") do
+			if
+				root
+				and crate:IsA("BasePart")
+				and (
+					nearest == nil
+					or (crate.Position - root.Position).Magnitude
+						< (nearest.Position - root.Position).Magnitude
+				)
+			then
+				nearest = crate
+			end
+		end
+		if nearest == nil then
+			return "no crate"
+		end
+		LootService.search(nearest, player)
+		return `searched {nearest.Name}`
+	elseif command == "hurt" then
+		local character = player.Character
+		if character == nil then
+			return "no character"
+		end
+		CombatService.damage(character, tonumber(args[1]) or 10, nil, "QA", false)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		return `armor={character:GetAttribute("Armor")} health={humanoid and humanoid.Health}`
+	elseif command == "teleport" then
+		local character = player.Character
+		if character and typeof(args[1]) == "Vector3" then
+			character:PivotTo(CFrame.new(args[1]))
+			return "ok"
+		end
+		return "bad args"
+	end
+	return "unknown command"
+end
+
+function DevQaService.init()
+	if not RunService:IsStudio() then
+		return
+	end
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "AG_DevQA"
+	hook.OnInvoke = invoke
+	hook.Parent = ServerStorage
+end
+
+return DevQaService

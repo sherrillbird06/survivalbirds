@@ -1,0 +1,70 @@
+--!strict
+-- Loot tables per source (brief §4.3). Each roll picks one weighted entry:
+-- a specific item, or "AnyGear" / "AnyWeapon" for a random template of that
+-- kind. Gear score comes from the table's `level`; `rarityBias` shifts rarity
+-- odds toward the top (0 = base weights, 1 = much better).
+
+export type Entry = {
+	item: string, -- template id, "AnyGear", "AnyWeapon" or "Nothing"
+	weight: number,
+	count: { min: number, max: number }?, -- stackables
+}
+
+export type LootTable = {
+	rolls: number,
+	level: number,
+	rarityBias: number,
+	entries: { Entry },
+}
+
+local TABLES: { [string]: LootTable } = {
+	Scavenger = {
+		rolls = 1,
+		level = 100,
+		rarityBias = 0,
+		entries = {
+			{ item = "Nothing", weight = 25 },
+			{ item = "AnyGear", weight = 24 },
+			{ item = "AnyWeapon", weight = 6 },
+			{ item = "Ammo556", weight = 18, count = { min = 15, max = 40 } },
+			{ item = "Ammo9mm", weight = 10, count = { min = 8, max = 20 } },
+			{ item = "Scrap", weight = 9, count = { min = 1, max = 3 } },
+			{ item = "Cloth", weight = 6, count = { min = 1, max = 3 } },
+			{ item = "ArmorKit", weight = 6, count = { min = 1, max = 1 } },
+			{ item = "Medkit", weight = 4, count = { min = 1, max = 1 } },
+		},
+	},
+	PackHunter = {
+		rolls = 1,
+		level = 100,
+		rarityBias = 0.1,
+		entries = {
+			{ item = "Nothing", weight = 20 },
+			{ item = "MutantGland", weight = 30, count = { min = 1, max = 2 } },
+			{ item = "BoneShard", weight = 22, count = { min = 1, max = 4 } },
+			{ item = "AnyGear", weight = 18 },
+			{ item = "Ashbreaker", weight = 0.6 },
+		},
+	},
+	Crate = {
+		rolls = 2,
+		level = 105,
+		rarityBias = 0.5,
+		entries = {
+			{ item = "AnyGear", weight = 40 },
+			{ item = "AnyWeapon", weight = 12 },
+			{ item = "Ammo556", weight = 16, count = { min = 30, max = 60 } },
+			{ item = "Ammo9mm", weight = 10, count = { min = 12, max = 30 } },
+			{ item = "ArmorKit", weight = 12, count = { min = 1, max = 2 } },
+			{ item = "Medkit", weight = 10, count = { min = 1, max = 2 } },
+		},
+	},
+}
+
+local LootTables = {}
+
+function LootTables.get(id: string): LootTable?
+	return TABLES[id]
+end
+
+return table.freeze(LootTables)

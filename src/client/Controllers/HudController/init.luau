@@ -15,6 +15,7 @@ local WIDGETS: { Widget } = {
 	require(script.Crosshair),
 	require(script.AmmoPanel),
 	require(script.HitFeedback),
+	require(script.Notices),
 }
 
 local player = Players.LocalPlayer

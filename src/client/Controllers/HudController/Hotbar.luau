@@ -1,12 +1,17 @@
 --!strict
--- Bottom-center hotbar: V (unarmed) and 1-9, with the held slot outlined in the accent color.
+-- Bottom-center hotbar: V (unarmed) and 1-9, with the held slot outlined in the
+-- accent color. Slots 1 and 2 show the equipped Primary and Sidearm items, named
+-- in their rarity color.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Theme = require(Shared.Config.Theme)
+local Items = require(Shared.Config.Items)
+local Rarities = require(Shared.Config.Rarities)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.Parent.WeaponController)
+local InventoryController = require(script.Parent.Parent.InventoryController)
 local Style = require(script.Parent.Style)
 
 local KEY_LABELS = { "V", "1", "2", "3", "4", "5", "6", "7", "8", "9" }
@@ -22,7 +27,8 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 	bar.BackgroundTransparency = 1
 	bar.Parent = gui
 
-	local strokes: { [string]: UIStroke } = {}
+	local strokes: { [number]: UIStroke } = {}
+	local names: { [number]: TextLabel } = {}
 	for index, key in KEY_LABELS do
 		local slot = index - 1
 		local frame = Style.panel(bar, UDim2.fromOffset(Style.SLOT_SIZE.X, Style.SLOT_SIZE.Y))
@@ -33,31 +39,62 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 		keyLabel.Position = UDim2.fromOffset(4, 2)
 		keyLabel.TextColor3 = Theme.TEXT_DIM
 
-		local weaponId = Weapons.STARTER_LOADOUT[slot]
-		local def = if weaponId then Weapons.get(weaponId) else nil
-		local name = if slot == 0 then "UNARMED" elseif def then string.upper(def.displayName) else ""
-		local nameLabel = Style.label(frame, name, 8)
+		local nameLabel = Style.label(frame, if slot == 0 then "UNARMED" else "", 8)
 		nameLabel.AutomaticSize = Enum.AutomaticSize.None
 		nameLabel.AnchorPoint = Vector2.new(0, 1)
 		nameLabel.Position = UDim2.new(0, 4, 1, -3)
 		nameLabel.Size = UDim2.new(1, -8, 0, 10)
 		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+		names[slot] = nameLabel
 
-		local stroke = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
-		strokes[if slot == 0 then "" else weaponId or `empty{slot}`] = stroke
+		strokes[slot] = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
 	end
 
-	local function highlight(def: Weapons.WeaponDef?)
-		local heldKey = if def then def.id else ""
-		for key, stroke in strokes do
-			local held = key == heldKey
+	-- weapon id drawn from each hotbar slot, from the equipped items
+	local slotWeapons: { [number]: string } = {}
+
+	local function highlight()
+		local def = WeaponController.getEquipped()
+		local heldSlot = 0
+		if def then
+			heldSlot = -1
+			for slot, weaponId in slotWeapons do
+				if weaponId == def.id then
+					heldSlot = slot
+				end
+			end
+		end
+		for slot, stroke in strokes do
+			local held = slot == heldSlot
 			stroke.Color = if held then Theme.ACCENT else Theme.LINE
 			stroke.Transparency = if held then 0 else 0.8
 			stroke.Thickness = if held then 1.5 else 1
 		end
 	end
-	highlight(nil)
+
+	local function refresh()
+		table.clear(slotWeapons)
+		for slot, slotName in Items.HOTBAR_SLOTS do
+			local item = InventoryController.getEquipped(slotName)
+			local template = if item then Items.get(item.itemId) else nil
+			local label = names[slot]
+			if item and template then
+				label.Text = string.upper(template.displayName)
+				label.TextColor3 = Rarities.get(item.rarity).color
+				local def = if template.weaponId then Weapons.get(template.weaponId) else nil
+				if def then
+					slotWeapons[slot] = def.id
+				end
+			elseif label then
+				label.Text = ""
+			end
+		end
+		highlight()
+	end
+
+	refresh()
+	InventoryController.Changed:Connect(refresh)
 	WeaponController.EquippedChanged:Connect(highlight)
 	return nil
 end

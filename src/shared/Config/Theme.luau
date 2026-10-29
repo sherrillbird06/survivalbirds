@@ -11,6 +11,7 @@ return table.freeze({
 	ACCENT = Color3.fromRGB(255, 120, 30),
 	DANGER = Color3.fromRGB(215, 45, 40),
 	HEALTH = Color3.fromRGB(110, 196, 112),
+	ARMOR = Color3.fromRGB(214, 222, 230),
 	STAMINA = Color3.fromRGB(104, 150, 230),
 	AMMO = Color3.fromRGB(90, 230, 220),
 	FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
