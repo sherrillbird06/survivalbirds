@@ -13,6 +13,7 @@ local Factions = require(Shared.Config.Factions)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponModel = require(Shared.Util.WeaponModel)
 local NpcAnimator = require(script.Parent.NpcAnimator)
+local CollisionGroups = require(script.Parent.Parent.Parent.Util.CollisionGroups)
 
 export type Body = {
 	model: Model,
@@ -100,6 +101,7 @@ function NpcFactory.build(
 	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3))
 	facing.CFrame = root.CFrame.Rotation
 	CollectionService:AddTag(model, CombatConfig.COMBATANT_TAG)
+	CollisionGroups.character(model)
 	model.Parent = parent
 	root:SetNetworkOwner(nil)
 

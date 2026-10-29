@@ -22,6 +22,7 @@ local Weapons = require(Shared.Config.Weapons)
 local CombatConfig = require(Shared.Config.Combat)
 
 local HitValidation = require(script.HitValidation)
+local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
 
 type WeaponDef = Weapons.WeaponDef
 type Ammo = { mag: number, reserve: number }
@@ -382,6 +383,7 @@ local function onPlayerAdded(player: Player)
 		holster(player, state)
 		state.ammo = fullAmmo() -- ammo becomes an inventory item in M4; until then it refills on spawn
 		CollectionService:AddTag(character, CombatConfig.COMBATANT_TAG)
+		CollisionGroups.character(character)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		humanoid.Died:Connect(function()
 			holster(player, state)

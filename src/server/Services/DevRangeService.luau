@@ -5,6 +5,7 @@
 -- gunplay at short and long range, plus one that patrols for moving-target checks.
 -- East (x 100..200): an AI arena with tall and low cover, a Scavenger squad
 -- (one of each role) camped at its far end, and a patrolling rusher.
+-- South-west (around -130, -120): an Ashjaw pack, spawned regardless of time of day.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,9 +15,12 @@ local Workspace = game:GetService("Workspace")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 local AiService = require(script.Parent.AiService)
+local CreatureService = require(script.Parent.CreatureService)
 
 local SQUAD_ORIGIN = Vector3.new(183, 0, 8)
 local SQUAD_RESPAWN_SECONDS = 15
+local PACK_HOME = Vector3.new(-130, 0, -120)
+local PACK_RESPAWN_SECONDS = 20
 local PATROL_ROUTE =
 	{ Vector3.new(105, 0, 45), Vector3.new(160, 0, 48), Vector3.new(160, 0, 60), Vector3.new(105, 0, 60) }
 
@@ -215,6 +219,17 @@ local function spawnPatrol()
 	end
 end
 
+local function spawnPack()
+	CreatureService.spawnPack({
+		creature = "PackHunter",
+		origin = PACK_HOME,
+		size = 4,
+		onWiped = function()
+			task.delay(PACK_RESPAWN_SECONDS, spawnPack)
+		end,
+	})
+end
+
 function DevRangeService.start()
 	local range = Workspace:FindFirstChild("DevRange")
 	if range == nil then
@@ -228,6 +243,7 @@ function DevRangeService.start()
 	task.wait(1) -- let AiService generate cover points first
 	spawnScavengers()
 	spawnPatrol()
+	spawnPack()
 end
 
 return DevRangeService
