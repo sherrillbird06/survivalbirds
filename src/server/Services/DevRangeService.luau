@@ -173,7 +173,7 @@ local function buildQuestSites(range: Model)
 	zone(range, "ScavCamp", Vector3.new(172, 8, 1), Vector3.new(76, 20, 82))
 
 	-- Rail yard: Rust and his escort among containers.
-	zone(range, "RailYard", Vector3.new(-165, 6, 165), Vector3.new(50, 14, 40))
+	zone(range, "RustYard", Vector3.new(-165, 6, 165), Vector3.new(50, 14, 40))
 	for index, spec in
 		{
 			{ size = Vector3.new(8, 8.5, 20), position = Vector3.new(-180, 4.25, 165) },
@@ -190,7 +190,7 @@ local function buildQuestSites(range: Model)
 	-- Hospital annex with the medical supply cache.
 	block(range, "AnnexWallA", Vector3.new(24, 9, 1), Vector3.new(110, 4.5, 162), WHITE)
 	block(range, "AnnexWallB", Vector3.new(1, 9, 20), Vector3.new(98, 4.5, 152), WHITE)
-	zone(range, "Hospital", Vector3.new(110, 6, 152), Vector3.new(30, 14, 26))
+	zone(range, "HospitalAnnex", Vector3.new(110, 6, 152), Vector3.new(30, 14, 26))
 	local cache = block(range, "MedicalCache", Vector3.new(3, 2, 2), Vector3.new(112, 1, 150), WHITE)
 	cache.Material = Enum.Material.SmoothPlastic
 	cache:SetAttribute("ItemId", "MedicalSupplies")

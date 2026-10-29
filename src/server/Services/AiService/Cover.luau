@@ -28,8 +28,13 @@ local CROUCH_HEAD = 3.1 -- crouched head height above the floor (matches Util/Po
 local STAND_HEAD = 4.6
 local MAX_CANDIDATES = 24
 
-local points: { CoverPoint } = {}
+local CELL = 128 -- spatial grid for queries on large maps
+local cells: { [Vector3]: { CoverPoint } } = {} -- keyed by cell index (vectors hash by value)
 local byPart: { [BasePart]: CoverPoint } = {}
+
+local function cellOf(position: Vector3): Vector3
+	return Vector3.new(math.floor(position.X / CELL), 0, math.floor(position.Z / CELL))
+end
 
 local worldParams = RaycastParams.new()
 worldParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -63,16 +68,23 @@ local function register(instance: Instance)
 		occupant = nil,
 	}
 	byPart[instance] = point
-	table.insert(points, point)
+	local key = cellOf(point.position)
+	local cell = cells[key]
+	if cell == nil then
+		cell = {}
+		cells[key] = cell
+	end
+	table.insert(cell, point)
 end
 
 local function unregister(instance: Instance)
 	local point = if instance:IsA("BasePart") then byPart[instance] else nil
 	if point then
 		byPart[instance :: BasePart] = nil
-		local index = table.find(points, point)
-		if index then
-			table.remove(points, index)
+		local cell = cells[cellOf(point.position)]
+		local index = cell and table.find(cell, point)
+		if cell and index then
+			table.remove(cell, index)
 		end
 	end
 end
@@ -210,7 +222,18 @@ export type Query = {
 -- Best free, protecting cover for the query, or nil.
 function Cover.find(query: Query): CoverPoint?
 	local candidates: { { point: CoverPoint, distance: number } } = {}
-	for _, point in points do
+	local low = cellOf(query.from - Vector3.new(query.maxDistance, 0, query.maxDistance))
+	local high = cellOf(query.from + Vector3.new(query.maxDistance, 0, query.maxDistance))
+	local nearby: { CoverPoint } = {}
+	for cx = low.X, high.X do
+		for cz = low.Z, high.Z do
+			local cell = cells[Vector3.new(cx, 0, cz)]
+			if cell then
+				table.move(cell, 1, #cell, #nearby + 1, nearby)
+			end
+		end
+	end
+	for _, point in nearby do
 		if point.occupant == nil or point.occupant == query.agent then
 			local distance = (point.position - query.from).Magnitude
 			local nearHome = query.home == nil

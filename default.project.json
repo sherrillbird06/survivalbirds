@@ -37,7 +37,8 @@
         "StreamingEnabled": true,
         "StreamingMinRadius": 128,
         "StreamingTargetRadius": 768,
-        "StreamingIntegrityMode": "MinimumRadiusPause"
+        "StreamingIntegrityMode": "MinimumRadiusPause",
+        "StreamOutBehavior": "Opportunistic"
       }
     },
     "Lighting": {

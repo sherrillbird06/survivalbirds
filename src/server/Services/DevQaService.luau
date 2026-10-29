@@ -196,6 +196,9 @@ local function invoke(command: string, ...: any): any
 	elseif command == "teleport" then
 		local character = player.Character
 		if character and typeof(args[1]) == "Vector3" then
+			pcall(function()
+				player:RequestStreamAroundAsync(args[1], 10) -- load the destination first (StreamingEnabled)
+			end)
 			character:PivotTo(CFrame.new(args[1]))
 			return "ok"
 		end

@@ -122,7 +122,7 @@ local LIST: { Quest } = {
 		title = "Rust Never Sleeps",
 		summary = "With the camp gone, their lieutenant Rust fell back to the rail yard. End him.",
 		objectives = {
-			{ type = "KillNamed", text = "Eliminate Rust", filter = { named = "Rust" }, zone = "RailYard" },
+			{ type = "KillNamed", text = "Eliminate Rust", filter = { named = "Rust" }, zone = "RustYard" },
 		},
 		rewards = { xp = 500, scrip = 120, items = { { item = "AnyGear", rarity = "HighEnd" } } },
 		requires = { "TakeTheCamp" },
@@ -168,7 +168,7 @@ local LIST: { Quest } = {
 				type = "Retrieve",
 				text = "Recover the medical supplies",
 				item = "MedicalSupplies",
-				zone = "Hospital",
+				zone = "HospitalAnnex",
 			},
 			{
 				type = "Deliver",

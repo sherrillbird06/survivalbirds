@@ -38,7 +38,7 @@ type Hunter = {
 	lastHitAt: number,
 }
 
-type Pack = {
+export type Pack = {
 	def: Def,
 	members: { Hunter },
 	home: Vector3,
@@ -324,6 +324,21 @@ local function removeHunter(pack: Pack, hunter: Hunter)
 		if pack.onWiped then
 			pack.onWiped()
 		end
+	end
+end
+
+-- Removes a pack quietly (its area emptied of players): no death, no loot, no onWiped.
+function CreatureService.despawnPack(pack: Pack)
+	pack.onWiped = nil
+	for _, hunter in table.clone(pack.members) do
+		hunterPack[hunter.model] = nil
+		Navigator.stop(hunter.mover)
+		hunter.model:Destroy()
+	end
+	table.clear(pack.members)
+	local index = table.find(packs, pack)
+	if index then
+		table.remove(packs, index)
 	end
 end
 

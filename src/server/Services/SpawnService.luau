@@ -1,0 +1,160 @@
+--!strict
+-- Keeps the map's tagged enemy spawns populated near players (brief §8:
+-- spawn zones are tagged parts; §5.2: AI stays cheap where nobody is).
+--   NpcSpawn       Faction, Roles ("Rusher,Sniper"), Patrol? (loop radius), Respawn
+--   CreatureSpawn  Creature, Respawn
+-- A spawn fills when a player comes within ACTIVATE_RANGE, is removed quietly
+-- (no loot or credit) once nobody has been within DEACTIVATE_RANGE for
+-- IDLE_SECONDS, and after being wiped waits its Respawn seconds.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AiRoles = require(ReplicatedStorage.Shared.Config.AiRoles)
+local AiService = require(script.Parent.AiService)
+local CreatureService = require(script.Parent.CreatureService)
+
+type Entry = {
+	part: BasePart,
+	kind: "Squad" | "Pack",
+	group: any?, -- AiService squad or CreatureService pack
+	respawnAt: number,
+	farSince: number?,
+}
+
+local ACTIVATE_RANGE = 650
+local DEACTIVATE_RANGE = 1000
+local IDLE_SECONDS = 30
+local TICK = 2
+
+local entries: { Entry } = {}
+
+local SpawnService = { priority = 85 }
+
+local function nearestPlayer(position: Vector3): number
+	local nearest = math.huge
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			nearest = math.min(nearest, (root.Position - position).Magnitude)
+		end
+	end
+	return nearest
+end
+
+local function patrolRoute(center: Vector3, radius: number): { Vector3 }
+	return {
+		center + Vector3.new(radius, 0, 0),
+		center + Vector3.new(0, 0, radius),
+		center + Vector3.new(-radius, 0, 0),
+		center + Vector3.new(0, 0, -radius),
+	}
+end
+
+local function wiped(entry: Entry)
+	local respawn = entry.part:GetAttribute("Respawn")
+	entry.group = nil
+	entry.respawnAt = os.clock() + (if type(respawn) == "number" then respawn else 120)
+end
+
+local function fill(entry: Entry)
+	local part = entry.part
+	local origin = part.Position - Vector3.yAxis * 0.5
+	if entry.kind == "Squad" then
+		local faction = part:GetAttribute("Faction")
+		local rolesText = part:GetAttribute("Roles")
+		local patrol = part:GetAttribute("Patrol")
+		local roles: { AiRoles.Role } = {}
+		for _, role in string.split(if type(rolesText) == "string" then rolesText else "Rusher", ",") do
+			table.insert(roles, role :: AiRoles.Role)
+		end
+		entry.group = AiService.spawnSquad({
+			faction = if type(faction) == "string" then faction else "Scavengers",
+			origin = origin,
+			roles = roles,
+			config = if type(patrol) == "number"
+				then { commands = { patrol = patrolRoute(origin, patrol) } }
+				else nil,
+			onWiped = function()
+				wiped(entry)
+			end,
+		})
+	else
+		local creature = part:GetAttribute("Creature")
+		entry.group = CreatureService.spawnPack({
+			creature = if type(creature) == "string" then creature else "PackHunter",
+			origin = origin,
+			onWiped = function()
+				wiped(entry)
+			end,
+		})
+	end
+end
+
+local function empty(entry: Entry)
+	local group = entry.group
+	if group == nil then
+		return
+	end
+	if entry.kind == "Squad" then
+		AiService.despawnSquad(group)
+	else
+		CreatureService.despawnPack(group)
+	end
+	entry.group = nil -- respawnAt is unchanged: it refills when players come back
+end
+
+-- Active groups / total spawns, for QA and the streaming test.
+function SpawnService.counts(): (number, number)
+	local active = 0
+	for _, entry in entries do
+		if entry.group then
+			active += 1
+		end
+	end
+	return active, #entries
+end
+
+local function add(instance: Instance, kind: "Squad" | "Pack")
+	if instance:IsA("BasePart") then
+		table.insert(entries, { part = instance, kind = kind, group = nil, respawnAt = 0, farSince = nil })
+	end
+end
+
+function SpawnService.start()
+	local function watch(tag: string, kind: "Squad" | "Pack")
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function(instance: Instance)
+			add(instance, kind)
+		end)
+		for _, instance in CollectionService:GetTagged(tag) do
+			add(instance, kind)
+		end
+	end
+	watch("NpcSpawn", "Squad")
+	watch("CreatureSpawn", "Pack")
+	task.wait(1) -- cover points first
+	while true do
+		local now = os.clock()
+		for _, entry in entries do
+			local distance = nearestPlayer(entry.part.Position)
+			if entry.group == nil then
+				if distance < ACTIVATE_RANGE and now >= entry.respawnAt then
+					fill(entry)
+				end
+			elseif distance > DEACTIVATE_RANGE then
+				entry.farSince = entry.farSince or now
+				if now - (entry.farSince :: number) > IDLE_SECONDS then
+					entry.farSince = nil
+					empty(entry)
+				end
+			else
+				entry.farSince = nil
+			end
+		end
+		task.wait(TICK)
+	end
+end
+
+return SpawnService

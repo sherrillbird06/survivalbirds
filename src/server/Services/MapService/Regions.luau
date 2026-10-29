@@ -1,0 +1,313 @@
+--!strict
+-- Districts that aren't street grids: the forested ridge (trees on the hills,
+-- cabins, hunting stands over the sniping valley), the reservoir and its dam
+-- (landmark, with a spillway "waterfall"), the rail yard (tracks, rail cars,
+-- container rows, a depot) and the container port (stacks, gantry cranes,
+-- piers into the sea).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Kit = require(script.Parent.Kit)
+
+type District = Map.District
+
+local Regions = {}
+
+local terrainParams = RaycastParams.new()
+terrainParams.FilterType = Enum.RaycastFilterType.Include
+terrainParams.FilterDescendantsInstances = { Workspace.Terrain }
+terrainParams.IgnoreWater = true
+
+-- Height of the terrain surface at a point (0 if nothing is hit).
+function Regions.groundY(x: number, z: number): number
+	local hit = Workspace:Raycast(Vector3.new(x, 800, z), Vector3.new(0, -1000, 0), terrainParams)
+	return if hit then hit.Position.Y else 0
+end
+
+local function free(x: number, z: number, radius: number): boolean
+	return not Map.isWater(x, z, radius + 10) and not Map.isReserved(x, z, radius)
+end
+
+function Regions.forest(parent: Instance, district: District, rng: Random)
+	local rect = district.rect
+	local valleyZ = -2600
+	-- trees, thinner in the valley so it stays a sniping lane
+	for _ = 1, 1300 do
+		local x = rng:NextNumber(rect.x0 + 20, rect.x1 - 20)
+		local z = rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
+		local inValley = math.abs(z - valleyZ) < 180
+		if free(x, z, 6) and (not inValley or rng:NextNumber() < 0.15) then
+			Kit.tree(parent, Vector3.new(x, Regions.groundY(x, z) - 1, z), rng)
+		end
+	end
+	-- dirt road along the valley floor
+	Kit.part(
+		parent,
+		"ValleyRoad",
+		Vector3.new(rect.x1 - rect.x0, 0.6, 24),
+		CFrame.new((rect.x0 + rect.x1) / 2, 0.3, valleyZ),
+		Color3.fromRGB(110, 92, 70),
+		Enum.Material.Ground
+	)
+	-- cabins
+	for _ = 1, 14 do
+		local x = rng:NextNumber(rect.x0 + 100, rect.x1 - 100)
+		local z = rng:NextNumber(rect.z0 + 100, rect.z1 - 100)
+		local y = Regions.groundY(x, z)
+		if free(x, z, 20) and y < 30 then
+			Kit.house(
+				parent,
+				x,
+				z,
+				rng:NextNumber(0, math.pi * 2),
+				rng,
+				Color3.fromRGB(120, 92, 70),
+				rng:NextNumber() < 0.5
+			)
+		end
+	end
+	-- hunting stands looking over the valley (sniper spots)
+	for x = rect.x0 + 600, rect.x1 - 400, 900 do
+		for _, side in { -1, 1 } do
+			local z = valleyZ + side * 260
+			local y = Regions.groundY(x, z)
+			local legs = Kit.part(
+				parent,
+				"StandLegs",
+				Vector3.new(2, 18, 2),
+				CFrame.new(x, y + 9, z),
+				Kit.BARK,
+				Enum.Material.Wood
+			)
+			legs.Name = "Stand"
+			local deck = Kit.box(
+				parent,
+				"StandDeck",
+				Vector3.new(8, 1, 8),
+				x,
+				z,
+				Kit.BARK,
+				Enum.Material.WoodPlanks,
+				0,
+				y + 18
+			)
+			Kit.sandbags(parent, x, z - side * 3, 0, deck.Position.Y + 0.5)
+			local ladder = Instance.new("TrussPart")
+			ladder.Name = "Ladder"
+			ladder.Anchored = true
+			ladder.Size = Vector3.new(2, 18, 2)
+			ladder.CFrame = CFrame.new(x + 4, y + 9, z)
+			ladder.Parent = parent
+		end
+	end
+	for _ = 1, 6 do
+		local x = rng:NextNumber(rect.x0 + 200, rect.x1 - 200)
+		local z = valleyZ + rng:NextNumber(-60, 60)
+		Kit.crate(parent, x, z, rng:NextNumber(0, math.pi))
+	end
+end
+
+function Regions.reservoir(parent: Instance, district: District, rng: Random)
+	local rect = district.rect
+	local r = Map.RESERVOIR
+	-- the dam across the reservoir mouth, a road on its crest, and the spillway
+	local damZ = r.z1 + 30
+	local width = (r.x1 - r.x0) + 280
+	Kit.part(
+		parent,
+		"Dam",
+		Vector3.new(width, r.level + 30, 60),
+		CFrame.new(0, (r.level + 30) / 2 - 16, damZ),
+		Kit.CONCRETE
+	)
+	Kit.part(
+		parent,
+		"DamRoad",
+		Vector3.new(width, 1, 20),
+		CFrame.new(0, r.level + 14.5, damZ),
+		Kit.ASPHALT,
+		Enum.Material.Asphalt
+	)
+	local drop = r.level + 3
+	local spillway = Kit.part(
+		parent,
+		"Spillway",
+		Vector3.new(160, 1, math.sqrt(drop * drop + 70 * 70)),
+		CFrame.new(0, r.level / 2 - 1, damZ + 65) * CFrame.Angles(math.atan2(drop, 70), 0, 0),
+		Color3.fromRGB(150, 190, 210),
+		Enum.Material.Glass
+	)
+	spillway.Transparency = 0.35
+	spillway.CanCollide = false
+	Kit.box(
+		parent,
+		"Turbine Hall",
+		Vector3.new(80, 30, 50),
+		260,
+		damZ + 90,
+		Kit.CONCRETE,
+		Enum.Material.Concrete
+	)
+	for _ = 1, 500 do
+		local x = rng:NextNumber(rect.x0 + 20, rect.x1 - 20)
+		local z = rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
+		local inBasin = x > r.x0 - 150 and x < r.x1 + 150 and z < r.z1 + 160
+		if not inBasin and free(x, z, 6) then
+			Kit.tree(parent, Vector3.new(x, Regions.groundY(x, z) - 1, z), rng)
+		end
+	end
+	Kit.crate(parent, 300, damZ + 130, 0)
+end
+
+local function tracks(parent: Instance, x0: number, x1: number, z: number)
+	for _, offset in { -2.4, 2.4 } do
+		Kit.part(
+			parent,
+			"Rail",
+			Vector3.new(x1 - x0, 0.6, 0.6),
+			CFrame.new((x0 + x1) / 2, 0.3, z + offset),
+			Kit.STEEL,
+			Enum.Material.Metal
+		)
+	end
+end
+
+function Regions.railYard(parent: Instance, district: District, rng: Random)
+	local rect = district.rect
+	local x0, x1 = rect.x0 + 40, rect.x1 - 40
+	for band = 0, 2 do
+		local bandZ = rect.z0 + 900 + band * 1900
+		for line = 0, 7 do
+			local z = bandZ + line * 26
+			tracks(parent, x0, x1, z)
+			-- rail cars standing on some lines
+			for _ = 1, 5 do
+				local x = rng:NextNumber(x0 + 60, x1 - 60)
+				if free(x, z, 30) then
+					Kit.tag(
+						Kit.box(
+							parent,
+							"RailCar",
+							Vector3.new(44, 10, 9),
+							x,
+							z,
+							Kit.RUST,
+							Enum.Material.CorrodedMetal,
+							0,
+							1
+						),
+						"CoverObject"
+					)
+				end
+			end
+		end
+		-- container rows between the bands
+		for row = 0, 3 do
+			local z = bandZ + 300 + row * 60
+			for x = x0 + 80, x1 - 80, 26 do
+				if rng:NextNumber() < 0.6 and free(x, z, 14) then
+					Kit.container(parent, x, z, math.pi / 2, rng)
+					if rng:NextNumber() < 0.35 then
+						Kit.container(parent, x, z, math.pi / 2, rng, 8.5)
+					end
+				end
+			end
+		end
+	end
+	Kit.box(
+		parent,
+		"Depot",
+		Vector3.new(200, 34, 70),
+		rect.x0 + 400,
+		rect.z1 - 300,
+		Kit.CONCRETE,
+		Enum.Material.Brick
+	)
+	Kit.hollow(
+		parent,
+		Vector3.new(90, 30, 60),
+		rect.x0 + 800,
+		rect.z1 - 320,
+		0,
+		Kit.CONCRETE,
+		Enum.Material.Brick
+	)
+	for _ = 1, 10 do
+		local x = rng:NextNumber(x0, x1)
+		local z = rng:NextNumber(rect.z0 + 100, rect.z1 - 100)
+		if free(x, z, 4) then
+			Kit.crate(parent, x, z, rng:NextNumber(0, math.pi))
+		end
+	end
+end
+
+local function crane(parent: Instance, x: number, z: number)
+	for _, dz in { -18, 18 } do
+		Kit.part(
+			parent,
+			"CraneLeg",
+			Vector3.new(4, 70, 4),
+			CFrame.new(x, 35, z + dz),
+			Color3.fromRGB(190, 150, 40),
+			Enum.Material.Metal
+		)
+	end
+	Kit.part(
+		parent,
+		"CraneBoom",
+		Vector3.new(160, 6, 44),
+		CFrame.new(x + 40, 72, z),
+		Color3.fromRGB(190, 150, 40),
+		Enum.Material.Metal
+	)
+end
+
+function Regions.port(parent: Instance, district: District, rng: Random)
+	local rect = district.rect
+	local shore = Map.SEA.x0
+	-- container stacks on the yard
+	for x = rect.x0 + 120, shore - 160, 28 do
+		for z = rect.z0 + 150, rect.z1 - 150, 70 do
+			if rng:NextNumber() < 0.55 and free(x, z, 14) then
+				local levels = rng:NextInteger(1, 3)
+				for level = 0, levels - 1 do
+					Kit.container(parent, x, z, 0, rng, level * 8.5)
+				end
+			end
+		end
+	end
+	-- quay edge, piers and cranes along the shore
+	Kit.part(
+		parent,
+		"Quay",
+		Vector3.new(24, 6, rect.z1 - rect.z0),
+		CFrame.new(shore + 10, -2, (rect.z0 + rect.z1) / 2),
+		Kit.CONCRETE
+	)
+	for z = rect.z0 + 300, rect.z1 - 300, 700 do
+		Kit.part(parent, "Pier", Vector3.new(420, 3, 40), CFrame.new(shore + 200, -0.9, z), Kit.CONCRETE)
+		crane(parent, shore - 40, z + 200)
+	end
+	for _, z in { rect.z0 + 600, rect.z0 + 2000, rect.z0 + 3400 } do
+		Kit.hollow(
+			parent,
+			Vector3.new(140, 34, 80),
+			rect.x0 + 300,
+			z,
+			math.pi / 2,
+			Kit.STEEL,
+			Enum.Material.CorrodedMetal
+		)
+	end
+	for _ = 1, 8 do
+		local x = rng:NextNumber(rect.x0 + 100, shore - 100)
+		local z = rng:NextNumber(rect.z0 + 100, rect.z1 - 100)
+		if free(x, z, 4) then
+			Kit.crate(parent, x, z, 0)
+		end
+	end
+end
+
+return Regions

@@ -176,6 +176,18 @@ function AiService.spawn(spec: SpawnSpec): Agent?
 	return agent
 end
 
+-- Removes a squad quietly (its area emptied of players): no death, no loot, no credit, no onWiped.
+function AiService.despawnSquad(squad: Squad)
+	squad.onWiped = nil
+	for _, agent in table.clone(squad.members) do
+		agents[agent.model] = nil
+		Agent.onDeath(agent)
+		agent.model:Destroy()
+	end
+	table.clear(squad.members)
+	squad.leader = nil
+end
+
 -- Spawns one agent per role in a loose line around `origin`, sharing a squad.
 function AiService.spawnSquad(spec: SquadSpec): Squad
 	local squad: Squad = { members = {}, leader = nil, onWiped = spec.onWiped }

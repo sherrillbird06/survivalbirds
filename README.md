@@ -10,13 +10,20 @@ Built with Rojo + Wally, strict Luau everywhere.
 3. Live-sync into Studio: `rojo serve`, then connect with the Rojo Studio plugin.
    Or build a place file: `rojo build -o build/aftergrowth-dev.rbxlx` and open it in Studio. Use a new file name each time: Studio saves the open place back over its file when the window closes.
 
-In Studio, if the place has no `Workspace.Map` yet, a movement test range (`DevRange`) is built
-automatically when you press Play: traversal obstacles in front of spawn, training dummies behind it, and an AI arena to the east (x 100–200) with a Scavenger squad and a patrol.
-West of spawn is a safehouse corner with a stash locker and an ammo crate; supply crates sit by
-the safehouse, in the Scavenger camp and near the Ashjaw den.
-Quest sites (M5): the Quartermaster at the safehouse's south end, Dr. Brandt's clinic (-85, 90),
-the radio tower (-150, 40), the water purifier (60, -130), Rust's rail yard (-165, 165) and the
-hospital annex (110, 150). The Scavenger camp doubles as the ScavCamp control point.
+## World
+
+The server generates the map greybox at startup from `src/shared/Config/Map.luau` (seeded, so it's
+the same every time; ~4 s): a 4 x 4 km square with 11 districts, terrain, landmarks, a metro, and
+every tagged site and spawn. You spawn at the Haven safehouse on the suburbs' east edge
+(Quartermaster, stash, ammo). Dr. Brandt's clinic is downtown; the radio tower is on the ridge
+(north-west), the water purifier on the river's east bank, the Fuel Depot control point in the
+industrial district, Rust's yard in the rail yard (north-east), and the hospital annex in the
+south. The district layout diagram is at the top of `Config/Map.luau`. Enemy squads and Ashjaw
+packs fill their spawns when you come within ~650 studs and are removed again when nobody is near.
+
+Set `Map.WORLD = "DevRange"` in `Config/Map.luau` to get the old compact test range in Studio
+instead: traversal obstacles, training dummies, an AI arena, an Ashjaw pack and small versions of
+every quest site.
 
 For automated playtests, Studio also gets `ServerStorage.AG_DevQA` (a server-only BindableFunction;
 see `Services/DevQaService.luau`) that drives the live services: `profile`, `grant`, `drop`,

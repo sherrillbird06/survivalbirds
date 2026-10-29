@@ -1,0 +1,399 @@
+--!strict
+-- Landmarks visible from far away (brief §8) and the underground layer: the
+-- elevated highway with a collapsed span over the river, a skyscraper lying
+-- across the river (a walkable crossing), the stadium, the Contested Zone wall
+-- with three gates, and the metro: stations under five districts joined by
+-- tunnels, each station with a stairway up to the street.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Kit = require(script.Parent.Kit)
+
+local Landmarks = {}
+
+function Landmarks.overpass(parent: Instance)
+	local o = Map.OVERPASS
+	local deckY = o.height
+	local function span(x0: number, x1: number)
+		if x1 - x0 < 10 then
+			return
+		end
+		Kit.part(
+			parent,
+			"Overpass",
+			Vector3.new(x1 - x0, 3, o.width),
+			CFrame.new((x0 + x1) / 2, deckY, o.z),
+			Kit.CONCRETE
+		)
+		for _, side in { -1, 1 } do
+			Kit.part(
+				parent,
+				"OverpassWall",
+				Vector3.new(x1 - x0, 4, 1.5),
+				CFrame.new((x0 + x1) / 2, deckY + 3.5, o.z + side * (o.width / 2 - 0.75)),
+				Kit.CONCRETE
+			)
+		end
+	end
+	span(o.x0, o.gap.x0)
+	span(o.gap.x1, o.x1)
+	-- pillars, skipping water
+	for x = o.x0 + 40, o.x1 - 40, 160 do
+		if not Map.isWater(x, o.z, 4) and (x < o.gap.x0 - 20 or x > o.gap.x1 + 20) then
+			Kit.part(
+				parent,
+				"Pillar",
+				Vector3.new(8, deckY, 12),
+				CFrame.new(x, deckY / 2 - 1, o.z),
+				Kit.CONCRETE
+			)
+		end
+	end
+	-- the fallen span, lying in the river
+	Kit.part(
+		parent,
+		"FallenSpan",
+		Vector3.new(o.gap.x1 - o.gap.x0, 3, o.width),
+		CFrame.new((o.gap.x0 + o.gap.x1) / 2, deckY / 2 - 6, o.z) * CFrame.Angles(0, 0, math.rad(14)),
+		Kit.CONCRETE
+	)
+	-- ramps down to street level at both ends
+	for _, ending in { { x = o.x0, dir = -1 }, { x = o.x1, dir = 1 } } do
+		local run = deckY * 6
+		Kit.part(
+			parent,
+			"OverpassRamp",
+			Vector3.new(math.sqrt(run * run + deckY * deckY), 3, o.width),
+			CFrame.new(ending.x + ending.dir * run / 2, deckY / 2, o.z)
+				* CFrame.Angles(0, 0, -ending.dir * math.atan2(deckY, run)),
+			Kit.CONCRETE
+		)
+	end
+end
+
+-- A tower that fell across the river: a walkable crossing and a cover-rich ruin.
+function Landmarks.collapsedTower(parent: Instance, rng: Random)
+	local site = Map.SITES.Collapsed.position
+	local length = 420
+	Kit.part(
+		parent,
+		"FallenTower",
+		Vector3.new(length, 30, 56),
+		CFrame.new(site.X, 4, site.Z) * CFrame.Angles(0, math.rad(6), math.rad(-5)), -- east end rests on the bank
+		Color3.fromRGB(96, 112, 126),
+		Enum.Material.Glass
+	)
+	Kit.box(
+		parent,
+		"TowerStump",
+		Vector3.new(70, 60, 70),
+		site.X - length / 2 - 40,
+		site.Z,
+		Color3.fromRGB(96, 112, 126),
+		Enum.Material.Glass
+	)
+	for _ = 1, 10 do
+		local x = site.X + rng:NextNumber(-length / 2 - 60, -length / 2 + 40)
+		local z = site.Z + rng:NextNumber(-80, 80)
+		Kit.tag(
+			Kit.box(
+				parent,
+				"Rubble",
+				Vector3.new(rng:NextNumber(6, 14), rng:NextNumber(4, 7), rng:NextNumber(6, 14)),
+				x,
+				z,
+				Kit.CONCRETE,
+				Enum.Material.Concrete,
+				rng:NextNumber(0, math.pi)
+			),
+			"CoverObject"
+		)
+	end
+end
+
+function Landmarks.stadium(parent: Instance)
+	local site = Map.SITES.Stadium.position
+	local rx, rz = 260, 190
+	local segments = 32
+	for i = 0, segments - 1 do
+		local angle = i / segments * math.pi * 2
+		local x = site.X + math.cos(angle) * rx
+		local z = site.Z + math.sin(angle) * rz
+		local facing = math.atan2(math.cos(angle), math.sin(angle)) -- slope faces the pitch
+		local stand = Instance.new("WedgePart")
+		stand.Name = "Stand"
+		stand.Anchored = true
+		stand.Size = Vector3.new(56, 46, 40)
+		stand.Color = Kit.CONCRETE
+		stand.Material = Enum.Material.Concrete
+		stand.CFrame = CFrame.new(x, 23, z) * CFrame.Angles(0, facing, 0)
+		stand.Parent = parent
+	end
+	Kit.part(
+		parent,
+		"Pitch",
+		Vector3.new(rx * 1.5, 0.4, rz * 1.4),
+		CFrame.new(site.X, 0.2, site.Z),
+		Color3.fromRGB(88, 110, 60),
+		Enum.Material.Grass
+	)
+	for _, angle in { 0, math.pi / 2, math.pi, -math.pi / 2 } do
+		Kit.part(
+			parent,
+			"FloodlightMast",
+			Vector3.new(4, 120, 4),
+			CFrame.new(site.X + math.cos(angle) * (rx + 60), 60, site.Z + math.sin(angle) * (rz + 60)),
+			Kit.STEEL,
+			Enum.Material.Metal
+		)
+	end
+end
+
+-- Walls around the Contested Zone (brief §6), with gates on three sides.
+function Landmarks.contestedWall(parent: Instance)
+	local district = Map.district("Contested")
+	if district == nil then
+		return
+	end
+	local rect = district.rect
+	local height, thickness, gate = 40, 6, 60
+	local function wall(x0: number, z0: number, x1: number, z1: number, gateAt: number?)
+		local alongX = z0 == z1
+		local a = if alongX then x0 else z0
+		local b = if alongX then x1 else z1
+		local pieces: { { number } } = { { a, b } }
+		if gateAt then
+			pieces = { { a, gateAt - gate / 2 }, { gateAt + gate / 2, b } }
+		end
+		for _, piece in pieces do
+			local mid = (piece[1] + piece[2]) / 2
+			local length = piece[2] - piece[1]
+			if length > 1 and not Map.isWater(if alongX then mid else x0, if alongX then z0 else mid, 0) then
+				local size = if alongX
+					then Vector3.new(length, height, thickness)
+					else Vector3.new(thickness, height, length)
+				local cframe = CFrame.new(if alongX then mid else x0, height / 2, if alongX then z0 else mid)
+				Kit.part(
+					parent,
+					"ContestedWall",
+					size,
+					cframe,
+					Color3.fromRGB(70, 66, 74),
+					Enum.Material.Concrete
+				)
+			end
+		end
+	end
+	wall(rect.x0, rect.z0, rect.x1, rect.z0, (rect.x0 + rect.x1) / 2)
+	wall(rect.x0, rect.z1, rect.x1, rect.z1, nil)
+	wall(rect.x0, rect.z0, rect.x0, rect.z1, (rect.z0 + rect.z1) / 2)
+	wall(rect.x1, rect.z0, rect.x1, rect.z1, (rect.z0 + rect.z1) / 2)
+end
+
+-- Hollow tunnel box from a to b (axis-aligned, at metro depth).
+local function tunnel(parent: Instance, a: Vector3, b: Vector3)
+	local m = Map.METRO
+	local alongX = math.abs(b.X - a.X) > math.abs(b.Z - a.Z)
+	local length = (b - a).Magnitude
+	local mid = (a + b) / 2
+	local floorY = m.floorY
+	local function slab(name: string, size: Vector3, offset: Vector3)
+		Kit.part(
+			parent,
+			name,
+			size,
+			CFrame.new(mid.X + offset.X, floorY + offset.Y, mid.Z + offset.Z),
+			Kit.CONCRETE
+		)
+	end
+	local w, h = m.width, m.height
+	if alongX then
+		slab("TunnelFloor", Vector3.new(length, 2, w), Vector3.new(0, -1, 0))
+		slab("TunnelRoof", Vector3.new(length, 2, w), Vector3.new(0, h + 1, 0))
+		slab("TunnelWall", Vector3.new(length, h, 2), Vector3.new(0, h / 2, w / 2 + 1))
+		slab("TunnelWall", Vector3.new(length, h, 2), Vector3.new(0, h / 2, -w / 2 - 1))
+	else
+		slab("TunnelFloor", Vector3.new(w, 2, length), Vector3.new(0, -1, 0))
+		slab("TunnelRoof", Vector3.new(w, 2, length), Vector3.new(0, h + 1, 0))
+		slab("TunnelWall", Vector3.new(2, h, length), Vector3.new(w / 2 + 1, h / 2, 0))
+		slab("TunnelWall", Vector3.new(2, h, length), Vector3.new(-w / 2 - 1, h / 2, 0))
+	end
+end
+
+local HALL = 120 -- station hall side
+local HALL_HEIGHT = 28
+
+-- Station hall: tunnel openings only on `openSides` (unit vectors), and a
+-- switchback stairway along the north wall up through a hole in the roof to a
+-- canopy on the street. Returns the hall's floor center.
+local function station(parent: Instance, ground: Vector3, openSides: { Vector3 }): Vector3
+	local m = Map.METRO
+	local floorY = m.floorY
+	local center = Vector3.new(ground.X, floorY, ground.Z)
+	local half = HALL / 2
+	local function slab(name: string, size: Vector3, position: Vector3)
+		Kit.part(parent, name, size, CFrame.new(position), Kit.CONCRETE)
+	end
+	slab("StationFloor", Vector3.new(HALL, 2, HALL), center - Vector3.yAxis)
+
+	-- stairway strip: x from -half to -16 (clear of a north tunnel opening), z from -half to -half + 26
+	local shaftX0, shaftX1 = center.X - half, center.X - 16
+	local shaftZ0, shaftZ1 = center.Z - half, center.Z - half + 26
+	local roofY = floorY + HALL_HEIGHT + 1
+	slab("StationRoof", Vector3.new(HALL, 2, HALL - 26), Vector3.new(center.X, roofY, center.Z + 13))
+	slab(
+		"StationRoof",
+		Vector3.new(half + 16, 2, 26),
+		Vector3.new(center.X + (half - 16) / 2, roofY, (shaftZ0 + shaftZ1) / 2)
+	)
+
+	-- walls, with an opening in the middle of each side that has a tunnel
+	local opening = m.width + 2
+	for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local open = false
+		for _, side in openSides do
+			if side:Dot(dir) > 0.9 then
+				open = true
+			end
+		end
+		local across = Vector3.new(math.abs(dir.Z), 0, math.abs(dir.X))
+		local wallCenter = center + dir * (half + 1) + Vector3.yAxis * (HALL_HEIGHT / 2)
+		if open then
+			local sideLength = (HALL - opening) / 2
+			for _, s in { -1, 1 } do
+				local position = wallCenter + across * s * (opening / 2 + sideLength / 2)
+				slab(
+					"StationWall",
+					if dir.X ~= 0
+						then Vector3.new(2, HALL_HEIGHT, sideLength)
+						else Vector3.new(sideLength, HALL_HEIGHT, 2),
+					position
+				)
+			end
+			local lintelHeight = HALL_HEIGHT - m.height
+			slab(
+				"StationLintel",
+				if dir.X ~= 0
+					then Vector3.new(2, lintelHeight, opening)
+					else Vector3.new(opening, lintelHeight, 2),
+				center + dir * (half + 1) + Vector3.yAxis * (m.height + lintelHeight / 2)
+			)
+		else
+			slab(
+				"StationWall",
+				if dir.X ~= 0 then Vector3.new(2, HALL_HEIGHT, HALL) else Vector3.new(HALL, HALL_HEIGHT, 2),
+				wallCenter
+			)
+		end
+	end
+
+	-- four flights of 16 studs over 48, alternating lanes
+	local rise = -floorY
+	local flights = 4
+	local step = rise / flights
+	local run = shaftX1 - shaftX0
+	for i = 0, flights - 1 do
+		local towardEast = i % 2 == 0
+		local laneZ = if towardEast then shaftZ0 + 7 else shaftZ1 - 7
+		Kit.part(
+			parent,
+			"Stairs",
+			Vector3.new(math.sqrt(run * run + step * step), 1, 12),
+			CFrame.new((shaftX0 + shaftX1) / 2, floorY + i * step + step / 2, laneZ)
+				* CFrame.Angles(0, 0, (if towardEast then 1 else -1) * math.atan2(step, run)),
+			Kit.CONCRETE,
+			Enum.Material.Concrete
+		)
+	end
+	-- shaft walls from the hall roof up to the street, and the street opening
+	local wallBottom = roofY + 1
+	local wallHeight = -wallBottom
+	local shaftMid =
+		Vector3.new((shaftX0 + shaftX1) / 2, wallBottom + wallHeight / 2, (shaftZ0 + shaftZ1) / 2)
+	slab("ShaftWall", Vector3.new(run, wallHeight, 2), shaftMid + Vector3.new(0, 0, -14))
+	slab("ShaftWall", Vector3.new(run, wallHeight, 2), shaftMid + Vector3.new(0, 0, 14))
+	slab("ShaftWall", Vector3.new(2, wallHeight, 26), shaftMid + Vector3.new(-run / 2 - 1, 0, 0))
+	slab("ShaftWall", Vector3.new(2, wallHeight, 26), shaftMid + Vector3.new(run / 2 + 1, 0, 0))
+	Workspace.Terrain:FillBlock(
+		CFrame.new(shaftMid.X, -Map.GROUND_DEPTH / 2 - 2, shaftMid.Z),
+		Vector3.new(run + 4, Map.GROUND_DEPTH + 8, 30),
+		Enum.Material.Air
+	)
+	Kit.box(
+		parent,
+		"MetroCanopy",
+		Vector3.new(run + 4, 1, 30),
+		shaftMid.X,
+		shaftMid.Z,
+		Kit.STEEL,
+		Enum.Material.Metal,
+		0,
+		12
+	)
+	for _, corner in
+		{
+			Vector3.new(-run / 2, 0, -15),
+			Vector3.new(run / 2, 0, -15),
+			Vector3.new(-run / 2, 0, 15),
+			Vector3.new(run / 2, 0, 15),
+		}
+	do
+		Kit.box(
+			parent,
+			"MetroPost",
+			Vector3.new(1.5, 12, 1.5),
+			shaftMid.X + corner.X,
+			shaftMid.Z + corner.Z,
+			Kit.STEEL,
+			Enum.Material.Metal
+		)
+	end
+	return center
+end
+
+-- Builds the metro. Returns its volumes (for the Metro zone) as { center, size } boxes,
+-- and the stations' hall floor centers (for creature spawns).
+function Landmarks.metro(parent: Instance): ({ { center: Vector3, size: Vector3 } }, { [string]: Vector3 })
+	local m = Map.METRO
+	local volumes = {}
+	local halls: { [string]: Vector3 } = {}
+	local open: { [string]: { Vector3 } } = {}
+	for _, line in m.lines do
+		local a, b = m.stations[line[1]], m.stations[line[2]]
+		if a and b then
+			local dir = Vector3.new(b.X - a.X, 0, b.Z - a.Z).Unit
+			open[line[1]] = open[line[1]] or {}
+			open[line[2]] = open[line[2]] or {}
+			table.insert(open[line[1]], dir)
+			table.insert(open[line[2]], -dir)
+		end
+	end
+	for name, ground in m.stations do
+		halls[name] = station(parent, ground, open[name] or {})
+		table.insert(
+			volumes,
+			{ center = halls[name] + Vector3.yAxis * 14, size = Vector3.new(HALL + 4, 34, HALL + 4) }
+		)
+	end
+	for _, line in m.lines do
+		local a, b = halls[line[1]], halls[line[2]]
+		if a and b then
+			local dir = (b - a).Unit
+			local from, to = a + dir * (HALL / 2 + 1), b - dir * (HALL / 2 + 1)
+			tunnel(parent, from, to)
+			local alongX = math.abs(b.X - a.X) > math.abs(b.Z - a.Z)
+			local length = (to - from).Magnitude
+			table.insert(volumes, {
+				center = (from + to) / 2 + Vector3.yAxis * (m.height / 2),
+				size = if alongX
+					then Vector3.new(length, m.height + 4, m.width)
+					else Vector3.new(m.width, m.height + 4, length),
+			})
+		end
+	end
+	return volumes, halls
+end
+
+return Landmarks

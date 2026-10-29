@@ -64,6 +64,7 @@ function Givers.build(spot: BasePart, giver: QuestGivers.Giver, onTalk: (Player)
 	prompt.Parent = root
 	prompt.Triggered:Connect(onTalk)
 
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- markers and waypoints need far givers
 	model.Parent = folder
 	return { model = model, root = root }
 end
