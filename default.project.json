@@ -3,12 +3,23 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" },
-      "Packages": { "$path": "Packages" }
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Packages": {
+        "$path": "Packages"
+      },
+      "Assets": {
+        "$path": "assets/roblox"
+      }
     },
     "ServerScriptService": {
-      "Server": { "$path": "src/server" },
-      "ServerPackages": { "$path": "ServerPackages" }
+      "Server": {
+        "$path": "src/server"
+      },
+      "ServerPackages": {
+        "$path": "ServerPackages"
+      }
     },
     "StarterPlayer": {
       "$properties": {
@@ -16,7 +27,9 @@
         "CharacterWalkSpeed": 12
       },
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Client": {
+          "$path": "src/client"
+        }
       }
     },
     "Workspace": {

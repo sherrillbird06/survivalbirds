@@ -38,9 +38,13 @@ rarely a jaw trophy.
 (Color, Normal, Roughness, Metalness) in `assets/export/textures`, 11 actions: Idle, Walk, Run,
 AttackBite, AttackSwipe, HitReact, Stagger, DeathSide, DeathForward, Howl, Leap.
 
-## Roblox import
-Studio > Avatar/3D Importer > `assets/export/Creature_PackHunter_LOD0.fbx`, File Dimensions =
-Studs, rig type Custom. Put the result at `ReplicatedStorage.Assets.Creatures.PackHunter`
-and apply the texture set as a SurfaceAppearance. Import each action through the Animation
-Editor, publish it, and paste its id into `Config/Creatures.luau` (`ANIMATIONS`). Until then the
-game uses a greybox body with the same proportions.
+## Roblox import (done; repeat after re-running the build script)
+1. Studio > Import 3D > `assets/export/Creature_PackHunter_LOD0.fbx`. Rig type Custom, Scale Unit
+   Stud with **Scale Factor 0.01** (Blender writes the FBX in centimeters), Upload to Roblox on.
+   The importer uploads the mesh and the Color/Normal/Roughness maps and builds the SurfaceAppearance.
+2. Delete the importer's InitialPoses, AnimationController and AnimSaves; rename the model
+   `PackHunter` and the MeshPart `Body`; then Explorer > Save / Export > Save to File >
+   `assets/roblox/Creatures/PackHunter.rbxm` (synced to `ReplicatedStorage.Assets.Creatures`).
+3. Animations need no upload: re-run
+   `blender -b assets/blender/Creature_PackHunter.blend --python assets/blender/scripts/export_pack_hunter_animations.py -- .`
+   to regenerate `src/shared/Animations/PackHunter.luau`, which the client `CreatureAnimator` plays.

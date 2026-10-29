@@ -18,6 +18,7 @@ export type Body = {
 	humanoid: Humanoid,
 	root: BasePart,
 	head: BasePart,
+	skinned: boolean, -- imported mesh with bones (clients animate it)
 }
 
 local SKIN = Color3.fromRGB(62, 52, 50)
@@ -112,18 +113,34 @@ local function fromAsset(def: Creatures.CreatureDef, model: Model, root: BasePar
 		return nil
 	end
 	local visual = source:Clone()
-	visual:PivotTo(root.CFrame * CFrame.new(0, -(def.hipHeight + ROOT_SIZE.Y / 2), 0))
-	local head: BasePart? = nil
+	-- Place by the body mesh, not the model pivot (importers leave arbitrary pivots): the asset is
+	-- authored upright facing -Z, so stand the body on the ground centered under the root.
+	local body = visual:FindFirstChildWhichIsA("MeshPart", true)
+		or visual:FindFirstChildWhichIsA("BasePart", true)
+	if body == nil then
+		return nil
+	end
+	local ground = root.CFrame * CFrame.new(0, -(def.hipHeight + ROOT_SIZE.Y / 2), 0)
+	local target = ground * CFrame.new(0, body.Size.Y / 2, 0) * body.CFrame.Rotation
+	visual:PivotTo(target * body.CFrame:Inverse() * visual:GetPivot())
 	for _, descendant in visual:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			attach(root, descendant)
-			if descendant.Name == "Head" then
-				head = descendant
-			end
 		end
 	end
 	visual.Parent = model
-	return head or visual:FindFirstChildWhichIsA("BasePart", true)
+
+	-- One skinned mesh has no separate head part, so add an invisible hitbox at the skull for headshots.
+	local skull = visual:FindFirstChild("Head", true)
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "Head"
+	hitbox.Size = Vector3.new(0.8, 0.8, 1.5)
+	hitbox.Transparency = 1
+	local skullPosition = if skull and skull:IsA("Bone") then skull.WorldPosition else root.Position
+	hitbox.CFrame = CFrame.lookAlong(skullPosition + root.CFrame.LookVector * 0.6, root.CFrame.LookVector)
+	hitbox.Parent = model
+	attach(root, hitbox)
+	return hitbox
 end
 
 function CreatureFactory.build(def: Creatures.CreatureDef, position: Vector3, parent: Instance): Body
@@ -142,7 +159,8 @@ function CreatureFactory.build(def: Creatures.CreatureDef, position: Vector3, pa
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local head = fromAsset(def, model, root) or greybox(model, root)
+	local assetHead = fromAsset(def, model, root)
+	local head = assetHead or greybox(model, root)
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RequiresNeck = false
@@ -164,7 +182,7 @@ function CreatureFactory.build(def: Creatures.CreatureDef, position: Vector3, pa
 
 	local animator = Instance.new("Animator")
 	animator.Parent = humanoid
-	return { model = model, humanoid = humanoid, root = root, head = head }
+	return { model = model, humanoid = humanoid, root = root, head = head, skinned = assetHead ~= nil }
 end
 
 return CreatureFactory

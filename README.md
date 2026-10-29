@@ -26,6 +26,7 @@ type analysis (needs `wally install` first).
 | `src/server` | `ServerScriptService.Server` | `Services/*` — authoritative systems |
 | `src/client` | `StarterPlayerScripts.Client` | `Controllers/*` — input, camera, movement, UI |
 | `assets/blender`, `assets/export` | — | `.blend` sources and FBX exports (`<Category>_<Name>_LOD<n>`) |
+| `assets/roblox` | `ReplicatedStorage.Assets` | Imported Roblox models (`.rbxm`), e.g. `Creatures/PackHunter` |
 
 Every Service/Controller is a ModuleScript with optional `priority`, `init()` (sync) and `start()`
 (spawned), loaded by `Shared/Loader`.

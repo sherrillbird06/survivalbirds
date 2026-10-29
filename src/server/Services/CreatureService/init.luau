@@ -28,7 +28,7 @@ type Hunter = {
 	root: BasePart,
 	head: BasePart,
 	mover: Navigator.Mover,
-	tracks: { [string]: AnimationTrack },
+	skinned: boolean, -- imported mesh animated by clients; false for the greybox
 	state: HunterState,
 	stateUntil: number,
 	nextLungeAt: number,
@@ -93,25 +93,10 @@ function CreatureService.isNight(): boolean
 	return hour < 6 or hour >= 19
 end
 
-local function play(hunter: Hunter, name: string)
-	local track = hunter.tracks[name]
-	if track then
-		track:Play(0.15)
-	end
-end
-
-local function loadTracks(def: Def, humanoid: Humanoid): { [string]: AnimationTrack }
-	local tracks: { [string]: AnimationTrack } = {}
-	local animator = humanoid:FindFirstChildOfClass("Animator")
-	if animator == nil then
-		return tracks
-	end
-	for name, id in def.animations do
-		local animation = Instance.new("Animation")
-		animation.AnimationId = id
-		tracks[name] = animator:LoadAnimation(animation)
-	end
-	return tracks
+-- One-shot clip for clients' CreatureAnimator (attack, howl, hit, death).
+local function action(hunter: Hunter, clip: string)
+	hunter.model:SetAttribute("ActionClip", clip)
+	hunter.model:SetAttribute("ActionAt", os.clock())
 end
 
 local function canSee(def: Def, hunter: Hunter, target: Model): boolean
@@ -129,8 +114,7 @@ end
 
 -- The spotter howls; packs within earshot join the hunt on the same target.
 local function howl(pack: Pack, hunter: Hunter, target: Model, now: number)
-	hunter.model:SetAttribute("HowlAt", now)
-	play(hunter, "Howl")
+	action(hunter, "Howl")
 	for _, other in packs do
 		local leader = other.members[1]
 		if other ~= pack and other.target == nil and leader then
@@ -167,7 +151,7 @@ local function startLunge(pack: Pack, hunter: Hunter, targetRoot: BasePart, now:
 	task.delay(def.lungeTime, function()
 		velocity:Destroy()
 	end)
-	play(hunter, "AttackBite")
+	action(hunter, "AttackBite")
 end
 
 local function wander(pack: Pack, hunter: Hunter, now: number)
@@ -343,7 +327,7 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 			root = body.root,
 			head = body.head,
 			mover = Navigator.new(body.humanoid, body.root),
-			tracks = loadTracks(def, body.humanoid),
+			skinned = body.skinned,
 			state = "Wander",
 			stateUntil = 0,
 			nextLungeAt = 0,
@@ -357,10 +341,12 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 			if os.clock() - hunter.lastHitAt > 1 then
 				warn(`[CreatureService] {body.model.Name} died without combat damage at {body.root.Position}`)
 			end
-			play(hunter, if rng:NextNumber() < 0.5 then "DeathSide" else "DeathForward")
+			action(hunter, if rng:NextNumber() < 0.5 then "DeathSide" else "DeathForward")
 			Navigator.stop(hunter.mover)
 			removeHunter(pack, hunter)
-			hunter.root.CFrame *= CFrame.Angles(0, 0, math.rad(80)) -- greybox falls over; animations take over once imported
+			if not hunter.skinned then
+				hunter.root.CFrame *= CFrame.Angles(0, 0, math.rad(80)) -- the greybox has no death clip; tip it over
+			end
 			task.delay(BODY_LIFETIME, function()
 				body.model:Destroy()
 			end)
@@ -404,6 +390,9 @@ function CreatureService.start()
 		for _, hunter in pack.members do
 			if hunter.model == victim then
 				hunter.lastHitAt = os.clock()
+				if hunter.state ~= "Lunge" and hunter.humanoid.Health > 0 then
+					action(hunter, "HitReact")
+				end
 			end
 		end
 		if attacker and Players:GetPlayerFromCharacter(attacker) then

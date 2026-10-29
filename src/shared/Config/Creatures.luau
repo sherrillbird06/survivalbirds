@@ -2,7 +2,8 @@
 -- Mutated creatures (brief §5.3). Data only; CreatureService reads it.
 -- `asset` names a model under ReplicatedStorage.Assets.Creatures (the Blender
 -- export, see assets/blender/<Creature>.md); without it a greybox of the same
--- proportions is built. `animations` are published AnimationIds per clip name.
+-- proportions is built. Animation clips are baked from Blender into
+-- Shared/Animations/<id> and played by the client CreatureAnimator.
 
 export type CreatureDef = {
 	id: string,
@@ -29,7 +30,6 @@ export type CreatureDef = {
 	howlRadius: number, -- other packs this close join the hunt
 	wanderRadius: number,
 	nightOnly: boolean, -- spawners skip it in daylight (dev range ignores this)
-	animations: { [string]: string },
 }
 
 local PACK_HUNTER: CreatureDef = {
@@ -56,8 +56,6 @@ local PACK_HUNTER: CreatureDef = {
 	howlRadius = 120,
 	wanderRadius = 25,
 	nightOnly = true,
-	-- Published ids for the Blender actions (Idle, Walk, Run, AttackBite, Howl, DeathSide...).
-	animations = {},
 }
 
 local Creatures = {}
