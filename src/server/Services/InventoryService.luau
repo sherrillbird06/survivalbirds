@@ -43,6 +43,8 @@ local InventoryService = {
 	priority = 10,
 	-- Fires (player) after any change to the inventory, equipped items or stats.
 	Changed = Signal.new(),
+	-- Fires (player, itemId, count) for items picked up in the world (announced grants).
+	Collected = Signal.new(),
 }
 
 local function equippedMap(profile: Types.Profile): { [string]: string }
@@ -84,7 +86,7 @@ end
 function InventoryService.notify(
 	player: Player,
 	text: string,
-	kind: "Loot" | "Info" | "Warning",
+	kind: "Loot" | "Info" | "Warning" | "Quest",
 	rarity: string?
 )
 	Net.Notify:fireClient(player, { text = text, kind = kind, rarity = rarity })
@@ -167,16 +169,19 @@ local function refreshStats(player: Player, refill: boolean)
 end
 
 -- Adds rolled items. Stackables merge into existing stacks. Returns the rolls that didn't fit.
+-- Announced grants toast; they also count as world pickups (Collected) unless `pickup` is false.
 function InventoryService.grant(
 	player: Player,
 	rolls: { ItemRoll.Roll },
-	announce: boolean
+	announce: boolean,
+	pickup: boolean?
 ): { ItemRoll.Roll }
 	local profile = DataService.get(player)
 	if profile == nil then
 		return rolls
 	end
 	local overflow = {}
+	local collected: { [string]: number } = {}
 	local weight = GearStats.weight(profile.inventory)
 	local limit = maxWeight(player)
 	for _, roll in rolls do
@@ -215,6 +220,9 @@ function InventoryService.grant(
 						then `+{count} {template.displayName}`
 						else `{string.upper(rarity.displayName)} {template.displayName}`
 					InventoryService.notify(player, label, "Loot", roll.rarity)
+					if pickup ~= false then
+						collected[template.id] = (collected[template.id] or 0) + count
+					end
 				end
 			end
 		end
@@ -223,7 +231,67 @@ function InventoryService.grant(
 		InventoryService.notify(player, "INVENTORY FULL", "Warning")
 	end
 	sendSnapshot(player)
+	for itemId, count in collected do
+		InventoryService.Collected:Fire(player, itemId, count)
+	end
 	return overflow
+end
+
+-- Puts rolled items straight into the stash (quest rewards that didn't fit), ignoring capacity.
+function InventoryService.toStash(player: Player, rolls: { ItemRoll.Roll })
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	for _, roll in rolls do
+		table.insert(profile.stash, {
+			id = HttpService:GenerateGUID(false),
+			itemId = roll.itemId,
+			rarity = roll.rarity,
+			level = roll.level,
+			rolls = roll.rolls,
+			talent = roll.talent,
+			count = roll.count,
+		})
+	end
+	sendSnapshot(player)
+end
+
+-- Units of one item template carried (stacks summed).
+function InventoryService.countItem(player: Player, itemId: string): number
+	local profile = DataService.get(player)
+	local total = 0
+	local items: { Types.ItemInstance } = if profile then profile.inventory else {}
+	for _, item in items do
+		if item.itemId == itemId then
+			total += item.count or 1
+		end
+	end
+	return total
+end
+
+-- Takes up to `amount` units of an item template from the inventory; returns how many.
+function InventoryService.takeItem(player: Player, itemId: string, amount: number): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	local taken = 0
+	for index = #profile.inventory, 1, -1 do
+		local item = profile.inventory[index]
+		if taken < amount and item.itemId == itemId and not isEquipped(profile, item.id) then
+			local use = math.min(item.count or 1, amount - taken)
+			item.count = (item.count or 1) - use
+			taken += use
+			if item.count <= 0 then
+				table.remove(profile.inventory, index)
+			end
+		end
+	end
+	if taken > 0 then
+		sendSnapshot(player)
+	end
+	return taken
 end
 
 function InventoryService.countAmmo(player: Player, caliber: string): number
@@ -437,7 +505,7 @@ local function promptOn(
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp -- X is dive roll
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 10
+	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = station
 	prompt.Triggered:Connect(onTriggered)

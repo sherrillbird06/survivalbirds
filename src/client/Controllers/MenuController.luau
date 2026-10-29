@@ -1,0 +1,155 @@
+--!strict
+-- Shared mode for full-screen menus (inventory, quest dialog and log): while a
+-- menu is open, gameplay keys are sunk, movement stops, the cursor is free,
+-- world prompts hide, the world blurs and the gameplay HUD hides (TLOU2-style).
+-- One menu at a time: opening another closes the current one through its
+-- onClose, without leaving menu mode in between.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local InputConfig = require(ReplicatedStorage.Shared.Config.Input)
+local CameraController = require(script.Parent.CameraController)
+
+type Menu = { name: string, onClose: () -> () }
+
+local BLUR_SIZE = 12
+local SINK_ACTION = "AG_MenuSink"
+local KEYS_ACTION = "AG_MenuKeys"
+
+local player = Players.LocalPlayer
+local current: Menu? = nil
+local blur: BlurEffect? = nil
+
+local MenuController = { priority = 25 }
+
+local function setControlsEnabled(enabled: boolean)
+	local playerScripts = player:FindFirstChild("PlayerScripts")
+	local module = playerScripts and playerScripts:FindFirstChild("PlayerModule")
+	if module == nil then
+		return
+	end
+	local ok, controls = pcall(function()
+		return (require :: any)(module):GetControls()
+	end)
+	if ok and controls then
+		if enabled then
+			controls:Enable()
+		else
+			controls:Disable()
+		end
+	end
+end
+
+local function setHudVisible(visible: boolean)
+	local playerGui = player:FindFirstChild("PlayerGui")
+	local hud = playerGui and playerGui:FindFirstChild("AG_Hud")
+	if hud and hud:IsA("ScreenGui") then
+		hud.Enabled = visible
+	end
+end
+
+-- Every gameplay key, so nothing fires, aims or crouches behind a menu.
+local function gameplayKeys(): { InputConfig.Input }
+	local list = {}
+	for _, binding in InputConfig.BINDINGS do
+		for _, key in binding.keys do
+			table.insert(list, key)
+		end
+	end
+	return list
+end
+
+local function enter()
+	ContextActionService:BindActionAtPriority(SINK_ACTION, function(): Enum.ContextActionResult
+		return Enum.ContextActionResult.Sink
+	end, false, InputConfig.PRIORITY + 10, table.unpack(gameplayKeys()))
+	CameraController.setMenuOpen(true)
+	setControlsEnabled(false)
+	ProximityPromptService.Enabled = false
+	if blur then
+		TweenService:Create(blur, TweenInfo.new(0.2), { Size = BLUR_SIZE }):Play()
+	end
+	setHudVisible(false)
+end
+
+local function exit()
+	ContextActionService:UnbindAction(SINK_ACTION)
+	ContextActionService:UnbindAction(KEYS_ACTION)
+	CameraController.setMenuOpen(false)
+	setControlsEnabled(true)
+	ProximityPromptService.Enabled = true
+	if blur then
+		TweenService:Create(blur, TweenInfo.new(0.15), { Size = 0 }):Play()
+	end
+	setHudVisible(true)
+end
+
+-- Opens menu `name`; `onKey` gets each press of `keys`; `onClose` runs when it closes for any reason.
+function MenuController.open(
+	name: string,
+	keys: { Enum.KeyCode },
+	onKey: (Enum.KeyCode) -> (),
+	onClose: () -> ()
+)
+	local previous = current
+	if previous and previous.name == name then
+		return
+	end
+	current = { name = name, onClose = onClose }
+	if previous then
+		previous.onClose()
+	else
+		enter()
+	end
+	ContextActionService:UnbindAction(KEYS_ACTION)
+	ContextActionService:BindActionAtPriority(
+		KEYS_ACTION,
+		function(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+			if state == Enum.UserInputState.Begin then
+				onKey(input.KeyCode)
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		InputConfig.PRIORITY + 20,
+		table.unpack(keys)
+	)
+end
+
+-- Closes menu `name` if it is the open one.
+function MenuController.close(name: string)
+	local menu = current
+	if menu == nil or menu.name ~= name then
+		return
+	end
+	current = nil
+	exit()
+	menu.onClose()
+end
+
+function MenuController.isOpen(name: string?): boolean
+	local menu = current
+	return menu ~= nil and (name == nil or menu.name == name)
+end
+
+function MenuController.start()
+	local effect = Instance.new("BlurEffect")
+	effect.Name = "AG_MenuBlur"
+	effect.Size = 0
+	effect.Parent = Lighting
+	blur = effect
+
+	player.CharacterAdded:Connect(function()
+		local menu = current
+		if menu then
+			MenuController.close(menu.name)
+		end
+	end)
+end
+
+return MenuController

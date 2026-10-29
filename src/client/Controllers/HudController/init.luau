@@ -16,6 +16,8 @@ local WIDGETS: { Widget } = {
 	require(script.AmmoPanel),
 	require(script.HitFeedback),
 	require(script.Notices),
+	require(script.QuestTracker),
+	require(script.EventBanner),
 }
 
 local player = Players.LocalPlayer

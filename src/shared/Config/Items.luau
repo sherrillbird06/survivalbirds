@@ -4,7 +4,7 @@
 -- Stat ranges are for gear score 100 and scale linearly with gear score and
 -- the rarity's statScale (Util/ItemRoll).
 
-export type Kind = "Weapon" | "Gear" | "Ammo" | "Material" | "Consumable"
+export type Kind = "Weapon" | "Gear" | "Ammo" | "Material" | "Consumable" | "Quest"
 export type StatId = "armor" | "health" | "weaponDamage" | "headshotDamage" | "creatureDamage" | "reloadSpeed"
 
 export type StatDef = {
@@ -184,6 +184,15 @@ local TEMPLATES: { ItemTemplate } = {
 		icon = "BNE",
 		weight = 0.1,
 		maxStack = 100,
+	},
+	{
+		id = "MedicalSupplies",
+		displayName = "Medical Supplies",
+		kind = "Quest",
+		description = "A sealed case of bandages, antibiotics and saline. Dr. Brandt is waiting for it.",
+		icon = "MED+",
+		weight = 2,
+		maxStack = 5,
 	},
 	{
 		id = "ArmorKit",

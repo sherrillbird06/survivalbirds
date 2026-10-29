@@ -18,6 +18,7 @@ local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
 local Factions = require(Shared.Config.Factions)
 local Creatures = require(Shared.Config.Creatures)
+local NamedEnemies = require(Shared.Config.NamedEnemies)
 local CombatConfig = require(Shared.Config.Combat)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -33,7 +34,6 @@ local CRATE_COOLDOWN = 300 -- seconds before the same player can search the same
 
 local rng = Random.new()
 local drops: { [string]: Drop } = {}
-local contributors: { [Model]: { [Player]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 local searched: { [Instance]: { [Player]: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local groundParams = RaycastParams.new()
@@ -42,6 +42,11 @@ groundParams.FilterType = Enum.RaycastFilterType.Exclude
 local LootService = { priority = 30 }
 
 local function lootTableOf(victim: Model): string?
+	local namedId = victim:GetAttribute("Named")
+	if type(namedId) == "string" then
+		local named = NamedEnemies.get(namedId)
+		return if named then named.lootTable else nil
+	end
 	local creatureId = victim:GetAttribute("Creature")
 	if type(creatureId) == "string" then
 		local def = Creatures.get(creatureId)
@@ -98,33 +103,17 @@ function LootService.drop(owner: Player, rolls: { ItemRoll.Roll }, center: Vecto
 	end
 end
 
-local function onDamaged(victim: Model, attacker: Model?)
-	local player = if attacker then Players:GetPlayerFromCharacter(attacker) else nil
-	if player == nil then
-		return
-	end
-	local set = contributors[victim]
-	if set == nil then
-		set = {}
-		contributors[victim] = set
-	end
-	set[player] = true
-end
-
-local function onKilled(victim: Model)
-	local set = contributors[victim]
-	contributors[victim] = nil
+-- Every player credited with the kill gets their own roll.
+local function onDefeated(victim: Model, _: Model?, players: { Player })
 	local tableId = lootTableOf(victim)
 	local root = victim:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if set == nil or tableId == nil or root == nil then
+	if tableId == nil or root == nil then
 		return
 	end
 	local center = root.Position
-	for player in set do
-		if player.Parent == Players then
-			for _, roll in ItemRoll.loot(tableId, rng) do
-				dropFor(player, roll, center)
-			end
+	for _, player in players do
+		for _, roll in ItemRoll.loot(tableId, rng) do
+			dropFor(player, roll, center)
 		end
 	end
 end
@@ -197,8 +186,7 @@ function LootService.init()
 end
 
 function LootService.start()
-	CombatService.Damaged:Connect(onDamaged)
-	CombatService.Killed:Connect(onKilled)
+	CombatService.Defeated:Connect(onDefeated)
 
 	CollectionService:GetInstanceAddedSignal(CRATE_TAG):Connect(setupCrate)
 	for _, crate in CollectionService:GetTagged(CRATE_TAG) do

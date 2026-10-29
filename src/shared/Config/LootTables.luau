@@ -46,6 +46,18 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Ashbreaker", weight = 0.6 },
 		},
 	},
+	-- named enemies / high-value targets: two good rolls
+	Named = {
+		rolls = 2,
+		level = 110,
+		rarityBias = 1,
+		entries = {
+			{ item = "AnyGear", weight = 60 },
+			{ item = "AnyWeapon", weight = 20 },
+			{ item = "Ashbreaker", weight = 2 },
+			{ item = "ArmorKit", weight = 10, count = { min = 2, max = 3 } },
+		},
+	},
 	Crate = {
 		rolls = 2,
 		level = 105,

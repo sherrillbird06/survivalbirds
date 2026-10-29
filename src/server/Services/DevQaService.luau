@@ -12,6 +12,10 @@
 --   "teleport", position       -> moves the player's character
 --   "hurt", amount             -> damages the player through the shared damage path (armor first)
 --   "search"                   -> searches the nearest supply crate as the player
+--   "quest", "accept"|"turnin", questId -> without walking to the giver
+--   "quests"                   -> active quests with stage / progress, and completed ids
+--   "emit", type, fields, count? -> feeds a quest event (e.g. PlayerKilled, which needs PvP)
+--   "activity", activityId     -> starts a Hold activity; returns its state
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,6 +31,8 @@ local DataService = require(script.Parent.DataService)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
+local QuestService = require(script.Parent.QuestService)
+local ActivityService = require(script.Parent.ActivityService)
 
 local DevQaService = { priority = 90 }
 
@@ -157,6 +163,28 @@ local function invoke(command: string, ...: any): any
 		end
 		LootService.search(nearest, player)
 		return `searched {nearest.Name}`
+	elseif command == "quest" then
+		return QuestService.qa(player, tostring(args[1]), args[2])
+	elseif command == "quests" then
+		local profile = DataService.get(player)
+		if profile == nil then
+			return "no profile"
+		end
+		local lines = {}
+		for questId, state in profile.quests.active do
+			table.insert(lines, `active {questId}: stage {state.stage} count {state.count}`)
+		end
+		for questId in profile.quests.completed do
+			table.insert(lines, `completed {questId}`)
+		end
+		table.insert(lines, `level {profile.level} xp {profile.xp} scrip {profile.currency.scrip}`)
+		return table.concat(lines, "\n")
+	elseif command == "emit" then
+		QuestService.emit(player, { type = args[1], fields = args[2] or {}, count = args[3] })
+		return "ok"
+	elseif command == "activity" then
+		local started = ActivityService.begin(tostring(args[1]), player)
+		return `{started} {ActivityService.state(tostring(args[1]))}`
 	elseif command == "hurt" then
 		local character = player.Character
 		if character == nil then

@@ -14,10 +14,13 @@ In Studio, if the place has no `Workspace.Map` yet, a movement test range (`DevR
 automatically when you press Play: traversal obstacles in front of spawn, training dummies behind it, and an AI arena to the east (x 100–200) with a Scavenger squad and a patrol.
 West of spawn is a safehouse corner with a stash locker and an ammo crate; supply crates sit by
 the safehouse, in the Scavenger camp and near the Ashjaw den.
+Quest sites (M5): the Quartermaster at the safehouse's south end, Dr. Brandt's clinic (-85, 90),
+the radio tower (-150, 40), the water purifier (60, -130), Rust's rail yard (-165, 165) and the
+hospital annex (110, 150). The Scavenger camp doubles as the ScavCamp control point.
 
 For automated playtests, Studio also gets `ServerStorage.AG_DevQA` (a server-only BindableFunction;
 see `Services/DevQaService.luau`) that drives the live services: `profile`, `grant`, `drop`,
-`kill`, `search`, `hurt`, `teleport`. Studio's command bar has its own module cache, so requiring a
+`kill`, `search`, `hurt`, `teleport`, `quest`, `quests`, `emit`, `activity`. Studio's command bar has its own module cache, so requiring a
 service there gives a fresh copy, not the running one.
 
 ## Checks
@@ -65,8 +68,13 @@ for existing players). Only reshaping/renaming existing data needs a migration i
 | Fire | Left mouse | R2 |
 | Reload | R | Y |
 | Hotbar (V = unarmed, 1 = Primary, 2 = Sidearm; same slot again holsters) | V, 1-9 | — |
-| Interact (pick up loot, open stash, resupply; hold to search crates) | F | D-pad up |
+| Interact (talk, pick up loot, open stash, resupply; hold to search, repair, recover) | F | D-pad up |
 | Inventory | Tab or I | Select |
+| Quest log | J | — |
 
 Inside the inventory: Q / E (LB / RB) switch tabs, click a tile to select it, F (A) equips,
 unequips, uses or takes from the stash, G stores at a stash, X twice discards, Tab (B) closes.
+
+In a quest giver's dialog or the quest log: W / S select, F accepts or turns in (at the giver),
+T tracks, X twice abandons, J (B) closes. Deliveries happen automatically when you talk to the
+giver they're for.

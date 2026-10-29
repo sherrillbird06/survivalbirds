@@ -8,6 +8,10 @@
 -- South-west (around -130, -120): an Ashjaw pack, spawned regardless of time of day.
 -- West of spawn: a safehouse corner with a stash locker and ammo resupply; supply
 -- crates by the safehouse, in the Scavenger camp and near the Ashjaw den.
+-- Quest sites (M5): the Quartermaster in the safehouse, Dr. Brandt's clinic
+-- (-85, 90), a radio tower (-150, 40), the water purifier (60, -130), the rail
+-- yard where Rust holds out (-165, 165) and a hospital annex (110, 150), each
+-- with a Zone volume; the Scavenger camp is the ScavCamp control point.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -31,6 +35,7 @@ local RUST = Color3.fromRGB(122, 74, 52)
 local MOSS = Color3.fromRGB(78, 96, 62)
 local STEEL = Color3.fromRGB(84, 92, 98)
 local OLIVE = Color3.fromRGB(86, 90, 58)
+local WHITE = Color3.fromRGB(214, 214, 206)
 
 local CRATE_SPOTS = { Vector3.new(-40, 0, 50), Vector3.new(194, 0, 14), Vector3.new(-110, 0, -98) }
 
@@ -96,6 +101,101 @@ local function block(parent: Instance, name: string, size: Vector3, position: Ve
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = parent
 	return part
+end
+
+-- Invisible volume tagged "Zone" (ZoneService) with a ZoneId.
+local function zone(parent: Instance, zoneId: string, center: Vector3, size: Vector3)
+	local part = block(parent, `Zone_{zoneId}`, size, center, Color3.new(1, 1, 1))
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part:SetAttribute("ZoneId", zoneId)
+	CollectionService:AddTag(part, "Zone")
+end
+
+-- Small invisible pad facing `facing` (giver and spawn spots).
+local function pad(parent: Instance, name: string, position: Vector3, facing: Vector3): Part
+	local part = block(parent, name, Vector3.new(3, 0.2, 3), position + Vector3.yAxis * 0.1, CONCRETE)
+	part.CFrame = CFrame.lookAt(part.Position, part.Position + facing)
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	return part
+end
+
+local function buildQuestSites(range: Model)
+	-- Safehouse: Quartermaster at its south end, out of the stash prompt's range.
+	zone(range, "Safehouse", Vector3.new(-38, 6, 32), Vector3.new(30, 12, 44))
+	local quartermaster = pad(range, "Giver_Quartermaster", Vector3.new(-36, 0, 12), Vector3.xAxis)
+	quartermaster:SetAttribute("GiverId", "Quartermaster")
+	CollectionService:AddTag(quartermaster, "QuestGiver")
+
+	-- Clinic outpost: Dr. Brandt.
+	local clinicFloor =
+		block(range, "ClinicFloor", Vector3.new(16, 0.4, 16), Vector3.new(-85, 0.2, 90), WHITE)
+	clinicFloor.Material = Enum.Material.SmoothPlastic
+	block(range, "ClinicWall", Vector3.new(1, 8, 16), Vector3.new(-93, 4, 90), WHITE)
+	block(range, "ClinicWallBack", Vector3.new(16, 8, 1), Vector3.new(-85, 4, 98), WHITE)
+	zone(range, "Clinic", Vector3.new(-85, 6, 90), Vector3.new(22, 12, 22))
+	local researcher = pad(range, "Giver_Researcher", Vector3.new(-89, 0.4, 92), Vector3.xAxis)
+	researcher:SetAttribute("GiverId", "Researcher")
+	CollectionService:AddTag(researcher, "QuestGiver")
+
+	-- Radio tower with a transmitter to repair.
+	local tower = block(range, "RadioTower", Vector3.new(4, 44, 4), Vector3.new(-150, 22, 40), STEEL)
+	tower.Material = Enum.Material.DiamondPlate
+	zone(range, "RadioTower", Vector3.new(-150, 10, 40), Vector3.new(30, 40, 30))
+	local transmitter = block(range, "Transmitter", Vector3.new(3, 3, 2), Vector3.new(-145, 1.5, 40), OLIVE)
+	transmitter.Material = Enum.Material.Metal
+	transmitter:SetAttribute("InteractId", "Transmitter")
+	transmitter:SetAttribute("ActionText", "Repair")
+	transmitter:SetAttribute("HoldSeconds", 3)
+	CollectionService:AddTag(transmitter, "QuestInteract")
+
+	-- Water purifier: the Hold activity, with low cover around it.
+	local purifier = block(range, "WaterPurifier", Vector3.new(7, 7, 7), Vector3.new(60, 3.5, -130), STEEL)
+	purifier.Shape = Enum.PartType.Cylinder
+	purifier.CFrame = CFrame.new(60, 3.5, -130) * CFrame.Angles(0, 0, math.rad(90))
+	local control =
+		block(range, "PurifierControls", Vector3.new(3, 3, 1.5), Vector3.new(60, 1.5, -124), OLIVE)
+	control:SetAttribute("ActivityId", "PurifierHold")
+	CollectionService:AddTag(control, "ActivityStart")
+	zone(range, "Purifier", Vector3.new(60, 6, -130), Vector3.new(36, 16, 36))
+	for index, offset in { Vector3.new(10, 0, 0), Vector3.new(-10, 0, 0), Vector3.new(0, 0, -10) } do
+		local size = if offset.X ~= 0 then Vector3.new(1.5, 4, 8) else Vector3.new(8, 4, 1.5)
+		local barrier =
+			block(range, `PurifierBarrier{index}`, size, Vector3.new(60, 2, -130) + offset, CONCRETE)
+		CollectionService:AddTag(barrier, "CoverObject")
+	end
+
+	-- Scavenger camp control point (the AI arena squad).
+	zone(range, "ScavCamp", Vector3.new(172, 8, 1), Vector3.new(76, 20, 82))
+
+	-- Rail yard: Rust and his escort among containers.
+	zone(range, "RailYard", Vector3.new(-165, 6, 165), Vector3.new(50, 14, 40))
+	for index, spec in
+		{
+			{ size = Vector3.new(8, 8.5, 20), position = Vector3.new(-180, 4.25, 165) },
+			{ size = Vector3.new(20, 8.5, 8), position = Vector3.new(-155, 4.25, 150) },
+		}
+	do
+		local container = block(range, `RailContainer{index}`, spec.size, spec.position, RUST)
+		CollectionService:AddTag(container, "CoverObject")
+	end
+	local rustSpot = pad(range, "NamedSpawn_Rust", Vector3.new(-160, 0, 175), -Vector3.zAxis)
+	rustSpot:SetAttribute("NamedId", "Rust")
+	CollectionService:AddTag(rustSpot, "NamedSpawn")
+
+	-- Hospital annex with the medical supply cache.
+	block(range, "AnnexWallA", Vector3.new(24, 9, 1), Vector3.new(110, 4.5, 162), WHITE)
+	block(range, "AnnexWallB", Vector3.new(1, 9, 20), Vector3.new(98, 4.5, 152), WHITE)
+	zone(range, "Hospital", Vector3.new(110, 6, 152), Vector3.new(30, 14, 26))
+	local cache = block(range, "MedicalCache", Vector3.new(3, 2, 2), Vector3.new(112, 1, 150), WHITE)
+	cache.Material = Enum.Material.SmoothPlastic
+	cache:SetAttribute("ItemId", "MedicalSupplies")
+	cache:SetAttribute("ActionText", "Recover")
+	CollectionService:AddTag(cache, "QuestPickup")
 end
 
 function DevRangeService.init()
@@ -213,6 +313,8 @@ function DevRangeService.init()
 		crate.Material = Enum.Material.Wood
 		CollectionService:AddTag(crate, "LootCrate")
 	end
+
+	buildQuestSites(range)
 
 	range.Parent = Workspace
 end

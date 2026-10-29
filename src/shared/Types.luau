@@ -62,7 +62,7 @@ export type LootDrop = {
 
 export type Notice = {
 	text: string,
-	kind: "Loot" | "Info" | "Warning",
+	kind: "Loot" | "Info" | "Warning" | "Quest",
 	rarity: string?,
 }
 
@@ -74,10 +74,56 @@ export type CharacterSlot = {
 
 export type QuestProgress = { [string]: number }
 
+-- One accepted quest. Objectives run in order; `stage` past the last one means
+-- ready to turn in.
+export type QuestState = {
+	stage: number, -- index of the current objective
+	count: number, -- progress on the current objective
+	acceptedAt: number, -- os.time()
+}
+
 export type Quests = {
-	active: { [string]: QuestProgress },
-	completed: { [string]: number }, -- questId -> os.time() of completion
+	active: { [string]: QuestState },
+	completed: { [string]: number }, -- questId -> os.time() of the last completion
 	season: { week: number, progress: QuestProgress },
+}
+
+-- A game event quests count (brief §4.1). `fields` are matched against an
+-- objective's filter, e.g. { faction = "Scavengers", zone = "ScavCamp" }.
+export type QuestEventType =
+	"EnemyKilled"
+	| "PlayerKilled"
+	| "ZoneEntered"
+	| "Interacted"
+	| "ItemCollected"
+	| "Delivered"
+	| "EventCompleted"
+
+export type QuestEvent = {
+	type: QuestEventType,
+	count: number?, -- default 1 (item stacks count per unit)
+	fields: { [string]: string },
+}
+
+export type QuestSnapshot = {
+	active: { [string]: QuestState },
+	completed: { [string]: number },
+	pvp: boolean, -- whether PvP quests can be offered
+}
+
+export type QuestActionKind = "Accept" | "Abandon" | "TurnIn"
+
+export type QuestAction = {
+	action: QuestActionKind,
+	questId: string,
+}
+
+-- A world activity's progress, sent to players in or near it for the event banner.
+export type ActivityState = {
+	id: string,
+	title: string,
+	text: string, -- "WAVE 2 / 3", "CAPTURED"
+	state: "Active" | "Completed" | "Failed",
 }
 
 export type RogueStatus = {

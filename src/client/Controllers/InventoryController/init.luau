@@ -2,16 +2,13 @@
 -- Inventory and stash menu (brief §7.2). Holds the latest server snapshot for
 -- the HUD, and runs the menu: Tab / I toggles it, Q / E switch tabs, F is the
 -- item's main action (equip, unequip, use, take), G stores at a stash, X twice
--- discards. While open, gameplay input is sunk, movement stops and the cursor
--- is free. Every change is a request; the server answers with a new snapshot.
+-- discards. It runs in MenuController's menu mode (input sunk, cursor free,
+-- world blurred). Every change is a request; the server answers with a new snapshot.
 
 local ContextActionService = game:GetService("ContextActionService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
-local TweenService = game:GetService("TweenService")
 
 local Signal = require(ReplicatedStorage.Packages.Signal)
 
@@ -20,13 +17,13 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Items = require(Shared.Config.Items)
 local InputConfig = require(Shared.Config.Input)
-local CameraController = require(script.Parent.CameraController)
+local MenuController = require(script.Parent.MenuController)
 local Panel = require(script.Panel)
 
 type Item = Types.ItemInstance
 
 local DISCARD_CONFIRM_SECONDS = 2
-local BLUR_SIZE = 12
+local MENU = "Inventory"
 local TABS = { "Weapons", "Gear", "Supplies", "Stash" }
 
 local player = Players.LocalPlayer
@@ -39,7 +36,6 @@ local selectedId: string? = nil
 local discardArmedAt = -math.huge
 local discardArmedId: string? = nil
 local panel: Panel.Panel? = nil
-local blur: BlurEffect? = nil
 
 local InventoryController = {
 	priority = 40,
@@ -97,7 +93,10 @@ local function inTab(item: Item, tab: string): boolean
 	elseif tab == "Gear" then
 		return template.kind == "Gear"
 	end
-	return template.kind == "Ammo" or template.kind == "Consumable" or template.kind == "Material"
+	return template.kind == "Ammo"
+		or template.kind == "Consumable"
+		or template.kind == "Material"
+		or template.kind == "Quest"
 end
 
 -- Items shown in the current tab, already sorted for display.
@@ -218,33 +217,6 @@ local function setTab(index: number)
 	render()
 end
 
-local function setControlsEnabled(enabled: boolean)
-	local playerScripts = player:FindFirstChild("PlayerScripts")
-	local module = playerScripts and playerScripts:FindFirstChild("PlayerModule")
-	if module == nil then
-		return
-	end
-	local ok, controls = pcall(function()
-		return (require :: any)(module):GetControls()
-	end)
-	if ok and controls then
-		if enabled then
-			controls:Enable()
-		else
-			controls:Disable()
-		end
-	end
-end
-
--- The gameplay HUD hides behind the menu, as in TLOU2's backpack screen.
-local function setHudVisible(visible: boolean)
-	local playerGui = player:FindFirstChild("PlayerGui")
-	local hud = playerGui and playerGui:FindFirstChild("AG_Hud")
-	if hud and hud:IsA("ScreenGui") then
-		hud.Enabled = visible
-	end
-end
-
 local MENU_KEYS = {
 	Enum.KeyCode.Q,
 	Enum.KeyCode.E,
@@ -258,11 +230,7 @@ local MENU_KEYS = {
 	Enum.KeyCode.ButtonB,
 }
 
-local function onMenuKey(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
-	if state ~= Enum.UserInputState.Begin then
-		return Enum.ContextActionResult.Sink
-	end
-	local key = input.KeyCode
+local function onMenuKey(key: Enum.KeyCode)
 	if key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonL1 then
 		setTab(tabIndex - 1)
 	elseif key == Enum.KeyCode.E or key == Enum.KeyCode.ButtonR1 then
@@ -276,18 +244,6 @@ local function onMenuKey(_: string, state: Enum.UserInputState, input: InputObje
 	elseif key == Enum.KeyCode.ButtonB then
 		InventoryController.close()
 	end
-	return Enum.ContextActionResult.Sink
-end
-
--- Every gameplay key, so nothing fires, aims or crouches behind the menu.
-local function gameplayKeys(): { InputConfig.Input }
-	local list = {}
-	for _, binding in InputConfig.BINDINGS do
-		for _, key in binding.keys do
-			table.insert(list, key)
-		end
-	end
-	return list
 end
 
 function InventoryController.open(stash: boolean)
@@ -299,23 +255,13 @@ function InventoryController.open(stash: boolean)
 	isOpen = true
 	tabIndex = if stash then 4 else math.min(tabIndex, #tabs())
 	selectedId = nil
-	ContextActionService:BindActionAtPriority("AG_MenuSink", function(): Enum.ContextActionResult
-		return Enum.ContextActionResult.Sink
-	end, false, InputConfig.PRIORITY + 10, table.unpack(gameplayKeys()))
-	ContextActionService:BindActionAtPriority(
-		"AG_InventoryKeys",
-		onMenuKey,
-		false,
-		InputConfig.PRIORITY + 20,
-		table.unpack(MENU_KEYS)
-	)
-	CameraController.setMenuOpen(true)
-	setControlsEnabled(false)
-	ProximityPromptService.Enabled = false
-	if blur then
-		TweenService:Create(blur, TweenInfo.new(0.2), { Size = BLUR_SIZE }):Play()
-	end
-	setHudVisible(false)
+	MenuController.open(MENU, MENU_KEYS, onMenuKey, function()
+		isOpen = false
+		stashMode = false
+		if panel then
+			panel.setVisible(false)
+		end
+	end)
 	if panel then
 		panel.setVisible(true)
 	end
@@ -323,23 +269,7 @@ function InventoryController.open(stash: boolean)
 end
 
 function InventoryController.close()
-	if not isOpen then
-		return
-	end
-	isOpen = false
-	stashMode = false
-	ContextActionService:UnbindAction("AG_MenuSink")
-	ContextActionService:UnbindAction("AG_InventoryKeys")
-	CameraController.setMenuOpen(false)
-	setControlsEnabled(true)
-	ProximityPromptService.Enabled = true
-	if blur then
-		TweenService:Create(blur, TweenInfo.new(0.15), { Size = 0 }):Play()
-	end
-	setHudVisible(true)
-	if panel then
-		panel.setVisible(false)
-	end
+	MenuController.close(MENU)
 end
 
 function InventoryController.init()
@@ -360,12 +290,6 @@ end
 function InventoryController.start()
 	-- Tab is the inventory key, so the Roblox player list (also on Tab) is turned off.
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
-
-	local effect = Instance.new("BlurEffect")
-	effect.Name = "AG_MenuBlur"
-	effect.Size = 0
-	effect.Parent = Lighting
-	blur = effect
 
 	panel = Panel.mount(player:WaitForChild("PlayerGui"), {
 		onSelect = function(item: Item)
@@ -402,10 +326,6 @@ function InventoryController.start()
 		Enum.KeyCode.I,
 		Enum.KeyCode.ButtonSelect
 	)
-
-	player.CharacterAdded:Connect(function()
-		InventoryController.close()
-	end)
 end
 
 return InventoryController

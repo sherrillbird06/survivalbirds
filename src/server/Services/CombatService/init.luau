@@ -54,7 +54,13 @@ local CombatService = {
 	Damaged = Signal.new(),
 	-- Fires (shooter: Model, origin: Vector3, endPoint: Vector3) for every round fired, for AI hearing.
 	ShotHeard = Signal.new(),
+	-- Fires (victim: Model, killer: Model?, players: { Player }) after Killed, with every
+	-- player who damaged the victim: kill credit for loot and quests.
+	Defeated = Signal.new(),
 }
+
+-- Players who have damaged each living target, for kill credit.
+local contributors: { [Model]: { [Player]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function aliveCharacter(player: Player): (Model?, Humanoid?)
 	local character = player.Character
@@ -172,9 +178,27 @@ function CombatService.damage(
 		humanoid:TakeDamage(toHealth)
 	end
 	local killed = humanoid.Health <= 0
+	local attackerPlayer = if attacker then Players:GetPlayerFromCharacter(attacker) else nil
+	if attackerPlayer then
+		local set = contributors[victim]
+		if set == nil then
+			set = {}
+			contributors[victim] = set
+		end
+		set[attackerPlayer] = true
+	end
 	CombatService.Damaged:Fire(victim, attacker, amount)
 	if killed then
 		CombatService.Killed:Fire(victim, attacker, weaponId, headshot)
+		local credited = {}
+		local set: { [Player]: boolean } = contributors[victim] or {}
+		for player in set do
+			if player.Parent == Players then
+				table.insert(credited, player)
+			end
+		end
+		contributors[victim] = nil
+		CombatService.Defeated:Fire(victim, attacker, credited)
 	end
 	return killed
 end

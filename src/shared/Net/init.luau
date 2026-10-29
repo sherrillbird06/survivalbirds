@@ -128,4 +128,13 @@ return table.freeze({
 	LootPickup = define("LootPickup", { rate = 6, burst = 10 }) :: Remote<string>,
 	-- server -> owner: toast (loot picked up, inventory full, ...)
 	Notify = define("Notify", {}) :: Remote<Types.Notice>,
+
+	-- server -> owner: active and completed quests after every change
+	QuestSnapshot = define("QuestSnapshot", {}) :: Remote<Types.QuestSnapshot>,
+	-- server -> owner: open a giver's dialog (giver id), after the Talk prompt
+	QuestDialog = define("QuestDialog", {}) :: Remote<string>,
+	-- client -> server: accept / abandon / turn in a quest
+	QuestAction = define("QuestAction", { rate = 4, burst = 8 }) :: Remote<Types.QuestAction>,
+	-- server -> players at an activity: progress for the event banner
+	ActivityState = define("ActivityState", {}) :: Remote<Types.ActivityState>,
 })
