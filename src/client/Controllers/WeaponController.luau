@@ -1,0 +1,267 @@
+--!strict
+-- Local weapon handling: hotbar equip requests, the fire loop (spread, recoil,
+-- local raycast), reload, and predicted ammo that the server corrects through
+-- AmmoState. Which weapon is held comes from the server-set "Weapon" attribute
+-- on the character, so the client never decides that on its own.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Signal = require(ReplicatedStorage.Packages.Signal)
+
+local Shared = ReplicatedStorage.Shared
+local Types = require(Shared.Types)
+local Net = require(Shared.Net)
+local Weapons = require(Shared.Config.Weapons)
+local InputConfig = require(Shared.Config.Input)
+local Ballistics = require(Shared.Util.Ballistics)
+local CameraController = require(script.Parent.CameraController)
+local InputController = require(script.Parent.InputController)
+local MovementController = require(script.Parent.MovementController)
+
+type WeaponDef = Weapons.WeaponDef
+type Ammo = { mag: number, reserve: number }
+
+local RELOAD_TIMEOUT = 1.5 -- extra seconds before giving up on a reload the server never answered
+local FIRE_FACING_SECONDS = 1.2
+local SPRINT_BLOCK_SECONDS = 0.35
+
+local player = Players.LocalPlayer
+local rng = Random.new()
+
+local equipped: WeaponDef? = nil
+local ammo: { [string]: Ammo } = {}
+local reloading = false
+local reloadStartedAt = 0
+local triggerHeld = false
+local triggerReset = true -- semi-auto needs the trigger released between shots
+local nextShotAt = 0
+local bloom = 0
+local lastActivityAt = -math.huge
+
+local shotParams = RaycastParams.new()
+shotParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local WeaponController = {
+	priority = 50,
+	-- Fires (def, endPoint, result) for every local shot, before the server answers.
+	Fired = Signal.new(),
+	-- Fires (def?) when the held weapon changes.
+	EquippedChanged = Signal.new(),
+}
+
+function WeaponController.getEquipped(): WeaponDef?
+	return equipped
+end
+
+-- Predicted (mag, reserve) for the held weapon.
+function WeaponController.getAmmo(): (number, number)
+	local def = equipped
+	local current = def and ammo[def.id]
+	if def == nil or current == nil then
+		return 0, 0
+	end
+	return current.mag, current.reserve
+end
+
+-- 0..1 while reloading, nil otherwise.
+function WeaponController.getReloadProgress(): number?
+	local def = equipped
+	if not reloading or def == nil then
+		return nil
+	end
+	return math.clamp((os.clock() - reloadStartedAt) / def.reloadTime, 0, 1)
+end
+
+-- os.clock() of the last shot, reload or equip (the HUD fades the ammo panel after it).
+function WeaponController.getLastActivity(): number
+	return lastActivityAt
+end
+
+local function currentSpread(def: WeaponDef): number
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	local state = MovementController.getState()
+	local crouched = state == "Crouch" or state == "Prone" or state == "Slide"
+	return Ballistics.spread(def, CameraController.getAimAlpha(), moving, crouched, bloom)
+end
+
+-- Current cone half-angle in degrees (0 with nothing held), for the crosshair.
+function WeaponController.getSpread(): number
+	local def = equipped
+	return if def then currentSpread(def) else 0
+end
+
+local function setEquipped(weaponId: string?)
+	local def = if weaponId then Weapons.get(weaponId) else nil
+	if def == equipped then
+		return
+	end
+	equipped = def
+	reloading = false
+	bloom = 0
+	if def and ammo[def.id] == nil then
+		ammo[def.id] = { mag = def.magSize, reserve = def.reserveMax }
+	end
+	CameraController.setAimEnabled(def ~= nil, if def then def.ads.fovScale else nil)
+	lastActivityAt = os.clock()
+	WeaponController.EquippedChanged:Fire(def)
+end
+
+local function reload()
+	local def = equipped
+	if def == nil or reloading or MovementController.getState() == "Vault" then
+		return
+	end
+	local current = ammo[def.id]
+	if current.mag >= def.magSize or current.reserve <= 0 then
+		return
+	end
+	reloading = true
+	reloadStartedAt = os.clock()
+	lastActivityAt = reloadStartedAt
+	Net.Reload:fireServer(def.id)
+end
+
+local function canFire(def: WeaponDef): boolean
+	local current = ammo[def.id]
+	local state = MovementController.getState()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return not reloading
+		and current ~= nil
+		and current.mag > 0
+		and state ~= "Roll"
+		and state ~= "Vault"
+		and state ~= "Sprint"
+		and humanoid ~= nil
+		and humanoid.Health > 0
+end
+
+local function fire(def: WeaponDef)
+	local camera = Workspace.CurrentCamera
+	local character = player.Character
+	if camera == nil or character == nil then
+		return
+	end
+	shotParams.FilterDescendantsInstances = { character, camera }
+
+	-- Find what is under the crosshair, starting level with the eye so anything
+	-- between the shoulder camera and the character is ignored.
+	local eye = CameraController.getEyePosition()
+	local view = camera.CFrame
+	local look = view.LookVector
+	local probeStart = view.Position + look * math.max(0, (eye - view.Position):Dot(look))
+	local probe = Workspace:Raycast(probeStart, look * def.range, shotParams)
+	local aimPoint = if probe then probe.Position else probeStart + look * def.range
+	local toAim = aimPoint - eye
+	local aimDirection = if toAim.Magnitude > 1 then toAim.Unit else look
+
+	-- The real shot leaves the eye (which the server can check) with spread applied.
+	local direction = Ballistics.cone(aimDirection, currentSpread(def), rng)
+	local result = Workspace:Raycast(eye, direction * def.range, shotParams)
+	local endPoint = if result then result.Position else eye + direction * def.range
+
+	local current = ammo[def.id]
+	current.mag -= 1
+	bloom = math.min(def.spread.maxBloom, bloom + def.spread.perShot)
+	local recoilScale = 1 + (def.recoil.adsMultiplier - 1) * CameraController.getAimAlpha()
+	CameraController.recoil(
+		math.rad(def.recoil.pitch) * recoilScale,
+		math.rad(rng:NextNumber(-1, 1) * def.recoil.yaw) * recoilScale
+	)
+	MovementController.holdAimFacing(FIRE_FACING_SECONDS)
+	lastActivityAt = os.clock()
+
+	Net.Fire:fireServer({
+		weaponId = def.id,
+		origin = eye,
+		direction = direction,
+		endPoint = endPoint,
+		hitPart = if result then result.Instance :: BasePart else nil,
+	})
+	WeaponController.Fired:Fire(def, endPoint, result)
+
+	if current.mag <= 0 then
+		reload()
+	end
+end
+
+local function step(dt: number)
+	local def = equipped
+	bloom = math.max(0, bloom - (if def then def.spread.recovery else 10) * dt)
+	if def == nil then
+		return
+	end
+	local now = os.clock()
+	if reloading and now > reloadStartedAt + def.reloadTime + RELOAD_TIMEOUT then
+		reloading = false
+	end
+	if not triggerHeld then
+		return
+	end
+	if MovementController.getState() == "Sprint" then
+		MovementController.suppressSprint(SPRINT_BLOCK_SECONDS)
+	end
+	if now >= nextShotAt and (def.fireMode == "Auto" or triggerReset) and canFire(def) then
+		fire(def)
+		triggerReset = false
+		nextShotAt = now + 60 / def.rpm
+	end
+end
+
+local function onCharacterAdded(character: Model)
+	ammo = {} -- the server refills on spawn
+	setEquipped(nil)
+	character:GetAttributeChangedSignal("Weapon"):Connect(function()
+		local weaponId = character:GetAttribute("Weapon")
+		setEquipped(if type(weaponId) == "string" then weaponId else nil)
+	end)
+end
+
+function WeaponController.init()
+	InputController.on("Fire", function(pressed: boolean): boolean?
+		triggerHeld = pressed
+		if not pressed then
+			triggerReset = true
+		end
+		return true
+	end)
+	InputController.on("Reload", function(pressed: boolean): boolean?
+		if pressed then
+			reload()
+		end
+		return true
+	end)
+	InputController.on("Hotbar", function(pressed: boolean, keyCode: Enum.KeyCode): boolean?
+		local slot = InputConfig.HOTBAR_SLOTS[keyCode]
+		if pressed and slot then
+			Net.Equip:fireServer(slot)
+		end
+		return true
+	end)
+
+	Net.AmmoState:onClient(function(state: Types.AmmoState)
+		ammo[state.weaponId] = { mag = state.mag, reserve = state.reserve }
+		local def = equipped
+		if def and def.id == state.weaponId then
+			if state.reloading and not reloading then
+				reloadStartedAt = os.clock()
+			end
+			reloading = state.reloading
+		end
+	end)
+end
+
+function WeaponController.start()
+	player.CharacterAdded:Connect(onCharacterAdded)
+	if player.Character then
+		task.spawn(onCharacterAdded, player.Character)
+	end
+	RunService:BindToRenderStep("AG_Weapon", Enum.RenderPriority.Camera.Value + 2, step)
+end
+
+return WeaponController

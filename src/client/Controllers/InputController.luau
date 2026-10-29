@@ -10,7 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local InputConfig = require(ReplicatedStorage.Shared.Config.Input)
 
 type Action = InputConfig.Action
-export type Listener = (pressed: boolean) -> boolean?
+-- `keyCode` tells multi-key actions (Hotbar) which key fired; Unknown for mouse buttons.
+export type Listener = (pressed: boolean, keyCode: Enum.KeyCode) -> boolean?
 
 local listeners: { [Action]: { Listener } } = {}
 local held: { [Action]: boolean } = {}
@@ -40,7 +41,8 @@ end
 local function dispatch(
 	action: Action,
 	binding: InputConfig.Binding,
-	inputState: Enum.UserInputState
+	inputState: Enum.UserInputState,
+	keyCode: Enum.KeyCode
 ): Enum.ContextActionResult
 	local pressed = inputState == Enum.UserInputState.Begin
 	if not pressed and inputState ~= Enum.UserInputState.End and inputState ~= Enum.UserInputState.Cancel then
@@ -52,7 +54,7 @@ local function dispatch(
 	local list = listeners[action]
 	if list then
 		for _, listener in list do
-			if listener(pressed) then
+			if listener(pressed, keyCode) then
 				consumed = true
 			end
 		end
@@ -64,8 +66,8 @@ function InputController.init()
 	for action, binding in InputConfig.BINDINGS do
 		ContextActionService:BindActionAtPriority(
 			`AG_{action}`,
-			function(_: string, inputState: Enum.UserInputState, _: InputObject): Enum.ContextActionResult
-				return dispatch(action :: Action, binding, inputState)
+			function(_: string, inputState: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+				return dispatch(action :: Action, binding, inputState, input.KeyCode)
 			end,
 			false,
 			InputConfig.PRIORITY,

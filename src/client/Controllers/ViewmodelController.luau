@@ -1,0 +1,107 @@
+--!strict
+-- First-person weapon while aiming down sights. In first person the character
+-- (and the gun in its hand) is hidden, so a local copy of the weapon is posed in
+-- front of the camera with its Sight attachment on the screen center, plus
+-- spring sway from mouse movement and a kick per shot.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local Weapons = require(Shared.Config.Weapons)
+local Spring = require(Shared.Util.Spring)
+local WeaponModel = require(Shared.Util.WeaponModel)
+local CameraController = require(script.Parent.CameraController)
+local WeaponController = require(script.Parent.WeaponController)
+
+type WeaponDef = Weapons.WeaponDef
+
+local SWAY_PER_PIXEL = 0.0025
+local SWAY_LIMIT = 0.06
+local KICK_IMPULSE = 14
+local RAISE_OFFSET = CFrame.new(0.3, -0.4, 0.1) -- where the gun starts as it comes up to the eye
+
+local model: Model? = nil
+local sightOffset = CFrame.identity
+local muzzle: Attachment? = nil
+local sway = Spring.vector(Vector3.zero, 12, 0.7)
+local kick = Spring.new(0, 18, 0.55)
+
+local ViewmodelController = { priority = 55 }
+
+-- World position of the viewmodel muzzle while it is on screen, else nil.
+function ViewmodelController.getMuzzlePosition(): Vector3?
+	if model and model.Parent and muzzle then
+		return muzzle.WorldPosition
+	end
+	return nil
+end
+
+local function rebuild(def: WeaponDef?)
+	if model then
+		model:Destroy()
+		model = nil
+		muzzle = nil
+	end
+	if def == nil then
+		return
+	end
+	local built = WeaponModel.build(def, true)
+	local handle = built.PrimaryPart :: BasePart
+	sightOffset = (handle:FindFirstChild("Sight") :: Attachment).CFrame
+	muzzle = handle:FindFirstChild("Muzzle") :: Attachment?
+	for _, descendant in built:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CastShadow = false
+		end
+	end
+	model = built
+end
+
+local function render(dt: number)
+	local camera = Workspace.CurrentCamera
+	local current = model
+	local def = WeaponController.getEquipped()
+	local threshold = CameraController.FIRST_PERSON_THRESHOLD
+	local alpha = CameraController.getAimAlpha()
+	if camera == nil or current == nil or def == nil or alpha <= threshold then
+		if current and current.Parent then
+			current.Parent = nil
+		end
+		return
+	end
+	if current.Parent ~= camera then
+		current.Parent = camera
+	end
+
+	local mouse = UserInputService:GetMouseDelta()
+	sway.target = Vector3.new(
+		math.clamp(-mouse.Y * SWAY_PER_PIXEL, -SWAY_LIMIT, SWAY_LIMIT),
+		math.clamp(-mouse.X * SWAY_PER_PIXEL, -SWAY_LIMIT, SWAY_LIMIT),
+		0
+	)
+	sway:step(dt)
+	kick:step(dt)
+
+	local raise = (alpha - threshold) / (1 - threshold)
+	local eased = 1 - (1 - raise) ^ 3
+	local aimed = CFrame.new(0, 0, -def.ads.eyeDistance) * sightOffset:Inverse()
+	local swayFrame = CFrame.Angles(sway.position.X, sway.position.Y, sway.position.Y * 0.6)
+	local kickFrame = CFrame.new(0, 0, kick.position * 0.1) * CFrame.Angles(kick.position * 0.04, 0, 0)
+	current:PivotTo(camera.CFrame * (RAISE_OFFSET * aimed):Lerp(aimed, eased) * swayFrame * kickFrame)
+end
+
+function ViewmodelController.init()
+	WeaponController.EquippedChanged:Connect(rebuild)
+	WeaponController.Fired:Connect(function()
+		kick.velocity += KICK_IMPULSE
+	end)
+end
+
+function ViewmodelController.start()
+	RunService:BindToRenderStep("AG_Viewmodel", Enum.RenderPriority.Camera.Value + 3, render)
+end
+
+return ViewmodelController

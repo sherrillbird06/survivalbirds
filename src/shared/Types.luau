@@ -80,4 +80,37 @@ export type PublicProfile = {
 -- Partial settings update sent by the client; every key is checked against Config.Settings.RULES.
 export type SettingsPatch = { [string]: number | boolean }
 
+-- One fired round as the client saw it. The server re-checks every field.
+export type ShotPayload = {
+	weaponId: string,
+	origin: Vector3,
+	direction: Vector3,
+	endPoint: Vector3, -- where the client's ray stopped (hit point or max range)
+	hitPart: BasePart?, -- what the client's ray hit, if anything
+}
+
+export type AmmoState = {
+	weaponId: string,
+	mag: number,
+	reserve: number,
+	reloading: boolean,
+}
+
+export type HitConfirm = {
+	position: Vector3,
+	damage: number,
+	headshot: boolean,
+	killed: boolean,
+	targetName: string,
+}
+
+-- Another player's shot, for tracers and impacts.
+export type ShotReplication = {
+	shooter: Player,
+	weaponId: string,
+	origin: Vector3,
+	endPoint: Vector3,
+	hitCharacter: boolean,
+}
+
 return nil

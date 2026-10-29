@@ -1,7 +1,7 @@
 --!strict
 -- Over-the-shoulder camera (brief §3.1): spring-smoothed shoulder swap,
 -- spherecast wall collision, lean/peek, stance eye height, sprint FOV kick,
--- ADS that pushes into first person, and a trauma-based shake API.
+-- ADS that pushes into first person, weapon recoil, and a trauma-based shake API.
 -- The camera is Scriptable, so Roblox's default camera scripts stay out of the way.
 
 local Players = game:GetService("Players")
@@ -17,13 +17,13 @@ local Spring = require(Shared.Util.Spring)
 local InputController = require(script.Parent.InputController)
 local ProfileController = require(script.Parent.ProfileController)
 
-local FIRST_PERSON_THRESHOLD = 0.85 -- aim spring position past which the character is hidden
-
 local player = Players.LocalPlayer
 
 local yaw = 0
 local pitch = 0
-local aiming = false
+local aimRequested = false
+local aimEnabled = false -- only with a weapon in hand
+local aimFovScale = CameraConfig.AIM_FOV_SCALE
 local sprinting = false
 local leanLeft = false
 local leanRight = false
@@ -32,6 +32,8 @@ local defaultShoulder = rightShoulder
 local trauma = 0
 local gamepadLook = Vector2.zero
 local characterHidden = false
+local eyePosition = Vector3.zero
+local recoilTarget = Vector3.zero -- x = pitch, y = yaw (radians), decays back to zero
 
 local function newSpring(initial: number, tuning: { frequency: number, damping: number })
 	return Spring.new(initial, tuning.frequency, tuning.damping)
@@ -42,15 +44,30 @@ local aim = newSpring(0, CameraConfig.AIM_SPRING)
 local lean = newSpring(0, CameraConfig.LEAN_SPRING)
 local height = newSpring(0, CameraConfig.HEIGHT_SPRING)
 local fov = newSpring(ProfileController.settings().fieldOfView, CameraConfig.FOV_SPRING)
+local recoil =
+	Spring.vector(Vector3.zero, CameraConfig.RECOIL_SPRING.frequency, CameraConfig.RECOIL_SPRING.damping)
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
 castParams.RespectCanCollide = true -- foliage and decals (CanCollide off) never block the camera
 
-local CameraController = { priority = 20 }
+local CameraController = {
+	priority = 20,
+	-- Aim alpha past which the view is first person and the character is hidden.
+	FIRST_PERSON_THRESHOLD = 0.85,
+}
+
+local function isAiming(): boolean
+	return aimRequested and aimEnabled
+end
 
 function CameraController.isAiming(): boolean
-	return aiming
+	return isAiming()
+end
+
+-- 0 = shoulder view, 1 = fully aimed down sights (spring-smoothed).
+function CameraController.getAimAlpha(): number
+	return math.clamp(aim.position, 0, 1)
 end
 
 function CameraController.isLeaning(): boolean
@@ -62,6 +79,11 @@ function CameraController.getYaw(): number
 	return yaw
 end
 
+-- Where shots start: the eye at stance height, shifted by lean. Updated every frame.
+function CameraController.getEyePosition(): Vector3
+	return eyePosition
+end
+
 -- Eye height offset for the current stance (driven by MovementController).
 function CameraController.setStanceHeight(offset: number)
 	height.target = offset
@@ -69,6 +91,23 @@ end
 
 function CameraController.setSprinting(on: boolean)
 	sprinting = on
+end
+
+-- WeaponController enables aiming while a weapon is held; `fovScale` is the sight's zoom.
+function CameraController.setAimEnabled(enabled: boolean, fovScale: number?)
+	aimEnabled = enabled
+	aimFovScale = fovScale or CameraConfig.AIM_FOV_SCALE
+	if not enabled then
+		aimRequested = false
+	end
+end
+
+-- Weapon kick in radians. Part of it moves the aim for good; the rest springs back.
+function CameraController.recoil(pitchKick: number, yawKick: number)
+	local permanent = CameraConfig.RECOIL_PERMANENT
+	pitch = math.clamp(pitch + pitchKick * permanent, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
+	yaw += yawKick * permanent
+	recoilTarget += Vector3.new(pitchKick, yawKick, 0) * (1 - permanent)
 end
 
 -- Adds shake trauma in [0, 1]; it stacks and decays on its own (explosions, heavy hits).
@@ -101,7 +140,7 @@ end
 
 local function readLookInput(dt: number, settings: Types.Settings)
 	local sensitivity = settings.mouseSensitivity
-		* (if aiming then settings.aimSensitivity else 1)
+		* (if isAiming() then settings.aimSensitivity else 1)
 		* (fov.position / settings.fieldOfView) -- keep angular speed consistent when zoomed
 
 	local mouse = UserInputService:GetMouseDelta()
@@ -148,25 +187,30 @@ local function update(dt: number)
 	local settings = ProfileController.settings()
 	readLookInput(dt, settings)
 
+	local aiming = isAiming()
 	shoulder.target = if rightShoulder then 1 else -1
 	aim.target = if aiming then 1 else 0
 	lean.target = (if leanRight then 1 else 0) - (if leanLeft then 1 else 0)
 	fov.target = if aiming
-		then settings.fieldOfView * CameraConfig.AIM_FOV_SCALE
+		then settings.fieldOfView * aimFovScale
 		elseif sprinting then settings.fieldOfView + CameraConfig.SPRINT_FOV_BONUS
 		else settings.fieldOfView
+	recoilTarget *= math.exp(-CameraConfig.RECOIL_RECOVERY * dt)
+	recoil.target = recoilTarget
 	shoulder:step(dt)
 	aim:step(dt)
 	lean:step(dt)
 	height:step(dt)
 	fov:step(dt)
+	recoil:step(dt)
 
-	castParams.FilterDescendantsInstances = { character }
+	castParams.FilterDescendantsInstances = { character, camera }
 
-	local rotation = CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)
+	local rotation = CFrame.fromEulerAnglesYXZ(pitch + recoil.position.X, yaw + recoil.position.Y, 0)
 	local eye = root.Position + Vector3.yAxis * (CameraConfig.FOCUS_HEIGHT + height.position)
 	-- Peek sideways from the eye first, so leaning never pushes the view through a wall.
 	local pivot = sweep(eye, eye + rotation.RightVector * lean.position * CameraConfig.LEAN_OFFSET)
+	eyePosition = pivot
 
 	local thirdPerson = 1 - aim.position
 	local offset = CameraConfig.SHOULDER_OFFSET
@@ -180,7 +224,7 @@ local function update(dt: number)
 	camera.Focus = CFrame.new(eye)
 	camera.FieldOfView = fov.position
 
-	local shouldHide = aim.position > FIRST_PERSON_THRESHOLD
+	local shouldHide = aim.position > CameraController.FIRST_PERSON_THRESHOLD
 	if shouldHide ~= characterHidden then
 		setCharacterHidden(character, shouldHide)
 	end
@@ -191,20 +235,29 @@ local function onCharacterAdded(character: Model)
 	local look = root.CFrame.LookVector
 	yaw = math.atan2(-look.X, -look.Z)
 	pitch = 0
-	aiming = false
+	aimRequested = false
 	characterHidden = false
+	recoilTarget = Vector3.zero
+	recoil:reset(Vector3.zero)
 	height:reset(0)
 	aim:reset(0)
+
+	-- Parts added while in first person (e.g. an equipped tool) must be hidden too.
+	character.DescendantAdded:Connect(function(descendant: Instance)
+		if characterHidden and descendant:IsA("BasePart") then
+			descendant.LocalTransparencyModifier = 1
+		end
+	end)
 end
 
 function CameraController.init()
 	InputController.on("Aim", function(pressed: boolean): boolean?
 		if ProfileController.settings().toggleAim then
 			if pressed then
-				aiming = not aiming
+				aimRequested = not aimRequested and aimEnabled
 			end
 		else
-			aiming = pressed
+			aimRequested = pressed and aimEnabled
 		end
 		return true
 	end)

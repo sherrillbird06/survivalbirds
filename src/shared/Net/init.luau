@@ -99,4 +99,17 @@ return table.freeze({
 	UpdateSettings = define("UpdateSettings", { rate = 2, burst = 6 }) :: Remote<Types.SettingsPatch>,
 	-- client -> server: current stance, for hitboxes and stance replication to other clients
 	SetStance = define("SetStance", { rate = 6, burst = 12 }) :: Remote<Types.Stance>,
+
+	-- client -> server: hotbar slot to equip (0 = holster); equipping the held slot holsters
+	Equip = define("Equip", { rate = 6, burst = 8 }) :: Remote<number>,
+	-- client -> server: one fired round; per-weapon RPM is enforced by CombatService
+	Fire = define("Fire", { rate = 25, burst = 30 }) :: Remote<Types.ShotPayload>,
+	-- client -> server: reload the equipped weapon (payload = weapon id)
+	Reload = define("Reload", { rate = 2, burst = 4 }) :: Remote<string>,
+	-- server -> shooter: authoritative ammo after equip, reload, or a rejected shot
+	AmmoState = define("AmmoState", {}) :: Remote<Types.AmmoState>,
+	-- server -> shooter: validated hit, for hitmarkers and damage numbers
+	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
+	-- server -> nearby players: someone else's shot, for tracers
+	ShotFired = define("ShotFired", { unreliable = true }) :: Remote<Types.ShotReplication>,
 })

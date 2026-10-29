@@ -1,3 +1,4 @@
 # Changelog
 
 - **M1 Foundation (0.1.0):** Rojo/Wally/Selene/StyLua/luau-lsp toolchain and CI, two-phase loader, typed and rate-limited remotes, ProfileStore DataService with migrations, over-the-shoulder camera with ADS/lean/shoulder swap, and movement with sprint/stamina, crouch, prone, slide, roll, vault and mantle. Playtested in Studio.
+- **M2 Combat slice (0.2.0):** R-4 Carbine (auto) and P9 Sidearm (semi) from data config; hotbar equip; spread/bloom/recoil; ADS viewmodel with red-dot and iron sights; server-validated hits (origin, range, ray, position, line of sight, RPM, ammo) with headshots and falloff; server-owned ammo and reloads; tracers, muzzle flash, impacts and bullet holes; HUD hotbar, spread crosshair, floating ammo panel, hitmarkers, damage numbers and kill popups; training dummies. Playtested in Studio, including forged-shot rejection.

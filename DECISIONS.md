@@ -16,3 +16,13 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
 - **Dev range:** `DevRangeService` builds a test range in Studio only, and only when `Workspace.Map` is absent; delete it once the M6 greybox lands.
 - **Lighting/streaming:** Future lighting; StreamingEnabled with min radius 128, target 768, `MinimumRadiusPause` integrity. Tune after the M6 streaming test.
 - **Type checking:** CI runs `luau-lsp analyze` in strict mode on top of Selene, so type errors fail the build.
+- **Hit registration (M2):** hitscan with client-side raycasts reported per round; the server re-checks equip, RPM token bucket (burst 3), ammo, origin distance, range, ray consistency, hit position against its own world (size + speed × latency slack), and line of sight with all combatants excluded. Tolerances live in `Config/Combat.luau`. Full rewind lag compensation is deferred until PvP (M8) needs it.
+- **Ammo authority:** the server owns mag/reserve; the client predicts and is corrected through `AmmoState` only on equip, reload and rejected shots, so auto fire never flickers. Ammo refills on respawn until it becomes an inventory item in M4.
+- **PvP damage:** off (`PVP_ENABLED = false`) until rogue status and the contested zone exist (M8).
+- **Weapon names:** original placeholders ("R-4 Carbine", "P9 Sidearm"); generic calibers only.
+- **Third-person hold:** weapons are Tools, so the default R15 tool pose holds them forward; proper rifle/pistol holds and aim-pitch upper body come with the M3 animation pass.
+- **ADS view:** a client-only viewmodel puts the Sight attachment on screen center; the red dot is a UI dot at center, iron sights need no overlay. Scope vignette and mil-dot arrive with the first scoped weapon.
+- **Greybox weapons:** `Util/WeaponModel` builds part greyboxes from config, and automatically prefers `ReplicatedStorage.Assets.Weapons/<id>` (Blender export with Handle + Muzzle/Sight attachments) when present.
+- **VFX/audio placeholders:** neon-part flash, tracer, puff and cylinder bullet holes (pooled, client-only); flipbooks, decals and sounds (`sounds` slots in weapon config) come in the polish pass.
+- **Hit feedback is server-confirmed:** hitmarkers and damage numbers wait for `HitConfirm` (one round trip) so they never lie about damage.
+- **Studio builds:** build to a fresh file name per session (`build/<name>-<tag>.rbxlx`): closing a Studio window saves its place back over the file it opened.

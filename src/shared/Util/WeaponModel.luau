@@ -1,0 +1,112 @@
+--!strict
+-- Builds weapon geometry. If ReplicatedStorage.Assets.Weapons has a Model named
+-- after the weapon id (Blender export with a Handle part and Muzzle/Sight
+-- attachments on it), that is cloned; otherwise the greybox in Config.Weapons is
+-- assembled. Weapon parts never collide, never affect physics, and are invisible
+-- to raycasts, so guns never block bullets, cameras or vault checks.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Weapons = require(script.Parent.Parent.Config.Weapons)
+
+type WeaponDef = Weapons.WeaponDef
+
+local WeaponModel = {}
+
+local function prepare(part: BasePart)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = true
+end
+
+local function fromAsset(def: WeaponDef): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Weapons")
+	local source = folder and folder:FindFirstChild(def.id)
+	if source and source:IsA("Model") and source:FindFirstChild("Handle") then
+		return source:Clone()
+	end
+	return nil
+end
+
+local function fromGreybox(def: WeaponDef): Model
+	local model = Instance.new("Model")
+	model.Name = def.id
+
+	-- The Handle (pistol grip) sits at the origin with identity rotation, so part
+	-- offsets and attachment positions in the config are all Handle-relative.
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = if def.class == "Pistol" then Vector3.new(0.16, 0.42, 0.26) else Vector3.new(0.2, 0.5, 0.3)
+	handle.Color = Color3.fromRGB(28, 29, 31)
+	handle.Material = Enum.Material.SmoothPlastic
+	handle.CFrame = CFrame.new()
+	handle.Parent = model
+	model.PrimaryPart = handle
+
+	for _, spec in def.model.parts do
+		local part = Instance.new("Part")
+		part.Name = spec.name
+		part.Size = spec.size
+		part.Color = spec.color
+		part.Material = spec.material
+		part.CFrame = spec.cframe
+		part.Parent = model
+	end
+
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = def.model.muzzle
+	muzzle.Parent = handle
+
+	local sight = Instance.new("Attachment")
+	sight.Name = "Sight"
+	sight.Position = def.model.sight
+	sight.Parent = handle
+
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant ~= handle then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = handle
+			weld.Part1 = descendant
+			weld.Parent = descendant
+		end
+	end
+	return model
+end
+
+-- A loose Model with PrimaryPart "Handle" and Muzzle/Sight attachments on the Handle.
+-- `anchored` anchors the Handle (for client viewmodels moved with PivotTo).
+function WeaponModel.build(def: WeaponDef, anchored: boolean): Model
+	local model = fromAsset(def) or fromGreybox(def)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			prepare(descendant)
+			descendant.Anchored = false
+		end
+	end
+	local handle = model:FindFirstChild("Handle") :: BasePart
+	handle.Anchored = anchored
+	return model
+end
+
+-- The same geometry wrapped in a Tool, for the character's hand. Firing is driven by
+-- our own input, so the Tool never activates itself.
+function WeaponModel.buildTool(def: WeaponDef): Tool
+	local model = WeaponModel.build(def, false)
+	local tool = Instance.new("Tool")
+	tool.Name = def.id
+	tool.CanBeDropped = false
+	tool.ManualActivationOnly = true
+	tool.RequiresHandle = true
+	tool.Grip = def.grip
+	for _, child in model:GetChildren() do
+		child.Parent = tool
+	end
+	model:Destroy()
+	return tool
+end
+
+return WeaponModel

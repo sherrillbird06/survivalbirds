@@ -42,6 +42,8 @@ local stance: Types.Stance = "Stand"
 local stamina = Stamina.MAX
 local lastSpendAt = 0
 local lastRollAt = -math.huge
+local sprintBlockedUntil = 0
+local aimFacingUntil = 0
 local endCurrentAction: (() -> ())? = nil
 local tracks: { [string]: AnimationTrack } = {}
 
@@ -368,8 +370,15 @@ local function update(dt: number)
 	local humanoid = r.humanoid
 	local moving = humanoid.MoveDirection.Magnitude > 0.1
 	local aiming = CameraController.isAiming()
+	local now = os.clock()
 
-	if state == "Walk" and InputController.isHeld("Sprint") and moving and not aiming then
+	if
+		state == "Walk"
+		and InputController.isHeld("Sprint")
+		and moving
+		and not aiming
+		and now >= sprintBlockedUntil
+	then
 		if stamina >= Stamina.MIN_TO_SPRINT then
 			setState("Sprint")
 		end
@@ -393,8 +402,8 @@ local function update(dt: number)
 	local speed = MovementConfig.SPEED[state]
 	humanoid.WalkSpeed = if aiming then speed * MovementConfig.AIM_SPEED_MULTIPLIER else speed
 
-	-- Strafe (face the camera) while aiming or leaning; otherwise turn toward movement.
-	local strafe = aiming or CameraController.isLeaning()
+	-- Strafe (face the camera) while aiming, leaning or just after firing; otherwise turn toward movement.
+	local strafe = aiming or CameraController.isLeaning() or now < aimFacingUntil
 	humanoid.AutoRotate = not strafe
 	r.facing.Enabled = strafe
 	if strafe then
@@ -459,6 +468,19 @@ local function onCharacterAdded(character: Model)
 		endAction()
 		rig = nil
 	end))
+end
+
+-- Drops out of sprint now and blocks it for `seconds` (firing, for example).
+function MovementController.suppressSprint(seconds: number)
+	sprintBlockedUntil = math.max(sprintBlockedUntil, os.clock() + seconds)
+	if state == "Sprint" then
+		setState("Walk")
+	end
+end
+
+-- Faces the character along the camera for `seconds`, so hip fire turns the body toward the shot.
+function MovementController.holdAimFacing(seconds: number)
+	aimFacingUntil = math.max(aimFacingUntil, os.clock() + seconds)
 end
 
 function MovementController.init()

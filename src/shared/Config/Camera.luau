@@ -24,6 +24,11 @@ return table.freeze({
 	LEAN_SPRING = table.freeze({ frequency = 10, damping = 0.85 }),
 	HEIGHT_SPRING = table.freeze({ frequency = 8, damping = 1 }),
 	FOV_SPRING = table.freeze({ frequency = 10, damping = 1 }),
+	RECOIL_SPRING = table.freeze({ frequency = 24, damping = 0.8 }),
+
+	-- Weapon recoil: this share of each kick stays in the aim; the rest recovers at RECOIL_RECOVERY per second.
+	RECOIL_PERMANENT = 0.35,
+	RECOIL_RECOVERY = 7,
 
 	-- Camera shake (trauma model): shake = trauma^2 * max angle, trauma decays per second.
 	SHAKE_MAX_ANGLE = math.rad(4),

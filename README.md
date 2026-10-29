@@ -8,10 +8,10 @@ Built with Rojo + Wally, strict Luau everywhere.
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then the pinned toolchain: `rokit install`
 2. Install packages: `wally install`
 3. Live-sync into Studio: `rojo serve`, then connect with the Rojo Studio plugin.
-   Or build a place file: `rojo build -o build/aftergrowth.rbxlx` and open it in Studio.
+   Or build a place file: `rojo build -o build/aftergrowth-dev.rbxlx` and open it in Studio. Use a new file name each time: Studio saves the open place back over its file when the window closes.
 
 In Studio, if the place has no `Workspace.Map` yet, a movement test range (`DevRange`) is built
-automatically when you press Play.
+automatically when you press Play: traversal obstacles in front of spawn, training dummies behind it.
 
 ## Checks
 
@@ -54,3 +54,6 @@ for existing players). Only reshaping/renaming existing data needs a migration i
 | Aim (ADS) | Right mouse | L2 |
 | Lean left / right | Q / E (hold) | — |
 | Swap shoulder | X | R3 |
+| Fire | Left mouse | R2 |
+| Reload | R | Y |
+| Hotbar (V = unarmed, 1-9 = slots; same slot again holsters) | V, 1-9 | — |

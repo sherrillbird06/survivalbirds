@@ -1,16 +1,76 @@
 --!strict
--- Studio-only movement test range, built when the place has no Workspace.Map
--- yet (until the M6 greybox). Obstacles cover each traversal case: steps you
--- walk over, low walls you vault, crates you mantle, and walls too tall to climb.
+-- Studio-only test range, built when the place has no Workspace.Map yet (until
+-- the M6 greybox). In front of spawn (-Z): one obstacle per traversal case
+-- (step, vault, mantle, too tall). Behind spawn (+Z): training dummies for
+-- gunplay at short and long range, plus one that patrols for moving-target checks.
 
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
 
 local CONCRETE = Color3.fromRGB(120, 122, 118)
 local RUST = Color3.fromRGB(122, 74, 52)
 local MOSS = Color3.fromRGB(78, 96, 62)
 
+local DUMMY_HEALTH = 150
+local DUMMY_RESPAWN_SECONDS = 3
+local DUMMY_SPOTS = { Vector3.new(-10, 0, 75), Vector3.new(10, 0, 75), Vector3.new(0, 0, 130) }
+local PATROL = { Vector3.new(-30, 0, 100), Vector3.new(30, 0, 100) }
+
 local DevRangeService = { priority = -10 } -- before players can spawn
+
+local function spawnDummy(parent: Instance, position: Vector3, patrol: { Vector3 }?)
+	local model = Players:CreateHumanoidModelFromDescription(
+		Instance.new("HumanoidDescription"),
+		Enum.HumanoidRigType.R15
+	)
+	model.Name = "TrainingDummy"
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.DisplayName = "Training Dummy"
+	humanoid.MaxHealth = DUMMY_HEALTH
+	humanoid.Health = DUMMY_HEALTH
+	humanoid.WalkSpeed = 10
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOn
+	model:PivotTo(CFrame.new(position + Vector3.yAxis * 3)) -- facing -Z, toward spawn
+	CollectionService:AddTag(model, CombatConfig.COMBATANT_TAG)
+	model.Parent = parent
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	root:SetNetworkOwner(nil) -- server-simulated, so clients can't move it
+
+	if patrol then
+		task.spawn(function()
+			local index = 1
+			while humanoid.Health > 0 and model.Parent do
+				humanoid:MoveTo(patrol[index])
+				humanoid.MoveToFinished:Wait()
+				index = index % #patrol + 1
+			end
+		end)
+	end
+
+	humanoid.Died:Once(function()
+		task.wait(DUMMY_RESPAWN_SECONDS)
+		model:Destroy()
+		if parent.Parent then
+			spawnDummy(parent, position, patrol)
+		end
+	end)
+end
+
+function DevRangeService.start()
+	local range = Workspace:FindFirstChild("DevRange")
+	if range == nil then
+		return
+	end
+	for _, spot in DUMMY_SPOTS do
+		task.spawn(spawnDummy, range, spot, nil)
+	end
+	task.spawn(spawnDummy, range, PATROL[1], PATROL)
+end
 
 local function block(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3): Part
 	local part = Instance.new("Part")

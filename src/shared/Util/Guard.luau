@@ -50,6 +50,37 @@ function Guard.oneOf<T>(value: unknown, options: { T }): T?
 	return nil
 end
 
+-- Vector3 with finite components and magnitude <= maxMagnitude.
+function Guard.vector3(value: unknown, maxMagnitude: number): Vector3?
+	if typeof(value) ~= "Vector3" then
+		return nil
+	end
+	local vector = value :: Vector3
+	local magnitude = vector.Magnitude
+	if magnitude ~= magnitude or magnitude > maxMagnitude then
+		return nil -- NaN or too large (inf fails the comparison too)
+	end
+	return vector
+end
+
+-- A direction: roughly unit length on the wire, returned normalized.
+function Guard.direction(value: unknown): Vector3?
+	local vector = Guard.vector3(value, 1.5)
+	if vector == nil or vector.Magnitude < 0.5 then
+		return nil
+	end
+	return vector.Unit
+end
+
+-- Instance reference of the given class (remotes can carry instances the receiver can see).
+function Guard.instance(value: unknown, className: string): Instance?
+	if typeof(value) ~= "Instance" then
+		return nil
+	end
+	local instance = value :: Instance
+	return if instance:IsA(className) then instance else nil
+end
+
 -- Plain table with at most `maxKeys` entries; callers still check every field.
 function Guard.table(value: unknown, maxKeys: number): { [unknown]: unknown }?
 	if type(value) ~= "table" then
