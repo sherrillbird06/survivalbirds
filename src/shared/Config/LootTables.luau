@@ -73,6 +73,52 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 		},
 	},
+	Stalker = {
+		rolls = 1,
+		level = 108,
+		rarityBias = 0.35,
+		entries = {
+			{ item = "Nothing", weight = 10 },
+			{ item = "MutantGland", weight = 30, count = { min = 1, max = 3 } },
+			{ item = "BoneShard", weight = 20, count = { min = 2, max = 5 } },
+			{ item = "AnyGear", weight = 30 },
+			{ item = "Ashbreaker", weight = 1 },
+		},
+	},
+	Brute = {
+		rolls = 2,
+		level = 112,
+		rarityBias = 0.5,
+		entries = {
+			{ item = "ChitinPlate", weight = 40, count = { min = 1, max = 3 } },
+			{ item = "MutantGland", weight = 20, count = { min = 1, max = 2 } },
+			{ item = "AnyGear", weight = 30 },
+			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
+		},
+	},
+	Crawler = {
+		rolls = 1,
+		level = 100,
+		rarityBias = 0,
+		entries = {
+			{ item = "Nothing", weight = 30 },
+			{ item = "GloamGland", weight = 45, count = { min = 1, max = 2 } },
+			{ item = "AnyGear", weight = 15 },
+			{ item = "Medkit", weight = 10, count = { min = 1, max = 1 } },
+		},
+	},
+	Ferals = {
+		rolls = 1,
+		level = 95,
+		rarityBias = 0,
+		entries = {
+			{ item = "Nothing", weight = 50 },
+			{ item = "Cloth", weight = 20, count = { min = 1, max = 2 } },
+			{ item = "Scrap", weight = 15, count = { min = 1, max = 2 } },
+			{ item = "Ammo9mm", weight = 10, count = { min = 5, max = 12 } },
+			{ item = "AnyGear", weight = 5 },
+		},
+	},
 	PackHunter = {
 		rolls = 1,
 		level = 100,

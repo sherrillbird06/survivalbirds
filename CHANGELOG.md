@@ -41,3 +41,19 @@
     - Militia grenades exploding
     - Raiders appearing only at night and slipping away unseen at dawn
     - season objectives counting from real quest events, scout payout, and the board's tabs and map
+- **M9b Creatures and the flashlight (0.9.1):**
+  - **Longshank (stalker):** a 7.5-stud eyeless biped that keeps behind you, lunges when you look away (or come within 8 studs), then slips round to the other side. In the Eastside metro, and on downtown streets at night.
+  - **Shellback (brute):** an armored river crab with 900 health. It slams anything in front of it and charges anything that keeps its distance. Its front carapace takes a quarter of the damage and the glowing sacs on its back take double. Found on the riverbanks and the shore.
+  - **Gloamcrawler:** dog-sized spiders that swarm in the dark (the Medical metro station and the hospital shell). A flashlight beam makes them recoil and back off, and they take 1.6x damage while lit.
+  - **Ferals:** mutated humans as Roblox avatars (sickly skin, milky eyes, torn clothes) in hordes of six that sprint in and claw with bare hands. Hostile to every faction. Three day hordes and three more at night.
+  - **Flashlight (L):** a head-mounted beam everyone can see. The battery lasts 4 minutes and recharges while the light is off; a battery tag (bottom-left) shows only while it's on or recharging.
+  - **Loot:** Chitin Plates (Shellback) and Gloam Glands (Gloamcrawler); loot tables for all three creatures and the Ferals.
+  - **Pipeline:** the three creatures are built by one shared Blender library (`creature_lib.py`), each with three LODs, a PBR texture set and baked clips. The client animator now fits any skeleton.
+  - **Playtested in Studio:**
+    - all three imported creatures animating in-game, matching their Blender previews
+    - Shellback slams (38 every ~2.5 s at close range), and the carapace and sac damage scaling
+    - Longshank flanking, lunging from behind and landing 26-damage hits, then retreating to the other flank
+    - Gloamcrawlers recoiling and scattering from the flashlight, then circling and biting once it's off
+    - the flashlight toggle, beam and battery tag
+    - a feral horde rushing, surrounding and hitting with bare hands
+    - Not yet tested: a real round fired into the Shellback's carapace or sacs (the scaling was checked on the server, not with a gun), the battery running flat, ferals fighting other factions

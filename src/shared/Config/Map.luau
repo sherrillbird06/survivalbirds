@@ -329,8 +329,24 @@ local function raiders(x: number, z: number, patrol: number?): Spawn
 	return spawn
 end
 
-local function pack(x: number, z: number): Spawn
-	return { kind = "Pack", position = Vector3.new(x, 0, z), creature = "PackHunter", respawn = 180 }
+local function pack(x: number, z: number, creature: string?, time: ("Day" | "Night")?): Spawn
+	return {
+		kind = "Pack",
+		position = Vector3.new(x, 0, z),
+		creature = creature or "PackHunter",
+		respawn = 180,
+		time = time,
+	}
+end
+
+local HORDE = { "Horde", "Horde", "Horde", "Horde", "Horde", "Horde" }
+
+-- Feral hordes (mutated humans) roam everywhere; more come out at night.
+local function horde(x: number, z: number, time: ("Day" | "Night")?): Spawn
+	local spawn = squad(x, z, HORDE, 60, "Ferals")
+	spawn.respawn = 120
+	spawn.time = time
+	return spawn
 end
 
 Map.SPAWNS = {
@@ -388,6 +404,25 @@ Map.SPAWNS = {
 	pack(1800, 2000),
 	{ kind = "Pack", station = "Central", creature = "PackHunter", respawn = 180 },
 	{ kind = "Pack", station = "Uptown", creature = "PackHunter", respawn = 180 },
+	-- Longshanks stalk the dark metro and, at night, the downtown streets
+	{ kind = "Pack", station = "Eastside", creature = "Stalker", respawn = 240 },
+	pack(-2600, 2600, "Stalker", "Night"),
+	pack(2600, -2000, "Stalker", "Night"),
+	-- Shellbacks keep to the riverbanks and the shore
+	pack(-450, -1900, "Brute"),
+	pack(450, 1900, "Brute"),
+	pack(3200, 2380, "Brute"),
+	pack(6100, 3600, "Brute"),
+	-- Gloamcrawlers only in the dark: a metro station and the hospital's shell
+	{ kind = "Pack", station = "Medical", creature = "Crawler", respawn = 180 },
+	pack(-1000, 4960, "Crawler"),
+	-- feral hordes
+	horde(-5600, 4200),
+	horde(-1300, 3400),
+	horde(5600, 6600),
+	horde(-3000, -200, "Night"),
+	horde(2800, -1200, "Night"),
+	horde(-4700, 1800, "Night"),
 } :: { Spawn }
 
 -- Elevated highway with a collapsed span over the river (landmark).

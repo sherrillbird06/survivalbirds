@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local CombatConfig = require(Shared.Config.Combat)
+local Creatures = require(Shared.Config.Creatures)
 
 type Clip = { fps: number, frames: number, looped: boolean, data: { number } }
 type ClipSet = { bones: { string }, rest: { [string]: Vector3 }, clips: { [string]: Clip } }
@@ -36,13 +37,12 @@ type Rig = {
 	fade: number, -- 0..1 progress of the crossfade from previous to current
 	action: string?, -- one-shot clip name, nil while on locomotion
 	dead: boolean,
+	walkReference: number, -- studs/s the Walk clip is played at rate 1
+	runReference: number,
 }
 
 local ANIMATE_DISTANCE = 250
 local FADE_TIME = 0.15
-local WALK_REFERENCE = 9 -- studs/s the Walk clip is authored for
-local RUN_REFERENCE = 22
-local RUN_THRESHOLD = 13
 local DEATH_CLIPS = { DeathSide = true, DeathForward = true }
 
 local rigs: { [Model]: Rig } = {}
@@ -78,20 +78,44 @@ local function sample(clip: Clip, time: number, boneIndex: number, boneCount: nu
 	return at(frameA):Lerp(at(math.min(frameA + 1, last)), alpha)
 end
 
--- Fits mesh-space rest positions to Blender rest heads: forward from Hips to Head, lateral between thighs.
+-- Fits mesh-space rest positions to Blender rest heads from three well-spread bones (any
+-- skeleton): the first bone, the one farthest from it, and the one farthest off that line.
 local function fitMapping(set: ClipSet, restWorld: { [string]: Vector3 }): (CFrame, number)
-	local function basis(hips: Vector3, head: Vector3, left: Vector3, right: Vector3): CFrame
-		local forward = (head - hips).Unit
-		local up = forward:Cross((left - right).Unit).Unit
+	local rest = set.rest
+	local names = {}
+	for _, name in set.bones do
+		if name ~= "Root" and rest[name] and restWorld[name] then
+			table.insert(names, name)
+		end
+	end
+	local a = names[1]
+	local b, far = a, 0
+	for _, name in names do
+		local distance = (rest[name] - rest[a]).Magnitude
+		if distance > far then
+			b, far = name, distance
+		end
+	end
+	local axis = (rest[b] - rest[a]).Unit
+	local c, off = a, 0
+	for _, name in names do
+		local v = rest[name] - rest[a]
+		local distance = (v - axis * v:Dot(axis)).Magnitude
+		if distance > off then
+			c, off = name, distance
+		end
+	end
+	local function basis(p1: Vector3, p2: Vector3, p3: Vector3): CFrame
+		local forward = (p2 - p1).Unit
+		local up = forward:Cross((p3 - p1).Unit).Unit
 		local lateral = up:Cross(forward).Unit
 		return CFrame.fromMatrix(Vector3.zero, forward, lateral, up)
 	end
-	local rest = set.rest
-	local blender = basis(rest.Hips, rest.Head, rest.ThighL, rest.ThighR)
-	local mesh = basis(restWorld.Hips, restWorld.Head, restWorld.ThighL, restWorld.ThighR)
+	local blender = basis(rest[a], rest[b], rest[c])
+	local mesh = basis(restWorld[a], restWorld[b], restWorld[c])
 	local rotation = mesh * blender:Inverse()
-	local scale = (restWorld.Head - restWorld.Hips).Magnitude / (rest.Head - rest.Hips).Magnitude
-	local translation = restWorld.Hips - rotation:VectorToWorldSpace(rest.Hips * scale)
+	local scale = (restWorld[b] - restWorld[a]).Magnitude / (rest[b] - rest[a]).Magnitude
+	local translation = restWorld[a] - rotation:VectorToWorldSpace(rest[a] * scale)
 	return CFrame.new(translation) * rotation, scale
 end
 
@@ -132,6 +156,7 @@ local function build(model: Model): Rig?
 
 	local map, scale = fitMapping(set, restByName)
 	local idle = set.clips.Idle
+	local def = Creatures.get(creatureId :: string)
 	return {
 		model = model,
 		root = root,
@@ -148,6 +173,8 @@ local function build(model: Model): Rig?
 		fade = 1,
 		action = nil,
 		dead = false,
+		walkReference = if def then def.walkSpeed else 9,
+		runReference = if def then def.runSpeed * 0.9 else 22,
 	}
 end
 
@@ -178,12 +205,13 @@ end
 local function chooseLocomotion(rig: Rig)
 	local velocity = rig.root.AssemblyLinearVelocity
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+	local runThreshold = (rig.walkReference + rig.runReference) / 2
 	if speed < 1 then
 		play(rig, "Idle", 1, false)
-	elseif speed < RUN_THRESHOLD then
-		play(rig, "Walk", math.max(0.6, speed / WALK_REFERENCE), false)
+	elseif speed < runThreshold then
+		play(rig, "Walk", math.max(0.6, speed / rig.walkReference), false)
 	else
-		play(rig, "Run", speed / RUN_REFERENCE, false)
+		play(rig, "Run", speed / rig.runReference, false)
 	end
 end
 

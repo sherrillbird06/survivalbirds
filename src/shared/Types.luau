@@ -213,6 +213,9 @@ export type SeasonSnapshot = {
 	progress: QuestProgress, -- Config.Season objective / scout / hvt keys
 }
 
+-- The owning player's flashlight (brief §5.4), for the HUD's battery tag.
+export type FlashlightState = { on: boolean, battery: number, max: number }
+
 -- The owning player's PvP state (brief §6), for the HUD.
 export type PvpState = {
 	rogue: boolean,

@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local AppearanceConfig = require(Shared.Config.Appearance)
 local CombatConfig = require(Shared.Config.Combat)
+local AiRoles = require(Shared.Config.AiRoles)
 local Factions = require(Shared.Config.Factions)
 local Weapons = require(Shared.Config.Weapons)
 local Look = require(Shared.Util.Look)
@@ -55,7 +56,7 @@ function NpcFactory.build(
 	faction: Factions.Faction,
 	role: string,
 	weapon: Weapons.WeaponDef,
-	melee: boolean, -- carry a blade instead of the gun
+	melee: AiRoles.Melee?, -- fights hand to hand: a blade, or bare hands
 	position: Vector3,
 	parent: Instance,
 	rng: Random
@@ -99,7 +100,11 @@ function NpcFactory.build(
 	model.Parent = parent
 	root:SetNetworkOwner(nil)
 
-	humanoid:EquipTool(if melee then WeaponModel.buildBlade() else WeaponModel.buildTool(weapon))
+	if melee == nil then
+		humanoid:EquipTool(WeaponModel.buildTool(weapon))
+	elseif melee.blade ~= false then
+		humanoid:EquipTool(WeaponModel.buildBlade())
+	end
 	NpcAnimator.attach(humanoid)
 
 	return { model = model, humanoid = humanoid, root = root, head = head, facing = facing }

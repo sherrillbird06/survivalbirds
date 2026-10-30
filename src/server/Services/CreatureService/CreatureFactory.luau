@@ -4,6 +4,8 @@
 -- imported Blender model (ReplicatedStorage.Assets.Creatures/<asset>) or, until
 -- that exists, a greybox with the same proportions. Visual parts are welded,
 -- massless and non-colliding; the part named "Head" takes headshot damage.
+-- Hit zones (Config/Creatures) are invisible boxes welded to the root whose
+-- DamageScale attribute CombatService applies to hits on them.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +25,6 @@ export type Body = {
 
 local SKIN = Color3.fromRGB(62, 52, 50)
 local BONE = Color3.fromRGB(160, 146, 116)
-local ROOT_SIZE = Vector3.new(1.6, 1.8, 4.6)
 
 local CreatureFactory = {}
 
@@ -39,7 +40,28 @@ local function attach(root: BasePart, part: BasePart)
 end
 
 -- Greybox in root space: -Z is forward, the root's center sits hipHeight + 0.9 above the ground.
-local function greybox(model: Model, root: BasePart): BasePart
+local function greybox(def: Creatures.CreatureDef, model: Model, root: BasePart): BasePart
+	if def.id ~= "PackHunter" then
+		-- a plain body and head of the creature's size until its Blender model is imported
+		local body = Instance.new("Part")
+		body.Name = "Body"
+		body.Size = def.rootSize * Vector3.new(0.9, 0.8, 0.9)
+		body.Color = SKIN
+		body.Material = Enum.Material.SmoothPlastic
+		body.CFrame = root.CFrame
+		body.Parent = model
+		attach(root, body)
+		local head = Instance.new("Part")
+		head.Name = "Head"
+		head.Size = def.headSize
+		head.Color = BONE
+		head.Material = Enum.Material.SmoothPlastic
+		head.CFrame = root.CFrame
+			* CFrame.new(0, def.rootSize.Y * 0.3, -def.rootSize.Z / 2 - def.headSize.Z / 2)
+		head.Parent = model
+		attach(root, head)
+		return head
+	end
 	local function part(
 		name: string,
 		size: Vector3,
@@ -120,7 +142,7 @@ local function fromAsset(def: Creatures.CreatureDef, model: Model, root: BasePar
 	if body == nil then
 		return nil
 	end
-	local ground = root.CFrame * CFrame.new(0, -(def.hipHeight + ROOT_SIZE.Y / 2), 0)
+	local ground = root.CFrame * CFrame.new(0, -(def.hipHeight + def.rootSize.Y / 2), 0)
 	local target = ground * CFrame.new(0, body.Size.Y / 2, 0) * body.CFrame.Rotation
 	visual:PivotTo(target * body.CFrame:Inverse() * visual:GetPivot())
 	for _, descendant in visual:GetDescendants() do
@@ -131,10 +153,10 @@ local function fromAsset(def: Creatures.CreatureDef, model: Model, root: BasePar
 	visual.Parent = model
 
 	-- One skinned mesh has no separate head part, so add an invisible hitbox at the skull for headshots.
-	local skull = visual:FindFirstChild("Head", true)
+	local skull = visual:FindFirstChild(def.headBone, true)
 	local hitbox = Instance.new("Part")
 	hitbox.Name = "Head"
-	hitbox.Size = Vector3.new(0.8, 0.8, 1.5)
+	hitbox.Size = def.headSize
 	hitbox.Transparency = 1
 	local skullPosition = if skull and skull:IsA("Bone") then skull.WorldPosition else root.Position
 	hitbox.CFrame = CFrame.lookAlong(skullPosition + root.CFrame.LookVector * 0.6, root.CFrame.LookVector)
@@ -152,15 +174,26 @@ function CreatureFactory.build(def: Creatures.CreatureDef, position: Vector3, pa
 
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
-	root.Size = ROOT_SIZE
+	root.Size = def.rootSize
 	root.Transparency = 1
 	root.CanCollide = true
-	root.CFrame = CFrame.new(position + Vector3.yAxis * (def.hipHeight + ROOT_SIZE.Y / 2))
+	root.CFrame = CFrame.new(position + Vector3.yAxis * (def.hipHeight + def.rootSize.Y / 2))
 	root.Parent = model
 	model.PrimaryPart = root
 
 	local assetHead = fromAsset(def, model, root)
-	local head = assetHead or greybox(model, root)
+	local head = assetHead or greybox(def, model, root)
+	local zones: { Creatures.HitZone } = def.hitZones or {}
+	for _, zone in zones do
+		local box = Instance.new("Part")
+		box.Name = zone.name
+		box.Size = zone.size
+		box.Transparency = 1
+		box.CFrame = root.CFrame * CFrame.new(zone.offset)
+		box:SetAttribute("DamageScale", zone.damageScale)
+		box.Parent = model
+		attach(root, box)
+	end
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RequiresNeck = false

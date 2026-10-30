@@ -40,6 +40,17 @@ A day lasts 30 minutes. Press M for the manhunt board: the season's weekly Scout
 High-Value Targets to hunt (Rust, Colonel Hask, the Lantern Mother, Nightjar), your bounties and
 assignments, and a map of the city.
 
+## Creatures
+
+- **Ashjaws** hunt in packs and howl for help.
+- **Longshanks** stalk you through the metro and the night streets, and strike when you look away.
+- **Shellbacks** guard the river. Their front carapace shrugs off bullets, so shoot the glowing sacs on the back.
+- **Gloamcrawlers** swarm in the dark. Press L for your flashlight: they recoil from the beam and take extra damage while lit.
+- **Feral hordes** of mutated humans rush anything that moves.
+
+The flashlight battery lasts 4 minutes and recharges while it's off. Design notes for each
+creature (lore, weak points, behaviour, budget, import steps) are in `assets/blender/Creature_*.md`.
+
 ## World
 
 The server generates the map greybox at startup from `src/shared/Config/Map.luau` (seeded, so it's
@@ -108,6 +119,8 @@ for existing players). Only reshaping/renaming existing data needs a migration i
 | Interact (talk, pick up loot, open stash, resupply; hold to search, repair, recover) | F | D-pad up |
 | Inventory | Tab or I | Select |
 | Quest log | J | — |
+| Flashlight | L | — |
+| Manhunt board | M | — |
 
 Inside the inventory: Q / E (LB / RB) switch tabs, click a tile to select it, F (A) equips,
 unequips, uses or takes from the stash, G stores at a stash, X twice discards, Tab (B) closes.

@@ -5,6 +5,8 @@
 --   Militia     organised olive kit; hold ground, suppress, throw grenades
 --   Cultists    robes and bone masks; lurk, then charge with blades and firebombs
 --   Raiders     black tactical kit; hit hard, out only at night
+--   Ferals      mutated humans (brief §5.3): a cheap melee horde everywhere,
+--               hostile to every other side
 
 export type Faction = {
 	id: string,
@@ -210,6 +212,45 @@ local FACTIONS: { [string]: Faction } = {
 		},
 		hostileTo = { "Militia", "Scavengers", "Cultists" },
 		lootTable = "Raiders",
+	},
+	Ferals = {
+		id = "Ferals",
+		displayName = "Feral",
+		color = Color3.fromRGB(150, 158, 136),
+		health = 60,
+		skins = { 10 },
+		outfits = {
+			{
+				jacket = "Rags",
+				pants = "Torn",
+				boots = "Sneakers",
+				face = "Grin",
+				eyeColor = 8,
+				backpack = "None",
+			},
+			{
+				jacket = "Rags",
+				pants = "Jeans",
+				boots = "Work",
+				face = "Stern",
+				eyeColor = 8,
+				backpack = "None",
+			},
+			{
+				jacket = "Undershirt",
+				pants = "Torn",
+				boots = "Sneakers",
+				face = "Grin",
+				eyeColor = 8,
+				backpack = "None",
+			},
+		},
+		emblem = "Bars",
+		accent1 = 8,
+		accent2 = 8,
+		ai = { accuracy = 0 },
+		hostileTo = { "Scavengers", "Militia", "Cultists", "Raiders" },
+		lootTable = "Ferals",
 	},
 }
 

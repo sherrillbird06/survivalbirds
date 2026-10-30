@@ -130,3 +130,17 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
   - The week timeline matches the brief: filled when done, ringed for the current week, hollow ahead, squares for HVT weeks, countdowns on locked weeks.
   - The city map is drawn from `Config/Map`, with the week's districts and sites highlighted, the HVT hideout (grey until revealed), the safehouses and your position. It's the start of the §7.3 world map.
 - **Bounty quests:** PlayerKilled events carry `rogue` and `contested` fields, and PvP quests filter on one of them, so kill-player quests never count innocent players in the open world (brief §6). PvP quests are offered now that `PVP_ENABLED` is on.
+- **M9b scope:** the four ground threats (Ferals, Longshank, Shellback, Gloamcrawler) and the flashlight they need. The winged apex boss, the leviathan and the burrower move to a later M9d, since each needs a new kind of movement (flight, swimming, burrowing). M9c stays district dressing.
+- **Creature brains:** archetypes are a `brain` on the shared pack framework (spawn, perception, lunge, flee, death), not separate services: `Pack` circles and takes turns (Ashjaw, Gloamcrawler), `Stalker` keeps a slot behind the prey's back and strikes when unseen, and `Brute` slams up close and charges from range.
+  - Each creature names its own attack, call and death clips (`attackClip`, `callClip`, `deathClips`), so the server never assumes a clip exists. A creature with no call doesn't howl, and `howlRadius = 0` keeps lone hunters from rallying others.
+  - The bite window spans the creature's body from root to head, so a tall Longshank striking down still lands.
+- **Hit zones:** invisible, non-colliding parts welded to the creature's root, each with a `DamageScale` attribute (the Shellback's carapace 0.25, its sacs 2).
+  - `CombatService.hitScale` multiplies the zone by the model's `DamageTaken` (set while a Gloamcrawler is lit), on both player and NPC fire.
+  - Zones are data (`hitZones` offsets and sizes), so they can be tuned without touching the mesh.
+- **Light-shy creatures:** the server checks every flashlight cone each think tick (range, angle, line of sight from the head), instead of trusting a client report. The beam follows the character's head, which the server already knows.
+- **Flashlight:** server-owned battery (240 s, recharging at 0.4 s per second while off). A SpotLight in the head means every client sees the beam. The battery tag only shows while it matters (brief §7.2).
+- **Ferals are a faction, not a creature:** mutated humans follow the avatar art direction, so they reuse NpcFactory, the appearance catalog and the AI roles.
+  - A new `Horde` role fights bare-handed (`Melee.blade = false` means no tool).
+  - Tuned so a full horde of six deals about 30 damage per second when it surrounds you (6 per hit every 1.1 s). It stands off at 3.5 studs so the horde forms a ring instead of a pile.
+- **Creature pipeline:** each Blender creature is a `Spec` (joints, bones, materials, details, actions, preview shots, triangle budget) passed to one `creature_lib.build`, which skins, rigs, bakes textures, builds LODs, exports FBX and renders previews. `export_creature_animations.py` bakes any creature's clips.
+  - The client animator fits Blender space to mesh space from three well-spread bones of the clip set (the first bone, the one farthest from it, and the one farthest off that line), so it no longer assumes the Ashjaw's Hips/Head/Thigh names. The fit is exact on all four rigs.

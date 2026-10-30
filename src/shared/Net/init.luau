@@ -149,6 +149,10 @@ return table.freeze({
 	ExtractionState = define("ExtractionState", {}) :: Remote<{ Types.ExtractionState }>,
 	-- server -> owner: season manhunt progress after load and every change
 	SeasonSnapshot = define("SeasonSnapshot", {}) :: Remote<Types.SeasonSnapshot>,
+	-- client -> server: switch the flashlight on (true) or off
+	Flashlight = define("Flashlight", { rate = 4, burst = 6 }) :: Remote<boolean>,
+	-- server -> owner: flashlight on/off and battery
+	FlashlightState = define("FlashlightState", {}) :: Remote<Types.FlashlightState>,
 	-- client -> server: attach contaminated loot to a landing's rope (landing id)
 	ExtractAttach = define("ExtractAttach", { rate = 2, burst = 4 }) :: Remote<string>,
 })

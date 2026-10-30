@@ -1,10 +1,15 @@
 --!strict
--- Mutated creatures (brief §5.3), starting with the Ashjaw pack hunter. A pack
--- shares one brain: it wanders near home until any member sees or hears prey;
--- the first to spot it howls, pulling in other packs within howlRadius. The pack
--- then spreads into a slowly rotating circle around the target, and members take
--- turns lunging (at most maxAttackers at once) before dropping back into the
--- circle. Badly hurt members break off and flee.
+-- Mutated creatures (brief §5.3). A group (pack) shares one brain: it wanders
+-- near home until any member sees or hears prey; the first to spot it may call
+-- (howlRadius), pulling in other groups. What members do next depends on the
+-- creature's brain (Config/Creatures):
+--   Pack     spread into a slowly rotating circle and take turns lunging (at most
+--            maxAttackers at once), dropping back into the circle between bites
+--   Stalker  hang back out of the prey's sight, behind it, and lunge only when its
+--            back is turned (or it comes close), then fall back again
+--   Brute    plod straight in and slam whatever is in front of it; charge from range
+-- Light-shy creatures recoil from flashlight beams and take extra damage while
+-- lit. Badly hurt members break off and flee.
 --
 --   CreatureService.spawnPack({ creature = "PackHunter", origin = p, size = 5 })
 
@@ -14,6 +19,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Creatures = require(ReplicatedStorage.Shared.Config.Creatures)
+local FlashlightConfig = require(ReplicatedStorage.Shared.Config.Flashlight)
 local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
 local CombatService = require(script.Parent.CombatService)
 local Navigator = require(script.Parent.AiService.Navigator)
@@ -21,7 +27,7 @@ local CreatureFactory = require(script.CreatureFactory)
 local Hostility = require(script.Parent.Parent.Util.Hostility)
 
 type Def = Creatures.CreatureDef
-type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee"
+type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee" | "Slam" | "Shy"
 
 type Hunter = {
 	model: Model,
@@ -36,6 +42,7 @@ type Hunter = {
 	wanderAt: number,
 	bit: boolean,
 	lastHitAt: number,
+	flankSign: number, -- Stalker: which side of the prey's back it prefers
 }
 
 export type Pack = {
@@ -66,8 +73,12 @@ local CHASE_FACTOR = 2.5 -- beyond circleRadius * this, path straight to the tar
 local FLEE_DISTANCE = 45
 local FLEE_ANGLES = { 0, 45, -45, 90, -90 }
 local BODY_LIFETIME = 8
-local BITE_HEIGHT = 3.5 -- max vertical gap between jaw and target root for a bite to land
+local BITE_HEIGHT = 3.5 -- max vertical gap between the body (root to head) and target root for a bite to land
 local STICKINESS = 12 -- studs of preference for the current prey, so the pack doesn't flip-flop
+local STALK_ANGLE = math.rad(40) -- off the prey's back
+local UNSEEN_DOT = 0.3 -- prey facing further away than this from the stalker counts as not looking
+local STALK_CLOSE = 8 -- a stalker this close strikes regardless
+local BRUTE_CHARGE_MIN = 12 -- closer than this a brute slams instead of charging
 
 local packs: { Pack } = {}
 local hunterPack: { [Model]: Pack } = {}
@@ -115,9 +126,14 @@ local function setTarget(pack: Pack, target: Model, now: number)
 	pack.lastSeenAt = now
 end
 
--- The spotter howls; packs within earshot join the hunt on the same target.
+-- The spotter calls; groups within earshot join the hunt on the same target.
 local function howl(pack: Pack, hunter: Hunter, target: Model, now: number)
-	action(hunter, "Howl")
+	if pack.def.callClip then
+		action(hunter, pack.def.callClip)
+	end
+	if pack.def.howlRadius <= 0 then
+		return
+	end
 	for _, other in packs do
 		local leader = other.members[1]
 		if other ~= pack and other.target == nil and leader then
@@ -154,7 +170,138 @@ local function startLunge(pack: Pack, hunter: Hunter, targetRoot: BasePart, now:
 	task.delay(def.lungeTime, function()
 		velocity:Destroy()
 	end)
-	action(hunter, "AttackBite")
+	action(hunter, def.attackClip)
+end
+
+-- The player character whose flashlight beam covers `position`, if any.
+local function litBy(position: Vector3): Model?
+	local cone = math.cos(math.rad(FlashlightConfig.HALF_ANGLE))
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local head = character and character:FindFirstChild("Head") :: BasePart?
+		if character and head and character:GetAttribute("Flashlight") == true then
+			local offset = position - head.Position
+			local distance = offset.Magnitude
+			if
+				distance > 0.5
+				and distance <= FlashlightConfig.RANGE
+				and head.CFrame.LookVector:Dot(offset.Unit) >= cone
+				and CombatService.lineOfSight(head.Position, position)
+			then
+				return character
+			end
+		end
+	end
+	return nil
+end
+
+-- Caught in a beam: recoil, back off into the dark, and stay soft while lit.
+local function shy(pack: Pack, hunter: Hunter, now: number): boolean
+	local source = litBy(hunter.root.Position)
+	hunter.model:SetAttribute("DamageTaken", if source then Creatures.LIT_DAMAGE else nil)
+	if source == nil then
+		return hunter.state == "Shy" and now < hunter.stateUntil
+	end
+	if hunter.state ~= "Shy" or now >= hunter.stateUntil then
+		action(hunter, "Recoil")
+	end
+	hunter.state = "Shy"
+	hunter.stateUntil = now + Creatures.SHY_TIME
+	local sourceRoot = rootOf(source)
+	local away = if sourceRoot then flat(hunter.root.Position - sourceRoot.Position) else nil
+	hunter.humanoid.WalkSpeed = pack.def.runSpeed
+	Navigator.moveTo(hunter.mover, hunter.root.Position + (away or Vector3.xAxis) * 25)
+	return true
+end
+
+-- Stalker: keep to a spot behind the prey; strike when it isn't looking.
+local function stalk(
+	pack: Pack,
+	hunter: Hunter,
+	targetRoot: BasePart,
+	now: number,
+	attacking: number
+): boolean
+	local def = pack.def
+	local look = flat(targetRoot.CFrame.LookVector) or Vector3.zAxis
+	local behind = CFrame.Angles(0, STALK_ANGLE * hunter.flankSign, 0):VectorToWorldSpace(-look)
+	local slot = targetRoot.Position + behind * def.circleRadius
+	local offset = hunter.root.Position - targetRoot.Position
+	local distance = offset.Magnitude
+	hunter.state = "Circle"
+	hunter.humanoid.WalkSpeed = def.runSpeed * 0.7
+	if (hunter.root.Position - slot).Magnitude > 4 and not Navigator.isMoving(hunter.mover) then
+		Navigator.moveTo(hunter.mover, slot)
+	end
+	local toStalker = flat(offset)
+	local unseen = toStalker == nil or look:Dot(toStalker) < UNSEEN_DOT
+	local ready = now >= hunter.nextLungeAt and attacking < def.maxAttackers
+	if
+		ready
+		and distance <= def.lungeRange
+		and (unseen or distance < STALK_CLOSE)
+		and CombatService.lineOfSight(hunter.head.Position, targetRoot.Position)
+	then
+		startLunge(pack, hunter, targetRoot, now)
+		return true
+	end
+	return false
+end
+
+-- Brute: walk in and slam up close; charge when the prey keeps its distance.
+local function bully(
+	pack: Pack,
+	hunter: Hunter,
+	targetRoot: BasePart,
+	now: number,
+	attacking: number
+): boolean
+	local def = pack.def
+	local slam = def.slam
+	local distance = (targetRoot.Position - hunter.root.Position).Magnitude
+	local ready = now >= hunter.nextLungeAt and attacking < def.maxAttackers
+	local sees = CombatService.lineOfSight(hunter.head.Position, targetRoot.Position)
+	hunter.state = "Circle"
+	if slam and distance <= slam.range and now >= hunter.stateUntil then
+		local direction = flat(targetRoot.Position - hunter.root.Position)
+		if direction then
+			hunter.root.CFrame = CFrame.lookAlong(hunter.root.Position, direction)
+		end
+		Navigator.stop(hunter.mover)
+		hunter.state = "Slam"
+		hunter.stateUntil = now + slam.windup
+		action(hunter, "AttackSlam")
+		return true
+	end
+	if ready and sees and distance >= BRUTE_CHARGE_MIN and distance <= def.lungeRange then
+		startLunge(pack, hunter, targetRoot, now)
+		return true
+	end
+	hunter.humanoid.WalkSpeed = def.walkSpeed
+	if not Navigator.isMoving(hunter.mover) then
+		Navigator.moveTo(hunter.mover, targetRoot.Position)
+	end
+	return false
+end
+
+-- The slam lands: everything hostile in front of the brute within the radius.
+local function landSlam(pack: Pack, hunter: Hunter)
+	local slam = pack.def.slam
+	if slam == nil then
+		return
+	end
+	local center = hunter.root.Position + hunter.root.CFrame.LookVector * (slam.radius * 0.6)
+	for _, model in Hostility.living() do
+		local root = rootOf(model)
+		if
+			root
+			and model ~= hunter.model
+			and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(model))
+			and (root.Position - center).Magnitude <= slam.radius
+		then
+			CombatService.damage(model, slam.damage, hunter.model, `{pack.def.id}Slam`, false)
+		end
+	end
 end
 
 local function wander(pack: Pack, hunter: Hunter, now: number)
@@ -243,14 +390,28 @@ local function think(pack: Pack, now: number, candidates: { Model })
 		local distance = offset.Magnitude
 		local health = hunter.humanoid.Health / hunter.humanoid.MaxHealth
 
-		if health <= def.fleeAt then
+		if def.lightShy and shy(pack, hunter, now) then
+			continue
+		elseif health <= def.fleeAt then
 			if hunter.state ~= "Flee" then
 				hunter.state = "Flee"
 				hunter.humanoid.WalkSpeed = def.runSpeed
 				Navigator.moveTo(hunter.mover, fleeGoal(pack, hunter, flat(-offset) or Vector3.xAxis))
 			end
-		elseif hunter.state == "Lunge" or (hunter.state == "Recover" and now < hunter.stateUntil) then
+		elseif
+			hunter.state == "Lunge"
+			or hunter.state == "Slam"
+			or (hunter.state == "Recover" and now < hunter.stateUntil)
+		then
 			continue
+		elseif def.brain == "Stalker" then
+			if stalk(pack, hunter, targetRoot, now, attacking) then
+				attacking += 1
+			end
+		elseif def.brain == "Brute" then
+			if bully(pack, hunter, targetRoot, now, attacking) then
+				attacking += 1
+			end
 		else
 			hunter.state = "Circle"
 			hunter.humanoid.WalkSpeed = def.runSpeed * 0.75
@@ -289,14 +450,18 @@ local function step(pack: Pack, now: number)
 			hunter.humanoid.Health = 0 -- fell out of the world; let the normal death path clean up
 		end
 		if hunter.state == "Lunge" then
-			-- Reach is horizontal; the height window covers a target crouching or standing tall.
+			-- Reach is horizontal from the head; the height window spans the body from root to
+			-- head (a tall stalker strikes down) and covers a target crouching or standing tall.
 			local reach = targetRoot and targetRoot.Position - hunter.head.Position
+			local rootY, headY = hunter.root.Position.Y, hunter.head.Position.Y
 			if
 				not hunter.bit
 				and target
+				and targetRoot
 				and reach
 				and Vector3.new(reach.X, 0, reach.Z).Magnitude <= def.biteRange
-				and math.abs(reach.Y) <= BITE_HEIGHT
+				and targetRoot.Position.Y >= math.min(rootY, headY) - BITE_HEIGHT
+				and targetRoot.Position.Y <= math.max(rootY, headY) + BITE_HEIGHT
 			then
 				hunter.bit = true
 				CombatService.damage(target, def.biteDamage, hunter.model, `{def.id}Bite`, false)
@@ -305,7 +470,21 @@ local function step(pack: Pack, now: number)
 				hunter.state = "Recover"
 				hunter.stateUntil = now + def.recoverTime
 				hunter.nextLungeAt = now + pack.rng:NextNumber(def.lungeCooldown.min, def.lungeCooldown.max)
+				if def.brain == "Stalker" then
+					-- melt back into the dark on the other side
+					hunter.flankSign = -hunter.flankSign
+					local away = targetRoot and flat(hunter.root.Position - targetRoot.Position)
+					hunter.humanoid.WalkSpeed = def.runSpeed
+					Navigator.moveTo(
+						hunter.mover,
+						hunter.root.Position + (away or Vector3.xAxis) * def.circleRadius
+					)
+				end
 			end
+		elseif hunter.state == "Slam" and now >= hunter.stateUntil then
+			landSlam(pack, hunter)
+			hunter.state = "Recover"
+			hunter.stateUntil = now + def.recoverTime
 		end
 	end
 end
@@ -384,6 +563,7 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 			wanderAt = rng:NextNumber(0, 3),
 			bit = false,
 			lastHitAt = -math.huge,
+			flankSign = if rng:NextNumber() < 0.5 then -1 else 1,
 		}
 		table.insert(pack.members, hunter)
 		hunterPack[body.model] = pack
@@ -391,7 +571,7 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 			if os.clock() - hunter.lastHitAt > 1 then
 				warn(`[CreatureService] {body.model.Name} died without combat damage at {body.root.Position}`)
 			end
-			action(hunter, if rng:NextNumber() < 0.5 then "DeathSide" else "DeathForward")
+			action(hunter, def.deathClips[rng:NextInteger(1, #def.deathClips)])
 			Navigator.stop(hunter.mover)
 			removeHunter(pack, hunter)
 			if not hunter.skinned then

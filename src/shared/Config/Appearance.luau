@@ -269,6 +269,7 @@ local SKIN_TONES = {
 	Color3.fromRGB(86, 58, 42),
 	Color3.fromRGB(62, 42, 32),
 	Color3.fromRGB(245, 205, 48),
+	Color3.fromRGB(150, 158, 136), -- sickly (ferals)
 }
 
 local HAIR_COLORS = {
@@ -290,6 +291,7 @@ local EYE_COLORS = {
 	Color3.fromRGB(70, 110, 160),
 	Color3.fromRGB(110, 118, 124),
 	Color3.fromRGB(150, 110, 40),
+	Color3.fromRGB(214, 214, 200), -- milky, blind (ferals)
 }
 
 -- Faction accent palette (armband, backpack patch, sleeve patch).
@@ -1060,6 +1062,28 @@ local GEAR: { [string]: { Style } } = {
 			pieces = tails("primary", 3, 2.6),
 		},
 		{
+			id = "Rags",
+			name = "Torn shirt",
+			primary = Color3.fromRGB(120, 116, 104),
+			paint = {
+				{ parts = { "UpperTorso" }, color = "primary" },
+				{ parts = UPPER_ARMS, color = "primary" },
+			},
+			prints = printSet({
+				{
+					parts = { "UpperTorso" },
+					faces = { "Front", "Back" },
+					patches = {
+						rect(0.5, 0, 0.34, 0.2, "dark", 0.5),
+						rect(0.3, 0.6, 0.16, 0.22, "skin", 0.4), -- holes
+						rect(0.72, 0.35, 0.12, 0.14, "skin", 0.4),
+						rect(0.62, 0.75, 0.3, 0.12, Color3.fromRGB(86, 30, 26), 0.5), -- old blood
+					},
+				},
+				cuffs(UPPER_ARMS, "dark", 0.1),
+			}),
+		},
+		{
 			id = "FieldShirt",
 			name = "Field shirt",
 			primary = Color3.fromRGB(86, 96, 64),
@@ -1419,6 +1443,21 @@ local GEAR: { [string]: { Style } } = {
 					material = Enum.Material.SmoothPlastic,
 				},
 			},
+		},
+		{
+			id = "Torn",
+			name = "Torn trousers",
+			primary = Color3.fromRGB(70, 66, 58),
+			paint = { { parts = LEGS, color = "primary" }, { parts = { "LowerTorso" }, color = "primary" } },
+			prints = withBelt({
+				{
+					parts = UPPER_LEGS,
+					faces = { "Front" },
+					mirror = true,
+					patches = { rect(0.4, 0.7, 0.3, 0.2, "skin", 0.4) },
+				},
+				{ parts = LOWER_LEGS, faces = AROUND, patches = { rect(0.5, 0.95, 1, 0.14, "skin") } },
+			}),
 		},
 		{
 			id = "Fatigues",

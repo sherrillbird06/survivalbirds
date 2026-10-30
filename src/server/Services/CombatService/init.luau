@@ -156,6 +156,14 @@ local function reject(player: Player, reason: string)
 	warn(`[Combat] rejected shot from {player.Name} ({player.UserId}): {reason}`)
 end
 
+-- Hit zones (a creature's carapace or weak spot, DamageScale on the part) and
+-- whole-body modifiers (DamageTaken on the model, e.g. a crawler caught in light).
+function CombatService.hitScale(part: Instance, victim: Model): number
+	local zone = part:GetAttribute("DamageScale")
+	local body = victim:GetAttribute("DamageTaken")
+	return (if type(zone) == "number" then zone else 1) * (if type(body) == "number" then body else 1)
+end
+
 -- Applies damage from any source. Returns whether this hit killed the victim.
 function CombatService.damage(
 	victim: Model,
@@ -263,6 +271,7 @@ local function applyHit(
 			crouched = stance == "Crouch" or stance == "Prone",
 		})
 	end
+	damage *= CombatService.hitScale(part, victim)
 	local killed = CombatService.damage(victim, damage, player.Character, def.id, headshot)
 	if killed then
 		refillOnKill(player, state, def)
@@ -332,7 +341,9 @@ function CombatService.fireFromNpc(
 			hitCharacter = true
 			if canDamage(victim) then
 				local headshot = HitValidation.isHeadshot(result.Instance)
-				local damage = Ballistics.damageAt(def, result.Distance, headshot) * damageScale
+				local damage = Ballistics.damageAt(def, result.Distance, headshot)
+					* damageScale
+					* CombatService.hitScale(result.Instance, victim)
 				CombatService.damage(victim, damage, shooter, def.id, headshot)
 			end
 		end

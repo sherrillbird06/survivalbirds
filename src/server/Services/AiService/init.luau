@@ -107,8 +107,7 @@ function AiService.spawn(spec: SpawnSpec): Agent?
 	end
 
 	local rng = Random.new()
-	local body =
-		NpcFactory.build(faction, spec.role, weapon, config.melee ~= nil, spec.position, npcFolder, rng)
+	local body = NpcFactory.build(faction, spec.role, weapon, config.melee, spec.position, npcFolder, rng)
 	local agent: Agent = {
 		model = body.model,
 		humanoid = body.humanoid,

@@ -5,7 +5,7 @@
 -- them, and a designer can still tweak any single NPC without new code.
 
 export type Behavior = "Passive" | "Defensive" | "Guard" | "Aggressive"
-export type Role = "Rusher" | "Suppressor" | "Flanker" | "Sniper" | "Medic" | "Zealot"
+export type Role = "Rusher" | "Suppressor" | "Flanker" | "Sniper" | "Medic" | "Zealot" | "Horde"
 
 export type Commands = {
 	patrol: { Vector3 }?, -- loop through these points while idle
@@ -16,7 +16,7 @@ export type Commands = {
 }
 
 -- Close-quarters weapon (cultist zealots): charge, then strike within `reach`.
-export type Melee = { damage: number, reach: number, cooldown: number }
+export type Melee = { damage: number, reach: number, cooldown: number, blade: boolean? } -- blade false: bare hands
 
 export type AiConfig = {
 	behavior: Behavior,
@@ -122,6 +122,20 @@ local ROLES: { [Role]: { [string]: any } } = {
 		retreatAt = 0,
 		weapon = "P9Sidearm", -- carried, never fired
 		melee = { damage = 16, reach = 5, cooldown = 1.1 },
+	},
+	-- feral horde (mutated humans): sprint at anything that moves and claw at it
+	Horde = {
+		behavior = "Aggressive",
+		useCover = false,
+		canDive = false,
+		preferredRange = 3.5, -- a ring around the prey, not a pile on it
+		reactionTime = 0.2,
+		sightRange = 70,
+		fieldOfView = 240,
+		hearingRange = 180,
+		retreatAt = 0,
+		weapon = "P9Sidearm", -- never carried or fired
+		melee = { damage = 6, reach = 4.5, cooldown = 1.1, blade = false },
 	},
 }
 
