@@ -66,10 +66,12 @@ export type Notice = {
 	rarity: string?,
 }
 
--- Filled out in M7 (customizer). Appearance is cosmetic only; `equipped` maps slot -> item id.
+-- One survivor. `appearance` is cosmetic only (Config/Appearance, transmog);
+-- `equipped` maps stat-gear slot -> item id. `created` is set by the creator.
 export type CharacterSlot = {
 	appearance: { [string]: string | number },
 	equipped: { [string]: string },
+	created: boolean,
 }
 
 export type QuestProgress = { [string]: number }
@@ -162,6 +164,8 @@ export type Profile = {
 
 -- The slice of the profile replicated to the owning client.
 export type PublicProfile = {
+	appearance: { [string]: string | number },
+	created: boolean, -- false until the character creator has been completed
 	level: number,
 	xp: number,
 	skills: { [string]: number },

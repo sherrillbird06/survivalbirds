@@ -35,6 +35,7 @@ local characterHidden = false
 local eyePosition = Vector3.zero
 local recoilTarget = Vector3.zero -- x = pitch, y = yaw (radians), decays back to zero
 local menuOpen = false -- free cursor, no look input
+local overridden = false -- another controller (customizer, main menu) drives the camera
 
 local function newSpring(initial: number, tuning: { frequency: number, damping: number })
 	return Spring.new(initial, tuning.frequency, tuning.damping)
@@ -114,6 +115,15 @@ function CameraController.setAimEnabled(enabled: boolean, fovScale: number?)
 end
 
 -- Weapon kick in radians. Part of it moves the aim for good; the rest springs back.
+-- Hands the camera to another controller (customizer, main menu) until released.
+function CameraController.setOverride(active: boolean)
+	overridden = active
+	if active then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
+	end
+end
+
 -- While a menu is open the cursor is free and mouse movement doesn't turn the camera.
 function CameraController.setMenuOpen(open: boolean)
 	menuOpen = open
@@ -193,7 +203,7 @@ local function update(dt: number)
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if camera == nil or character == nil or root == nil then
+	if camera == nil or character == nil or root == nil or overridden then
 		return
 	end
 

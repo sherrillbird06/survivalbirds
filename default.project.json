@@ -24,7 +24,8 @@
     "StarterPlayer": {
       "$properties": {
         "EnableMouseLockOption": false,
-        "CharacterWalkSpeed": 12
+        "CharacterWalkSpeed": 12,
+        "LoadCharacterAppearance": false
       },
       "StarterPlayerScripts": {
         "Client": {
@@ -39,6 +40,11 @@
         "StreamingTargetRadius": 768,
         "StreamingIntegrityMode": "MinimumRadiusPause",
         "StreamOutBehavior": "Opportunistic"
+      }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
       }
     },
     "Lighting": {

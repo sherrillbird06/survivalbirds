@@ -4,7 +4,17 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.6.0",
+	VERSION = "0.7.0",
+	-- Main menu "Details" (newest first).
+	PATCH_NOTES = table.freeze({
+		"0.7.0  Character creator and safehouse wardrobes; main menu.",
+		"0.6.0  The 4 km world: eleven districts, the metro, landmarks.",
+		"0.5.0  Quests: two quest givers, world activities, Rust.",
+		"0.4.0  Loot: rarities, gear stats, inventory and stash.",
+		"0.3.x  Scavenger AI and the Ashjaw packs.",
+	}),
+	-- Top-right credit on the main menu until the score is recorded.
+	MENU_MUSIC = "Menu theme: placeholder (score to come)",
 
 	Data = table.freeze({
 		STORE_NAME = "PlayerProfile",

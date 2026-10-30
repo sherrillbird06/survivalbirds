@@ -1,0 +1,712 @@
+--!strict
+-- Dresses an R15 rig from an appearance (Config/Appearance) as a Roblox-style
+-- avatar: body type scale, smooth plastic skin, clothing as recolored body
+-- parts with printed detail and soft cloth shading (the way classic shirt and
+-- pants textures look), a flat 2D face, accessory pieces welded to body parts,
+-- and the faction armband and backpack patch. Shared: the server dresses
+-- characters and human NPCs (so everyone sees them) and the client dresses
+-- preview rigs. Pieces never collide or block raycasts, so hit detection
+-- still uses the body parts. Cloth detail stops drawing past CLOTH_DISTANCE.
+
+local RunService = game:GetService("RunService")
+
+local AppearanceConfig = require(script.Parent.Parent.Config.Appearance)
+
+type Appearance = AppearanceConfig.Appearance
+type Style = AppearanceConfig.Style
+type Piece = AppearanceConfig.Piece
+type Stroke = AppearanceConfig.Stroke
+type Print = AppearanceConfig.Print
+type Face = AppearanceConfig.Face
+
+type Context = {
+	skin: Color3,
+	hair: Color3,
+	eye: Color3,
+	accent1: Color3,
+	accent2: Color3,
+}
+
+-- One SurfaceGui per part face, shared by everything drawn there.
+type Canvas = { gui: SurfaceGui, size: Vector2, layer: number }
+type Canvases = { [BasePart]: { [Enum.NormalId]: Canvas } }
+type Printed = { [BasePart]: { { print: Print, style: Style } } }
+
+local FOLDER = "AG_Look"
+local GUI_PREFIX = "AG_Look"
+local BODY_PARTS = {
+	"Head",
+	"UpperTorso",
+	"LowerTorso",
+	"LeftUpperArm",
+	"LeftLowerArm",
+	"LeftHand",
+	"RightUpperArm",
+	"RightLowerArm",
+	"RightHand",
+	"LeftUpperLeg",
+	"LeftLowerLeg",
+	"LeftFoot",
+	"RightUpperLeg",
+	"RightLowerLeg",
+	"RightFoot",
+}
+-- Parts whose cloth gets shading (hands and feet stay flat, like an avatar's).
+local SHADED: { [string]: boolean } = {
+	UpperTorso = true,
+	LowerTorso = true,
+	LeftUpperArm = true,
+	LeftLowerArm = true,
+	RightUpperArm = true,
+	RightLowerArm = true,
+	LeftUpperLeg = true,
+	LeftLowerLeg = true,
+	RightUpperLeg = true,
+	RightLowerLeg = true,
+}
+local FACE_NAMES: { [string]: Enum.NormalId } = { Front = Enum.NormalId.Front, Back = Enum.NormalId.Back }
+local FEATURE = Color3.fromRGB(22, 18, 16)
+local SCLERA = Color3.fromRGB(240, 238, 232)
+local BLACK = Color3.new(0, 0, 0)
+local WHITE = Color3.new(1, 1, 1)
+local TATTOO_INK = Color3.fromRGB(36, 48, 58)
+local SCAR_TINT = Color3.fromRGB(150, 80, 70)
+local CLOTH_PIXELS = 64 -- canvas pixels per stud
+local DETAIL_PIXELS = 160 -- faces and emblems
+local CLOTH_DISTANCE = 80
+local FACE_DISTANCE = 150
+local SHADE_LAYER = 50
+
+local Look = {}
+
+local function resolve(ref: string, style: Style?, context: Context): Color3
+	if ref == "skin" then
+		return context.skin
+	elseif ref == "hair" then
+		return context.hair
+	elseif ref == "accent1" then
+		return context.accent1
+	elseif ref == "accent2" then
+		return context.accent2
+	elseif ref == "dark" or ref == "light" then
+		local base = if style and style.primary then style.primary else FEATURE
+		return if ref == "dark" then base:Lerp(BLACK, 0.35) else base:Lerp(WHITE, 0.22)
+	elseif ref == "tertiary" and style then
+		return style.tertiary or style.secondary or style.primary or FEATURE
+	elseif ref == "secondary" and style then
+		return style.secondary or style.primary or FEATURE
+	elseif style then
+		return style.primary or FEATURE
+	end
+	return FEATURE
+end
+
+local function tone(color: string | Color3, style: Style?, context: Context): Color3
+	if typeof(color) == "Color3" then
+		return color
+	end
+	return resolve(color, style, context)
+end
+
+local function bodyPart(rig: Model, name: string): BasePart?
+	local part = rig:FindFirstChild(name)
+	return if part and part:IsA("BasePart") then part else nil
+end
+
+local function sideOf(part: BasePart): string?
+	if string.sub(part.Name, 1, 4) == "Left" then
+		return "Left"
+	elseif string.sub(part.Name, 1, 5) == "Right" then
+		return "Right"
+	end
+	return nil
+end
+
+local function makePiece(folder: Instance, rig: Model, piece: Piece, color: Color3): BasePart?
+	local attach = bodyPart(rig, piece.on)
+	if attach == nil then
+		return nil
+	end
+	local size = attach.Size
+	local part: BasePart
+	if piece.shape == "Wedge" then
+		part = Instance.new("WedgePart")
+	else
+		local block = Instance.new("Part")
+		if piece.shape == "Ball" then
+			block.Shape = Enum.PartType.Ball
+		elseif piece.shape == "Cylinder" then
+			block.Shape = Enum.PartType.Cylinder
+		end
+		part = block
+	end
+	part.Name = `{piece.on}Piece`
+	part.Size = size * piece.size
+	local offset = if piece.offset then size * piece.offset else Vector3.zero
+	local rot = piece.rot or Vector3.zero
+	part.CFrame = attach.CFrame
+		* CFrame.new(offset)
+		* CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
+	part.Color = color
+	part.Material = piece.material or Enum.Material.SmoothPlastic
+	part.Transparency = piece.transparency or 0
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = attach
+	weld.Part1 = part
+	weld.Parent = part
+	part.Parent = folder
+	return part
+end
+
+local function faceSize(part: BasePart, face: Enum.NormalId): Vector2
+	local size = part.Size
+	if face == Enum.NormalId.Left or face == Enum.NormalId.Right then
+		return Vector2.new(size.Z, size.Y)
+	elseif face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
+		return Vector2.new(size.X, size.Z)
+	end
+	return Vector2.new(size.X, size.Y)
+end
+
+-- The canvas on `face` of `part`, sized to the face so shapes keep their proportions.
+local function canvas(
+	canvases: Canvases,
+	part: BasePart,
+	face: Enum.NormalId,
+	pixels: number,
+	distance: number
+): Canvas
+	local byFace = canvases[part]
+	if byFace == nil then
+		byFace = {}
+		canvases[part] = byFace
+	end
+	local existing = byFace[face]
+	if existing then
+		return existing
+	end
+	local area = faceSize(part, face) * pixels
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = `{GUI_PREFIX}{face.Name}`
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(math.max(math.ceil(area.X), 8), math.max(math.ceil(area.Y), 8))
+	gui.LightInfluence = 1
+	gui.MaxDistance = distance
+	gui.ClipsDescendants = true
+	gui.Parent = part
+	local made: Canvas = { gui = gui, size = gui.CanvasSize, layer = 2 }
+	byFace[face] = made
+	return made
+end
+
+local function nextLayer(c: Canvas): number
+	c.layer = math.min(c.layer + 1, SHADE_LAYER - 1)
+	return c.layer
+end
+
+-- A box around (x, y), w by h, in fractions of the parent; round 0.5 is a pill / oval.
+local function box(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	color: Color3,
+	zIndex: number,
+	round: number?
+): Frame
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(x, y)
+	frame.Size = UDim2.fromScale(w, h)
+	frame.BackgroundColor3 = color
+	frame.BorderSizePixel = 0
+	frame.ZIndex = zIndex
+	if round and round > 0 then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(round, 0)
+		corner.Parent = frame
+	end
+	frame.Parent = parent
+	return frame
+end
+
+-- A straight line on a parent `aspect` times wider than tall; its width is a
+-- fraction of the parent's height.
+local function line(
+	parent: Instance,
+	aspect: number,
+	s: Stroke,
+	color: Color3,
+	zIndex: number,
+	round: number?,
+	transparency: number?
+): Frame
+	local dx, dy = (s.x1 - s.x0) * aspect, s.y1 - s.y0
+	local length = math.max(math.sqrt(dx * dx + dy * dy), s.width)
+	local frame =
+		box(parent, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, length / aspect, s.width, color, zIndex, round)
+	frame.Rotation = math.deg(math.atan2(dy, dx))
+	frame.BackgroundTransparency = transparency or 0
+	return frame
+end
+
+-- A centered square taking `fraction` of the canvas's shorter side (emblems).
+local function square(c: Canvas, fraction: number, color: Color3?, y: number?): Frame
+	local aspect = c.size.X / c.size.Y
+	local w, h = fraction, fraction
+	if aspect > 1 then
+		w = fraction / aspect
+	else
+		h = fraction * aspect
+	end
+	local frame = box(c.gui, 0.5, y or 0.5, w, h, color or BLACK, nextLayer(c))
+	frame.BackgroundTransparency = if color then 0 else 1
+	return frame
+end
+
+-- Soft hand-drawn cloth shading: darker toward the bottom and the edges.
+local function shade(c: Canvas)
+	local fall = box(c.gui, 0.5, 0.5, 1, 1, BLACK, SHADE_LAYER)
+	local fallGradient = Instance.new("UIGradient")
+	fallGradient.Rotation = 90
+	fallGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.55, 0.9),
+		NumberSequenceKeypoint.new(1, 0.66),
+	})
+	fallGradient.Parent = fall
+	local edges = box(c.gui, 0.5, 0.5, 1, 1, BLACK, SHADE_LAYER + 1)
+	local edgeGradient = Instance.new("UIGradient")
+	edgeGradient.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.78),
+		NumberSequenceKeypoint.new(0.2, 1),
+		NumberSequenceKeypoint.new(0.8, 1),
+		NumberSequenceKeypoint.new(1, 0.78),
+	})
+	edgeGradient.Parent = edges
+end
+
+local function drawPrint(canvases: Canvases, part: BasePart, print: Print, style: Style, context: Context)
+	local side = sideOf(part)
+	for _, faceName in print.faces do
+		local normal: Enum.NormalId? = FACE_NAMES[faceName]
+		if faceName == "Outer" then
+			normal = if side == "Left"
+				then Enum.NormalId.Left
+				elseif side == "Right" then Enum.NormalId.Right
+				else nil
+		end
+		if normal then
+			local c = canvas(canvases, part, normal, CLOTH_PIXELS, CLOTH_DISTANCE)
+			local aspect = c.size.X / c.size.Y
+			local mirrored = print.mirror == true
+				and ((side == "Right" and faceName ~= "Back") or (side == "Left" and faceName == "Back"))
+			local function flip(x: number): number
+				return if mirrored then 1 - x else x
+			end
+			local patches: { AppearanceConfig.Patch } = print.patches or {}
+			for _, patch in patches do
+				box(
+					c.gui,
+					flip(patch.x),
+					patch.y,
+					patch.w,
+					patch.h,
+					tone(patch.color, style, context),
+					nextLayer(c),
+					patch.round
+				)
+			end
+			local seams: { AppearanceConfig.Seam } = print.seams or {}
+			for _, s in seams do
+				line(c.gui, aspect, {
+					x0 = flip(s.x0),
+					y0 = s.y0,
+					x1 = flip(s.x1),
+					y1 = s.y1,
+					width = s.width,
+				}, tone(s.color, style, context), nextLayer(c))
+			end
+		end
+	end
+end
+
+local function drawMouth(c: Canvas, face: Face, color: Color3)
+	local gui = c.gui
+	local aspect = c.size.X / c.size.Y
+	local width = face.mouthWidth
+	local thick = math.max(2, math.floor(c.size.Y * 0.024 + 0.5))
+	if face.mouth == "Smile" or face.mouth == "Frown" then
+		-- half of an oval outline, clipped
+		local smile = face.mouth == "Smile"
+		local widthPx = width * c.size.X
+		local depthPx = widthPx * (if smile then 0.32 else 0.22)
+		local clip = Instance.new("Frame")
+		clip.BackgroundTransparency = 1
+		clip.ClipsDescendants = true
+		clip.AnchorPoint = Vector2.new(0.5, if smile then 0 else 1)
+		clip.Position = UDim2.fromScale(0.5, if smile then face.mouthY else face.mouthY + 0.03)
+		clip.Size = UDim2.fromOffset(widthPx + thick * 2, depthPx + thick)
+		clip.ZIndex = 3
+		clip.Parent = gui
+		local ring = Instance.new("Frame")
+		ring.BackgroundTransparency = 1
+		ring.Size = UDim2.fromOffset(widthPx, depthPx * 2)
+		ring.Position = UDim2.fromOffset(thick, if smile then -depthPx else thick)
+		ring.ZIndex = 3
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = ring
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = thick
+		outline.Color = color
+		outline.Parent = ring
+		ring.Parent = clip
+	elseif face.mouth == "Grin" then
+		local teeth = box(gui, 0.5, face.mouthY + 0.03, width, 0.08, SCLERA, 3, 0.35)
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = thick * 0.8
+		outline.Color = color
+		outline.Parent = teeth
+		line(gui, aspect, {
+			x0 = 0.5 - width * 0.45,
+			y0 = face.mouthY + 0.03,
+			x1 = 0.5 + width * 0.45,
+			y1 = face.mouthY + 0.03,
+			width = 0.008,
+		}, color:Lerp(SCLERA, 0.5), 4)
+	elseif face.mouth == "Smirk" then
+		local y = face.mouthY
+		line(gui, aspect, {
+			x0 = 0.5 - width / 2,
+			y0 = y + 0.006,
+			x1 = 0.5 + width * 0.32,
+			y1 = y - 0.004,
+			width = 0.024,
+		}, color, 3, 0.5)
+		line(gui, aspect, {
+			x0 = 0.5 + width * 0.3,
+			y0 = y - 0.004,
+			x1 = 0.5 + width / 2 + 0.02,
+			y1 = y - 0.03,
+			width = 0.024,
+		}, color, 3, 0.5)
+	else
+		line(gui, aspect, {
+			x0 = 0.5 - width / 2,
+			y0 = face.mouthY,
+			x1 = 0.5 + width / 2,
+			y1 = face.mouthY,
+			width = 0.024,
+		}, color, 3, 0.5)
+	end
+end
+
+-- A flat Roblox-style face: whites, colored irises, lids and lashes, brows and
+-- a simple mouth, drawn on the head's front.
+local function drawFace(
+	c: Canvas,
+	appearance: Appearance,
+	context: Context,
+	eyeBand: boolean,
+	covered: boolean
+)
+	local face = AppearanceConfig.find(AppearanceConfig.FACES, appearance.face) or AppearanceConfig.FACES[1]
+	local gui = c.gui
+	local aspect = c.size.X / c.size.Y
+	if eyeBand then
+		box(gui, 0.5, face.eyeY, 0.82, 0.22, context.skin, 1)
+	end
+	for _, side in { -1, 1 } do
+		local x = 0.5 + side * face.eyeSpacing / 2
+		local w, h = face.eyeSize.X, face.eyeSize.Y
+		local irisY = face.eyeY + h * 0.02
+		local iris = math.min(h * 0.95, w * 0.62 * aspect) -- in face heights
+		box(gui, x, face.eyeY, w, h, SCLERA, 3, 0.5)
+		box(gui, x, irisY, iris / aspect, iris, context.eye, 4, 0.5)
+		box(gui, x, irisY, iris * 0.5 / aspect, iris * 0.5, FEATURE, 5, 0.5)
+		box(
+			gui,
+			x + iris * 0.22 / aspect,
+			irisY - iris * 0.18,
+			iris * 0.3 / aspect,
+			iris * 0.3,
+			WHITE,
+			6,
+			0.5
+		)
+		local top = face.eyeY - h / 2
+		local lidLine = top + h * face.lid
+		if face.lid > 0 then
+			box(gui, x, (top - 0.01 + lidLine) / 2, w * 1.15, lidLine - top + 0.01, context.skin, 7)
+		end
+		-- upper lash line, flicked up at the outer corner
+		line(gui, aspect, {
+			x0 = x - side * w * 0.5,
+			y0 = lidLine,
+			x1 = x + side * w * 0.58,
+			y1 = lidLine - 0.014,
+			width = 0.024,
+		}, FEATURE, 8, 0.5)
+		local inner = 0.5 + side * (face.eyeSpacing / 2 - 0.08)
+		local outer = 0.5 + side * (face.eyeSpacing / 2 + 0.08)
+		local tilt = math.rad(face.browAngle) * 0.16
+		line(gui, aspect, {
+			x0 = inner,
+			y0 = face.browY + tilt,
+			x1 = outer,
+			y1 = face.browY - tilt,
+			width = face.browThickness,
+		}, context.hair, 8, 0.5)
+	end
+	if not covered then
+		drawMouth(c, face, context.skin:Lerp(FEATURE, 0.7))
+		local scar = AppearanceConfig.find(AppearanceConfig.SCARS, appearance.scar)
+		if scar then
+			for _, s in scar.strokes do
+				line(gui, aspect, s, context.skin:Lerp(SCAR_TINT, 0.6), 2)
+			end
+		end
+	end
+end
+
+local function drawTattoo(canvases: Canvases, rig: Model, appearance: Appearance, context: Context)
+	local tattoo = AppearanceConfig.find(AppearanceConfig.TATTOOS, appearance.tattoo)
+	if tattoo == nil or #tattoo.strokes == 0 then
+		return
+	end
+	for _, pair in
+		{
+			{ name = "LeftLowerArm", face = Enum.NormalId.Left },
+			{ name = "RightLowerArm", face = Enum.NormalId.Right },
+		}
+	do
+		local arm = bodyPart(rig, pair.name)
+		if arm and arm.Color == context.skin then -- sleeves hide it
+			local c = canvas(canvases, arm, pair.face, CLOTH_PIXELS, CLOTH_DISTANCE)
+			local aspect = c.size.X / c.size.Y
+			for _, s in tattoo.strokes do
+				line(c.gui, aspect, s, TATTOO_INK, nextLayer(c), nil, 0.15)
+			end
+		end
+	end
+end
+
+local function drawEmblem(
+	canvases: Canvases,
+	part: BasePart,
+	face: Enum.NormalId,
+	appearance: Appearance,
+	context: Context,
+	patch: boolean
+)
+	local emblem = AppearanceConfig.find(AppearanceConfig.EMBLEMS, appearance.emblem)
+		or AppearanceConfig.EMBLEMS[1]
+	local c = canvas(canvases, part, face, DETAIL_PIXELS, CLOTH_DISTANCE)
+	local holder = if patch then square(c, 0.5, context.accent1, 0.45) else square(c, 1, nil)
+	local zIndex = nextLayer(c)
+	for _, s in emblem.strokes do
+		line(holder, 1, s, context.accent2, zIndex)
+	end
+end
+
+local function setScale(humanoid: Humanoid, name: string, value: number): boolean
+	local scale = humanoid:FindFirstChild(name)
+	if scale and scale:IsA("NumberValue") and math.abs(scale.Value - value) > 1e-3 then
+		scale.Value = value
+		return true
+	end
+	return false
+end
+
+-- Applies `raw` (sanitized first) to an R15 rig. Yields briefly when the body
+-- type changes, so pieces are sized against the rescaled body.
+function Look.apply(rig: Model, raw: unknown)
+	local appearance = AppearanceConfig.sanitize(raw)
+	local humanoid = rig:FindFirstChildOfClass("Humanoid")
+	local body = AppearanceConfig.find(AppearanceConfig.BODY_TYPES, appearance.body)
+		or AppearanceConfig.BODY_TYPES[1]
+	if humanoid then
+		local changed = setScale(humanoid, "BodyWidthScale", body.width)
+		changed = setScale(humanoid, "BodyDepthScale", body.depth) or changed
+		changed = setScale(humanoid, "BodyHeightScale", body.height) or changed
+		if changed then
+			RunService.Heartbeat:Wait()
+			RunService.Heartbeat:Wait()
+		end
+	end
+
+	local old = rig:FindFirstChild(FOLDER)
+	if old then
+		old:Destroy()
+	end
+	for _, name in BODY_PARTS do
+		local part = bodyPart(rig, name)
+		if part then
+			for _, child in part:GetChildren() do
+				if child:IsA("SurfaceGui") and string.sub(child.Name, 1, #GUI_PREFIX) == GUI_PREFIX then
+					child:Destroy()
+				end
+			end
+		end
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = FOLDER
+	for _, child in rig:GetChildren() do
+		if
+			child:IsA("BodyColors")
+			or child:IsA("Clothing")
+			or child:IsA("ShirtGraphic")
+			or child:IsA("Accessory")
+		then
+			child:Destroy() -- the look owns every color; avatar clothing and accessories would fight it
+		end
+	end
+
+	local context: Context = {
+		skin = AppearanceConfig.SKIN_TONES[appearance.skin :: number] or AppearanceConfig.SKIN_TONES[1],
+		hair = AppearanceConfig.HAIR_COLORS[appearance.hairColor :: number]
+			or AppearanceConfig.HAIR_COLORS[1],
+		eye = AppearanceConfig.EYE_COLORS[appearance.eyeColor :: number] or AppearanceConfig.EYE_COLORS[1],
+		accent1 = AppearanceConfig.ACCENTS[appearance.accent1 :: number] or AppearanceConfig.ACCENTS[1],
+		accent2 = AppearanceConfig.ACCENTS[appearance.accent2 :: number] or AppearanceConfig.ACCENTS[2],
+	}
+	for _, name in BODY_PARTS do
+		local part = bodyPart(rig, name)
+		if part then
+			part.Color = context.skin
+			part.Material = Enum.Material.SmoothPlastic -- the toy-plastic avatar finish
+			if part:IsA("MeshPart") then
+				part.TextureID = "" -- no avatar textures under the look
+			end
+		end
+	end
+
+	local canvases: Canvases = {}
+	local clothed: { [BasePart]: boolean } = {}
+	local printed: Printed = {}
+	local hidesHair, hidesFace, eyeBand = false, false, false
+	local headColor: Color3? = nil
+	local packPiece: BasePart? = nil
+	for _, slot in AppearanceConfig.SLOT_ORDER do
+		local style = AppearanceConfig.style(slot, appearance[slot])
+		if style then
+			local paints: { AppearanceConfig.Paint } = style.paint or {}
+			for _, paint in paints do
+				local color = resolve(paint.color, style, context)
+				for _, name in paint.parts do
+					local part = bodyPart(rig, name)
+					if part then
+						part.Color = color
+						clothed[part] = color ~= context.skin
+						printed[part] = nil -- new cloth covers the old prints
+					end
+				end
+			end
+			local prints: { Print } = style.prints or {}
+			for _, print in prints do
+				for _, name in print.parts do
+					local part = bodyPart(rig, name)
+					if part then
+						local list = printed[part] or {}
+						table.insert(list, { print = print, style = style })
+						printed[part] = list
+					end
+				end
+			end
+			local pieces: { Piece } = style.pieces or {}
+			for index, piece in pieces do
+				local made = makePiece(folder, rig, piece, resolve(piece.color, style, context))
+				if slot == "backpack" and index == 1 then
+					packPiece = made
+				end
+			end
+			hidesHair = hidesHair or style.hidesHair == true
+			hidesFace = hidesFace or style.hidesFace == true
+			eyeBand = eyeBand or style.eyeBand == true
+			if style.headColor then
+				headColor = resolve(style.headColor, style, context)
+			end
+		end
+	end
+
+	for part, entries in printed do
+		for _, entry in entries do
+			drawPrint(canvases, part, entry.print, entry.style, context)
+		end
+	end
+	for part, isCloth in clothed do
+		if isCloth and SHADED[part.Name] then
+			shade(canvas(canvases, part, Enum.NormalId.Front, CLOTH_PIXELS, CLOTH_DISTANCE))
+			shade(canvas(canvases, part, Enum.NormalId.Back, CLOTH_PIXELS, CLOTH_DISTANCE))
+			local side = sideOf(part)
+			if side then
+				local outer = if side == "Left" then Enum.NormalId.Left else Enum.NormalId.Right
+				shade(canvas(canvases, part, outer, CLOTH_PIXELS, CLOTH_DISTANCE))
+			end
+		end
+	end
+
+	if not hidesHair then
+		local hair = AppearanceConfig.find(AppearanceConfig.HAIR, appearance.hair)
+		local pieces: { Piece } = if hair and hair.pieces then hair.pieces else {}
+		for _, piece in pieces do
+			makePiece(folder, rig, piece, context.hair)
+		end
+	end
+	if not hidesFace then
+		local facialHair = AppearanceConfig.find(AppearanceConfig.FACIAL_HAIR, appearance.facialHair)
+		local pieces: { Piece } = if facialHair and facialHair.pieces then facialHair.pieces else {}
+		for _, piece in pieces do
+			makePiece(folder, rig, piece, context.hair)
+		end
+	end
+
+	local head = bodyPart(rig, "Head")
+	if head then
+		if headColor then
+			head.Color = headColor
+		end
+		for _, child in head:GetChildren() do
+			if child:IsA("Decal") then
+				child:Destroy() -- the drawn face replaces any decal face
+			end
+		end
+		drawFace(
+			canvas(canvases, head, Enum.NormalId.Front, DETAIL_PIXELS, FACE_DISTANCE),
+			appearance,
+			context,
+			eyeBand,
+			hidesFace
+		)
+	end
+	drawTattoo(canvases, rig, appearance, context)
+
+	-- faction armband on the left upper arm, and the patch on the backpack
+	local armband = makePiece(folder, rig, {
+		on = "LeftUpperArm",
+		size = Vector3.new(1.08, 0.26, 1.08),
+		offset = Vector3.new(0, 0.12, 0),
+		color = "accent1",
+		material = Enum.Material.SmoothPlastic,
+	}, context.accent1)
+	if armband then
+		drawEmblem(canvases, armband, Enum.NormalId.Left, appearance, context, false)
+	end
+	if packPiece then
+		drawEmblem(canvases, packPiece, Enum.NormalId.Back, appearance, context, true)
+	end
+
+	folder.Parent = rig
+end
+
+return Look

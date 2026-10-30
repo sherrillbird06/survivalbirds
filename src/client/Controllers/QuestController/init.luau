@@ -294,6 +294,9 @@ end
 
 -- Opens a giver's dialog, or the quest log when `giverId` is nil.
 function QuestController.open(giverId: string?)
+	if not MenuController.canOpen() then
+		return -- main menu or customizer is up
+	end
 	dialogGiver = giverId
 	selectedIndex = 1
 	abandonArmedId = nil

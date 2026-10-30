@@ -1,15 +1,13 @@
 --!strict
 -- Quest givers (brief §4.1). Each stands on a part tagged "QuestGiver" whose
--- GiverId attribute names an entry here. Looks are body colors on an R15 rig
--- until their Blender models exist; barks are subtitle lines until voiced.
+-- GiverId attribute names an entry here. Looks are Config.Appearance looks
+-- dressed by Util/Look, like players; barks are subtitle lines until voiced.
 
 export type Giver = {
 	id: string,
 	displayName: string,
 	title: string,
-	skin: Color3,
-	torso: Color3,
-	legs: Color3,
+	look: { [string]: string | number }, -- Config.Appearance keys; the rest default
 	barks: {
 		greet: { string },
 		accept: { string },
@@ -23,9 +21,24 @@ local GIVERS: { [string]: Giver } = {
 		id = "Quartermaster",
 		displayName = "Mara Voss",
 		title = "Quartermaster",
-		skin = Color3.fromRGB(198, 146, 108),
-		torso = Color3.fromRGB(70, 82, 64),
-		legs = Color3.fromRGB(48, 50, 46),
+		look = {
+			skin = 4,
+			face = "Stern",
+			eyeColor = 4,
+			hair = "Ponytail",
+			hairColor = 1,
+			scar = "Brow",
+			jacket = "Tactical",
+			pants = "Fatigues",
+			boots = "Combat",
+			gloves = "Fingerless",
+			chestRig = "ChestRig",
+			backpack = "None",
+			holster = "Hip",
+			emblem = "Tower",
+			accent1 = 4,
+			accent2 = 7,
+		},
 		barks = {
 			greet = {
 				"You look like you can carry a rifle. Good.",
@@ -40,9 +53,22 @@ local GIVERS: { [string]: Giver } = {
 		id = "Researcher",
 		displayName = "Dr. Ilya Brandt",
 		title = "Researcher",
-		skin = Color3.fromRGB(234, 192, 160),
-		torso = Color3.fromRGB(200, 204, 206),
-		legs = Color3.fromRGB(60, 64, 72),
+		look = {
+			skin = 1,
+			face = "Weary",
+			eyeColor = 5,
+			hair = "Swept",
+			hairColor = 7,
+			facialHair = "Stubble",
+			jacket = "LabCoat",
+			pants = "Jeans",
+			boots = "Sneakers",
+			gloves = "None",
+			backpack = "None",
+			emblem = "Tower",
+			accent1 = 5,
+			accent2 = 7,
+		},
 		barks = {
 			greet = {
 				"Ah. Another pair of hands. Please don't touch anything.",

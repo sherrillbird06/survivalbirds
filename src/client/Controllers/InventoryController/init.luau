@@ -247,6 +247,9 @@ local function onMenuKey(key: Enum.KeyCode)
 end
 
 function InventoryController.open(stash: boolean)
+	if not MenuController.canOpen() then
+		return -- main menu or customizer is up
+	end
 	stashMode = stash
 	if isOpen then
 		setTab(if stash then 4 else tabIndex)

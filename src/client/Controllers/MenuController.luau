@@ -1,9 +1,12 @@
 --!strict
--- Shared mode for full-screen menus (inventory, quest dialog and log): while a
--- menu is open, gameplay keys are sunk, movement stops, the cursor is free,
--- world prompts hide, the world blurs and the gameplay HUD hides (TLOU2-style).
--- One menu at a time: opening another closes the current one through its
--- onClose, without leaving menu mode in between.
+-- Shared mode for full-screen menus (main menu, customizer, inventory, quest
+-- dialog and log): while a menu is open, gameplay keys are sunk, movement
+-- stops, the cursor is free, world prompts hide, the world blurs and the
+-- gameplay HUD hides (TLOU2-style). One menu at a time: opening another closes
+-- the current one through its onClose, without leaving menu mode in between.
+-- Exclusive menus (main menu, customizer) can only be replaced by other
+-- exclusive menus, so gameplay menus can't open on top of them. Exclusive
+-- menus draw their own scene, so they skip the blur.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Lighting = game:GetService("Lighting")
@@ -15,7 +18,7 @@ local TweenService = game:GetService("TweenService")
 local InputConfig = require(ReplicatedStorage.Shared.Config.Input)
 local CameraController = require(script.Parent.CameraController)
 
-type Menu = { name: string, onClose: () -> () }
+type Menu = { name: string, onClose: () -> (), exclusive: boolean }
 
 local BLUR_SIZE = 12
 local SINK_ACTION = "AG_MenuSink"
@@ -64,16 +67,22 @@ local function gameplayKeys(): { InputConfig.Input }
 	return list
 end
 
-local function enter()
+local function setBlur(on: boolean)
+	if blur then
+		TweenService
+			:Create(blur, TweenInfo.new(if on then 0.2 else 0.15), { Size = if on then BLUR_SIZE else 0 })
+			:Play()
+	end
+end
+
+local function enter(exclusive: boolean)
 	ContextActionService:BindActionAtPriority(SINK_ACTION, function(): Enum.ContextActionResult
 		return Enum.ContextActionResult.Sink
 	end, false, InputConfig.PRIORITY + 10, table.unpack(gameplayKeys()))
 	CameraController.setMenuOpen(true)
 	setControlsEnabled(false)
 	ProximityPromptService.Enabled = false
-	if blur then
-		TweenService:Create(blur, TweenInfo.new(0.2), { Size = BLUR_SIZE }):Play()
-	end
+	setBlur(not exclusive)
 	setHudVisible(false)
 end
 
@@ -83,28 +92,38 @@ local function exit()
 	CameraController.setMenuOpen(false)
 	setControlsEnabled(true)
 	ProximityPromptService.Enabled = true
-	if blur then
-		TweenService:Create(blur, TweenInfo.new(0.15), { Size = 0 }):Play()
-	end
+	setBlur(false)
 	setHudVisible(true)
 end
 
--- Opens menu `name`; `onKey` gets each press of `keys`; `onClose` runs when it closes for any reason.
+-- Whether a menu (exclusive or not) may open now.
+function MenuController.canOpen(exclusive: boolean?): boolean
+	local menu = current
+	return menu == nil or not menu.exclusive or exclusive == true
+end
+
+-- Opens menu `name`; `onKey` gets each press of `keys`; `onClose` runs when it
+-- closes for any reason. Returns false when an exclusive menu is in the way.
 function MenuController.open(
 	name: string,
 	keys: { Enum.KeyCode },
 	onKey: (Enum.KeyCode) -> (),
-	onClose: () -> ()
-)
+	onClose: () -> (),
+	exclusive: boolean?
+): boolean
 	local previous = current
 	if previous and previous.name == name then
-		return
+		return true
 	end
-	current = { name = name, onClose = onClose }
+	if not MenuController.canOpen(exclusive) then
+		return false
+	end
+	current = { name = name, onClose = onClose, exclusive = exclusive == true }
 	if previous then
 		previous.onClose()
+		setBlur(not exclusive)
 	else
-		enter()
+		enter(exclusive == true)
 	end
 	ContextActionService:UnbindAction(KEYS_ACTION)
 	ContextActionService:BindActionAtPriority(
@@ -119,6 +138,7 @@ function MenuController.open(
 		InputConfig.PRIORITY + 20,
 		table.unpack(keys)
 	)
+	return true
 end
 
 -- Closes menu `name` if it is the open one.
@@ -146,7 +166,7 @@ function MenuController.start()
 
 	player.CharacterAdded:Connect(function()
 		local menu = current
-		if menu then
+		if menu and not menu.exclusive then
 			MenuController.close(menu.name)
 		end
 	end)

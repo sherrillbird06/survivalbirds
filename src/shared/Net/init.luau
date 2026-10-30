@@ -135,6 +135,12 @@ return table.freeze({
 	QuestDialog = define("QuestDialog", {}) :: Remote<string>,
 	-- client -> server: accept / abandon / turn in a quest
 	QuestAction = define("QuestAction", { rate = 4, burst = 8 }) :: Remote<Types.QuestAction>,
+	-- client -> server: save the character's look (sanitized against Config/Appearance)
+	SaveAppearance = define("SaveAppearance", { rate = 2, burst = 4 }) :: Remote<{ [string]: string | number }>,
+	-- client -> server: enter the world from the main menu (spawns the character)
+	Deploy = define("Deploy", { rate = 1, burst = 3 }) :: Remote<boolean>,
+	-- server -> owner: open the character customizer (from a safehouse wardrobe)
+	OpenCustomizer = define("OpenCustomizer", {}) :: Remote<string>,
 	-- server -> players at an activity: progress for the event banner
 	ActivityState = define("ActivityState", {}) :: Remote<Types.ActivityState>,
 })

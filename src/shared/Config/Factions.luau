@@ -5,10 +5,16 @@
 export type Faction = {
 	id: string,
 	displayName: string,
-	color: Color3, -- armband / map marker accent
+	color: Color3, -- map marker accent
 	health: number,
-	skinTones: { Color3 },
-	clothing: { torso: { Color3 }, legs: { Color3 } }, -- body-color stand-ins until outfits are modeled
+	-- Members are dressed by Util/Look like players: each wears one of the
+	-- outfits (partial Config.Appearance looks) with a rolled skin tone (from
+	-- `skins`, palette indices), face, hair and eyes, under the faction emblem.
+	skins: { number },
+	outfits: { { [string]: string | number } },
+	emblem: string,
+	accent1: number, -- Config.Appearance ACCENTS indices
+	accent2: number,
 	ai: { [string]: any }, -- baseline for members; role presets refine it (see Config.AiRoles)
 	hostileTo: { string }, -- other faction ids; players are always hostile
 	lootTable: string, -- Config.LootTables id rolled for each player who helped kill one
@@ -20,16 +26,49 @@ local FACTIONS: { [string]: Faction } = {
 		displayName = "Scavenger",
 		color = Color3.fromRGB(176, 92, 40),
 		health = 100,
-		skinTones = {
-			Color3.fromRGB(234, 192, 160),
-			Color3.fromRGB(198, 146, 108),
-			Color3.fromRGB(141, 98, 70),
-			Color3.fromRGB(96, 66, 50),
+		skins = { 1, 2, 3, 4, 5, 6, 7 },
+		-- patched-together survivors: coats, scarves, scavenged armor
+		outfits = {
+			{
+				jacket = "SurvivorCoat",
+				pants = "Cargo",
+				boots = "Work",
+				gloves = "Fingerless",
+				headwear = "Beanie",
+				faceCover = "Bandana",
+				chestRig = "Bandolier",
+				backpack = "Satchel",
+			},
+			{
+				jacket = "Undershirt",
+				pants = "Jeans",
+				boots = "Sneakers",
+				headwear = "Cap",
+				faceCover = "Shemagh",
+				chestRig = "ChestRig",
+				backpack = "None",
+			},
+			{
+				jacket = "Parka",
+				pants = "Fatigues",
+				boots = "Combat",
+				gasMask = "Respirator",
+				backpack = "Rucksack",
+			},
+			{
+				jacket = "Tactical",
+				pants = "Cargo",
+				boots = "Work",
+				gloves = "Work",
+				headwear = "Helmet",
+				chestRig = "PlateCarrier",
+				backpack = "None",
+				holster = "Thigh",
+			},
 		},
-		clothing = {
-			torso = { Color3.fromRGB(92, 74, 56), Color3.fromRGB(70, 76, 58), Color3.fromRGB(88, 60, 46) },
-			legs = { Color3.fromRGB(52, 54, 48), Color3.fromRGB(66, 58, 48), Color3.fromRGB(44, 46, 52) },
-		},
+		emblem = "Fang",
+		accent1 = 1,
+		accent2 = 8,
 		-- Scavengers rush and flank in groups: quick to react, loose aim, few hold back.
 		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15 },
 		hostileTo = {},

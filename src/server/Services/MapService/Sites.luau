@@ -75,6 +75,18 @@ local function stations(parent: Instance, center: Vector3, giverId: string?, giv
 		Kit.tag(spot, "QuestGiver")
 	end
 	Kit.crate(parent, center.X + 30, center.Z - 36, 0)
+	-- wardrobe (character customizer), away from the other prompts
+	local wardrobe = Kit.box(
+		parent,
+		"Wardrobe",
+		Vector3.new(4, 8, 1),
+		center.X + 45,
+		center.Z + 10,
+		Kit.STEEL,
+		Enum.Material.Glass
+	)
+	wardrobe.Transparency = 0.2
+	Kit.tag(wardrobe, "WardrobeStation")
 end
 
 local function haven(parent: Instance, zones: Instance)

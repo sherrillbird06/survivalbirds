@@ -21,7 +21,7 @@ local template: Types.Profile = {
 	xp = 0,
 	skills = skills,
 	currency = { scrip = 0, credits = 0 },
-	characters = { { appearance = {}, equipped = {} } },
+	characters = { { appearance = {}, equipped = {}, created = false } },
 	stash = {},
 	inventory = {},
 	blueprints = {},

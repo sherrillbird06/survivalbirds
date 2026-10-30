@@ -10,6 +10,15 @@ Built with Rojo + Wally, strict Luau everywhere.
 3. Live-sync into Studio: `rojo serve`, then connect with the Rojo Studio plugin.
    Or build a place file: `rojo build -o build/aftergrowth-dev.rbxlx` and open it in Studio. Use a new file name each time: Studio saves the open place back over its file when the window closes.
 
+## Main menu and characters
+
+Joining opens the main menu. PLAY opens the character creator the first time (Q/E tabs, W/S rows,
+A/D or click to change, drag to rotate, wheel to zoom, 1-3 poses, R randomize, Enter save), then
+deploys you to the Haven safehouse; CONTINUE deploys straight away. Change your look later at the
+wardrobe in any safehouse. Looks are cosmetic only and come from `Config/Appearance.luau`;
+characters (and every human NPC) are styled as Roblox avatars, with clothing drawn on the blocky
+body and only accessories standing off it.
+
 ## World
 
 The server generates the map greybox at startup from `src/shared/Config/Map.luau` (seeded, so it's

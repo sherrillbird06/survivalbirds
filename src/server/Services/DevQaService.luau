@@ -12,6 +12,7 @@
 --   "teleport", position       -> moves the player's character
 --   "hurt", amount             -> damages the player through the shared damage path (armor first)
 --   "search"                   -> searches the nearest supply crate as the player
+--   "deploy"                   -> spawns the character as if PLAY was pressed in the main menu
 --   "quest", "accept"|"turnin", questId -> without walking to the giver
 --   "quests"                   -> active quests with stage / progress, and completed ids
 --   "emit", type, fields, count? -> feeds a quest event (e.g. PlayerKilled, which needs PvP)
@@ -33,6 +34,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local QuestService = require(script.Parent.QuestService)
 local ActivityService = require(script.Parent.ActivityService)
+local SessionService = require(script.Parent.SessionService)
 
 local DevQaService = { priority = 90 }
 
@@ -163,6 +165,8 @@ local function invoke(command: string, ...: any): any
 		end
 		LootService.search(nearest, player)
 		return `searched {nearest.Name}`
+	elseif command == "deploy" then
+		return tostring(SessionService.deploy(player))
 	elseif command == "quest" then
 		return QuestService.qa(player, tostring(args[1]), args[2])
 	elseif command == "quests" then

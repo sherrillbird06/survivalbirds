@@ -130,6 +130,9 @@ local function buildQuestSites(range: Model)
 	local quartermaster = pad(range, "Giver_Quartermaster", Vector3.new(-36, 0, 12), Vector3.xAxis)
 	quartermaster:SetAttribute("GiverId", "Quartermaster")
 	CollectionService:AddTag(quartermaster, "QuestGiver")
+	local wardrobe = block(range, "Wardrobe", Vector3.new(4, 8, 1), Vector3.new(-26, 4, 30), STEEL)
+	wardrobe.Material = Enum.Material.Glass
+	CollectionService:AddTag(wardrobe, "WardrobeStation")
 
 	-- Clinic outpost: Dr. Brandt.
 	local clinicFloor =

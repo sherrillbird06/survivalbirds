@@ -1,6 +1,6 @@
 --!strict
--- Builds quest giver NPCs on their "QuestGiver" spots: an R15 body in the
--- giver's colors, anchored and facing the spot's front, with a Talk prompt.
+-- Builds quest giver NPCs on their "QuestGiver" spots: an R15 avatar dressed
+-- in the giver's look, anchored and facing the spot's front, with a Talk prompt.
 -- They are not combatants. The client adds the name tag and quest marker.
 
 local Players = game:GetService("Players")
@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local QuestGivers = require(ReplicatedStorage.Shared.Config.QuestGivers)
+local Look = require(ReplicatedStorage.Shared.Util.Look)
 
 export type Spawned = { model: Model, root: BasePart }
 
@@ -27,14 +28,10 @@ function Givers.build(spot: BasePart, giver: QuestGivers.Giver, onTalk: (Player)
 		folder = created
 	end
 
-	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = giver.skin
-	description.LeftArmColor = giver.skin
-	description.RightArmColor = giver.skin
-	description.TorsoColor = giver.torso
-	description.LeftLegColor = giver.legs
-	description.RightLegColor = giver.legs
-	local model = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	local model = Players:CreateHumanoidModelFromDescription(
+		Instance.new("HumanoidDescription"),
+		Enum.HumanoidRigType.R15
+	)
 	model.Name = giver.displayName
 	for _, name in { "Animate", "Health" } do
 		local script = model:FindFirstChild(name)
@@ -50,6 +47,7 @@ function Givers.build(spot: BasePart, giver: QuestGivers.Giver, onTalk: (Player)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	root.Anchored = true
 	model:PivotTo(spot.CFrame * CFrame.new(0, spot.Size.Y / 2 + humanoid.HipHeight + root.Size.Y / 2, 0))
+	Look.apply(model, giver.look)
 	model:SetAttribute("GiverId", giver.id)
 	model:AddTag(NPC_TAG)
 

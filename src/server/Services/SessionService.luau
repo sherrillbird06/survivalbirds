@@ -1,0 +1,83 @@
+--!strict
+-- Session flow for the main menu (brief §7.1): characters don't spawn on join.
+-- The client deploys from the menu once its profile is loaded; after a death
+-- the server brings the character back at a safehouse spawn.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Net = require(ReplicatedStorage.Shared.Net)
+local Guard = require(ReplicatedStorage.Shared.Util.Guard)
+local DataService = require(script.Parent.DataService)
+
+local RESPAWN_SECONDS = 6
+
+local deployed: { [Player]: boolean } = {}
+
+local function spawnCharacter(player: Player)
+	task.spawn(function()
+		local ok, err = pcall(function()
+			player:LoadCharacterAsync()
+		end)
+		if not ok then
+			warn(`[SessionService] could not spawn {player.Name}: {err}`)
+		end
+	end)
+end
+
+local SessionService = { priority = 1 }
+
+local function alive(player: Player): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+-- Spawns the player's character if it's ready to play and not already in the world.
+function SessionService.deploy(player: Player): boolean
+	if DataService.get(player) == nil or alive(player) or deployed[player] then
+		return false
+	end
+	deployed[player] = true
+	spawnCharacter(player)
+	return true
+end
+
+function SessionService.init()
+	Players.CharacterAutoLoads = false
+	Net.Deploy:onServer(function(payload: unknown): boolean?
+		return Guard.boolean(payload)
+	end, function(player: Player)
+		SessionService.deploy(player)
+	end)
+end
+
+function SessionService.start()
+	local function onPlayer(player: Player)
+		player.CharacterAdded:Connect(function(character: Model)
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid and humanoid:IsA("Humanoid") then
+				humanoid.Died:Once(function()
+					task.delay(RESPAWN_SECONDS, function()
+						if
+							player.Parent == Players
+							and deployed[player]
+							and player.Character == character
+						then
+							spawnCharacter(player)
+						end
+					end)
+				end)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		onPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		deployed[player] = nil
+	end)
+end
+
+return SessionService

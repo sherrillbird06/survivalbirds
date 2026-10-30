@@ -1,16 +1,19 @@
 --!strict
--- Builds a human NPC body: R15 rig with the faction's colours and armband,
--- its weapon in hand, server physics ownership, streamed as one unit, and the
--- attributes the rest of the game reads (Faction, Role, Stance).
+-- Builds a human NPC body: an R15 avatar dressed by Util/Look in one of the
+-- faction's outfits (rolled skin, face and hair, faction emblem), its weapon in
+-- hand, server physics ownership, streamed as one unit, and the attributes the
+-- rest of the game reads (Faction, Role, Stance).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local AppearanceConfig = require(Shared.Config.Appearance)
 local CombatConfig = require(Shared.Config.Combat)
 local Factions = require(Shared.Config.Factions)
 local Weapons = require(Shared.Config.Weapons)
+local Look = require(Shared.Util.Look)
 local WeaponModel = require(Shared.Util.WeaponModel)
 local NpcAnimator = require(script.Parent.NpcAnimator)
 local CollisionGroups = require(script.Parent.Parent.Parent.Util.CollisionGroups)
@@ -29,26 +32,23 @@ local function pick<T>(rng: Random, list: { T }): T
 	return list[rng:NextInteger(1, #list)]
 end
 
-local function armband(model: Model, color: Color3)
-	local arm = model:FindFirstChild("LeftUpperArm") :: BasePart?
-	if arm == nil then
-		return
+-- A member's look: a faction outfit on a rolled face, hair and skin.
+local function rollLook(faction: Factions.Faction, rng: Random): { [string]: string | number }
+	local look: { [string]: string | number } = {
+		skin = pick(rng, faction.skins),
+		face = pick(rng, AppearanceConfig.FACES).id,
+		eyeColor = rng:NextInteger(1, #AppearanceConfig.EYE_COLORS),
+		hair = pick(rng, AppearanceConfig.HAIR).id,
+		hairColor = rng:NextInteger(1, #AppearanceConfig.HAIR_COLORS),
+		facialHair = pick(rng, AppearanceConfig.FACIAL_HAIR).id,
+		emblem = faction.emblem,
+		accent1 = faction.accent1,
+		accent2 = faction.accent2,
+	}
+	for key, value in pick(rng, faction.outfits) do
+		look[key] = value
 	end
-	local band = Instance.new("Part")
-	band.Name = "Armband"
-	band.Size = Vector3.new(arm.Size.X + 0.08, 0.32, arm.Size.Z + 0.08)
-	band.Color = color
-	band.Material = Enum.Material.Fabric
-	band.CanCollide = false
-	band.CanQuery = false
-	band.CanTouch = false
-	band.Massless = true
-	band.CFrame = arm.CFrame * CFrame.new(0, 0.15, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = arm
-	weld.Part1 = band
-	weld.Parent = band
-	band.Parent = model
+	return look
 end
 
 function NpcFactory.build(
@@ -59,17 +59,10 @@ function NpcFactory.build(
 	parent: Instance,
 	rng: Random
 ): Body
-	local skin = pick(rng, faction.skinTones)
-	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = skin
-	description.LeftArmColor = skin
-	description.RightArmColor = skin
-	description.TorsoColor = pick(rng, faction.clothing.torso)
-	local legs = pick(rng, faction.clothing.legs)
-	description.LeftLegColor = legs
-	description.RightLegColor = legs
-
-	local model = Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	local model = Players:CreateHumanoidModelFromDescription(
+		Instance.new("HumanoidDescription"),
+		Enum.HumanoidRigType.R15
+	)
 	local stockAnimate = model:FindFirstChild("Animate")
 	if stockAnimate then
 		stockAnimate:Destroy() -- NpcAnimator drives server-side animation instead
@@ -86,7 +79,7 @@ function NpcFactory.build(
 	humanoid.MaxHealth = faction.health
 	humanoid.Health = faction.health
 	humanoid.AutoRotate = false
-	armband(model, faction.color)
+	Look.apply(model, rollLook(faction, rng)) -- average body, so this does not yield
 
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	local head = model:FindFirstChild("Head") :: BasePart

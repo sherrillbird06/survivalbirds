@@ -44,6 +44,8 @@ local DataService = {
 
 local function toPublic(profile: Profile): Types.PublicProfile
 	return {
+		appearance = profile.characters[1].appearance,
+		created = profile.characters[1].created == true, -- nil on profiles migrated before Reconcile ran
 		level = profile.level,
 		xp = profile.xp,
 		skills = profile.skills,
