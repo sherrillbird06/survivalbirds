@@ -24,6 +24,7 @@
 --   "season"                   -> season week and progress keys
 --   "week", n                  -> pretends week n is the latest unlocked one
 --   "hour", h                  -> sets the time of day (19.5+ is night)
+--   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -46,6 +47,7 @@ local PvpService = require(script.Parent.PvpService)
 local ExtractionService = require(script.Parent.ExtractionService)
 local SeasonService = require(script.Parent.SeasonService)
 local WorldClockService = require(script.Parent.WorldClockService)
+local ApexService = require(script.Parent.ApexService)
 
 local DevQaService = { priority = 90 }
 
@@ -261,6 +263,9 @@ local function invoke(command: string, ...: any): any
 	elseif command == "hour" then
 		WorldClockService.setHour(tonumber(args[1]) or 12)
 		return `hour {math.floor(WorldClockService.hour() * 10) / 10}`
+	elseif command == "apex" then
+		local model = ApexService.get()
+		return if model then tostring(model:GetPivot().Position) else "no roosts"
 	end
 	return "unknown command"
 end

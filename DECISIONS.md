@@ -154,3 +154,17 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
 - **Part budget:** the first pass had 79.6k parts, about 6.2k of them street lamps. Lamps went from two meshes to one, containers lost their separate frame mesh, and lamp spacing went from 90 to 150 studs. That brought it to ~67k (69k with forest undergrowth). StreamingEnabled keeps clients to their surroundings.
 - **Two-sided cards:** leaves and grass blades are double-sided geometry, because Roblox culls back faces. The kit builder must not recalculate normals, which would turn both sides of every card the same way. It did at first, and every ivy leaf faced into the wall.
 - **Deferred from the brief's kit list:** modular building pieces (wall, floor, broken-edge and window-frame kits) and road variants (cracked, flooded, overpass). The greybox buildings and roads stay as they are for now; they're the next dressing pass, after M9d.
+- **M9d flyers and swimmers have their own services:** the Skyharrow (`ApexService`) and the Siltmaw (`LeviathanService`) don't fit the pack framework (no walking, no pathfinding, one of each). They reuse `CreatureFactory` for the body, `Config/Creatures` for tuning, and a shared physics mover (`CreatureService/Flight`).
+  - The mover drives an AlignPosition and AlignOrientation toward a goal that moves at a set speed, with pitch and banking, while the Humanoid sits in PlatformStand only to keep health.
+  - Server-owned physics replicates smoothly, and the client animator picks hover, cruise or glide clips from the real velocity.
+- **The Delver is a brain, not a service:** burrowing is a state of a ground creature (`Buried`: anchored 12 studs down), so it reuses the pack's circling, lunges, targeting and death.
+  - Buried members feel prey within range of their spot rather than seeing it.
+  - It digs away on a timer or once at half health, instead of fleeing.
+- **The Skyharrow's snatch welds the prey to it:** a WeldConstraint joins the prey's root to the boss, the server takes network ownership of the joined assembly, and the prey goes into PlatformStand. Releasing hands ownership back to the player.
+  - Fall damage is applied by the drop height after the fall time, since the game has no general fall damage.
+  - Damage dealt to the boss while it carries someone counts toward breaking free.
+- **The Siltmaw isn't a combatant:** it would be a damage sponge nobody can kill, so it isn't tagged as one. Shots pass through it and no AI targets it.
+  - Creatures now also get a `CreatureRig` tag, which is what the client animator tracks, so non-combatants animate too.
+- **Held poses:** the server sets a `Pose` attribute (the Skyharrow's `Perch`) and the animator loops that clip instead of choosing locomotion by speed. The clip exporter treats `Perch` as looped.
+- **World boss pacing:** one Skyharrow per server. The first appears 60 s after start; a killed one returns after 20 minutes (`Map.APEX_FIRST_SPAWN`, `APEX_RESPAWN`). The roosts are XZ points; it perches on whatever the map generator put tallest there, found by raycast at start.
+- **Art pass for M10:** the user asked whether models get touched up in M10. The brief's M10 is polish (VFX, audio, UI animation, profiling, mobile), so a model pass is planned into it: modular building kits replacing the greybox blocks, more avatar and NPC outfits and faction gear, and more detail on the creatures.

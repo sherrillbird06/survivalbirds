@@ -523,7 +523,7 @@ local function spawnMarkers(parent: Instance, halls: { [string]: Vector3 })
 		local position: Vector3? = spawn.position
 		if spawn.station then
 			position = halls[spawn.station]
-		elseif position then
+		elseif position and position.Y == 0 then -- a given height (a metro tunnel) is kept
 			position = Vector3.new(position.X, Regions.groundY(position.X, position.Z), position.Z)
 		end
 		if position then

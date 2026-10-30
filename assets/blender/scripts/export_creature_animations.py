@@ -21,7 +21,7 @@ NAME, CREATURE = ARGS[1], ARGS[2]
 OUT = os.path.join(ROOT, "src", "shared", "Animations", f"{CREATURE}.luau")
 RIG = f"{NAME}_Rig"
 STEP = 2  # every other frame (15 per second at 30 fps); the client interpolates
-LOOPED = {"Idle", "Walk", "Run"}
+LOOPED = {"Idle", "Walk", "Run", "Perch"}  # Perch: a held pose the server picks (Pose attribute)
 
 
 def num(value):

@@ -76,3 +76,25 @@
     - the ridge forest and the port's container stacks
     - The map builds in about 6.5 s with ~67k parts.
     - Not yet measured: client frame rate on a mid-range PC or on mobile
+- **M9d Flying, swimming and burrowing creatures (0.9.3):**
+  - **Skyharrow (world boss):** a winged apex predator, one per server.
+    - It roosts on the tallest point at six roosts across the city.
+    - When it sees prey it roars, takes off and circles. Its swoops either rake (30) or snatch: it carries the prey up 40 studs and drops it.
+    - Shooting it for 350 damage while it carries someone makes it let go.
+    - Every quarter of its health lost, it crashes to the ground for 6 s.
+    - 5000 health and a health bar over its head. It drops four boss loot rolls, including the new Skyharrow Talon, and returns 20 minutes after it dies.
+  - **Siltmaw (river hazard):** a 44-stud serpent patrolling each river reach out of sight.
+    - Anyone swimming draws it: its dorsal ridge breaks the surface as it closes in, it rears up with a warning, then bites for 40 every 2.5 s until you leave the water.
+    - It can't be shot or killed.
+  - **Delver (burrower):** pale and eyeless.
+    - It lies buried under the metro tunnels and the fallen tower's rubble, bursts out beside anyone who walks over it, and fights.
+    - After a while, or once when it's badly hurt, it digs down and resurfaces next to you a few seconds later.
+  - **Tech:**
+    - Flying and swimming creatures move on a shared physics mover, not a walking Humanoid.
+    - The animator can hold a looped pose on request (the Skyharrow's perch).
+    - Creatures that aren't combatants still animate.
+  - **Playtested in Studio:**
+    - the Skyharrow: spotting, roaring, circling, raking and snatching (carried to 35 studs and dropped for about 30 damage), the stagger and recovery, and the kill with its four loot drops
+    - the Siltmaw stalking a swimmer with its ridge showing, then roaring and biting
+    - a Delver bursting out of a tunnel floor, lunging, digging down and resurfacing beside the player
+    - Not yet tested: breaking free from a carry with real gunfire, a Delver at the rubble spawn, the Skyharrow roaming between roosts over a long session

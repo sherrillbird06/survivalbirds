@@ -10,18 +10,45 @@
 --   Stalker  hang back out of the prey's sight, strike when its back is turned,
 --            then slip away again (Longshank)
 --   Brute    plod in, slam anything in front, charge from range (Shellback)
+--   Burrower lie buried until prey walks over, burst out beside it, fight like a
+--            pack, then dig down again and resurface somewhere else (Delver)
+-- Two more fly or swim and have services of their own:
+--   Apex       the roaming world boss: roosts on rooftops, swoops, snatches
+--              prey and drops it from a height (ApexService; Skyharrow)
+--   Leviathan  a river hazard that hunts anyone swimming (LeviathanService; Siltmaw)
 -- `lightShy` creatures recoil from flashlight beams and take extra damage
 -- while lit. `hitZones` add invisible hitboxes that scale damage (carapace,
 -- weak spots).
 
 export type HitZone = { name: string, offset: Vector3, size: Vector3, damageScale: number }
 export type Slam = { range: number, radius: number, damage: number, windup: number }
+export type Burrow = {
+	ambushRange: number, -- prey this close to the buried creature's spot wakes it
+	surfaceTime: number, -- seconds above ground before it digs down again
+	emergeDamage: number, -- to anyone it bursts out right beside
+	digAt: number, -- health fraction that sends it under early (once per surfacing)
+}
+export type Flight = {
+	altitude: number, -- circling height above the prey
+	roostSearch: number, -- studs around a roost it watches for prey
+	carryTime: number, -- seconds it holds snatched prey before dropping it
+	carryHeight: number, -- studs it climbs while carrying
+	grabDamage: number,
+	breakFree: number, -- damage dealt to it while carrying that makes it let go
+	staggerEvery: number, -- health fraction lost per crash to the ground
+	staggerTime: number,
+}
+export type Swim = {
+	depth: number, -- below the surface while patrolling (out of sight)
+	stalkDepth: number, -- below the surface while closing in: the dorsal ridge shows
+	biteCooldown: number,
+}
 
 export type CreatureDef = {
 	id: string,
 	displayName: string,
 	asset: string,
-	brain: "Pack" | "Stalker" | "Brute",
+	brain: "Pack" | "Stalker" | "Brute" | "Burrower" | "Apex" | "Leviathan",
 	health: number,
 	walkSpeed: number,
 	runSpeed: number,
@@ -54,6 +81,9 @@ export type CreatureDef = {
 	slam: Slam?, -- Brute: close-range ground slam in front of it
 	lightShy: boolean?, -- recoils from flashlight beams, weaker while lit
 	hitZones: { HitZone }?,
+	burrow: Burrow?,
+	flight: Flight?,
+	swim: Swim?,
 	lootTable: string, -- Config.LootTables id rolled for each player who helped kill one
 }
 
@@ -210,6 +240,122 @@ local CRAWLER: CreatureDef = {
 	lootTable = "Crawler",
 }
 
+-- Pale, eyeless digger: metro tunnels and rubble. Never where you're looking.
+local BURROWER: CreatureDef = {
+	id = "Burrower",
+	displayName = "Delver",
+	asset = "Burrower",
+	brain = "Burrower",
+	health = 160,
+	walkSpeed = 10,
+	runSpeed = 24,
+	hipHeight = 0.6,
+	rootSize = Vector3.new(2, 1.8, 4.5),
+	headBone = "Head",
+	headSize = Vector3.new(0.9, 0.8, 1.2),
+	sightRange = 60,
+	packSize = { min = 1, max = 3 },
+	circleRadius = 9,
+	circleSpeed = 0.7,
+	maxAttackers = 2,
+	lungeRange = 12,
+	lungeSpeed = 34,
+	lungeTime = 0.5,
+	lungeCooldown = { min = 2, max = 4 },
+	biteRange = 5,
+	biteDamage = 18,
+	recoverTime = 1,
+	fleeAt = 0, -- it digs away instead
+	howlRadius = 0,
+	wanderRadius = 10,
+	nightSight = 1,
+	attackClip = "AttackLunge",
+	deathClips = { "DeathSide", "DeathForward" },
+	burrow = { ambushRange = 22, surfaceTime = 14, emergeDamage = 12, digAt = 0.5 },
+	lootTable = "Burrower",
+}
+
+-- Winged apex predator: the roaming world boss over rooftops and plazas.
+local APEX: CreatureDef = {
+	id = "Apex",
+	displayName = "Skyharrow",
+	asset = "Apex",
+	brain = "Apex",
+	health = 5000,
+	walkSpeed = 30, -- cruising (flapping)
+	runSpeed = 75, -- gliding and swooping
+	hipHeight = 0,
+	rootSize = Vector3.new(5, 3, 9),
+	headBone = "Head",
+	headSize = Vector3.new(1.4, 1.4, 2.6),
+	sightRange = 260,
+	packSize = { min = 1, max = 1 },
+	circleRadius = 45,
+	circleSpeed = 0.45,
+	maxAttackers = 1,
+	lungeRange = 140, -- starts a swoop from this far
+	lungeSpeed = 85,
+	lungeTime = 3,
+	lungeCooldown = { min = 5, max = 9 },
+	biteRange = 9, -- talons reach this far from the body
+	biteDamage = 30, -- a raking pass that doesn't grab
+	recoverTime = 2,
+	fleeAt = 0,
+	howlRadius = 0,
+	wanderRadius = 0,
+	nightSight = 1.3,
+	attackClip = "AttackSwoop",
+	callClip = "Roar",
+	deathClips = { "DeathSide", "DeathForward" },
+	flight = {
+		altitude = 45,
+		roostSearch = 220,
+		carryTime = 2.5,
+		carryHeight = 40,
+		grabDamage = 15,
+		breakFree = 350,
+		staggerEvery = 0.25,
+		staggerTime = 6,
+	},
+	lootTable = "Apex",
+}
+
+-- Giant river serpent: a hazard, not a fight. It can't be hurt; stay out of the water.
+local LEVIATHAN: CreatureDef = {
+	id = "Leviathan",
+	displayName = "Siltmaw",
+	asset = "Leviathan",
+	brain = "Leviathan",
+	health = 1, -- never damaged: it isn't a combatant
+	walkSpeed = 14, -- patrolling
+	runSpeed = 38, -- closing on a swimmer
+	hipHeight = 0,
+	rootSize = Vector3.new(4, 4, 20),
+	headBone = "Head",
+	headSize = Vector3.new(4, 3, 5),
+	sightRange = 180, -- swimmers this far along the river draw it
+	packSize = { min = 1, max = 1 },
+	circleRadius = 0,
+	circleSpeed = 0,
+	maxAttackers = 1,
+	lungeRange = 0,
+	lungeSpeed = 0,
+	lungeTime = 0,
+	lungeCooldown = { min = 0, max = 0 },
+	biteRange = 12,
+	biteDamage = 40,
+	recoverTime = 0,
+	fleeAt = 0,
+	howlRadius = 0,
+	wanderRadius = 0,
+	nightSight = 1,
+	attackClip = "AttackBite",
+	callClip = "Emerge",
+	deathClips = { "DeathSide" },
+	swim = { depth = 8, stalkDepth = 1.6, biteCooldown = 2.5 },
+	lootTable = "None", -- never killed
+}
+
 local Creatures = {}
 
 -- Flashlight beam a light-shy creature reacts to (Config/Flashlight drives the real light).
@@ -221,6 +367,9 @@ local BY_ID: { [string]: CreatureDef } = {
 	Stalker = STALKER,
 	Brute = BRUTE,
 	Crawler = CRAWLER,
+	Burrower = BURROWER,
+	Apex = APEX,
+	Leviathan = LEVIATHAN,
 }
 
 function Creatures.get(id: string): CreatureDef?

@@ -47,6 +47,9 @@ assignments, and a map of the city.
 - **Shellbacks** guard the river. Their front carapace shrugs off bullets, so shoot the glowing sacs on the back.
 - **Gloamcrawlers** swarm in the dark. Press L for your flashlight: they recoil from the beam and take extra damage while lit.
 - **Feral hordes** of mutated humans rush anything that moves.
+- **Delvers** lie buried under the metro tunnels and burst out beside you.
+- **The Siltmaw** hunts anyone swimming in the river: stay on the bridges.
+- **The Skyharrow**, a winged world boss, roosts on the tallest roofs and snatches people off open ground. It crashes down every time it loses a quarter of its health; shoot it while it's carrying someone to make it let go.
 
 The flashlight battery lasts 4 minutes and recharges while it's off. Design notes for each
 creature (lore, weak points, behaviour, budget, import steps) are in `assets/blender/Creature_*.md`.

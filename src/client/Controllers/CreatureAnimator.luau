@@ -4,8 +4,9 @@
 -- armature space. Each creature fits the mapping from that space into its
 -- mesh's space from the rest bone positions, so playback doesn't depend on how
 -- the importer oriented bones, and needs no uploaded animation assets.
--- Locomotion follows the creature's speed; one-shot clips (attack, howl, hit,
--- death) start when the server changes the ActionClip/ActionAt attributes.
+-- Locomotion follows the creature's speed, unless the server holds a looped
+-- pose (Pose attribute, e.g. the Skyharrow's Perch); one-shot clips (attack,
+-- howl, hit, death) start when the server changes ActionClip/ActionAt.
 -- Bone transforms are local to each client, so this runs only on clients.
 
 local CollectionService = game:GetService("CollectionService")
@@ -203,6 +204,11 @@ local function startAction(rig: Rig)
 end
 
 local function chooseLocomotion(rig: Rig)
+	local pose = rig.model:GetAttribute("Pose")
+	if type(pose) == "string" and rig.clips.clips[pose] then
+		play(rig, pose, 1, false)
+		return
+	end
 	local velocity = rig.root.AssemblyLinearVelocity
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 	local runThreshold = (rig.walkReference + rig.runReference) / 2
@@ -273,7 +279,7 @@ local function track(instance: Instance)
 end
 
 function CreatureAnimator.start()
-	local tag = CombatConfig.COMBATANT_TAG
+	local tag = CombatConfig.CREATURE_RIG_TAG
 	CollectionService:GetInstanceAddedSignal(tag):Connect(track)
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(instance: Instance)
 		if instance:IsA("Model") then

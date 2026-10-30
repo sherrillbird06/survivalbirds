@@ -282,6 +282,19 @@ Map.SITES = {
 	ExtractEast = { position = Vector3.new(4400, 0, 4300), radius = 60 },
 } :: { [string]: { position: Vector3, radius: number } }
 
+-- The Skyharrow's roosts (ApexService): it perches on whatever stands highest at
+-- each point (towers, the stadium, roofs) and roams between them.
+Map.APEX_ROOSTS = {
+	Vector3.new(-200, 0, 1150), -- downtown
+	Vector3.new(1200, 0, -2400), -- the financial towers
+	Vector3.new(6100, 0, -500), -- the stadium
+	Vector3.new(-1000, 0, 5000), -- the hospital
+	Vector3.new(3000, 0, 4300), -- the Contested Zone
+	Vector3.new(0, 0, 800), -- the fallen tower over the river
+} :: { Vector3 }
+Map.APEX_FIRST_SPAWN = 60 -- seconds after the server starts
+Map.APEX_RESPAWN = 1200 -- seconds after it's killed
+
 -- Helicopter extraction landings in the Contested Zone (brief §6); `site` is a SITES key.
 Map.EXTRACTIONS = {
 	{ id = "ExtractWest", name = "West Landing", site = "ExtractWest" },
@@ -336,6 +349,16 @@ local function pack(x: number, z: number, creature: string?, time: ("Day" | "Nig
 		creature = creature or "PackHunter",
 		respawn = 180,
 		time = time,
+	}
+end
+
+-- Burrowers lying in a metro tunnel, under its floor.
+local function tunnel(x: number, z: number): Spawn
+	return {
+		kind = "Pack",
+		position = Vector3.new(x, Map.METRO.floorY, z),
+		creature = "Burrower",
+		respawn = 200,
 	}
 end
 
@@ -416,6 +439,11 @@ Map.SPAWNS = {
 	-- Gloamcrawlers only in the dark: a metro station and the hospital's shell
 	{ kind = "Pack", station = "Medical", creature = "Crawler", respawn = 180 },
 	pack(-1000, 4960, "Crawler"),
+	-- Delvers under the metro tunnels (between stations) and the fallen tower's rubble
+	tunnel(-1536, -1024),
+	tunnel(-1536, 3072),
+	tunnel(1536, 1024),
+	pack(300, 700, "Burrower"),
 	-- feral hordes
 	horde(-5600, 4200),
 	horde(-1300, 3400),

@@ -4,9 +4,10 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.9.2",
+	VERSION = "0.9.3",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.9.3  The Skyharrow world boss, the Siltmaw in the river, Delvers under the metro.",
 		"0.9.2  The city dressed: wrecks, containers, trees, street lamps, ivy and rubble.",
 		"0.9.1  Longshanks, Shellbacks, Gloamcrawlers and feral hordes; the flashlight.",
 		"0.9.0  Militia, Cultists and night Raiders; day and night; the season manhunt board.",

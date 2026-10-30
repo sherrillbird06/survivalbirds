@@ -6,6 +6,7 @@
 return table.freeze({
 	PVP_ENABLED = true, -- player damage under the rogue / Contested Zone rules (Config/Pvp, PvpService)
 	COMBATANT_TAG = "Combatant", -- CollectionService tag on every damageable character model
+	CREATURE_RIG_TAG = "CreatureRig", -- every creature model clients animate, combatant or not
 
 	-- Shot origin must be within this distance of the shooter's server-side root,
 	-- plus their speed times ORIGIN_LAG seconds.

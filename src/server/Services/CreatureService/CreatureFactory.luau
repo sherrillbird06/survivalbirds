@@ -165,7 +165,13 @@ local function fromAsset(def: Creatures.CreatureDef, model: Model, root: BasePar
 	return hitbox
 end
 
-function CreatureFactory.build(def: Creatures.CreatureDef, position: Vector3, parent: Instance): Body
+-- `combatant` false leaves it out of combat entirely (the Siltmaw: a hazard nothing can hurt).
+function CreatureFactory.build(
+	def: Creatures.CreatureDef,
+	position: Vector3,
+	parent: Instance,
+	combatant: boolean?
+): Body
 	local model = Instance.new("Model")
 	model.Name = def.displayName
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
@@ -208,7 +214,10 @@ function CreatureFactory.build(def: Creatures.CreatureDef, position: Vector3, pa
 	humanoid.DisplayName = def.displayName
 	humanoid.Parent = model
 
-	CollectionService:AddTag(model, CombatConfig.COMBATANT_TAG)
+	CollectionService:AddTag(model, CombatConfig.CREATURE_RIG_TAG)
+	if combatant ~= false then
+		CollectionService:AddTag(model, CombatConfig.COMBATANT_TAG)
+	end
 	CollisionGroups.creature(model)
 	model.Parent = parent
 	root:SetNetworkOwner(nil)

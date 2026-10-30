@@ -73,6 +73,28 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 		},
 	},
+	Apex = {
+		rolls = 4,
+		level = 120,
+		rarityBias = 0.8,
+		entries = {
+			{ item = "HarrowTalon", weight = 30, count = { min = 1, max = 2 } },
+			{ item = "AnyGear", weight = 50 },
+			{ item = "MutantGland", weight = 15, count = { min = 2, max = 4 } },
+			{ item = "Ashbreaker", weight = 5 },
+		},
+	},
+	Burrower = {
+		rolls = 1,
+		level = 104,
+		rarityBias = 0.2,
+		entries = {
+			{ item = "Nothing", weight = 20 },
+			{ item = "MutantGland", weight = 35, count = { min = 1, max = 2 } },
+			{ item = "BoneShard", weight = 25, count = { min = 1, max = 3 } },
+			{ item = "AnyGear", weight = 20 },
+		},
+	},
 	Stalker = {
 		rolls = 1,
 		level = 108,

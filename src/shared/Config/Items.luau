@@ -177,6 +177,15 @@ local TEMPLATES: { ItemTemplate } = {
 		maxStack = 50,
 	},
 	{
+		id = "HarrowTalon",
+		displayName = "Skyharrow Talon",
+		kind = "Material",
+		description = "A hooked talon as long as a forearm, from the thing that hunts the rooftops.",
+		icon = "TLN",
+		weight = 1,
+		maxStack = 10,
+	},
+	{
 		id = "ChitinPlate",
 		displayName = "Chitin Plate",
 		kind = "Material",

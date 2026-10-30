@@ -8,11 +8,15 @@
 --   Stalker  hang back out of the prey's sight, behind it, and lunge only when its
 --            back is turned (or it comes close), then fall back again
 --   Brute    plod straight in and slam whatever is in front of it; charge from range
+--   Burrower lie buried until prey walks over its spot, burst out beside it, fight
+--            like a pack, and dig down again after a while (or once badly hurt) to
+--            resurface somewhere else
 -- Light-shy creatures recoil from flashlight beams and take extra damage while
 -- lit. Badly hurt members break off and flee.
 --
 --   CreatureService.spawnPack({ creature = "PackHunter", origin = p, size = 5 })
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,7 +31,7 @@ local CreatureFactory = require(script.CreatureFactory)
 local Hostility = require(script.Parent.Parent.Util.Hostility)
 
 type Def = Creatures.CreatureDef
-type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee" | "Slam" | "Shy"
+type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee" | "Slam" | "Shy" | "Buried"
 
 type Hunter = {
 	model: Model,
@@ -43,6 +47,12 @@ type Hunter = {
 	bit: boolean,
 	lastHitAt: number,
 	flankSign: number, -- Stalker: which side of the prey's back it prefers
+	-- Burrower
+	spot: Vector3, -- ground point it's buried under
+	digging: boolean, -- playing BurrowIn; buries when the clip ends
+	surfacedAt: number,
+	nextEmergeAt: number,
+	hurtDig: boolean, -- has already dug away once from low health
 }
 
 export type Pack = {
@@ -79,6 +89,10 @@ local STALK_ANGLE = math.rad(40) -- off the prey's back
 local UNSEEN_DOT = 0.3 -- prey facing further away than this from the stalker counts as not looking
 local STALK_CLOSE = 8 -- a stalker this close strikes regardless
 local BRUTE_CHARGE_MIN = 12 -- closer than this a brute slams instead of charging
+local BURY_DEPTH = 12 -- studs under the ground (or the metro floor) while buried
+local EMERGE_TIME = 0.9 -- BurrowOut before it fights
+local DIG_TIME = 1.1 -- BurrowIn before it's gone
+local BURST_RADIUS = 4.5 -- bursting out hurts anyone this close
 
 local packs: { Pack } = {}
 local hunterPack: { [Model]: Pack } = {}
@@ -304,6 +318,141 @@ local function landSlam(pack: Pack, hunter: Hunter)
 	end
 end
 
+local function dust(position: Vector3)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part.CFrame = CFrame.new(position)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	emitter.Color = ColorSequence.new(Color3.fromRGB(120, 108, 92))
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+	emitter.Transparency =
+		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	emitter.Lifetime = NumberRange.new(1, 1.8)
+	emitter.Speed = NumberRange.new(6, 14)
+	emitter.SpreadAngle = Vector2.new(60, 60)
+	emitter.Acceleration = Vector3.new(0, -8, 0)
+	emitter.Rate = 0
+	emitter.Parent = part
+	part.Parent = folder
+	emitter:Emit(30)
+	Debris:AddItem(part, 3)
+end
+
+local burrowParams = RaycastParams.new()
+burrowParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function groundUnder(position: Vector3, ignore: { Instance }): Vector3?
+	burrowParams.FilterDescendantsInstances = ignore
+	local hit = Workspace:Raycast(position + Vector3.yAxis * 6, Vector3.yAxis * -14, burrowParams)
+	return if hit then hit.Position else nil
+end
+
+-- Out of sight under `at` (a ground point), anchored, waiting.
+local function bury(hunter: Hunter, at: Vector3)
+	hunter.state = "Buried"
+	hunter.digging = false
+	hunter.spot = at
+	Navigator.stop(hunter.mover)
+	hunter.root.Anchored = true
+	hunter.root.CFrame = CFrame.new(at - Vector3.yAxis * BURY_DEPTH)
+end
+
+-- Bursts out of the ground beside the prey.
+local function surface(pack: Pack, hunter: Hunter, targetRoot: BasePart, now: number)
+	local def = pack.def
+	local burrow = def.burrow :: Creatures.Burrow
+	local angle = pack.rng:NextNumber(0, math.pi * 2)
+	local beside = targetRoot.Position
+		+ Vector3.new(math.cos(angle), 0, math.sin(angle)) * pack.rng:NextNumber(4, 6)
+	local target = targetRoot.Parent :: Model
+	local ground = groundUnder(beside, { hunter.model, target })
+	if ground == nil then
+		return
+	end
+	local facing = flat(targetRoot.Position - ground) or Vector3.zAxis
+	hunter.root.CFrame =
+		CFrame.lookAlong(ground + Vector3.yAxis * (def.hipHeight + def.rootSize.Y / 2), facing)
+	hunter.root.Anchored = false
+	pcall(function()
+		hunter.root:SetNetworkOwner(nil)
+	end)
+	hunter.state = "Recover"
+	hunter.stateUntil = now + EMERGE_TIME
+	hunter.surfacedAt = now
+	hunter.nextLungeAt = now + EMERGE_TIME + 0.4
+	action(hunter, "BurrowOut")
+	dust(ground)
+	for _, model in Hostility.living() do
+		local root = rootOf(model)
+		if
+			root
+			and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(model))
+			and (root.Position - ground).Magnitude <= BURST_RADIUS
+		then
+			CombatService.damage(model, burrow.emergeDamage, hunter.model, `{def.id}Burst`, false)
+		end
+	end
+	setTarget(pack, target, now)
+end
+
+-- Burrower decisions; true when it handled this member (buried, digging, or starting to dig).
+local function burrowThink(pack: Pack, hunter: Hunter, now: number, candidates: { Model }): boolean
+	local burrow = pack.def.burrow
+	if burrow == nil then
+		return false
+	elseif hunter.digging then
+		return true
+	elseif hunter.state == "Buried" then
+		if now < hunter.nextEmergeAt then
+			return true
+		end
+		-- it feels prey walking over its spot; it doesn't need to see it
+		local best: BasePart? = nil
+		local bestDistance = burrow.ambushRange
+		for _, model in candidates do
+			local root = rootOf(model)
+			if
+				root
+				and model:GetAttribute("Creature") == nil
+				and alive(model)
+				and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(model))
+			then
+				local distance = (root.Position - hunter.spot).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = root, distance
+				end
+			end
+		end
+		if best then
+			surface(pack, hunter, best, now)
+		end
+		return true
+	end
+	local health = hunter.humanoid.Health / hunter.humanoid.MaxHealth
+	local hurt = health <= burrow.digAt and not hunter.hurtDig
+	if
+		hunter.state ~= "Lunge"
+		and hunter.state ~= "Recover"
+		and (now - hunter.surfacedAt > burrow.surfaceTime or hurt)
+	then
+		hunter.hurtDig = hunter.hurtDig or hurt
+		hunter.digging = true
+		hunter.state = "Recover"
+		hunter.stateUntil = now + DIG_TIME
+		Navigator.stop(hunter.mover)
+		action(hunter, "BurrowIn")
+		dust(hunter.root.Position - Vector3.yAxis * (pack.def.hipHeight + pack.def.rootSize.Y / 2))
+		return true
+	end
+	return false
+end
+
 local function wander(pack: Pack, hunter: Hunter, now: number)
 	if hunter.state ~= "Wander" then
 		hunter.state = "Wander"
@@ -352,7 +501,7 @@ local function think(pack: Pack, now: number, candidates: { Model })
 			for _, hunter in pack.members do
 				local score = (root.Position - hunter.root.Position).Magnitude
 					- (if candidate == pack.target then STICKINESS else 0)
-				if score < bestScore and canSee(def, hunter, candidate) then
+				if score < bestScore and hunter.state ~= "Buried" and canSee(def, hunter, candidate) then
 					best, bestScore, spotter = candidate, score, hunter
 				end
 			end
@@ -372,7 +521,9 @@ local function think(pack: Pack, now: number, candidates: { Model })
 	local targetRoot = target and rootOf(target)
 	if targetRoot == nil then
 		for _, hunter in pack.members do
-			wander(pack, hunter, now)
+			if not burrowThink(pack, hunter, now, candidates) then
+				wander(pack, hunter, now)
+			end
 		end
 		return
 	end
@@ -390,7 +541,9 @@ local function think(pack: Pack, now: number, candidates: { Model })
 		local distance = offset.Magnitude
 		local health = hunter.humanoid.Health / hunter.humanoid.MaxHealth
 
-		if def.lightShy and shy(pack, hunter, now) then
+		if burrowThink(pack, hunter, now, candidates) then
+			continue
+		elseif def.lightShy and shy(pack, hunter, now) then
 			continue
 		elseif health <= def.fleeAt then
 			if hunter.state ~= "Flee" then
@@ -481,6 +634,10 @@ local function step(pack: Pack, now: number)
 					)
 				end
 			end
+		elseif hunter.digging and now >= hunter.stateUntil then
+			local ground = groundUnder(hunter.root.Position, { hunter.model })
+			bury(hunter, ground or hunter.root.Position)
+			hunter.nextEmergeAt = now + pack.rng:NextNumber(2.5, 5)
 		elseif hunter.state == "Slam" and now >= hunter.stateUntil then
 			landSlam(pack, hunter)
 			hunter.state = "Recover"
@@ -564,7 +721,15 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 			bit = false,
 			lastHitAt = -math.huge,
 			flankSign = if rng:NextNumber() < 0.5 then -1 else 1,
+			spot = spec.origin,
+			digging = false,
+			surfacedAt = 0,
+			nextEmergeAt = 0,
+			hurtDig = false,
 		}
+		if def.burrow then
+			bury(hunter, spec.origin + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 4)
+		end
 		table.insert(pack.members, hunter)
 		hunterPack[body.model] = pack
 		body.humanoid.Died:Once(function()
