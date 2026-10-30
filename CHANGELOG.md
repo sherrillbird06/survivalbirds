@@ -98,3 +98,19 @@
     - the Siltmaw stalking a swimmer with its ridge showing, then roaring and biting
     - a Delver bursting out of a tunnel floor, lunging, digging down and resurfacing beside the player
     - Not yet tested: breaking free from a carry with real gunfire, a Delver at the rubble spawn, the Skyharrow roaming between roosts over a long session
+- **M10a Mobile controls and UI animation (0.10.0):**
+  - **Touch controls** on phones and tablets:
+    - Roblox's thumbstick moves you; a swipe on the right of the screen turns the camera.
+    - A cluster of buttons on the right: FIRE (hold), AIM, SPRINT and CROUCH (toggles), JUMP (vaults like Space does), RELOAD, ROLL and SWAP shoulder.
+    - Hotbar slots can be tapped to draw a weapon. Top-right buttons open the bag, the quest log and the manhunt board, and switch the flashlight.
+    - Every menu (main menu, customizer, inventory, quest log, manhunt board) gets its own row of buttons for the keys it uses.
+    - Buttons never shrink below finger size; on phones the hotbar shows only the slots in use.
+  - **UI animation:**
+    - The inventory, quest log and manhunt board ease in when opened.
+    - Touch buttons squish when pressed, and the drawn hotbar slot pops.
+  - **Playtested in Studio's device simulator (iPhone XR, landscape):**
+    - the main menu and customizer through their touch bars into the game
+    - tapping a hotbar slot to draw the carbine, holding FIRE (auto fire, 11 rounds), RELOAD
+    - the bag and quest log opening with their bars and closing again
+    - swipe-to-look turning about 30° for a short swipe, as configured
+    - Not yet tested on a real phone or tablet, or in portrait

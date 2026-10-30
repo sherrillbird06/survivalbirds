@@ -38,6 +38,22 @@ function InputController.isHeld(action: Action): boolean
 	return held[action] == true
 end
 
+-- Presses or releases an action from something other than a key (the touch
+-- buttons). Returns whether a listener consumed it.
+function InputController.press(action: Action, pressed: boolean, keyCode: Enum.KeyCode?): boolean
+	held[action] = pressed
+	local consumed = false
+	local list = listeners[action]
+	if list then
+		for _, listener in list do
+			if listener(pressed, keyCode or Enum.KeyCode.None) then
+				consumed = true
+			end
+		end
+	end
+	return consumed
+end
+
 local function dispatch(
 	action: Action,
 	binding: InputConfig.Binding,

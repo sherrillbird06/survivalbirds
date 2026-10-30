@@ -22,6 +22,14 @@ function FlashlightController.getState(): Types.FlashlightState?
 	return state
 end
 
+-- Switches the light on or off (the L key, or the touch button).
+function FlashlightController.toggle()
+	if not MenuController.isOpen() then
+		local current = state
+		Net.Flashlight:fireServer(not (current ~= nil and current.on))
+	end
+end
+
 function FlashlightController.init()
 	Net.FlashlightState:onClient(function(payload: Types.FlashlightState)
 		state = payload
@@ -32,9 +40,8 @@ function FlashlightController.start()
 	ContextActionService:BindActionAtPriority(
 		"AG_Flashlight",
 		function(_: string, inputState: Enum.UserInputState): Enum.ContextActionResult
-			if inputState == Enum.UserInputState.Begin and not MenuController.isOpen() then
-				local current = state
-				Net.Flashlight:fireServer(not (current ~= nil and current.on))
+			if inputState == Enum.UserInputState.Begin then
+				FlashlightController.toggle()
 			end
 			return Enum.ContextActionResult.Sink
 		end,

@@ -10,11 +10,20 @@ local Theme = require(Shared.Config.Theme)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
 local Weapons = require(Shared.Config.Weapons)
+local InputConfig = require(Shared.Config.Input)
+local Motion = require(Shared.Util.Motion)
+local InputController = require(script.Parent.Parent.InputController)
 local WeaponController = require(script.Parent.Parent.WeaponController)
 local InventoryController = require(script.Parent.Parent.InventoryController)
 local Style = require(script.Parent.Style)
 
 local KEY_LABELS = { "V", "1", "2", "3", "4", "5", "6", "7", "8", "9" }
+
+-- the key each slot is drawn with, for tapping a slot
+local SLOT_KEYS: { [number]: Enum.KeyCode } = {}
+for keyCode, slot in InputConfig.HOTBAR_SLOTS do
+	SLOT_KEYS[slot] = keyCode
+end
 
 local Hotbar = {}
 
@@ -28,8 +37,10 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 	bar.Parent = gui
 
 	local strokes: { [number]: UIStroke } = {}
+	local frames: { [number]: Frame } = {}
 	local names: { [number]: TextLabel } = {}
-	for index, key in KEY_LABELS do
+	for index = 1, Style.SLOT_COUNT do
+		local key = KEY_LABELS[index]
 		local slot = index - 1
 		local frame = Style.panel(bar, UDim2.fromOffset(Style.SLOT_SIZE.X, Style.SLOT_SIZE.Y))
 		frame.Name = `Slot{slot}`
@@ -49,10 +60,27 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 		names[slot] = nameLabel
 
 		strokes[slot] = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
+		frames[slot] = frame
+
+		-- tap a slot to draw it (touch screens), as if its key were pressed
+		local tap = Instance.new("TextButton")
+		tap.Name = "Tap"
+		tap.Text = ""
+		tap.BackgroundTransparency = 1
+		tap.Size = UDim2.fromScale(1, 1)
+		tap.Parent = frame
+		tap.Activated:Connect(function()
+			local keyCode = SLOT_KEYS[slot]
+			if keyCode then
+				InputController.press("Hotbar", true, keyCode)
+				InputController.press("Hotbar", false, keyCode)
+			end
+		end)
 	end
 
 	-- weapon id drawn from each hotbar slot, from the equipped items
 	local slotWeapons: { [number]: string } = {}
+	local shownSlot = -2
 
 	local function highlight()
 		local def = WeaponController.getEquipped()
@@ -70,6 +98,13 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 			stroke.Color = if held then Theme.ACCENT else Theme.LINE
 			stroke.Transparency = if held then 0 else 0.8
 			stroke.Thickness = if held then 1.5 else 1
+		end
+		if heldSlot ~= shownSlot then
+			shownSlot = heldSlot
+			local frame = frames[heldSlot]
+			if frame then
+				Motion.pop(frame, 0.12)
+			end
 		end
 	end
 

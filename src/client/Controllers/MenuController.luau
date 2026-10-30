@@ -18,7 +18,7 @@ local TweenService = game:GetService("TweenService")
 local InputConfig = require(ReplicatedStorage.Shared.Config.Input)
 local CameraController = require(script.Parent.CameraController)
 
-type Menu = { name: string, onClose: () -> (), exclusive: boolean }
+type Menu = { name: string, onClose: () -> (), onKey: (Enum.KeyCode) -> (), exclusive: boolean }
 
 local BLUR_SIZE = 12
 local SINK_ACTION = "AG_MenuSink"
@@ -118,7 +118,7 @@ function MenuController.open(
 	if not MenuController.canOpen(exclusive) then
 		return false
 	end
-	current = { name = name, onClose = onClose, exclusive = exclusive == true }
+	current = { name = name, onClose = onClose, onKey = onKey, exclusive = exclusive == true }
 	if previous then
 		previous.onClose()
 		setBlur(not exclusive)
@@ -139,6 +139,20 @@ function MenuController.open(
 		table.unpack(keys)
 	)
 	return true
+end
+
+-- The open menu's name, if any.
+function MenuController.current(): string?
+	local menu = current
+	return if menu then menu.name else nil
+end
+
+-- Presses one of the open menu's keys from something other than a keyboard (touch buttons).
+function MenuController.press(key: Enum.KeyCode)
+	local menu = current
+	if menu then
+		menu.onKey(key)
+	end
 end
 
 -- Closes menu `name` if it is the open one.

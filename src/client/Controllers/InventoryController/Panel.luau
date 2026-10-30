@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
+local Motion = require(Shared.Util.Motion)
 local Theme = require(Shared.Config.Theme)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
@@ -659,6 +660,9 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 	return {
 		render = render,
 		setVisible = function(visible: boolean)
+			if visible and not gui.Enabled then
+				Motion.reveal(gui)
+			end
 			gui.Enabled = visible
 		end,
 	}

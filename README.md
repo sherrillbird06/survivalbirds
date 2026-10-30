@@ -133,6 +133,13 @@ for existing players). Only reshaping/renaming existing data needs a migration i
 | Flashlight | L | — |
 | Manhunt board | M | — |
 
+On phones and tablets: the thumbstick moves, a swipe on the right of the screen looks around,
+and on-screen buttons fire, aim, jump, crouch, sprint, roll, reload and swap shoulder. Tap a
+hotbar slot to draw it; the top-right buttons open the bag, quest log and manhunt board and
+switch the flashlight. Every menu shows a row of buttons for its keys (`Config/Touch.luau`).
+To test in Studio, use Test > Device Simulator, or set the `ForceTouchControls` attribute on
+the local player.
+
 Inside the inventory: Q / E (LB / RB) switch tabs, click a tile to select it, F (A) equips,
 unequips, uses or takes from the stash, G stores at a stash, X twice discards, Tab (B) closes.
 

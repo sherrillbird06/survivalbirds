@@ -168,3 +168,14 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
 - **Held poses:** the server sets a `Pose` attribute (the Skyharrow's `Perch`) and the animator loops that clip instead of choosing locomotion by speed. The clip exporter treats `Perch` as looped.
 - **World boss pacing:** one Skyharrow per server. The first appears 60 s after start; a killed one returns after 20 minutes (`Map.APEX_FIRST_SPAWN`, `APEX_RESPAWN`). The roosts are XZ points; it perches on whatever the map generator put tallest there, found by raycast at start.
 - **Art pass for M10:** the user asked whether models get touched up in M10. The brief's M10 is polish (VFX, audio, UI animation, profiling, mobile), so a model pass is planned into it: modular building kits replacing the greybox blocks, more avatar and NPC outfits and faction gear, and more detail on the creatures.
+- **M10 is split in four** (like M3 and M9): M10a mobile controls and UI animation; M10b VFX and audio; M10c performance profiling (MicroProfiler) and budgets; M10d the art pass (modular building kits, more outfits and faction gear, creature detail).
+- **Touch reuses the existing input paths:**
+  - Buttons call `InputController.press`, which runs the same listeners as the keys, so firing, vaulting, reloading and weapon switching behave exactly as on a keyboard.
+  - Menu buttons call `MenuController.press(key)`, which hands the menu the KeyCode its `onKey` already handles; the rows live in `Config/Touch`. No menu needed touch-specific code.
+  - Aim, crouch and sprint are toggles on touch. When the player's settings already make aim or crouch a toggle, the button just taps it.
+  - Our JUMP replaces Roblox's (hidden), so a jump next to an obstacle still vaults.
+- **Swipe-to-look:** a touch that starts on open screen right of 40% turns the camera, at `Touch.LOOK_RADIANS_PER_PIXEL` times the look sensitivity.
+  - Deltas are taken from the touch's own last position.
+  - Mouse delta is ignored while the last input was a touch, because Studio's device simulator moves the emulated mouse too and the camera counted the swipe twice (99° instead of 27°).
+- **Finger-sized buttons:** the touch layout is drawn for a 414 px tall landscape phone and only ever scales up (tablets), never below 1. On touch screens the hotbar shows only V, 1 and 2, so it clears the button cluster.
+- **UI motion (`Util/Motion`):** panels rise 12 px and grow from 96% as they open. A UIScale is only added where the element doesn't already have one fitting it to the screen (the manhunt canvas), since an object uses just one.

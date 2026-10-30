@@ -31,6 +31,7 @@ local rightShoulder = ProfileController.settings().rightShoulder
 local defaultShoulder = rightShoulder
 local trauma = 0
 local gamepadLook = Vector2.zero
+local pendingLook = Vector2.zero -- touch swipes, radians
 local characterHidden = false
 local eyePosition = Vector3.zero
 local recoilTarget = Vector3.zero -- x = pitch, y = yaw (radians), decays back to zero
@@ -144,6 +145,12 @@ function CameraController.shake(amount: number)
 	trauma = math.clamp(trauma + amount, 0, 1)
 end
 
+-- Look input from somewhere other than the mouse or a stick (a touch swipe), in
+-- radians at sensitivity 1; applied on the next frame.
+function CameraController.addLook(radians: Vector2)
+	pendingLook += radians
+end
+
 local function setCharacterHidden(character: Model, hidden: boolean)
 	characterHidden = hidden
 	local modifier = if hidden then 1 else 0
@@ -172,9 +179,15 @@ local function readLookInput(dt: number, settings: Types.Settings)
 		* (if isAiming() then settings.aimSensitivity else 1)
 		* (fov.position / settings.fieldOfView) -- keep angular speed consistent when zoomed
 
-	local mouse = UserInputService:GetMouseDelta()
-	yaw -= mouse.X * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
-	pitch -= mouse.Y * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
+	-- a touch drag can also move the emulated mouse (Studio's device simulator): count it once
+	if UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch then
+		local mouse = UserInputService:GetMouseDelta()
+		yaw -= mouse.X * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
+		pitch -= mouse.Y * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
+	end
+	yaw -= pendingLook.X * sensitivity
+	pitch -= pendingLook.Y * sensitivity
+	pendingLook = Vector2.zero
 
 	if gamepadLook.Magnitude > CameraConfig.GAMEPAD_DEADZONE then
 		local step = CameraConfig.GAMEPAD_RADIANS_PER_SECOND * sensitivity * dt

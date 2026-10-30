@@ -26,6 +26,7 @@ local Quests = require(Shared.Config.Quests)
 local NamedEnemies = require(Shared.Config.NamedEnemies)
 local InputConfig = require(Shared.Config.Input)
 local QuestMatch = require(Shared.Util.QuestMatch)
+local Motion = require(Shared.Util.Motion)
 local MenuController = require(script.Parent.MenuController)
 local QuestController = require(script.Parent.QuestController)
 
@@ -639,6 +640,7 @@ function ManhuntController.open()
 		return
 	end
 	if screen then
+		Motion.reveal(screen)
 		screen.Enabled = true
 	end
 	ManhuntController.render()
