@@ -57,3 +57,22 @@
     - the flashlight toggle, beam and battery tag
     - a feral horde rushing, surrounding and hitting with bare hands
     - Not yet tested: a real round fired into the Shellback's carapace or sacs (the scaling was checked on the server, not with a gun), the battery running flat, ferals fighting other factions
+- **M9c District dressing (0.9.2):**
+  - **Prop kit:** 19 Blender props built by one script (`build_props.py`), about 15.6k triangles in total:
+    - sedan, station wagon and police cruiser wrecks
+    - concrete barriers, sandbag walls, corrugated shipping containers and supply crates
+    - oak, pine and dead trees
+    - street lamps, dumpsters, barrels, rubble and rebar heaps
+    - ivy, bushes, grass clumps and glowing spore fungus
+  - **Every greybox piece is dressed:** cars, barriers, sandbags, containers, crates and trees now use their Blender props across all districts. The greybox part stays underneath as the invisible collider, so cover, loot and AI behave exactly as before.
+  - **New dressing:**
+    - Street lamps along the city kerbs (some fallen across the road), plus dumpsters, barrels and grass breaking through.
+    - Ivy up building walls, moss on low roofs, and bushes, grass and fungus at building feet.
+    - Rubble and rebar around collapsed buildings, and undergrowth across the ridge forest.
+    - Downtown and the suburbs are the most overgrown; the financial district and industry the least.
+  - **Same layout:** dressing draws from its own seeded random, so the map layout everything was tuned on is unchanged.
+  - **Playtested in Studio:**
+    - the dressed downtown streets (wrecks, police cruiser, lamps, ivy, dumpsters, kerb grass)
+    - the ridge forest and the port's container stacks
+    - The map builds in about 6.5 s with ~67k parts.
+    - Not yet measured: client frame rate on a mid-range PC or on mobile

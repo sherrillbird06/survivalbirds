@@ -1,9 +1,13 @@
 --!strict
 -- Greybox building blocks for the map generator: anchored parts with tags for
 -- the systems that read the map as data (CoverObject, LootCrate, spawns...).
--- Everything sits on y = 0 ground unless given a base height.
+-- Everything sits on y = 0 ground unless given a base height. Pieces with a
+-- Blender prop (cars, barriers, sandbags, containers, crates, trees) are dressed
+-- by Dressing; the greybox part stays as the invisible collider.
 
 local CollectionService = game:GetService("CollectionService")
+
+local Dressing = require(script.Parent.Dressing)
 
 local Kit = {}
 
@@ -190,30 +194,34 @@ function Kit.car(parent: Instance, x: number, z: number, yaw: number, rng: Rando
 		yaw
 	)
 	Kit.tag(car, "CoverObject")
+	local model = if Dressing.chance(0.12)
+		then "CarPolice"
+		elseif Dressing.chance(0.35) then "CarWagon"
+		else "CarSedan"
+	Dressing.skin(car, model, car.Color)
 end
 
 function Kit.barrier(parent: Instance, x: number, z: number, yaw: number)
-	Kit.tag(
-		Kit.box(parent, "Barrier", Vector3.new(10, 4, 1.8), x, z, Kit.CONCRETE, Enum.Material.Concrete, yaw),
-		"CoverObject"
-	)
+	local barrier =
+		Kit.box(parent, "Barrier", Vector3.new(10, 4, 1.8), x, z, Kit.CONCRETE, Enum.Material.Concrete, yaw)
+	Kit.tag(barrier, "CoverObject")
+	Dressing.skin(barrier, "Barrier")
 end
 
 function Kit.sandbags(parent: Instance, x: number, z: number, yaw: number, base: number?)
-	Kit.tag(
-		Kit.box(
-			parent,
-			"Sandbags",
-			Vector3.new(9, 3.8, 2.4),
-			x,
-			z,
-			Kit.OLIVE,
-			Enum.Material.Fabric,
-			yaw,
-			base
-		),
-		"CoverObject"
+	local bags = Kit.box(
+		parent,
+		"Sandbags",
+		Vector3.new(9, 3.8, 2.4),
+		x,
+		z,
+		Kit.OLIVE,
+		Enum.Material.Fabric,
+		yaw,
+		base
 	)
+	Kit.tag(bags, "CoverObject")
+	Dressing.skin(bags, "Sandbags")
 end
 
 function Kit.container(parent: Instance, x: number, z: number, yaw: number, rng: Random, base: number?): Part
@@ -231,21 +239,27 @@ function Kit.container(parent: Instance, x: number, z: number, yaw: number, rng:
 	if (base or 0) == 0 then
 		Kit.tag(box, "CoverObject")
 	end
+	Dressing.skin(box, "Container", box.Color)
 	return box
 end
 
-function Kit.tree(parent: Instance, position: Vector3, rng: Random)
+-- Tree with a trunk collider; `forest` trees are mostly pines.
+function Kit.tree(parent: Instance, position: Vector3, rng: Random, forest: boolean?)
 	local height = rng:NextNumber(14, 30)
-	Kit.part(
+	local trunk = Kit.part(
 		parent,
 		"Trunk",
 		Vector3.new(height, 1.6, 1.6),
 		CFrame.new(position + Vector3.yAxis * height / 2) * CFrame.Angles(0, 0, math.rad(90)),
 		Kit.BARK,
 		Enum.Material.Wood
-	).Shape =
-		Enum.PartType.Cylinder
+	)
+	trunk.Shape = Enum.PartType.Cylinder
 	local crown = rng:NextNumber(10, 18)
+	if Dressing.tree(parent, position, height + crown * 0.7, forest == true) then
+		trunk.Transparency = 1
+		return
+	end
 	local leaves = Kit.part(
 		parent,
 		"Leaves",
@@ -308,14 +322,16 @@ function Kit.house(
 	local back = roof:Clone()
 	back.CFrame = base * CFrame.new(0, 0, depth / 4) * CFrame.Angles(0, math.pi, 0)
 	back.Parent = parent
+	local body = CFrame.new(x, height / 2, z) * CFrame.Angles(0, yaw, 0)
+	Dressing.building(parent, body, Vector3.new(width, height, depth), 1.4, false)
 end
 
 -- Searchable supply crate (LootService).
 function Kit.crate(parent: Instance, x: number, z: number, yaw: number, base: number?)
-	Kit.tag(
-		Kit.box(parent, "SupplyCrate", Vector3.new(4, 3, 3), x, z, Kit.OLIVE, Enum.Material.Wood, yaw, base),
-		"LootCrate"
-	)
+	local crate =
+		Kit.box(parent, "SupplyCrate", Vector3.new(4, 3, 3), x, z, Kit.OLIVE, Enum.Material.Wood, yaw, base)
+	Kit.tag(crate, "LootCrate")
+	Dressing.skin(crate, "Crate")
 end
 
 -- Invisible, non-colliding marker part (spawns, giver spots, zones); `setup`

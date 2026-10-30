@@ -4,9 +4,10 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.9.1",
+	VERSION = "0.9.2",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.9.2  The city dressed: wrecks, containers, trees, street lamps, ivy and rubble.",
 		"0.9.1  Longshanks, Shellbacks, Gloamcrawlers and feral hordes; the flashlight.",
 		"0.9.0  Militia, Cultists and night Raiders; day and night; the season manhunt board.",
 		"0.8.0  PvP: rogue agents, the Contested Zone, helicopter extraction, bounties.",

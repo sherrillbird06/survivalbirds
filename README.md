@@ -62,6 +62,14 @@ industrial district, Rust's yard in the rail yard (north-east), and the hospital
 south. The district layout diagram is at the top of `Config/Map.luau`. Enemy squads and Ashjaw
 packs fill their spawns when you come within ~650 studs and are removed again when nobody is near.
 
+The greybox is dressed with a Blender prop kit (`assets/blender/Props_Kit.md`):
+- wrecked cars and police cruisers, barriers, sandbags, shipping containers and crates
+- trees, street lamps, dumpsters and barrels
+- ivy, moss, bushes, grass, spore fungus, and rubble around ruins
+
+Without `Assets.Props` the map falls back to the plain greybox. Tune densities in
+`src/shared/Config/Props.luau`.
+
 Set `Map.WORLD = "DevRange"` in `Config/Map.luau` to get the old compact test range in Studio
 instead: traversal obstacles, training dummies, an AI arena, an Ashjaw pack and small versions of
 every quest site.

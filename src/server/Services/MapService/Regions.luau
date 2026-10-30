@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Props = require(ReplicatedStorage.Shared.Config.Props)
+local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 
 type District = Map.District
@@ -39,7 +41,17 @@ function Regions.forest(parent: Instance, district: District, rng: Random)
 		local z = rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
 		local inValley = math.abs(z - valleyZ) < 180
 		if free(x, z, 6) and (not inValley or rng:NextNumber() < 0.15) then
-			Kit.tree(parent, Vector3.new(x, Regions.groundY(x, z) - 1, z), rng)
+			Kit.tree(parent, Vector3.new(x, Regions.groundY(x, z) - 1, z), rng, true)
+		end
+	end
+	-- undergrowth, drawn from Dressing's own random so the layout above stays put
+	if Dressing.enabled() then
+		for _ = 1, Props.DRESSING.forestFloor do
+			local x = Dressing.rng:NextNumber(rect.x0 + 20, rect.x1 - 20)
+			local z = Dressing.rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
+			if free(x, z, 3) then
+				Dressing.undergrowth(parent, Vector3.new(x, Regions.groundY(x, z), z))
+			end
 		end
 	end
 	-- dirt road along the valley floor
@@ -155,7 +167,7 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 		local z = rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
 		local inBasin = x > r.x0 - 150 and x < r.x1 + 150 and z < r.z1 + 160
 		if not inBasin and free(x, z, 6) then
-			Kit.tree(parent, Vector3.new(x, Regions.groundY(x, z) - 1, z), rng)
+			Kit.tree(parent, Vector3.new(x, Regions.groundY(x, z) - 1, z), rng, true)
 		end
 	end
 	Kit.crate(parent, 300, damZ + 130, 0)
