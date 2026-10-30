@@ -14,6 +14,7 @@ return table.freeze({
 	ARMOR = Color3.fromRGB(214, 222, 230),
 	STAMINA = Color3.fromRGB(104, 150, 230),
 	AMMO = Color3.fromRGB(90, 230, 220),
+	HAZARD = Color3.fromRGB(230, 196, 60), -- contaminated loot (Contested Zone)
 	FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
 	FONT_BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold),
 })

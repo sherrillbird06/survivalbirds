@@ -1,8 +1,9 @@
 --!strict
--- Personal loot markers. The server sends each drop only to the player who
--- earned it, so these are client-only parts: a rarity-colored cube with a light
--- beam (taller for rarer items), a name tag in range, and an F prompt that asks
--- the server to pick it up.
+-- Loot markers. The server sends each personal drop only to the player who
+-- earned it (and public drops, what a dead player lost, to everyone), so these
+-- are client-only parts: a rarity-colored cube with a light beam (taller for
+-- rarer items), a name tag in range (flagged when contaminated), and an F
+-- prompt that asks the server to pick it up.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -80,11 +81,12 @@ local function addMarker(drop: Types.LootDrop)
 	text.Size = UDim2.fromScale(1, 1)
 	text.FontFace = Theme.FONT_BOLD
 	text.TextSize = 13
-	text.TextColor3 = rarity.color
+	text.TextColor3 = if drop.contaminated then Theme.HAZARD else rarity.color
 	text.TextStrokeTransparency = 0.4
-	text.Text = if drop.count > 1
+	local name = if drop.count > 1
 		then `{string.upper(drop.label)} x{drop.count}`
 		else string.upper(drop.label)
+	text.Text = if drop.contaminated then `CONTAMINATED  {name}` else name
 	text.Parent = tag
 	tag.Parent = part
 

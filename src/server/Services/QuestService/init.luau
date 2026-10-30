@@ -21,6 +21,7 @@ local QuestGivers = require(Shared.Config.QuestGivers)
 local Items = require(Shared.Config.Items)
 local Progression = require(Shared.Config.Progression)
 local CombatConfig = require(Shared.Config.Combat)
+local PvpConfig = require(Shared.Config.Pvp)
 local DataService = require(script.Parent.DataService)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -135,7 +136,8 @@ function QuestService.emit(player: Player, event: QuestEvent)
 	end
 end
 
-local function awardXp(player: Player, amount: number)
+-- XP from any source (quests, bounties), with level-up toasts.
+function QuestService.awardXp(player: Player, amount: number)
 	local profile = DataService.get(player)
 	if profile == nil or amount <= 0 then
 		return
@@ -220,7 +222,7 @@ local function turnIn(player: Player, quest: Quest, force: boolean?): boolean
 			InventoryService.notify(player, `+{quest.rewards.scrip} SCRIP`, "Quest")
 		end
 	end
-	awardXp(player, quest.rewards.xp)
+	QuestService.awardXp(player, quest.rewards.xp)
 	local overflow = InventoryService.grant(player, rewardRolls(quest), true, false)
 	if #overflow > 0 then
 		InventoryService.toStash(player, overflow)
@@ -311,6 +313,10 @@ local function onDefeated(victim: Model, killer: Model?, players: { Player })
 				fields = {
 					zone = zone or "",
 					rogue = if victimProfile and victimProfile.rogueStatus.active then "true" else "false",
+					contested = if root
+							and ZoneService.contains(PvpConfig.CONTESTED_ZONE, root.Position)
+						then "true"
+						else "false",
 				},
 			})
 		end

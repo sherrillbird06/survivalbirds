@@ -4,9 +4,10 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.7.0",
+	VERSION = "0.8.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.8.0  PvP: rogue agents, the Contested Zone, helicopter extraction, bounties.",
 		"0.7.0  Character creator and safehouse wardrobes; main menu.",
 		"0.6.0  The 4 km world: eleven districts, the metro, landmarks.",
 		"0.5.0  Quests: two quest givers, world activities, Rust.",

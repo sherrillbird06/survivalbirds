@@ -6,7 +6,8 @@
 -- Objective types and the event each one counts:
 --   Kill        EnemyKilled     filter on faction / creature / role / zone
 --   KillNamed   EnemyKilled     filter.named = a Config.NamedEnemies id
---   KillPlayer  PlayerKilled    filter on zone / rogue (PvP quests, offered only when PvP is on)
+--   KillPlayer  PlayerKilled    filter.rogue / filter.contested = "true" (PvP bounties only ever
+--                               target rogues or players in the Contested Zone, brief §6)
 --   Reach       ZoneEntered     `zone`
 --   Interact    Interacted      `target` = a QuestInteract part's InteractId
 --   Retrieve    ItemCollected   `item` from a QuestPickup part (only given while this is the objective)
@@ -139,6 +140,23 @@ local LIST: { Quest } = {
 		pvp = true,
 		repeatable = true,
 	},
+	{
+		id = "ContestedGround",
+		giver = "Quartermaster",
+		title = "Contested Ground",
+		summary = "Other crews are stripping the contested zone before we can. Thin them out.",
+		objectives = {
+			{
+				type = "KillPlayer",
+				text = "Eliminate players in the Contested Zone",
+				count = 2,
+				filter = { contested = "true" },
+			},
+		},
+		rewards = { xp = 500, scrip = 120 },
+		pvp = true,
+		repeatable = true,
+	},
 
 	-- Dr. Ilya Brandt (clinic)
 	{
@@ -188,6 +206,23 @@ local LIST: { Quest } = {
 			{ type = "Kill", text = "Kill scavengers", count = 8, filter = { faction = "Scavengers" } },
 		},
 		rewards = { xp = 300, scrip = 50 },
+		repeatable = true,
+	},
+	{
+		id = "Airlift",
+		giver = "Researcher",
+		title = "Airlift",
+		summary = "Anything worth studying comes out of the contested zone contaminated. Get it out on a helicopter.",
+		objectives = {
+			{
+				type = "Interact",
+				text = "Extract contaminated loot",
+				target = "Extraction",
+				zone = "Contested",
+			},
+		},
+		rewards = { xp = 400, scrip = 100 },
+		pvp = true,
 		repeatable = true,
 	},
 	{

@@ -275,7 +275,15 @@ Map.SITES = {
 	HospitalMain = { position = Vector3.new(-1000, 0, 5000), radius = 230 }, -- hospital and its annex
 	Stadium = { position = Vector3.new(6100, 0, -500), radius = 320 },
 	Collapsed = { position = Vector3.new(0, 0, 800), radius = 260 }, -- skyscraper lying across the river
+	ExtractWest = { position = Vector3.new(1700, 0, 5000), radius = 60 }, -- Contested Zone helipads
+	ExtractEast = { position = Vector3.new(4400, 0, 4300), radius = 60 },
 } :: { [string]: { position: Vector3, radius: number } }
+
+-- Helicopter extraction landings in the Contested Zone (brief §6); `site` is a SITES key.
+Map.EXTRACTIONS = {
+	{ id = "ExtractWest", name = "West Landing", site = "ExtractWest" },
+	{ id = "ExtractEast", name = "East Landing", site = "ExtractEast" },
+} :: { { id: string, name: string, site: string } }
 
 -- Enemy spawns (brief §8: spawn zones are tagged parts the server reads as data).
 -- Squads: human faction groups, optionally patrolling a loop of `patrol` studs.

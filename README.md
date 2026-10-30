@@ -19,6 +19,15 @@ wardrobe in any safehouse. Looks are cosmetic only and come from `Config/Appeara
 characters (and every human NPC) are styled as Roblox avatars, with clothing drawn on the blocky
 body and only accessories standing off it.
 
+## PvP
+
+Safehouses are safe. Out in the world, shooting another player who isn't rogue makes you Rogue:
+everyone sees you, there's a bounty on you, and you drop part of your loot if you die. Inside the
+walled Contested Zone PvP is always on and the loot is better, but gear found there is
+contaminated: call the helicopter at a helipad flare stand, hold the landing for 90 seconds, then
+hold F on the pad while the rope is down to send it to your stash. Rules live in
+`src/shared/Config/Pvp.luau`.
+
 ## World
 
 The server generates the map greybox at startup from `src/shared/Config/Map.luau` (seeded, so it's

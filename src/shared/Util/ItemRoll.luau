@@ -16,6 +16,7 @@ export type Roll = {
 	rolls: { [string]: number },
 	talent: string?,
 	count: number?,
+	contaminated: boolean?, -- set on gear found in the Contested Zone
 }
 
 local WEAPON_MINORS = { "headshotDamage", "creatureDamage", "reloadSpeed" }

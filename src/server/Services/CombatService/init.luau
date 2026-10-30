@@ -45,6 +45,8 @@ type CombatState = {
 local MAX_COORDINATE = 100_000
 
 local states: { [Player]: CombatState } = {}
+-- Whether one player may hurt another (set by PvpService); nil blocks all PvP.
+local playerDamageRule: ((attacker: Player, victim: Player) -> boolean)? = nil
 
 local CombatService = {
 	priority = 20,
@@ -203,6 +205,11 @@ function CombatService.damage(
 	return killed
 end
 
+-- PvpService installs the player-vs-player rules (safe zones, rogue status, Contested Zone).
+function CombatService.setPlayerDamageRule(rule: (attacker: Player, victim: Player) -> boolean)
+	playerDamageRule = rule
+end
+
 -- True when nothing solid (combatants excluded) lies between the two points.
 function CombatService.lineOfSight(from: Vector3, to: Vector3): boolean
 	return HitValidation.clearLine(from, to)
@@ -235,9 +242,13 @@ local function applyHit(
 	if humanoid == nil or humanoid.Health <= 0 then
 		return
 	end
-	local victimIsPlayer = Players:GetPlayerFromCharacter(victim) ~= nil
-	if victimIsPlayer and not CombatConfig.PVP_ENABLED then
-		return
+	local victimPlayer = Players:GetPlayerFromCharacter(victim)
+	local victimIsPlayer = victimPlayer ~= nil
+	if victimPlayer then
+		local rule = playerDamageRule
+		if not (CombatConfig.PVP_ENABLED and rule and rule(player, victimPlayer)) then
+			return
+		end
 	end
 
 	local headshot = HitValidation.isHeadshot(part)

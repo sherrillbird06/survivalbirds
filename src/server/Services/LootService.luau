@@ -4,6 +4,10 @@
 -- to them, so nobody steals anybody's drop. Searchable crates (tag "LootCrate")
 -- roll per player on a per-player cooldown. Drops live only on the server
 -- until picked up; the client just draws markers.
+--
+-- PvP (brief §6): kills and crates inside the Contested Zone add a roll from
+-- the "Contested" table, and gear dropped there is contaminated. Public drops
+-- (what a dead player loses) show to everyone and anyone can take them.
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -12,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local ItemRoll = require(Shared.Util.ItemRoll)
@@ -20,16 +25,20 @@ local Factions = require(Shared.Config.Factions)
 local Creatures = require(Shared.Config.Creatures)
 local NamedEnemies = require(Shared.Config.NamedEnemies)
 local CombatConfig = require(Shared.Config.Combat)
+local PvpConfig = require(Shared.Config.Pvp)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
+local ZoneService = require(script.Parent.ZoneService)
 
-type Drop = { id: string, owner: Player, position: Vector3, roll: ItemRoll.Roll }
+-- `owner` nil: a public drop anyone can pick up.
+type Drop = { id: string, owner: Player?, position: Vector3, roll: ItemRoll.Roll, payload: Types.LootDrop }
 
 local DROP_LIFETIME = 120
 local PICKUP_RANGE = 10 -- studs, server side (the client prompt is shorter)
 local SCATTER = 3.5 -- studs drops spread around the body
 local CRATE_TAG = "LootCrate"
 local CRATE_TABLE = "Crate"
+local CONTESTED_TABLE = "Contested"
 local CRATE_COOLDOWN = 300 -- seconds before the same player can search the same crate again
 
 local rng = Random.new()
@@ -60,6 +69,21 @@ local function lootTableOf(victim: Model): string?
 	return nil -- players, dummies
 end
 
+local function contested(position: Vector3): boolean
+	return ZoneService.contains(PvpConfig.CONTESTED_ZONE, position)
+end
+
+-- Rolls for one player from `tableId`, plus the Contested roll inside the zone.
+local function rollFor(tableId: string, position: Vector3): { ItemRoll.Roll }
+	local rolls = ItemRoll.loot(tableId, rng)
+	if contested(position) then
+		for _, roll in ItemRoll.loot(CONTESTED_TABLE, rng) do
+			table.insert(rolls, roll)
+		end
+	end
+	return rolls
+end
+
 local function groundAt(position: Vector3): Vector3
 	groundParams.FilterDescendantsInstances = CollectionService:GetTagged(CombatConfig.COMBATANT_TAG)
 	local result = Workspace:Raycast(position + Vector3.yAxis * 4, Vector3.yAxis * -30, groundParams)
@@ -72,10 +96,14 @@ local function removeDrop(id: string)
 		return
 	end
 	drops[id] = nil
-	Net.LootRemoved:fireClient(drop.owner, id)
+	if drop.owner then
+		Net.LootRemoved:fireClient(drop.owner, id)
+	else
+		Net.LootRemoved:fireAll(id)
+	end
 end
 
-local function dropFor(owner: Player, roll: ItemRoll.Roll, center: Vector3)
+local function dropFor(owner: Player?, roll: ItemRoll.Roll, center: Vector3, lifetime: number)
 	local template = Items.get(roll.itemId)
 	if template == nil then
 		return
@@ -83,23 +111,40 @@ local function dropFor(owner: Player, roll: ItemRoll.Roll, center: Vector3)
 	local angle = rng:NextNumber() * math.pi * 2
 	local radius = rng:NextNumber(0.5, SCATTER)
 	local position = groundAt(center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
-	local drop: Drop =
-		{ id = HttpService:GenerateGUID(false), owner = owner, position = position, roll = roll }
-	drops[drop.id] = drop
-	Net.LootDropped:fireClient(owner, {
-		id = drop.id,
+	if template.maxStack == nil and not roll.contaminated and contested(position) then
+		roll = table.clone(roll)
+		roll.contaminated = true -- gear found in the Contested Zone must be extracted
+	end
+	local id = HttpService:GenerateGUID(false)
+	local payload: Types.LootDrop = {
+		id = id,
 		position = position,
 		label = template.displayName,
 		rarity = roll.rarity,
 		count = roll.count or 1,
-	})
-	task.delay(DROP_LIFETIME, removeDrop, drop.id)
+		contaminated = roll.contaminated,
+		public = owner == nil,
+	}
+	drops[id] = { id = id, owner = owner, position = position, roll = roll, payload = payload }
+	if owner then
+		Net.LootDropped:fireClient(owner, payload)
+	else
+		Net.LootDropped:fireAll(payload)
+	end
+	task.delay(lifetime, removeDrop, id)
 end
 
 -- Drops rolled items for one player around a point (kills, crates, QA).
 function LootService.drop(owner: Player, rolls: { ItemRoll.Roll }, center: Vector3)
 	for _, roll in rolls do
-		dropFor(owner, roll, center)
+		dropFor(owner, roll, center, DROP_LIFETIME)
+	end
+end
+
+-- Drops items anyone can pick up (what a dead player loses).
+function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3)
+	for _, roll in rolls do
+		dropFor(nil, roll, center, PvpConfig.CONTAMINATED.dropLifetime)
 	end
 end
 
@@ -112,8 +157,8 @@ local function onDefeated(victim: Model, _: Model?, players: { Player })
 	end
 	local center = root.Position
 	for _, player in players do
-		for _, roll in ItemRoll.loot(tableId, rng) do
-			dropFor(player, roll, center)
+		for _, roll in rollFor(tableId, center) do
+			dropFor(player, roll, center, DROP_LIFETIME)
 		end
 	end
 end
@@ -122,7 +167,7 @@ local function onPickup(player: Player, id: string)
 	local drop = drops[id]
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if drop == nil or drop.owner ~= player or root == nil then
+	if drop == nil or (drop.owner ~= nil and drop.owner ~= player) or root == nil then
 		return
 	end
 	if (root.Position - drop.position).Magnitude > PICKUP_RANGE then
@@ -149,14 +194,14 @@ function LootService.search(crate: BasePart, player: Player)
 	end
 	byPlayer[player] = now
 	local tableId = crate:GetAttribute("LootTable")
-	local rolls = ItemRoll.loot(if type(tableId) == "string" then tableId else CRATE_TABLE, rng)
+	local rolls = rollFor(if type(tableId) == "string" then tableId else CRATE_TABLE, crate.Position)
 	if #rolls == 0 then
 		InventoryService.notify(player, "NOTHING USEFUL", "Info")
 		return
 	end
 	local front = crate.Position + crate.CFrame.LookVector * (crate.Size.Z / 2 + 1.5)
 	for _, roll in rolls do
-		dropFor(player, roll, front)
+		dropFor(player, roll, front, DROP_LIFETIME)
 	end
 end
 
@@ -193,6 +238,13 @@ function LootService.start()
 		setupCrate(crate)
 	end
 
+	Players.PlayerAdded:Connect(function(player: Player)
+		for _, drop in drops do
+			if drop.owner == nil then
+				Net.LootDropped:fireClient(player, drop.payload) -- public drops already on the ground
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		for id, drop in drops do
 			if drop.owner == player then

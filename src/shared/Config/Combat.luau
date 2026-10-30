@@ -4,7 +4,7 @@
 -- tune them from the "[Combat] rejected" warnings in live servers.
 
 return table.freeze({
-	PVP_ENABLED = false, -- player damage arrives with rogue status / contested zone (M8)
+	PVP_ENABLED = true, -- player damage under the rogue / Contested Zone rules (Config/Pvp, PvpService)
 	COMBATANT_TAG = "Combatant", -- CollectionService tag on every damageable character model
 
 	-- Shot origin must be within this distance of the shooter's server-side root,

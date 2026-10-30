@@ -234,6 +234,21 @@ local function tile(parent: Instance, item: Item, selected: boolean, equipped: b
 		local badge = label(button, "E", 10, true, Theme.ACCENT)
 		badge.Position = UDim2.fromOffset(5, 3)
 	end
+	if item.contaminated then
+		local hazard = Instance.new("Frame")
+		hazard.AnchorPoint = Vector2.new(1, 0)
+		hazard.Position = UDim2.new(1, -4, 0, 4)
+		hazard.Size = UDim2.fromOffset(7, 7)
+		hazard.BackgroundColor3 = Theme.HAZARD
+		hazard.BorderSizePixel = 0
+		hazard.Rotation = 45
+		hazard.Parent = button
+		local outline = button:FindFirstChildOfClass("UIStroke")
+		if outline and not selected then
+			outline.Color = Theme.HAZARD
+			outline.Transparency = 0.3
+		end
+	end
 	if item.talent and Rarities.rank(item.rarity) >= 3 then
 		local dot = Instance.new("Frame")
 		dot.AnchorPoint = Vector2.new(0, 1)
@@ -309,6 +324,16 @@ local function details(container: Frame, model: ViewModel)
 	line(container, if equipped then `{sub}   ·   EQUIPPED` else sub, 12, Theme.TEXT_DIM, true).LayoutOrder =
 		2
 	line(container, template.description, 13, Theme.TEXT_DIM).LayoutOrder = 3
+	if item.contaminated then
+		line(
+			container,
+			"CONTAMINATED  ·  CAN'T BE EQUIPPED OR STASHED UNTIL EXTRACTED FROM THE CONTESTED ZONE",
+			12,
+			Theme.HAZARD,
+			true
+		).LayoutOrder =
+			4
+	end
 
 	if template.kind == "Weapon" then
 		weaponLine(container, template, item)

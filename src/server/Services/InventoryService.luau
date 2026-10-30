@@ -3,7 +3,9 @@
 -- profile. The server is the only place items are created (each with a fresh
 -- GUID) or destroyed; moves between inventory and stash move the same entry,
 -- so nothing can be duplicated. Equipped gear sets armor and max health; ammo
--- is an inventory item that CombatService draws on for reloads.
+-- is an inventory item that CombatService draws on for reloads. Gear found in
+-- the Contested Zone is contaminated (Config/Pvp): capped in number, it can't
+-- be equipped or stashed until extracted, which moves it clean to the stash.
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -20,6 +22,7 @@ local GearStats = require(Shared.Util.GearStats)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
+local PvpConfig = require(Shared.Config.Pvp)
 local DataService = require(script.Parent.DataService)
 
 type Item = Types.ItemInstance
@@ -67,6 +70,28 @@ local function isEquipped(profile: Types.Profile, itemId: string): boolean
 		end
 	end
 	return false
+end
+
+local function contaminatedIn(list: { Item }): number
+	local total = 0
+	for _, item in list do
+		if item.contaminated then
+			total += 1
+		end
+	end
+	return total
+end
+
+local function toRoll(item: Item, count: number?): ItemRoll.Roll
+	return {
+		itemId = item.itemId,
+		rarity = item.rarity,
+		level = item.level,
+		rolls = item.rolls,
+		talent = item.talent,
+		count = count,
+		contaminated = item.contaminated,
+	}
 end
 
 local function nearTag(player: Player, tag: string): boolean
@@ -184,17 +209,25 @@ function InventoryService.grant(
 	local collected: { [string]: number } = {}
 	local weight = GearStats.weight(profile.inventory)
 	local limit = maxWeight(player)
+	local contaminated = contaminatedIn(profile.inventory)
+	local bagFull = false
 	for _, roll in rolls do
 		local template = Items.get(roll.itemId)
 		if template then
 			local count = roll.count or 1
 			local added = template.weight * count
-			if weight + added > limit + 1e-6 then
+			if roll.contaminated and contaminated >= PvpConfig.CONTAMINATED.limit then
+				table.insert(overflow, roll)
+				bagFull = true
+			elseif weight + added > limit + 1e-6 then
 				table.insert(overflow, roll)
 			else
 				weight += added
+				if roll.contaminated then
+					contaminated += 1
+				end
 				local stacked = false
-				if template.maxStack then
+				if template.maxStack and not roll.contaminated then
 					for _, item in profile.inventory do
 						if item.itemId == template.id and (item.count or 0) + count <= template.maxStack then
 							item.count = (item.count or 0) + count
@@ -204,7 +237,7 @@ function InventoryService.grant(
 					end
 				end
 				if not stacked then
-					table.insert(profile.inventory, {
+					local entry: Item = {
 						id = HttpService:GenerateGUID(false),
 						itemId = roll.itemId,
 						rarity = roll.rarity,
@@ -212,7 +245,9 @@ function InventoryService.grant(
 						rolls = roll.rolls,
 						talent = roll.talent,
 						count = roll.count,
-					})
+						contaminated = roll.contaminated,
+					}
+					table.insert(profile.inventory, entry)
 				end
 				if announce then
 					local rarity = Rarities.get(roll.rarity)
@@ -228,7 +263,11 @@ function InventoryService.grant(
 		end
 	end
 	if #overflow > 0 and announce then
-		InventoryService.notify(player, "INVENTORY FULL", "Warning")
+		InventoryService.notify(
+			player,
+			if bagFull then "CONTAMINATED BAG FULL" else "INVENTORY FULL",
+			"Warning"
+		)
 	end
 	sendSnapshot(player)
 	for itemId, count in collected do
@@ -255,6 +294,68 @@ function InventoryService.toStash(player: Player, rolls: { ItemRoll.Roll })
 		})
 	end
 	sendSnapshot(player)
+end
+
+-- Contaminated items carried (Config/Pvp).
+function InventoryService.countContaminated(player: Player): number
+	local profile = DataService.get(player)
+	return if profile then contaminatedIn(profile.inventory) else 0
+end
+
+-- Removes carried, unequipped items: `share` says how many units of each to
+-- take (0 keeps it). Returns what was taken, as rolls for dropping.
+function InventoryService.strip(
+	player: Player,
+	share: (item: Item, template: Items.ItemTemplate) -> number
+): { ItemRoll.Roll }
+	local profile = DataService.get(player)
+	if profile == nil then
+		return {}
+	end
+	local taken = {}
+	for index = #profile.inventory, 1, -1 do
+		local item = profile.inventory[index]
+		local template = Items.get(item.itemId)
+		if template and not isEquipped(profile, item.id) then
+			local have = item.count or 1
+			local units = math.clamp(math.floor(share(item, template)), 0, have)
+			if units > 0 then
+				table.insert(taken, toRoll(item, if template.maxStack then units else item.count))
+				if units >= have then
+					table.remove(profile.inventory, index)
+				else
+					item.count = have - units
+				end
+			end
+		end
+	end
+	if #taken > 0 then
+		sendSnapshot(player)
+	end
+	return taken
+end
+
+-- Extraction: every contaminated item carried moves to the stash, clean.
+-- Returns how many moved.
+function InventoryService.extract(player: Player): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	local moved = 0
+	for index = #profile.inventory, 1, -1 do
+		local item = profile.inventory[index]
+		if item.contaminated then
+			item.contaminated = nil
+			table.remove(profile.inventory, index)
+			table.insert(profile.stash, item)
+			moved += 1
+		end
+	end
+	if moved > 0 then
+		sendSnapshot(player)
+	end
+	return moved
 end
 
 -- Units of one item template carried (stacks summed).
@@ -415,7 +516,9 @@ local function handleAction(player: Player, request: Types.InventoryAction)
 		return
 	end
 
-	if action == "Equip" and template.slot then
+	if item.contaminated and (action == "Equip" or action == "Store") then
+		InventoryService.notify(player, "CONTAMINATED: EXTRACT IT FIRST", "Warning")
+	elseif action == "Equip" and template.slot then
 		equipped[template.slot] = item.id
 		refreshStats(player, false)
 	elseif action == "Unequip" and template.slot and equipped[template.slot] == item.id then

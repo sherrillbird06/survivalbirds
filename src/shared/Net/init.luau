@@ -121,10 +121,10 @@ return table.freeze({
 	InventoryAction = define("InventoryAction", { rate = 8, burst = 16 }) :: Remote<Types.InventoryAction>,
 	-- server -> owner: open the inventory in a mode ("Stash")
 	OpenInventory = define("OpenInventory", {}) :: Remote<string>,
-	-- server -> owner: a personal loot drop appeared / went away (id)
+	-- server -> owner (or everyone, for public drops): a loot drop appeared / went away (id)
 	LootDropped = define("LootDropped", {}) :: Remote<Types.LootDrop>,
 	LootRemoved = define("LootRemoved", {}) :: Remote<string>,
-	-- client -> server: pick up a personal loot drop (id)
+	-- client -> server: pick up a loot drop (id): your own, or a public one
 	LootPickup = define("LootPickup", { rate = 6, burst = 10 }) :: Remote<string>,
 	-- server -> owner: toast (loot picked up, inventory full, ...)
 	Notify = define("Notify", {}) :: Remote<Types.Notice>,
@@ -143,4 +143,10 @@ return table.freeze({
 	OpenCustomizer = define("OpenCustomizer", {}) :: Remote<string>,
 	-- server -> players at an activity: progress for the event banner
 	ActivityState = define("ActivityState", {}) :: Remote<Types.ActivityState>,
+	-- server -> owner: rogue status, bounty, zone and contaminated load, after every change
+	PvpState = define("PvpState", {}) :: Remote<Types.PvpState>,
+	-- server -> all: every extraction landing, whenever one changes (and on join)
+	ExtractionState = define("ExtractionState", {}) :: Remote<{ Types.ExtractionState }>,
+	-- client -> server: attach contaminated loot to a landing's rope (landing id)
+	ExtractAttach = define("ExtractAttach", { rate = 2, burst = 4 }) :: Remote<string>,
 })

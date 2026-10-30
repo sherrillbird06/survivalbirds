@@ -19,6 +19,7 @@ export type ItemInstance = {
 	rolls: { [string]: number }, -- stat id -> value
 	talent: string?,
 	count: number?,
+	contaminated: boolean?, -- found in the Contested Zone; unusable until extracted (Config/Pvp)
 }
 
 -- Totals from equipped gear (weapon rolls apply only while that weapon is in hand).
@@ -58,6 +59,8 @@ export type LootDrop = {
 	label: string,
 	rarity: string,
 	count: number, -- items in the drop
+	contaminated: boolean?,
+	public: boolean?, -- anyone can pick it up (dropped by a dead player)
 }
 
 export type Notice = {
@@ -202,6 +205,26 @@ export type HitConfirm = {
 	killed: boolean,
 	targetName: string,
 	targetIsPlayer: boolean,
+}
+
+-- The owning player's PvP state (brief §6), for the HUD.
+export type PvpState = {
+	rogue: boolean,
+	rogueEndsAt: number, -- Workspace:GetServerTimeNow() when rogue status lapses
+	bounty: number,
+	contested: boolean, -- inside the Contested Zone
+	safe: boolean, -- inside a safe zone
+	contaminated: number, -- contaminated items carried
+	contaminatedLimit: number,
+}
+
+-- One extraction landing, sent to every player whenever any landing changes.
+export type ExtractionState = {
+	id: string,
+	name: string,
+	position: Vector3,
+	state: "Idle" | "Inbound" | "Waiting" | "Cooldown",
+	endsAt: number, -- Workspace:GetServerTimeNow() when the current state ends (0 when idle)
 }
 
 -- Look pitch and lean, so other clients can pose this character's upper body.

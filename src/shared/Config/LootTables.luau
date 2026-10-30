@@ -58,6 +58,19 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "ArmorKit", weight = 10, count = { min = 2, max = 3 } },
 		},
 	},
+	-- extra roll on every kill and crate inside the Contested Zone (brief §6: the best loot)
+	Contested = {
+		rolls = 1,
+		level = 115,
+		rarityBias = 0.8,
+		entries = {
+			{ item = "AnyGear", weight = 55 },
+			{ item = "AnyWeapon", weight = 25 },
+			{ item = "Ashbreaker", weight = 2 },
+			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
+			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
+		},
+	},
 	Crate = {
 		rolls = 2,
 		level = 105,

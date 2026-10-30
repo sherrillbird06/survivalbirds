@@ -79,3 +79,29 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
 - **Main menu flow:** `Players.CharacterAutoLoads` is off. Players join into the main menu, and the server spawns the character when the client sends Deploy (PLAY / CONTINUE). Deaths respawn at a safehouse after 6 s without returning to the menu. TUTORIAL, JOIN SQUAD and STORE show as "SOON" until their milestones. QUIT kicks the local player with a goodbye message (Roblox has no other way to leave from code).
 - **Key art:** staged live in 3D instead of a commissioned painting: two gas-masked survivors, an Ashjaw backlit in a doorway, a flickering tube, dust, a slow camera drift, a desaturated grade and depth of field. The look can be swapped for a painted piece later without code changes beyond the scene module. The logo uses Oswald Bold with knocked-out chips for the distressed look. The music credit is a placeholder until menu music exists.
 - **Exclusive menus:** the main menu and customizer can't be covered by gameplay menus (Tab, J). They also own the camera through `CameraController.setOverride`.
+- **PvP rules (M8):** one pure rule table (`Util/PvpRules`), applied by PvpService to every player-on-player hit through a hook CombatService exposes (`setPlayerDamageRule`), so CombatService doesn't depend on PvP code:
+  - Nobody can hurt anyone while either side is in a safe zone (Haven, the Clinic).
+  - Inside the Contested Zone it's free for all.
+  - Shooting a rogue is always allowed.
+  - In the open world, hitting a non-rogue makes you Rogue.
+  - Zone checks use the players' positions, not ZoneService's polled sets, so they hold at the moment of death.
+- **Rogue status:**
+  - Lasts 120 s after the last attack on an innocent. The clock pauses inside safe zones, so hiding doesn't clear it.
+  - Is stored in the profile with an absolute expiry, so it persists across rejoins and runs out offline.
+  - Carries a 100-scrip bounty, plus 150 for each innocent killed. The rogue's killer gets the scrip and 150 XP.
+  - Other players see the rogue through `Rogue` and `Bounty` attributes on the character, drawn as a red marker within 600 studs.
+  - A dead rogue drops half of each carried stack and each unequipped item on a coin flip; equipped gear is kept.
+- **Contaminated loot:**
+  - Only gear and weapons (not stackables) dropped inside the Contested Zone are contaminated, so ammo and meds stay usable there.
+  - Every kill and crate in the zone adds a roll from the `Contested` table (gear score 115, strong rarity bias).
+  - A player can carry at most 6 contaminated items. They can't be equipped or stashed, and they all drop on any death.
+  - Everything a dead player loses becomes a public drop (180 s) that anyone can pick up. That's the "steal" mechanic.
+- **Extraction:**
+  - Two landings in the Contested Zone (`Map.EXTRACTIONS`).
+  - The flare stand calls the helicopter. It's inbound for 90 s, which everyone near or in the zone is told about.
+  - The flare draws a three-Scavenger squad after 30 s, cleaned up when the landing resets.
+  - The rope then hangs for 20 s. Attaching moves every contaminated item to the stash, clean, and counts for the Airlift quest.
+  - 60 s cooldown afterwards.
+  - The server owns the state machine. The flare, helicopter and markers are client-only visuals driven by `ExtractionState`.
+  - The Attach loot prompt is created by the client on the player's own character while they stand on a pad with the rope down. Roblox only shows prompts that are on screen, and a prompt fixed at the pad centre disappeared whenever the player looked away. The server re-checks state and range on `ExtractAttach`.
+- **Bounty quests:** PlayerKilled events carry `rogue` and `contested` fields, and PvP quests filter on one of them, so kill-player quests never count innocent players in the open world (brief §6). PvP quests are offered now that `PVP_ENABLED` is on.

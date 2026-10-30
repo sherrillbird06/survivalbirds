@@ -2,8 +2,9 @@
 -- Hand-placed sites on the generated map, built from tagged parts the game's
 -- systems already read (brief §8): the two safehouses (spawn, stash, ammo,
 -- quest givers), the radio tower, the water purifier activity, the Fuel Depot
--- control point, Rust's yard, the hospital and its annex, every zone volume
--- (districts, sites, metro), and the enemy spawn markers from Config.Map.SPAWNS.
+-- control point, Rust's yard, the hospital and its annex, the Contested Zone
+-- helipads, every zone volume (districts, sites, metro), and the enemy spawn
+-- markers from Config.Map.SPAWNS.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -326,6 +327,77 @@ local function hospital(parent: Instance, zones: Instance)
 	end
 end
 
+-- Helicopter landings in the Contested Zone (ExtractionService): a pad with an
+-- H, the flare stand tagged ExtractionPoint, and low barriers for cover.
+local function extractions(parent: Instance)
+	local yellow = Color3.fromRGB(220, 180, 40)
+	for _, landing in Map.EXTRACTIONS do
+		local center = Map.SITES[landing.site].position
+		Kit.box(
+			parent,
+			"Helipad",
+			Vector3.new(34, 0.4, 34),
+			center.X,
+			center.Z,
+			Kit.CONCRETE,
+			Enum.Material.Concrete
+		)
+		for _, dx in { -5, 5 } do
+			Kit.box(
+				parent,
+				"HelipadMark",
+				Vector3.new(2, 0.1, 14),
+				center.X + dx,
+				center.Z,
+				yellow,
+				Enum.Material.SmoothPlastic,
+				0,
+				0.4
+			)
+		end
+		Kit.box(
+			parent,
+			"HelipadMark",
+			Vector3.new(8, 0.1, 2),
+			center.X,
+			center.Z,
+			yellow,
+			Enum.Material.SmoothPlastic,
+			0,
+			0.4
+		)
+		local stand = Kit.box(
+			parent,
+			"ExtractionFlare",
+			Vector3.new(1.4, 4, 1.4),
+			center.X + 19,
+			center.Z,
+			Kit.STEEL,
+			Enum.Material.Metal
+		)
+		stand:SetAttribute("ExtractionId", landing.id)
+		Kit.tag(stand, "ExtractionPoint")
+		for _, corner in
+			{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
+		do
+			local yaw = if corner.X == corner.Z then math.pi / 4 else -math.pi / 4
+			Kit.tag(
+				Kit.box(
+					parent,
+					"Barrier",
+					Vector3.new(8, 3.5, 2),
+					center.X + corner.X * 24,
+					center.Z + corner.Z * 24,
+					Kit.CONCRETE,
+					Enum.Material.Concrete,
+					yaw
+				),
+				"CoverObject"
+			)
+		end
+	end
+end
+
 local function spawnMarkers(parent: Instance, halls: { [string]: Vector3 })
 	for index, spawn in Map.SPAWNS do
 		local position: Vector3? = spawn.position
@@ -385,6 +457,7 @@ function Sites.build(
 	fuelDepot(parent, zones, rng)
 	rustYard(parent, zones, rng)
 	hospital(parent, zones)
+	extractions(parent)
 	spawnMarkers(parent, halls)
 end
 

@@ -17,6 +17,10 @@
 --   "quests"                   -> active quests with stage / progress, and completed ids
 --   "emit", type, fields, count? -> feeds a quest event (e.g. PlayerKilled, which needs PvP)
 --   "activity", activityId     -> starts a Hold activity; returns its state
+--   "rogue", on?               -> makes the player rogue (true, default) or clears it (false)
+--   "pvp"                      -> rogue status, bounty, scrip and contaminated count
+--   "dirty", count?            -> adds contaminated gear, as if found in the Contested Zone
+--   "extract", landingId       -> fires the flare at a landing as the player
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -35,6 +39,8 @@ local LootService = require(script.Parent.LootService)
 local QuestService = require(script.Parent.QuestService)
 local ActivityService = require(script.Parent.ActivityService)
 local SessionService = require(script.Parent.SessionService)
+local PvpService = require(script.Parent.PvpService)
+local ExtractionService = require(script.Parent.ExtractionService)
 
 local DevQaService = { priority = 90 }
 
@@ -207,6 +213,34 @@ local function invoke(command: string, ...: any): any
 			return "ok"
 		end
 		return "bad args"
+	elseif command == "rogue" then
+		if args[1] == false then
+			PvpService.clearRogue(player, nil)
+		else
+			PvpService.goRogue(player)
+		end
+		return "ok"
+	elseif command == "pvp" then
+		local profile = DataService.get(player)
+		if profile == nil then
+			return "no profile"
+		end
+		local status = profile.rogueStatus
+		return `rogue={status.active} bounty={status.bounty} expiresIn={math.floor(
+			status.expiresAt - workspace:GetServerTimeNow()
+		)} scrip={profile.currency.scrip} contaminated={InventoryService.countContaminated(player)}`
+	elseif command == "dirty" then
+		local options = Items.ofKind("Gear")
+		local rolls = {}
+		for _ = 1, tonumber(args[1]) or 1 do
+			local roll = ItemRoll.equipment(options[math.random(1, #options)], "HighEnd", 110, Random.new())
+			roll.contaminated = true
+			table.insert(rolls, roll)
+		end
+		local overflow = InventoryService.grant(player, rolls, true)
+		return `granted {#rolls - #overflow}, refused {#overflow}`
+	elseif command == "extract" then
+		return if ExtractionService.call(args[1], player) then "called" else "not idle / unknown"
 	end
 	return "unknown command"
 end
