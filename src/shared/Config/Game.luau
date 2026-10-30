@@ -4,9 +4,10 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.8.0",
+	VERSION = "0.9.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.9.0  Militia, Cultists and night Raiders; day and night; the season manhunt board.",
 		"0.8.0  PvP: rogue agents, the Contested Zone, helicopter extraction, bounties.",
 		"0.7.0  Character creator and safehouse wardrobes; main menu.",
 		"0.6.0  The 4 km world: eleven districts, the metro, landmarks.",
@@ -21,6 +22,10 @@ return table.freeze({
 		STORE_NAME = "PlayerProfile",
 		AUTOSAVE_SECONDS = 90,
 	}),
+
+	-- Day/night cycle (brief §5.4): one in-game day every `dayMinutes` real minutes,
+	-- starting at `startHour`. Night runs from `nightFrom` to `nightTo` (hours).
+	DAY_CYCLE = table.freeze({ dayMinutes = 30, startHour = 9, nightFrom = 19.5, nightTo = 5.5 }),
 
 	-- Skill tracks that level through use (brief §3.3).
 	SKILLS = table.freeze({ "Strength", "Endurance", "Marksmanship", "Scavenging", "Crafting", "Medicine" }),

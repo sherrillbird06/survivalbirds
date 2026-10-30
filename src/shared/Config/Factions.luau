@@ -1,6 +1,10 @@
 --!strict
 -- Human factions (brief §5.1). Each faction has its own look, health, AI
--- tendencies and territory. Scavengers ship in M3; the others follow in M9.
+-- tendencies, weapons and territory (its spawns in Config.Map):
+--   Scavengers  ragged coats; rush and flank in groups
+--   Militia     organised olive kit; hold ground, suppress, throw grenades
+--   Cultists    robes and bone masks; lurk, then charge with blades and firebombs
+--   Raiders     black tactical kit; hit hard, out only at night
 
 export type Faction = {
 	id: string,
@@ -73,6 +77,139 @@ local FACTIONS: { [string]: Faction } = {
 		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15 },
 		hostileTo = {},
 		lootTable = "Scavenger",
+	},
+	Militia = {
+		id = "Militia",
+		displayName = "Militia",
+		color = Color3.fromRGB(96, 120, 70),
+		health = 120,
+		skins = { 1, 2, 3, 4, 5, 6, 7 },
+		outfits = {
+			{
+				jacket = "FieldShirt",
+				pants = "Fatigues",
+				boots = "Combat",
+				gloves = "Tactical",
+				headwear = "Helmet",
+				chestRig = "PlateCarrier",
+				backpack = "AssaultPack",
+				faceCover = "None",
+			},
+			{
+				jacket = "FieldShirt",
+				pants = "Fatigues",
+				boots = "Combat",
+				gloves = "Work",
+				headwear = "Cap",
+				chestRig = "ChestRig",
+				backpack = "None",
+				holster = "Thigh",
+				faceCover = "None",
+			},
+			{
+				jacket = "Parka",
+				pants = "Fatigues",
+				boots = "Combat",
+				gloves = "Tactical",
+				chestRig = "PlateCarrier",
+				backpack = "Rucksack",
+				faceCover = "None",
+			},
+		},
+		emblem = "Chevron",
+		accent1 = 4,
+		accent2 = 7,
+		-- Militia hold their ground and pin targets down; grenades flush them out.
+		ai = {
+			behavior = "Defensive",
+			guardRadius = 60,
+			reactionTime = 0.5,
+			accuracy = 0.6,
+			retreatAt = 0.2,
+			throwable = "Frag",
+			throwCooldown = 24,
+		},
+		hostileTo = { "Scavengers", "Raiders", "Cultists" },
+		lootTable = "Militia",
+	},
+	Cultists = {
+		id = "Cultists",
+		displayName = "Cultist",
+		color = Color3.fromRGB(150, 40, 46),
+		health = 90,
+		skins = { 1, 2, 3, 4, 5 },
+		outfits = {
+			{ jacket = "Robe", faceCover = "BoneMask", boots = "Work", gloves = "None", backpack = "None" },
+			{
+				jacket = "Robe",
+				faceCover = "BoneMask",
+				boots = "Sneakers",
+				gloves = "Work",
+				backpack = "Satchel",
+			},
+		},
+		emblem = "Ember",
+		accent1 = 2,
+		accent2 = 8,
+		-- Cultists wait crouched out of sight, then rush in with blades and fire.
+		ai = {
+			behavior = "Aggressive",
+			sightRange = 60,
+			hearingRange = 90,
+			fieldOfView = 200,
+			reactionTime = 0.35,
+			accuracy = 0.4,
+			retreatAt = 0,
+			throwable = "Firebomb",
+			throwCooldown = 16,
+			commands = { lurk = true },
+		},
+		hostileTo = { "Scavengers", "Militia", "Raiders" },
+		lootTable = "Cultists",
+	},
+	Raiders = {
+		id = "Raiders",
+		displayName = "Raider",
+		color = Color3.fromRGB(46, 46, 52),
+		health = 130,
+		skins = { 1, 2, 3, 4, 5, 6, 7 },
+		outfits = {
+			{
+				jacket = "Tactical",
+				pants = "Tactical",
+				boots = "Combat",
+				gloves = "Tactical",
+				faceCover = "Balaclava",
+				headwear = "Beanie",
+				chestRig = "PlateCarrier",
+				backpack = "AssaultPack",
+				holster = "Thigh",
+			},
+			{
+				jacket = "Tactical",
+				pants = "Tactical",
+				boots = "Combat",
+				gloves = "Tactical",
+				faceCover = "Balaclava",
+				chestRig = "ChestRig",
+				backpack = "None",
+				gasMask = "Respirator",
+			},
+		},
+		emblem = "Crossbars",
+		accent1 = 2,
+		accent2 = 8,
+		-- Raiders come at night and hit hard: quick, accurate, rarely back off.
+		ai = {
+			behavior = "Aggressive",
+			reactionTime = 0.4,
+			aimSpeed = 320,
+			accuracy = 0.65,
+			damageScale = 0.42,
+			retreatAt = 0.1,
+		},
+		hostileTo = { "Militia", "Scavengers", "Cultists" },
+		lootTable = "Raiders",
 	},
 }
 

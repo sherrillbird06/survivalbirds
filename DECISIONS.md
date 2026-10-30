@@ -104,4 +104,29 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
   - 60 s cooldown afterwards.
   - The server owns the state machine. The flare, helicopter and markers are client-only visuals driven by `ExtractionState`.
   - The Attach loot prompt is created by the client on the player's own character while they stand on a pad with the rope down. Roblox only shows prompts that are on screen, and a prompt fixed at the pad centre disappeared whenever the player looked away. The server re-checks state and range on `ExtractAttach`.
+- **M9 is split in three** (like M3): M9a factions, day/night and the manhunt board; M9b the remaining Blender creatures; M9c district dressing with Blender kits.
+- **Day/night:** WorldClockService drives `Lighting.ClockTime` (one in-game day per 30 real minutes, `Config/Game.DAY_CYCLE`), and everything reads it through `Util/WorldClock`.
+  - Spawn entries can be timed `Day` or `Night`. A timed group only fills in its window, and once its time is over it slips away when no player is within 250 studs, so nobody sees it vanish.
+  - Ashjaws see 40% further at night.
+  - The unused `nightOnly` creature flag is gone: timing belongs to spawns.
+- **Factions (brief §5.1):** each is pure config (`Config/Factions`), with looks from the shared appearance catalog and AI baselines on top of the existing roles.
+  - Militia: Defensive, grenades. They own the Financial Ruins.
+  - Cultists: robes and bone masks. They lurk crouched, then rush as Zealots (a new melee role) and throw firebombs. They own the Ridge woods and hospital grounds.
+  - Raiders: hard-hitting, accurate, night-only, around the downtown, financial and dock edges.
+  - Every human faction is hostile to the others.
+- **Throwables:** `Config/Throwables` (Frag blast, Firebomb fire patch) and `AiService/Throwables`.
+  - Projectiles are server physics on a solved arc.
+  - Blast damage falls off with distance and needs line of sight; fire burns in ticks. Both spare the thrower's faction and go through `CombatService.damage`.
+  - NPCs throw at targets that went to ground (out of sight for 1.5 s), sometimes at others, between 14 and 45 studs.
+- **Melee:** `AiConfig.melee` makes an agent close all the way, then strike within reach after a short wind-up (the stock R15 slash).
+  - It carries a greybox machete instead of a gun. Its weapon def is kept for the agent shape but never fired.
+- **HVTs:** each faction has a named target with an escort at its own site: Rust (Rail Yard), Colonel Hask (Militia outpost), the Lantern Mother (cult shrine), Nightjar (Raider den). `NamedEnemies.site` puts them on the map.
+- **Season manhunt (brief §4.2):** `Config/Season` holds 11 weeks unlocking one per real week from 2026-10-12.
+  - Each week has a Scout card with three objectives, counted in any order. Weeks 3, 6, 9 and 11 add a High-Value Target revealed once the scout is done.
+  - Objectives reuse the quest objective shape and `QuestMatch`, fed by a new `QuestService.Event` signal, so the season needs no special events. EnemyKilled now also carries `district`.
+  - Progress lives in `profile.quests.season.progress`. Scout and HVT rewards pay once (XP, scrip, and a gear roll for HVTs).
+- **Manhunt board:** a full-screen overlay on M (Q/E tabs, A/D weeks).
+  - Tabs: Manhunt, All, Bounties and Assignments work. Retaliation, Faction and Matchmake show as SOON.
+  - The week timeline matches the brief: filled when done, ringed for the current week, hollow ahead, squares for HVT weeks, countdowns on locked weeks.
+  - The city map is drawn from `Config/Map`, with the week's districts and sites highlighted, the HVT hideout (grey until revealed), the safehouses and your position. It's the start of the §7.3 world map.
 - **Bounty quests:** PlayerKilled events carry `rogue` and `contested` fields, and PvP quests filter on one of them, so kill-player quests never count innocent players in the open world (brief §6). PvP quests are offered now that `PVP_ENABLED` is on.

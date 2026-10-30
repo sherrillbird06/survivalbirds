@@ -109,4 +109,34 @@ function WeaponModel.buildTool(def: WeaponDef): Tool
 	return tool
 end
 
+-- A machete for melee NPCs: blade along the handle's +Y, held near its base.
+function WeaponModel.buildBlade(): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = "Machete"
+	tool.CanBeDropped = false
+	tool.ManualActivationOnly = true
+	tool.RequiresHandle = true
+	tool.Grip = CFrame.new(0, -0.9, 0)
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.22, 0.9, 0.22)
+	handle.Color = Color3.fromRGB(46, 34, 26)
+	handle.Material = Enum.Material.Wood
+	prepare(handle)
+	handle.Parent = tool
+	local blade = Instance.new("Part")
+	blade.Name = "Blade"
+	blade.Size = Vector3.new(0.08, 2.2, 0.42)
+	blade.Color = Color3.fromRGB(150, 150, 146)
+	blade.Material = Enum.Material.Metal
+	blade.CFrame = handle.CFrame * CFrame.new(0, 1.55, 0.06)
+	prepare(blade)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = blade
+	weld.Parent = blade
+	blade.Parent = tool
+	return tool
+end
+
 return WeaponModel

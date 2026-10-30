@@ -15,6 +15,7 @@ export type Named = {
 	respawn: number,
 	lootTable: string,
 	ai: { [string]: any }?, -- per-spawn AI overrides
+	site: string, -- Config.Map.SITES key of their hideout, for map markers
 }
 
 local NAMED: { [string]: Named } = {
@@ -29,6 +30,46 @@ local NAMED: { [string]: Named } = {
 		respawn = 90,
 		lootTable = "Named",
 		ai = { accuracy = 0.55, behavior = "Guard", sightRange = 90 }, -- only engages the yard and its approaches
+		site = "RustYard",
+	},
+	Hask = {
+		id = "Hask",
+		displayName = "Colonel Hask",
+		title = "Militia Commander",
+		faction = "Militia",
+		role = "Suppressor",
+		health = 600,
+		escort = { "Sniper", "Medic", "Suppressor", "Flanker" },
+		respawn = 120,
+		lootTable = "Named",
+		ai = { behavior = "Guard", guardRadius = 40, accuracy = 0.6, throwCooldown = 14 },
+		site = "MilitiaPost",
+	},
+	LanternMother = {
+		id = "LanternMother",
+		displayName = "The Lantern Mother",
+		title = "Cult Matriarch",
+		faction = "Cultists",
+		role = "Flanker",
+		health = 450,
+		escort = { "Zealot", "Zealot", "Zealot" },
+		respawn = 120,
+		lootTable = "Named",
+		ai = { behavior = "Guard", guardRadius = 50, throwCooldown = 7, commands = { lurk = false } },
+		site = "CultShrine",
+	},
+	Nightjar = {
+		id = "Nightjar",
+		displayName = "Nightjar",
+		title = "Raider Captain",
+		faction = "Raiders",
+		role = "Flanker",
+		health = 550,
+		escort = { "Rusher", "Suppressor", "Sniper" },
+		respawn = 120,
+		lootTable = "Named",
+		ai = { behavior = "Guard", guardRadius = 50, accuracy = 0.7 },
+		site = "RaiderDen",
 	},
 }
 

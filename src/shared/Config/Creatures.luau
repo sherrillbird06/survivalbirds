@@ -29,7 +29,7 @@ export type CreatureDef = {
 	fleeAt: number, -- health fraction
 	howlRadius: number, -- other packs this close join the hunt
 	wanderRadius: number,
-	nightOnly: boolean, -- spawners skip it in daylight (dev range ignores this)
+	nightSight: number, -- sight range multiplier at night (brief §5.4: they own the dark)
 	lootTable: string, -- Config.LootTables id rolled for each player who helped kill one
 }
 
@@ -56,7 +56,7 @@ local PACK_HUNTER: CreatureDef = {
 	fleeAt = 0.2,
 	howlRadius = 120,
 	wanderRadius = 25,
-	nightOnly = true,
+	nightSight = 1.4,
 	lootTable = "PackHunter",
 }
 

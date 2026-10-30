@@ -8,17 +8,22 @@
 --            preferred range and strafing while firing
 --   Retreat  low health (or Passive and threatened): fall back to cover away from
 --            the threat; still returns fire from there unless Passive
+-- Melee fighters (config.melee) charge and cut instead of shooting; NPCs with a
+-- throwable lob it at targets that went to ground, now and then.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AiRoles = require(Shared.Config.AiRoles)
 local Ballistics = require(Shared.Util.Ballistics)
+local ThrowablesConfig = require(Shared.Config.Throwables)
 local CombatService = require(script.Parent.Parent.CombatService)
 local AgentTypes = require(script.Parent.AgentTypes)
 local Cover = require(script.Parent.Cover)
 local Navigator = require(script.Parent.Navigator)
 local Perception = require(script.Parent.Perception)
+local NpcAnimator = require(script.Parent.NpcAnimator)
+local Throwables = require(script.Parent.Throwables)
 
 type Agent = AgentTypes.Agent
 
@@ -38,6 +43,10 @@ local FOLLOW_DISTANCE = 10
 local MEDIC_SEARCH = 40
 local CREATURE_BACKOFF_DISTANCE = 9
 local CREATURE_BACKOFF_STEP = 10
+local HIDING_BEFORE_THROW = 1.5 -- target out of sight this long draws a throw
+local THROW_CHANCE = 0.12 -- otherwise, chance per decision while in range
+local THROW_RETHINK = 2
+local STRIKE_DELAY = 0.25 -- the blade lands mid-swing
 
 local Agent = {}
 
@@ -222,7 +231,8 @@ local function exposedThink(agent: Agent)
 	end
 	local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
 	local preferred = agent.config.preferredRange
-	if not agent.targetVisible or distance > preferred + 5 then
+	local slack = if agent.config.melee then 1 else 5 -- blades have to close all the way
+	if not agent.targetVisible or distance > preferred + slack then
 		local goal = threat - toThreat * math.min(preferred, distance)
 		moveTo(agent, leash(agent, goal), RUN_SPEED)
 	elseif not Navigator.isMoving(agent.mover) then
@@ -250,10 +260,35 @@ local function holdAgainstCreature(agent: Agent, target: Model)
 	end
 end
 
+-- Lobs the throwable at a target that went to ground (or, now and then, any target in range).
+local function maybeThrow(agent: Agent, now: number)
+	local kind = agent.config.throwable
+	local spot = agent.lastKnown
+	if kind == nil or spot == nil or agent.target == nil or now < agent.throwReadyAt then
+		return
+	end
+	local distance = (spot - agent.root.Position).Magnitude
+	if distance < ThrowablesConfig.MIN_RANGE or distance > ThrowablesConfig.MAX_RANGE then
+		return
+	end
+	local hiding = not agent.targetVisible and now - agent.lastSeenAt > HIDING_BEFORE_THROW
+	if not hiding and agent.rng:NextNumber() > THROW_CHANCE then
+		agent.throwReadyAt = now + THROW_RETHINK
+		return
+	end
+	agent.throwReadyAt = now + agent.config.throwCooldown * agent.rng:NextNumber(0.8, 1.3)
+	NpcAnimator.swing(agent.humanoid)
+	local origin = agent.head.Position + agent.root.CFrame.LookVector * 2 + Vector3.yAxis
+	Throwables.throw(kind, origin, spot - Vector3.yAxis * 2, agent.model, agent.faction)
+end
+
 local function combatThink(agent: Agent, now: number, retreating: boolean)
 	local threatEye = agent.lastKnown
 	if threatEye == nil then
 		return
+	end
+	if not retreating then
+		maybeThrow(agent, now)
 	end
 	local target = agent.target
 	if target and target:GetAttribute("Creature") and not retreating then
@@ -342,8 +377,8 @@ local function idleThink(agent: Agent, now: number)
 	if medicThink(agent, now) then
 		return
 	end
-	setStance(agent, "Stand")
 	local commands = agent.config.commands
+	setStance(agent, if commands.lurk then "Crouch" else "Stand")
 	local position = agent.root.Position
 	if commands.hold then
 		if flatDistance(commands.hold, position) > 4 and not Navigator.isMoving(agent.mover) then
@@ -498,6 +533,27 @@ local function tryFire(agent: Agent, now: number, target: Model)
 	end
 end
 
+-- Melee: cut the target when it is within reach.
+local function tryStrike(agent: Agent, now: number, target: Model)
+	local melee = agent.config.melee
+	local targetRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if melee == nil or targetRoot == nil or now < agent.meleeReadyAt then
+		return
+	end
+	if (targetRoot.Position - agent.root.Position).Magnitude > melee.reach then
+		return
+	end
+	agent.meleeReadyAt = now + melee.cooldown
+	NpcAnimator.swing(agent.humanoid)
+	local allowed = canDamage(agent)
+	task.delay(STRIKE_DELAY, function()
+		local inReach = (targetRoot.Position - agent.root.Position).Magnitude <= melee.reach + 1.5
+		if agent.humanoid.Health > 0 and target.Parent and inReach and allowed(target) then
+			CombatService.damage(target, melee.damage, agent.model, "Machete", false)
+		end
+	end)
+end
+
 -- Per-frame motor while a player is nearby: aim, fire, peek timing, reloads.
 function Agent.step(agent: Agent, dt: number, now: number)
 	if agent.reloading and now >= agent.reloadDoneAt then
@@ -544,7 +600,11 @@ function Agent.step(agent: Agent, dt: number, now: number)
 	end
 
 	if exposed and target and agent.targetVisible and agent.config.behavior ~= "Passive" then
-		tryFire(agent, now, target)
+		if agent.config.melee then
+			tryStrike(agent, now, target)
+		else
+			tryFire(agent, now, target)
+		end
 	end
 end
 

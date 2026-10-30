@@ -8,13 +8,13 @@
 --
 --   CreatureService.spawnPack({ creature = "PackHunter", origin = p, size = 5 })
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Creatures = require(ReplicatedStorage.Shared.Config.Creatures)
+local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
 local CombatService = require(script.Parent.CombatService)
 local Navigator = require(script.Parent.AiService.Navigator)
 local CreatureFactory = require(script.CreatureFactory)
@@ -90,10 +90,9 @@ local function flat(vector: Vector3): Vector3?
 	return if horizontal.Magnitude > 1e-3 then horizontal.Unit else nil
 end
 
--- True at night (brief §5.4: creatures dominate the dark). Spawners use this with `nightOnly`.
+-- True at night (brief §5.4: creatures dominate the dark).
 function CreatureService.isNight(): boolean
-	local hour = Lighting.ClockTime
-	return hour < 6 or hour >= 19
+	return WorldClock.isNight()
 end
 
 -- One-shot clip for clients' CreatureAnimator (attack, howl, hit, death).
@@ -104,7 +103,8 @@ end
 
 local function canSee(def: Def, hunter: Hunter, target: Model): boolean
 	local root = rootOf(target)
-	if root == nil or (root.Position - hunter.root.Position).Magnitude > def.sightRange then
+	local range = def.sightRange * (if WorldClock.isNight() then def.nightSight else 1)
+	if root == nil or (root.Position - hunter.root.Position).Magnitude > range then
 		return false
 	end
 	return CombatService.lineOfSight(hunter.head.Position, root.Position + Vector3.yAxis)

@@ -63,6 +63,8 @@ export type Agent = {
 	reloadDoneAt: number,
 	burstLeft: number,
 	nextShotAt: number,
+	throwReadyAt: number,
+	meleeReadyAt: number,
 
 	-- idle behaviour
 	patrolIndex: number,

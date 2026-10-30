@@ -1,17 +1,20 @@
 --!strict
 -- Keeps the map's tagged enemy spawns populated near players (brief §8:
 -- spawn zones are tagged parts; §5.2: AI stays cheap where nobody is).
---   NpcSpawn       Faction, Roles ("Rusher,Sniper"), Patrol? (loop radius), Respawn
---   CreatureSpawn  Creature, Respawn
+--   NpcSpawn       Faction, Roles ("Rusher,Sniper"), Patrol? (loop radius), Respawn, Time?
+--   CreatureSpawn  Creature, Respawn, Time?
 -- A spawn fills when a player comes within ACTIVATE_RANGE, is removed quietly
 -- (no loot or credit) once nobody has been within DEACTIVATE_RANGE for
--- IDLE_SECONDS, and after being wiped waits its Respawn seconds.
+-- IDLE_SECONDS, and after being wiped waits its Respawn seconds. A spawn with
+-- a Time ("Day" / "Night") only fills at that time of day, and slips away
+-- once its time is over and nobody is within WITNESS_RANGE.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AiRoles = require(ReplicatedStorage.Shared.Config.AiRoles)
+local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
 local AiService = require(script.Parent.AiService)
 local CreatureService = require(script.Parent.CreatureService)
 
@@ -26,6 +29,7 @@ type Entry = {
 local ACTIVATE_RANGE = 650
 local DEACTIVATE_RANGE = 1000
 local IDLE_SECONDS = 30
+local WITNESS_RANGE = 250
 local TICK = 2
 
 local entries: { Entry } = {}
@@ -139,10 +143,15 @@ function SpawnService.start()
 		local now = os.clock()
 		for _, entry in entries do
 			local distance = nearestPlayer(entry.part.Position)
+			local time = entry.part:GetAttribute("Time")
+			local inTime = WorldClock.allows(if type(time) == "string" then time else nil)
 			if entry.group == nil then
-				if distance < ACTIVATE_RANGE and now >= entry.respawnAt then
+				if distance < ACTIVATE_RANGE and now >= entry.respawnAt and inTime then
 					fill(entry)
 				end
+			elseif not inTime and distance > WITNESS_RANGE then
+				entry.farSince = nil
+				empty(entry) -- night raiders melt away at dawn, unseen
 			elseif distance > DEACTIVATE_RANGE then
 				entry.farSince = entry.farSince or now
 				if now - (entry.farSince :: number) > IDLE_SECONDS then

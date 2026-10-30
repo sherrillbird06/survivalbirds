@@ -10,6 +10,8 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Signal = require(ReplicatedStorage.Packages.Signal)
+
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
@@ -20,6 +22,7 @@ local Quests = require(Shared.Config.Quests)
 local QuestGivers = require(Shared.Config.QuestGivers)
 local Items = require(Shared.Config.Items)
 local Progression = require(Shared.Config.Progression)
+local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
 local PvpConfig = require(Shared.Config.Pvp)
 local DataService = require(script.Parent.DataService)
@@ -39,7 +42,11 @@ local REWARD_LEVEL = 105 -- gear score of reward items
 local giverRoots: { [string]: BasePart } = {}
 local rng = Random.new()
 
-local QuestService = { priority = 80 }
+local QuestService = {
+	priority = 80,
+	-- Fires (player, event) for every quest event, before quests count it (season, stats).
+	Event = Signal.new(),
+}
 
 local function book(player: Player): Types.Quests?
 	local profile = DataService.get(player)
@@ -113,6 +120,7 @@ end
 
 -- Feeds one event to every active quest of a player.
 function QuestService.emit(player: Player, event: QuestEvent)
+	QuestService.Event:Fire(player, event)
 	local quests = book(player)
 	if quests == nil then
 		return
@@ -323,6 +331,10 @@ local function onDefeated(victim: Model, killer: Model?, players: { Player })
 		return
 	end
 	local fields: { [string]: string } = { zone = zone or "" }
+	local district = if root then Map.districtAt(root.Position.X, root.Position.Z) else nil
+	if district then
+		fields.district = district.id
+	end
 	for _, key in { "Faction", "Creature", "Named", "Role" } do
 		local value = victim:GetAttribute(key)
 		if type(value) == "string" then

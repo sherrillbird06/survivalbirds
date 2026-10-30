@@ -275,6 +275,9 @@ Map.SITES = {
 	HospitalMain = { position = Vector3.new(-1000, 0, 5000), radius = 230 }, -- hospital and its annex
 	Stadium = { position = Vector3.new(6100, 0, -500), radius = 320 },
 	Collapsed = { position = Vector3.new(0, 0, 800), radius = 260 }, -- skyscraper lying across the river
+	MilitiaPost = { position = Vector3.new(1600, 0, -3300), radius = 170 }, -- Colonel Hask's outpost (Financial)
+	CultShrine = { position = Vector3.new(-4300, 0, -5300), radius = 140 }, -- the Lantern Mother's pyre (Ridge)
+	RaiderDen = { position = Vector3.new(5700, 0, 5300), radius = 150 }, -- Nightjar's den (Port)
 	ExtractWest = { position = Vector3.new(1700, 0, 5000), radius = 60 }, -- Contested Zone helipads
 	ExtractEast = { position = Vector3.new(4400, 0, 4300), radius = 60 },
 } :: { [string]: { position: Vector3, radius: number } }
@@ -297,21 +300,33 @@ export type Spawn = {
 	creature: string?,
 	patrol: number?,
 	respawn: number, -- seconds after the group is wiped
+	time: ("Day" | "Night")?, -- only out at this time of day (nil: any time)
 }
 
 local SQUAD3 = { "Rusher", "Suppressor", "Flanker" }
 local SQUAD4 = { "Rusher", "Suppressor", "Flanker", "Sniper" }
 local SQUAD5 = { "Rusher", "Suppressor", "Flanker", "Sniper", "Medic" }
 
-local function squad(x: number, z: number, roles: { string }, patrol: number?): Spawn
+local MILITIA = { "Suppressor", "Flanker", "Sniper", "Medic" }
+local CULT = { "Zealot", "Zealot", "Zealot", "Flanker" }
+local RAIDERS = { "Rusher", "Flanker", "Suppressor", "Sniper" }
+
+local function squad(x: number, z: number, roles: { string }, patrol: number?, faction: string?): Spawn
 	return {
 		kind = "Squad",
 		position = Vector3.new(x, 0, z),
-		faction = "Scavengers",
+		faction = faction or "Scavengers",
 		roles = roles,
 		patrol = patrol,
 		respawn = 150,
 	}
+end
+
+-- Raiders only come out at night.
+local function raiders(x: number, z: number, patrol: number?): Spawn
+	local spawn = squad(x, z, RAIDERS, patrol, "Raiders")
+	spawn.time = "Night"
+	return spawn
 end
 
 local function pack(x: number, z: number): Spawn
@@ -328,10 +343,11 @@ Map.SPAWNS = {
 	squad(-5200, 1500, SQUAD3, 80),
 	squad(-4600, 4800, SQUAD3),
 	squad(-6200, 3200, SQUAD3, 80),
-	-- Financial Ruins
-	squad(-1800, -3800, SQUAD5),
-	squad(1600, -2400, SQUAD4, 90),
-	squad(600, -4600, SQUAD4),
+	-- Financial Ruins: Militia country
+	squad(-1800, -3800, MILITIA, nil, "Militia"),
+	squad(1600, -2400, MILITIA, 90, "Militia"),
+	squad(600, -4600, MILITIA, nil, "Militia"),
+	squad(2400, -3700, MILITIA, nil, "Militia"),
 	-- Rail Yard, Port, Industrial
 	squad(4200, -6000, SQUAD4, 100),
 	squad(6200, -2600, SQUAD3),
@@ -352,8 +368,17 @@ Map.SPAWNS = {
 	squad(2400, 4200, SQUAD5),
 	squad(3800, 6000, SQUAD5, 90),
 	squad(2000, 6600, SQUAD4),
-	squad(2200, -6400, SQUAD3, 100),
-	squad(-4200, -6200, SQUAD3),
+	squad(2200, -6400, MILITIA, 100, "Militia"),
+	-- the Ridge woods and the hospital grounds belong to the cult
+	squad(-4200, -6200, CULT, nil, "Cultists"),
+	squad(-5200, -4800, CULT, nil, "Cultists"),
+	squad(-1800, 4300, CULT, nil, "Cultists"),
+	-- Raiders at night: downtown, the financial edge, the docks
+	raiders(-1300, 1500, 90),
+	raiders(1900, -1300, 90),
+	raiders(4800, -1800),
+	raiders(5300, 4700, 80),
+	raiders(-4300, 3400, 80),
 	-- Ashjaw packs: the ridge valley and woods, overgrown backyards, the reservoir, the metro
 	pack(-6000, -2600),
 	pack(-4200, -2600),

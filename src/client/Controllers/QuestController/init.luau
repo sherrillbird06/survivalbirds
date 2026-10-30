@@ -126,6 +126,11 @@ local function giverModel(giverId: string): Model?
 	return nil
 end
 
+-- The latest quest snapshot (active and completed quests), if any.
+function QuestController.getSnapshot(): Types.QuestSnapshot?
+	return snapshot
+end
+
 -- Where the tracked quest wants the player next, and what to call it.
 function QuestController.getWaypoint(): (Vector3?, string?)
 	local quest, state = QuestController.getTracked()

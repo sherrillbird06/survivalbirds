@@ -327,6 +327,126 @@ local function hospital(parent: Instance, zones: Instance)
 	end
 end
 
+local function namedSpawn(parent: Instance, namedId: string, position: Vector3)
+	local spot = pad(parent, `NamedSpawn_{namedId}`, position, -Vector3.zAxis)
+	spot:SetAttribute("NamedId", namedId)
+	Kit.tag(spot, "NamedSpawn")
+end
+
+-- Colonel Hask's outpost: a sandbagged compound with a watchtower and a bunker.
+local function militiaPost(parent: Instance, zones: Instance, rng: Random)
+	local center = Map.SITES.MilitiaPost.position
+	compound(parent, center, 220, 6, Kit.OLIVE)
+	for _ = 1, 14 do
+		Kit.sandbags(
+			parent,
+			center.X + rng:NextNumber(-90, 90),
+			center.Z + rng:NextNumber(-90, 90),
+			rng:NextNumber(0, math.pi)
+		)
+	end
+	Kit.hollow(
+		parent,
+		Vector3.new(44, 14, 30),
+		center.X - 50,
+		center.Z - 50,
+		0,
+		Kit.OLIVE,
+		Enum.Material.Concrete
+	)
+	-- watchtower
+	local towerX, towerZ = center.X + 70, center.Z - 70
+	for _, corner in
+		{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
+	do
+		Kit.box(
+			parent,
+			"TowerLeg",
+			Vector3.new(1, 24, 1),
+			towerX + corner.X * 5,
+			towerZ + corner.Z * 5,
+			Kit.STEEL
+		)
+	end
+	Kit.box(
+		parent,
+		"TowerDeck",
+		Vector3.new(14, 1, 14),
+		towerX,
+		towerZ,
+		Kit.STEEL,
+		Enum.Material.DiamondPlate,
+		0,
+		24
+	)
+	for i = 1, 3 do
+		Kit.container(parent, center.X + 60, center.Z + 20 + i * 24, math.pi / 2, rng)
+	end
+	Kit.crate(parent, center.X - 20, center.Z + 40, 0)
+	Kit.crate(parent, center.X + 30, center.Z - 30, 0.4)
+	namedSpawn(parent, "Hask", center + Vector3.new(0, 0, -10))
+	zone(zones, "MilitiaPost", center + Vector3.yAxis * 15, Vector3.new(230, 50, 230))
+end
+
+-- The Lantern Mother's pyre: a ring of standing stones around a fire in the woods.
+local function cultShrine(parent: Instance, zones: Instance)
+	local center = Map.SITES.CultShrine.position
+	for i = 0, 11 do
+		local angle = i / 12 * math.pi * 2
+		local height = if i % 3 == 0 then 16 else 11
+		Kit.box(
+			parent,
+			"StandingStone",
+			Vector3.new(4, height, 3),
+			center.X + math.cos(angle) * 46,
+			center.Z + math.sin(angle) * 46,
+			Color3.fromRGB(82, 80, 76),
+			Enum.Material.Slate,
+			-angle
+		)
+	end
+	local pyre =
+		Kit.box(parent, "Pyre", Vector3.new(8, 3, 8), center.X, center.Z, Kit.BARK, Enum.Material.Wood)
+	local fire = Instance.new("Fire")
+	fire.Size = 12
+	fire.Heat = 14
+	fire.Parent = pyre
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 150, 70)
+	glow.Range = 40
+	glow.Brightness = 2
+	glow.Parent = pyre
+	Kit.crate(parent, center.X + 24, center.Z + 10, 0.8)
+	namedSpawn(parent, "LanternMother", center + Vector3.new(0, 0, 18))
+	zone(zones, "CultShrine", center + Vector3.yAxis * 15, Vector3.new(170, 50, 170))
+end
+
+-- Nightjar's den: a stacked-container fort on the docks.
+local function raiderDen(parent: Instance, zones: Instance, rng: Random)
+	local center = Map.SITES.RaiderDen.position
+	for i = 0, 9 do
+		local angle = i / 10 * math.pi * 2
+		if math.abs(angle - math.pi) > 0.4 then
+			local x = center.X + math.cos(angle) * 70
+			local z = center.Z + math.sin(angle) * 70
+			Kit.container(parent, x, z, -angle, rng)
+			Kit.container(parent, x, z, -angle, rng, 8.5)
+		end
+	end
+	for _ = 1, 6 do
+		Kit.barrier(
+			parent,
+			center.X + rng:NextNumber(-45, 45),
+			center.Z + rng:NextNumber(-45, 45),
+			rng:NextNumber(0, math.pi)
+		)
+	end
+	Kit.crate(parent, center.X - 10, center.Z + 30, 0)
+	Kit.crate(parent, center.X + 25, center.Z - 20, 1.2)
+	namedSpawn(parent, "Nightjar", center)
+	zone(zones, "RaiderDen", center + Vector3.yAxis * 15, Vector3.new(180, 50, 180))
+end
+
 -- Helicopter landings in the Contested Zone (ExtractionService): a pad with an
 -- H, the flare stand tagged ExtractionPoint, and low barriers for cover.
 local function extractions(parent: Instance)
@@ -414,6 +534,7 @@ local function spawnMarkers(parent: Instance, halls: { [string]: Vector3 })
 				CFrame.new(position + Vector3.yAxis * 0.5)
 			)
 			marker:SetAttribute("Respawn", spawn.respawn)
+			marker:SetAttribute("Time", spawn.time)
 			if spawn.kind == "Squad" then
 				marker:SetAttribute("Faction", spawn.faction or "Scavengers")
 				marker:SetAttribute("Roles", table.concat(spawn.roles or { "Rusher" }, ","))
@@ -457,6 +578,9 @@ function Sites.build(
 	fuelDepot(parent, zones, rng)
 	rustYard(parent, zones, rng)
 	hospital(parent, zones)
+	militiaPost(parent, zones, rng)
+	cultShrine(parent, zones)
+	raiderDen(parent, zones, rng)
 	extractions(parent)
 	spawnMarkers(parent, halls)
 end

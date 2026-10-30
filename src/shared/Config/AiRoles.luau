@@ -5,14 +5,18 @@
 -- them, and a designer can still tweak any single NPC without new code.
 
 export type Behavior = "Passive" | "Defensive" | "Guard" | "Aggressive"
-export type Role = "Rusher" | "Suppressor" | "Flanker" | "Sniper" | "Medic"
+export type Role = "Rusher" | "Suppressor" | "Flanker" | "Sniper" | "Medic" | "Zealot"
 
 export type Commands = {
 	patrol: { Vector3 }?, -- loop through these points while idle
 	hold: Vector3?, -- stay near this point (overrides patrol)
 	followLeader: boolean?, -- stay near the squad leader while idle
 	flank: boolean?, -- prefer cover off to the target's side
+	lurk: boolean?, -- wait crouched out of sight until something comes close (ambushers)
 }
+
+-- Close-quarters weapon (cultist zealots): charge, then strike within `reach`.
+export type Melee = { damage: number, reach: number, cooldown: number }
 
 export type AiConfig = {
 	behavior: Behavior,
@@ -33,6 +37,9 @@ export type AiConfig = {
 	coverTime: { min: number, max: number }, -- seconds hidden between peeks
 	damageScale: number, -- multiplier on weapon damage dealt
 	weapon: string, -- Config.Weapons id
+	melee: Melee?, -- fights hand to hand instead of shooting
+	throwable: string?, -- Config.Throwables id thrown at targets in cover
+	throwCooldown: number, -- seconds between throws
 	commands: Commands,
 }
 
@@ -55,6 +62,9 @@ local DEFAULTS: AiConfig = {
 	coverTime = { min = 1, max = 2.2 },
 	damageScale = 0.3, -- a full squad in the open should take a few seconds to drop a player
 	weapon = "R4Carbine",
+	melee = nil,
+	throwable = nil,
+	throwCooldown = 14,
 	commands = {},
 }
 
@@ -101,6 +111,17 @@ local ROLES: { [Role]: { [string]: any } } = {
 		accuracy = 0.45,
 		weapon = "P9Sidearm",
 		commands = { followLeader = true },
+	},
+	-- melee charger (cultists): no cover, closes in and cuts
+	Zealot = {
+		behavior = "Aggressive",
+		useCover = false,
+		canDive = false,
+		preferredRange = 3,
+		reactionTime = 0.3,
+		retreatAt = 0,
+		weapon = "P9Sidearm", -- carried, never fired
+		melee = { damage = 16, reach = 5, cooldown = 1.1 },
 	},
 }
 

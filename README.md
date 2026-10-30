@@ -28,6 +28,18 @@ contaminated: call the helicopter at a helipad flare stand, hold the landing for
 hold F on the pad while the rope is down to send it to your stash. Rules live in
 `src/shared/Config/Pvp.luau`.
 
+## Factions and the manhunt
+
+Four human factions share the city:
+- Scavengers rush and flank.
+- Militia hold the Financial Ruins and throw grenades.
+- Cultists in robes and bone masks ambush with machetes and firebombs in the Ridge woods and hospital grounds.
+- Raiders only come out at night.
+
+A day lasts 30 minutes. Press M for the manhunt board: the season's weekly Scout objectives,
+High-Value Targets to hunt (Rust, Colonel Hask, the Lantern Mother, Nightjar), your bounties and
+assignments, and a map of the city.
+
 ## World
 
 The server generates the map greybox at startup from `src/shared/Config/Map.luau` (seeded, so it's

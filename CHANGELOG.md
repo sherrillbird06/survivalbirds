@@ -26,3 +26,18 @@
     - calling, the helicopter approach and extraction, through real F-hold prompts
     - the Airlift quest advancing, and Contested Zone kills dropping contaminated gear with the bonus roll
     - Not yet tested with two players at once: player-on-player hits and the rogue marker
+- **M9a Factions, day/night and the manhunt (0.9.0):**
+  - **Day/night:** a 30-minute day/night cycle. Ashjaws see further at night, and spawns can be day-only or night-only.
+  - **Militia:** olive field kit and helmets. They hold the Financial Ruins and pin you down with grenades.
+  - **Cultists:** hooded robes and bone masks. They lurk crouched in the Ridge woods and hospital grounds, then rush with machetes and firebombs.
+  - **Raiders:** black tactical kit and balaclavas. They hit hard and only roam at night.
+  - **Throwables:** grenades (blast with falloff and line of sight) and firebombs (burning patches); a melee role.
+  - **High-value targets:** Colonel Hask at a Militia outpost, the Lantern Mother at a stone-ring shrine, Nightjar at a container fort on the docks, joining Rust.
+  - **Season 1: Ashfall:** 11 weekly Scout cards of three objectives each, with HVT hunts in weeks 3, 6, 9 and 11, plus rewards.
+  - **Manhunt board (M):** tabs, the week timeline, scout and HVT cards, bounties and assignments, and a city map.
+  - **Playtested in Studio:**
+    - all four HVTs and their escorts spawning
+    - zealots closing in and cutting, firebombs burning
+    - Militia grenades exploding
+    - Raiders appearing only at night and slipping away unseen at dawn
+    - season objectives counting from real quest events, scout payout, and the board's tabs and map

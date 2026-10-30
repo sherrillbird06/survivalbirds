@@ -10,10 +10,21 @@ local ANIMATIONS: { [string]: string } = {
 	run = "rbxassetid://507767714",
 	hold = "rbxassetid://507768375",
 }
+local SLASH = "rbxassetid://522635514" -- stock R15 tool slash: blade swings and throws
 local WALK_REFERENCE_SPEED = 10 -- speed the walk clip is authored for
 local RUN_THRESHOLD = 13
 
+local slashes: { [Humanoid]: AnimationTrack } = setmetatable({}, { __mode = "k" }) :: any
+
 local NpcAnimator = {}
+
+-- One overhand swing (melee strikes, throws).
+function NpcAnimator.swing(humanoid: Humanoid)
+	local track = slashes[humanoid]
+	if track then
+		track:Play(0.05)
+	end
+end
 
 function NpcAnimator.attach(humanoid: Humanoid)
 	local animator = humanoid:FindFirstChildOfClass("Animator") :: Animator?
@@ -33,6 +44,13 @@ function NpcAnimator.attach(humanoid: Humanoid)
 		track.Looped = true
 		tracks[name] = track
 	end
+
+	local slashAnimation = Instance.new("Animation")
+	slashAnimation.AnimationId = SLASH
+	local slash = animator:LoadAnimation(slashAnimation)
+	slash.Priority = Enum.AnimationPriority.Action2
+	slash.Looped = false
+	slashes[humanoid] = slash
 
 	local current: AnimationTrack? = nil
 	local function play(name: string, speed: number)

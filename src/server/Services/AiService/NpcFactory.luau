@@ -55,6 +55,7 @@ function NpcFactory.build(
 	faction: Factions.Faction,
 	role: string,
 	weapon: Weapons.WeaponDef,
+	melee: boolean, -- carry a blade instead of the gun
 	position: Vector3,
 	parent: Instance,
 	rng: Random
@@ -98,7 +99,7 @@ function NpcFactory.build(
 	model.Parent = parent
 	root:SetNetworkOwner(nil)
 
-	humanoid:EquipTool(WeaponModel.buildTool(weapon))
+	humanoid:EquipTool(if melee then WeaponModel.buildBlade() else WeaponModel.buildTool(weapon))
 	NpcAnimator.attach(humanoid)
 
 	return { model = model, humanoid = humanoid, root = root, head = head, facing = facing }

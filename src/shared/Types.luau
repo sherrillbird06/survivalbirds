@@ -207,6 +207,12 @@ export type HitConfirm = {
 	targetIsPlayer: boolean,
 }
 
+-- The season manhunt as this player sees it (brief §4.2; Config/Season).
+export type SeasonSnapshot = {
+	week: number, -- latest unlocked week
+	progress: QuestProgress, -- Config.Season objective / scout / hvt keys
+}
+
 -- The owning player's PvP state (brief §6), for the HUD.
 export type PvpState = {
 	rogue: boolean,

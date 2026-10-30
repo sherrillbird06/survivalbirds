@@ -21,6 +21,9 @@
 --   "pvp"                      -> rogue status, bounty, scrip and contaminated count
 --   "dirty", count?            -> adds contaminated gear, as if found in the Contested Zone
 --   "extract", landingId       -> fires the flare at a landing as the player
+--   "season"                   -> season week and progress keys
+--   "week", n                  -> pretends week n is the latest unlocked one
+--   "hour", h                  -> sets the time of day (19.5+ is night)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -41,6 +44,8 @@ local ActivityService = require(script.Parent.ActivityService)
 local SessionService = require(script.Parent.SessionService)
 local PvpService = require(script.Parent.PvpService)
 local ExtractionService = require(script.Parent.ExtractionService)
+local SeasonService = require(script.Parent.SeasonService)
+local WorldClockService = require(script.Parent.WorldClockService)
 
 local DevQaService = { priority = 90 }
 
@@ -241,6 +246,21 @@ local function invoke(command: string, ...: any): any
 		return `granted {#rolls - #overflow}, refused {#overflow}`
 	elseif command == "extract" then
 		return if ExtractionService.call(args[1], player) then "called" else "not idle / unknown"
+	elseif command == "season" then
+		local profile = DataService.get(player)
+		local keys = {}
+		local progress: { [string]: number } = if profile then profile.quests.season.progress else {}
+		for key, value in progress do
+			table.insert(keys, `{key}={value}`)
+		end
+		table.sort(keys)
+		return `week {SeasonService.currentWeek()} | {table.concat(keys, " ")}`
+	elseif command == "week" then
+		SeasonService.setWeekOverride(tonumber(args[1]))
+		return `week {SeasonService.currentWeek()}`
+	elseif command == "hour" then
+		WorldClockService.setHour(tonumber(args[1]) or 12)
+		return `hour {math.floor(WorldClockService.hour() * 10) / 10}`
 	end
 	return "unknown command"
 end

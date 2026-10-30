@@ -845,6 +845,43 @@ local GEAR: { [string]: { Style } } = {
 			},
 		},
 		{
+			id = "BoneMask",
+			name = "Bone mask",
+			primary = Color3.fromRGB(222, 214, 192),
+			secondary = Color3.fromRGB(20, 18, 16),
+			hidesFace = true,
+			pieces = {
+				{
+					on = "Head",
+					size = v(0.9, 0.86, 0.12),
+					offset = v(0, 0.02, -0.53),
+					color = "primary",
+					material = Enum.Material.SmoothPlastic,
+				},
+				{
+					on = "Head",
+					size = v(0.2, 0.12, 0.04),
+					offset = v(-0.2, 0.08, -0.6),
+					color = "secondary",
+					material = Enum.Material.SmoothPlastic,
+				},
+				{
+					on = "Head",
+					size = v(0.2, 0.12, 0.04),
+					offset = v(0.2, 0.08, -0.6),
+					color = "secondary",
+					material = Enum.Material.SmoothPlastic,
+				},
+				{
+					on = "Head",
+					size = v(0.3, 0.04, 0.04),
+					offset = v(0, -0.22, -0.6),
+					color = "secondary",
+					material = Enum.Material.SmoothPlastic,
+				},
+			},
+		},
+		{
 			id = "Shemagh",
 			name = "Shemagh",
 			primary = Color3.fromRGB(176, 166, 140),
@@ -1021,6 +1058,62 @@ local GEAR: { [string]: { Style } } = {
 				cuffs(LOWER_ARMS, "dark", 0.12),
 			}),
 			pieces = tails("primary", 3, 2.6),
+		},
+		{
+			id = "FieldShirt",
+			name = "Field shirt",
+			primary = Color3.fromRGB(86, 96, 64),
+			paint = {
+				{ parts = { "UpperTorso" }, color = "primary" },
+				{ parts = UPPER_ARMS, color = "primary" },
+			},
+			prints = printSet({
+				{
+					parts = { "UpperTorso" },
+					faces = { "Front" },
+					patches = {
+						rect(0.5, 0, 0.3, 0.16, "skin", 0.5),
+						rect(0.27, 0.42, 0.24, 0.16, "dark", 0.1),
+						rect(0.73, 0.42, 0.24, 0.16, "dark", 0.1),
+						rect(0.27, 0.34, 0.26, 0.05, "light"),
+						rect(0.73, 0.34, 0.26, 0.05, "light"),
+					},
+					seams = { seam(0.5, 0.08, 0.5, 1, 0.02, "dark") },
+				},
+				cuffs(UPPER_ARMS, "dark", 0.16), -- rolled sleeves
+			}),
+		},
+		{
+			id = "Robe",
+			name = "Hooded robe",
+			primary = Color3.fromRGB(92, 32, 36),
+			secondary = Color3.fromRGB(196, 182, 150),
+			hidesHair = true,
+			paint = {
+				{ parts = TORSO, color = "primary" },
+				{ parts = ARMS, color = "primary" },
+				{ parts = LEGS, color = "primary" },
+			},
+			prints = printSet({
+				{
+					parts = { "UpperTorso" },
+					faces = { "Front" },
+					seams = { seam(0.5, 0.1, 0.5, 1, 0.03, "dark") },
+				},
+				{
+					parts = { "LowerTorso" },
+					faces = { "Front", "Back" },
+					patches = { rect(0.5, 0.45, 1, 0.35, "secondary") }, -- rope belt
+				},
+				{
+					parts = { "LowerTorso" },
+					faces = { "Front" },
+					patches = { rect(0.42, 0.9, 0.05, 0.6, "secondary") },
+				},
+				cuffs(LOWER_ARMS, "dark", 0.3), -- wide sleeves
+				cuffs(LOWER_LEGS, "dark", 0.14), -- hem
+			}),
+			pieces = hood("primary"),
 		},
 		{
 			id = "Hazmat",
