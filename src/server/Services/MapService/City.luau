@@ -7,8 +7,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Facades = require(ReplicatedStorage.Shared.Config.Facades)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
+local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 
@@ -109,48 +111,61 @@ local function building(
 	side: number,
 	yaw: number,
 	rng: Random,
-	overgrowth: number
+	overgrowth: number,
+	styleName: string,
+	outward: Vector3
 ): BasePart?
-	local color = pick(rng, style.colors)
+	local color, material, variant = Dressing.wallLook(styleName, pick(rng, style.colors), style.material)
 	local t = rng:NextNumber() ^ 1.7 -- most buildings are on the low side of the range
 	local height = style.height.min + (style.height.max - style.height.min) * t
 	local depth = side * rng:NextNumber(0.8, 1.2)
 	if rng:NextNumber() < style.hollowChance then
 		local size = Vector3.new(side, math.min(height, 36), depth)
-		Kit.hollow(parent, size, x, z, yaw, color, style.material)
+		Dressing.facadeShell(Kit.hollow(parent, size, x, z, yaw, color, material), styleName, variant)
 		local body = CFrame.new(x, size.Y / 2, z) * CFrame.Angles(0, yaw, 0)
 		Dressing.building(parent, body, size, overgrowth, true)
 		return nil
 	end
 	if rng:NextNumber() < style.collapsedChance then
-		Kit.part(
+		local ruin = Kit.part(
 			parent,
 			"Ruin",
 			Vector3.new(side, height, depth),
 			CFrame.new(x, height * 0.35, z)
 				* CFrame.Angles(rng:NextNumber(-0.25, 0.25), yaw, rng:NextNumber(-0.25, 0.25)),
 			color,
-			style.material
+			material
 		)
+		ruin.MaterialVariant = variant
+		Dressing.facade(ruin, styleName)
 		Dressing.ruin(parent, Vector3.new(x, 0, z), math.max(side, depth) * 0.6)
 		return nil -- tilted: no roof to use
 	end
-	local box =
-		Kit.box(parent, "Building", Vector3.new(side, height, depth), x, z, color, style.material, yaw)
+	local box = Kit.box(parent, "Building", Vector3.new(side, height, depth), x, z, color, material, yaw)
+	box.MaterialVariant = variant
 	Dressing.building(parent, box.CFrame, box.Size, overgrowth, true)
-	if height > 120 and rng:NextNumber() < 0.5 then
+	local shopFace = Dressing.storefront(box, styleName, outward)
+	Dressing.facade(box, styleName, nil, shopFace)
+	Dressing.weathering(box)
+	Dressing.roof(parent, box)
+	local tower = height > 120
+	if tower and rng:NextNumber() < 0.5 then
 		-- setback crown on towers
-		Kit.box(
+		local crown = Kit.box(
 			parent,
 			"Crown",
 			Vector3.new(side * 0.6, height * 0.18, depth * 0.6),
 			x,
 			z,
 			color,
-			style.material,
+			material,
 			yaw,
 			height
 		)
+		crown.MaterialVariant = variant
+		Dressing.facade(crown, styleName)
+	elseif tower and Dressing.chance(Facades.BROKEN_TOP_CHANCE) then
+		Dressing.brokenTop(parent, box)
 	end
 	if height <= 70 and rng:NextNumber() < style.ladderChance then
 		Kit.ladder(parent, box)
@@ -161,11 +176,20 @@ local function building(
 	return box
 end
 
-local function suburbBlock(parent: Instance, style: CityStyle, inner: Rect, rng: Random)
+type Footprint = { x: number, z: number, r: number }
+
+local function suburbBlock(
+	parent: Instance,
+	style: CityStyle,
+	inner: Rect,
+	rng: Random,
+	footprints: { Footprint }
+)
 	local step = style.lot.max + style.gap
 	for _, row in { { z = inner.z0 + 22, yaw = math.pi }, { z = inner.z1 - 22, yaw = 0 } } do
 		for x = inner.x0 + step / 2, inner.x1 - step / 2, step do
 			if not blocked(x, row.z, 24) then
+				table.insert(footprints, { x = x, z = row.z, r = 22 })
 				Kit.house(
 					parent,
 					x,
@@ -196,7 +220,9 @@ local function cityBlock(
 	style: CityStyle,
 	inner: Rect,
 	rng: Random,
-	overgrowth: number
+	overgrowth: number,
+	styleName: string,
+	footprints: { Footprint }
 ): { BasePart }
 	local placed = {}
 	local z = inner.z0
@@ -208,7 +234,11 @@ local function cityBlock(
 			local cx, cz = x + side / 2, z + rowDepth / 2
 			if cz + rowDepth / 2 <= inner.z1 and not blocked(cx, cz, side / 2) then
 				local yaw = if cz < (inner.z0 + inner.z1) / 2 then math.pi else 0
-				local box = building(parent, style, cx, cz, side * 0.9, yaw, rng, overgrowth)
+				table.insert(footprints, { x = cx, z = cz, r = math.max(side, rowDepth) * 0.72 })
+				local center = Vector3.new((inner.x0 + inner.x1) / 2, 0, (inner.z0 + inner.z1) / 2)
+				local outward = Vector3.new(cx, 0, cz) - center
+				local box =
+					building(parent, style, cx, cz, side * 0.9, yaw, rng, overgrowth, styleName, outward)
 				if box then
 					table.insert(placed, box)
 				end
@@ -220,6 +250,128 @@ local function cityBlock(
 	return placed
 end
 
+local STREET = WorldLook.STREET
+local SIDEWALK_TOP = STREET.sidewalkTop
+
+-- A raised sidewalk all round a block, in short parts so it can stop at water and sites.
+local function sidewalks(parent: Instance, inner: Rect)
+	local depth = 6
+	local function strip(a: number, b: number, fixed: number, alongX: boolean)
+		local pieces = math.max(1, math.ceil((b - a) / STREET.sidewalkPiece))
+		local each = (b - a) / pieces
+		for k = 1, pieces do
+			local mid = a + (k - 0.5) * each
+			local x = if alongX then mid else fixed
+			local z = if alongX then fixed else mid
+			if not blocked(x, z, each / 2) then
+				Kit.sidewalk(
+					parent,
+					x,
+					z,
+					if alongX then each else depth,
+					if alongX then depth else each,
+					SIDEWALK_TOP
+				)
+			end
+		end
+	end
+	strip(inner.x0 - depth, inner.x1 + depth, inner.z0 - depth / 2, true)
+	strip(inner.x0 - depth, inner.x1 + depth, inner.z1 + depth / 2, true)
+	strip(inner.z0, inner.z1, inner.x0 - depth / 2, false)
+	strip(inner.z0, inner.z1, inner.x1 + depth / 2, false)
+end
+
+-- Trees, tall grass and ferns: street trees on the south and east kerbs, the rest in
+-- the gaps between buildings. All from Dressing's Random, so the layout never shifts.
+local function planting(parent: Instance, inner: Rect, footprints: { Footprint }, overgrowth: number)
+	local rng = Dressing.rng
+	local function clear(x: number, z: number, radius: number): boolean
+		if blocked(x, z, radius) then
+			return false
+		end
+		for _, foot in footprints do
+			local dx, dz = foot.x - x, foot.z - z
+			if dx * dx + dz * dz < (foot.r + radius) * (foot.r + radius) then
+				return false
+			end
+		end
+		return true
+	end
+	local south, east = inner.z1 + 3, inner.x1 + 3
+	for x = inner.x0 + STREET.treeSpacing / 2, inner.x1, STREET.treeSpacing do
+		if rng:NextNumber() < STREET.treeChance and not blocked(x, south, 3) then
+			Kit.tree(parent, Vector3.new(x, SIDEWALK_TOP, south), rng)
+		end
+	end
+	for z = inner.z0 + STREET.treeSpacing / 2, inner.z1, STREET.treeSpacing do
+		if rng:NextNumber() < STREET.treeChance and not blocked(east, z, 3) then
+			Kit.tree(parent, Vector3.new(east, SIDEWALK_TOP, z), rng)
+		end
+	end
+	for _ = 1, math.floor(STREET.yardTrees * overgrowth + 0.5) do
+		local x, z = rng:NextNumber(inner.x0, inner.x1), rng:NextNumber(inner.z0, inner.z1)
+		if clear(x, z, 4) then
+			Kit.tree(parent, Vector3.new(x, 0, z), rng)
+		end
+	end
+	for _ = 1, math.floor(STREET.yardGrass * overgrowth + 0.5) do
+		local x, z = rng:NextNumber(inner.x0, inner.x1), rng:NextNumber(inner.z0, inner.z1)
+		if clear(x, z, 2) then
+			Dressing.undergrowth(parent, Vector3.new(x, 0, z))
+		end
+	end
+end
+
+-- Hydrants, bins and utility poles on a block's sidewalk.
+local function furniture(parent: Instance, inner: Rect)
+	local rng = Dressing.rng
+	local function sidewalkSpot(): Vector3
+		return Vector3.new(
+			rng:NextNumber(inner.x0 + 8, inner.x1 - 8),
+			SIDEWALK_TOP,
+			inner.z1 + rng:NextNumber(1.5, 4.5)
+		)
+	end
+	local function put(prop: string, at: Vector3, yaw: number, tilt: number?)
+		if not blocked(at.X, at.Z, 3) then
+			Dressing.place(
+				parent,
+				prop,
+				CFrame.new(at) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(tilt or 0, 0, 0)
+			)
+		end
+	end
+	if rng:NextNumber() < STREET.hydrantChance then
+		put("Hydrant", sidewalkSpot(), rng:NextNumber(0, 6))
+	end
+	if rng:NextNumber() < STREET.trashChance then
+		put("TrashCan", sidewalkSpot(), 0)
+	end
+	if rng:NextNumber() < STREET.poleChance then
+		local at = sidewalkSpot()
+		put("UtilityPole", Vector3.new(at.X, SIDEWALK_TOP, inner.z1 + 5), 0, rng:NextNumber(-0.05, 0.05))
+	end
+end
+
+-- Crosswalks on the four arms of a crossing, and a traffic signal on its corner.
+local function crossing(parent: Instance, x: number, z: number, half: number, road: number)
+	local rng = Dressing.rng
+	local top = 0.64
+	local offset = half + 6
+	for _, side in { -1, 1 } do
+		if rng:NextNumber() < STREET.crosswalkChance and not blocked(x, z + side * offset, road / 2) then
+			Dressing.crosswalk(parent, Vector3.new(x, top, z + side * offset), road, false)
+		end
+		if rng:NextNumber() < STREET.crosswalkChance and not blocked(x + side * offset, z, road / 2) then
+			Dressing.crosswalk(parent, Vector3.new(x + side * offset, top, z), road, true)
+		end
+	end
+	if rng:NextNumber() < STREET.signalChance and not blocked(x, z, half + 8) then
+		local corner = Vector3.new(x - half - 3, SIDEWALK_TOP, z + half + 3)
+		Dressing.place(parent, "TrafficSignal", CFrame.new(corner) * CFrame.Angles(0, 0, 0))
+	end
+end
+
 -- Street furniture along a block's north and west kerbs (clear of the
 -- crossings): lamps, a dumpster, barrels, and grass breaking through.
 local function kerbs(parent: Instance, inner: Rect, overgrowth: number)
@@ -229,16 +381,16 @@ local function kerbs(parent: Instance, inner: Rect, overgrowth: number)
 	local west = inner.x0 - 4
 	for x = inner.x0 + tuning.lampSpacing / 2, inner.x1, tuning.lampSpacing do
 		if not blocked(x, north, 2) then
-			Dressing.lamp(parent, Vector3.new(x, 0, north), -Vector3.zAxis)
+			Dressing.lamp(parent, Vector3.new(x, SIDEWALK_TOP, north), -Vector3.zAxis)
 		end
 	end
 	for z = inner.z0 + tuning.lampSpacing / 2, inner.z1, tuning.lampSpacing do
 		if not blocked(west, z, 2) then
-			Dressing.lamp(parent, Vector3.new(west, 0, z), -Vector3.xAxis)
+			Dressing.lamp(parent, Vector3.new(west, SIDEWALK_TOP, z), -Vector3.xAxis)
 		end
 	end
 	local function spot(): Vector3
-		return Vector3.new(rng:NextNumber(inner.x0 + 10, inner.x1 - 10), 0, inner.z0 - 2.5)
+		return Vector3.new(rng:NextNumber(inner.x0 + 10, inner.x1 - 10), SIDEWALK_TOP, inner.z0 - 2.5)
 	end
 	if rng:NextNumber() < tuning.dumpsterChance then
 		local at = spot()
@@ -283,16 +435,22 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 				x1 = xs[i + 1] - half - 6,
 				z1 = zs[j + 1] - half - 6,
 			}
+			Dressing.breathe()
+			local footprints: { Footprint } = {}
 			if district.style == "Suburbs" then
-				suburbBlock(parent, style, inner, rng)
+				suburbBlock(parent, style, inner, rng, footprints)
 			else
-				for _, box in cityBlock(parent, style, inner, rng, overgrowth) do
+				for _, box in cityBlock(parent, style, inner, rng, overgrowth, district.style, footprints) do
 					if box.Size.Y <= 70 then
 						table.insert(roofs, box)
 					end
 				end
 			end
+			sidewalks(parent, inner)
 			kerbs(parent, inner, overgrowth)
+			planting(parent, inner, footprints, overgrowth)
+			furniture(parent, inner)
+			crossing(parent, xs[i], zs[j], half, style.road)
 			-- wrecks along the block's north road edge, and some barriers at the corner
 			for _ = 1, style.carsPerBlock do
 				local cx = rng:NextNumber(inner.x0, inner.x1)
@@ -323,7 +481,7 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 		local x = rng:NextNumber(rect.x0 + 100, rect.x1 - 100)
 		local z = pick(rng, zs) + style.road / 2 + 4
 		if not blocked(x, z, 4) then
-			Kit.crate(parent, x, z, rng:NextNumber(0, math.pi))
+			Kit.crate(parent, x, z, rng:NextNumber(0, math.pi), SIDEWALK_TOP)
 		end
 	end
 	for _ = 1, 3 do

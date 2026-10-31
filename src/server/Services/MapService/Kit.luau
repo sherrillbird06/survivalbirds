@@ -11,7 +11,7 @@ local Dressing = require(script.Parent.Dressing)
 
 local Kit = {}
 
-Kit.ASPHALT = Color3.fromRGB(52, 54, 56)
+Kit.ASPHALT = Color3.fromRGB(235, 235, 235) -- over the AG_Asphalt variant
 Kit.CONCRETE = Color3.fromRGB(122, 122, 116)
 Kit.RUST = Color3.fromRGB(122, 74, 52)
 Kit.STEEL = Color3.fromRGB(84, 92, 98)
@@ -115,9 +115,26 @@ function Kit.tag(instance: Instance, tag: string): Instance
 	return instance
 end
 
+local ROAD_TOP = 0.6
+
 function Kit.road(parent: Instance, x: number, z: number, length: number, width: number, alongX: boolean)
 	local size = if alongX then Vector3.new(length, 0.6, width) else Vector3.new(width, 0.6, length)
-	Kit.part(parent, "Road", size, CFrame.new(x, 0.3, z), Kit.ASPHALT, Enum.Material.Asphalt)
+	local road = Kit.part(parent, "Road", size, CFrame.new(x, 0.3, z), Kit.ASPHALT, Enum.Material.Asphalt)
+	road.MaterialVariant = "AG_Asphalt"
+	Dressing.roadMarks(road, alongX, width)
+end
+
+-- A strip of raised sidewalk, its top at `top`.
+function Kit.sidewalk(parent: Instance, x: number, z: number, width: number, depth: number, top: number)
+	local slab = Kit.part(
+		parent,
+		"Sidewalk",
+		Vector3.new(width, top, depth),
+		CFrame.new(x, top / 2, z),
+		Color3.fromRGB(235, 232, 224),
+		Enum.Material.Concrete
+	)
+	slab.MaterialVariant = "AG_Sidewalk"
 end
 
 -- Enterable shell: four walls with a doorway on the front (-Z local), an upper
@@ -191,7 +208,8 @@ function Kit.car(parent: Instance, x: number, z: number, yaw: number, rng: Rando
 		z,
 		CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)],
 		Enum.Material.CorrodedMetal,
-		yaw
+		yaw,
+		ROAD_TOP
 	)
 	Kit.tag(car, "CoverObject")
 	local model = if Dressing.chance(0.12)
@@ -297,9 +315,12 @@ function Kit.house(
 )
 	local width, depth, height = rng:NextNumber(24, 32), rng:NextNumber(20, 28), rng:NextNumber(12, 16)
 	if hollow then
-		Kit.hollow(parent, Vector3.new(width, height, depth), x, z, yaw, color, Enum.Material.WoodPlanks)
+		Dressing.facadeShell(
+			Kit.hollow(parent, Vector3.new(width, height, depth), x, z, yaw, color, Enum.Material.WoodPlanks),
+			"Suburbs"
+		)
 	else
-		Kit.box(
+		local house = Kit.box(
 			parent,
 			"House",
 			Vector3.new(width, height, depth),
@@ -309,6 +330,8 @@ function Kit.house(
 			Enum.Material.WoodPlanks,
 			yaw
 		)
+		Dressing.facade(house, "Suburbs")
+		Dressing.weathering(house)
 	end
 	local roof = Instance.new("WedgePart")
 	roof.Name = "Roof"

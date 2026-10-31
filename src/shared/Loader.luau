@@ -1,7 +1,8 @@
 --!strict
 -- Two-phase bootstrap shared by server and client. Requires every ModuleScript
 -- directly inside `folder`, calls init() in priority order (lower first, must not
--- yield), then start() for each on its own thread. Modules talk to each other by
+-- yield, except MapService, which holds the rest up on purpose while it builds the
+-- map), then start() for each on its own thread. Modules talk to each other by
 -- requiring their siblings, never through _G.
 
 export type Module = {

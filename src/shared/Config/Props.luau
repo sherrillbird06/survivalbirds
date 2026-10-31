@@ -17,6 +17,7 @@ export type Look = {
 	transparency: number?,
 	collide: ("Hull" | "Box")?,
 	shadow: boolean?, -- false: no shadow (grass)
+	variant: string?, -- MaterialVariant over the material (default.project.json)
 }
 
 local M = Enum.Material
@@ -31,18 +32,26 @@ local CONCRETE: Look = { material = M.Concrete, color = rgb(118, 116, 110), coll
 local Props = {}
 
 Props.LOOKS = table.freeze({
-	CarSedan = { Body = { material = M.Metal, tint = true }, Glass = GLASS, Dark = DARK },
-	CarWagon = { Body = { material = M.Metal, tint = true }, Glass = GLASS, Dark = DARK },
+	CarSedan = {
+		Body = { material = M.Metal, tint = true, variant = "AG_RustPaint" },
+		Glass = GLASS,
+		Dark = DARK,
+	},
+	CarWagon = {
+		Body = { material = M.Metal, tint = true, variant = "AG_RustPaint" },
+		Glass = GLASS,
+		Dark = DARK,
+	},
 	CarPolice = {
-		Body = { material = M.Metal, color = rgb(28, 28, 32) },
-		Doors = { material = M.Metal, color = rgb(206, 206, 198) },
+		Body = { material = M.Metal, color = rgb(40, 40, 46), variant = "AG_RustPaint" },
+		Doors = { material = M.Metal, color = rgb(206, 206, 198), variant = "AG_RustPaint" },
 		LightBar = { material = M.SmoothPlastic, color = rgb(150, 26, 26) },
 		Glass = GLASS,
 		Dark = DARK,
 	},
 	Barrier = { Concrete = { material = M.Concrete, color = rgb(122, 122, 116) } },
 	Sandbags = { Bags = { material = M.Fabric, color = rgb(86, 90, 58) } },
-	Container = { Body = { material = M.Metal, tint = true } },
+	Container = { Body = { material = M.Metal, tint = true, variant = "AG_RustPaint" } },
 	TreeOak = { Trunk = TRUNK, Leaves = { material = M.LeafyGrass, color = rgb(70, 96, 54) } },
 	TreePine = { Trunk = TRUNK, Leaves = { material = M.LeafyGrass, color = rgb(52, 78, 46) } },
 	TreeDead = { Trunk = { material = M.Wood, color = rgb(88, 78, 68) } },
@@ -75,11 +84,11 @@ Props.TINTS = table.freeze({
 -- How the map generator scatters the kit (MapService/Dressing). Chances and
 -- counts are per building or per block, before the district's overgrowth factor.
 Props.DRESSING = table.freeze({
-	vineChance = 0.3, -- ivy climbing a building's wall
-	mossChance = 0.3, -- moss over a low roof
-	greenery = 2, -- bushes, grass and fungus at a building's foot (up to)
-	fungusChance = 0.15, -- of each of those being a spore fungus cluster
-	lampSpacing = 150, -- street lamps along each block's two road edges
+	vineChance = 0 --[[ paused: user asked for no vines for now ]], -- ivy climbing a building's wall
+	mossChance = 0.12, -- moss over a low roof
+	greenery = 3, -- bushes, grass and fungus at a building's foot (up to)
+	fungusChance = 0.04, -- of each of those being a spore fungus cluster
+	lampSpacing = 200, -- street lamps along each block's two road edges
 	fallenLampChance = 0.15,
 	dumpsterChance = 0.4, -- per block
 	barrelChance = 0.35, -- per block

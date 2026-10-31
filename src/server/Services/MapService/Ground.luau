@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 
 type Rect = Map.Rect
 
@@ -36,6 +37,49 @@ local function slab()
 				-SURFACE_OFFSET,
 				Enum.Material.Grass
 			)
+		end
+	end
+end
+
+-- Same depth as the slab, so the walkable surface doesn't move.
+local function surface(rect: Rect, material: Enum.Material)
+	local x = rect.x0
+	while x < rect.x1 do
+		local z = rect.z0
+		while z < rect.z1 do
+			fillRect({
+				x0 = x,
+				z0 = z,
+				x1 = math.min(x + TILE, rect.x1),
+				z1 = math.min(z + TILE, rect.z1),
+			}, -Map.GROUND_DEPTH - SURFACE_OFFSET, -SURFACE_OFFSET, material)
+			z += TILE
+		end
+		x += TILE
+	end
+end
+
+-- City districts stand on paving, with overgrown lots left in it. Draws from its
+-- own Random, so it never shifts the layout.
+local function paving()
+	local rng = Random.new(Map.SEED + 2)
+	for _, district in Map.DISTRICTS do
+		local material = WorldLook.PAVED[district.style]
+		if material then
+			local rect = district.rect
+			surface(rect, material)
+			local area = (rect.x1 - rect.x0) * (rect.z1 - rect.z0)
+			local size = WorldLook.LOT_SIZE
+			for _ = 1, math.floor(area / WorldLook.LOT_AREA) do
+				local x = rng:NextNumber(rect.x0, rect.x1 - size.max)
+				local z = rng:NextNumber(rect.z0, rect.z1 - size.max)
+				surface({
+					x0 = x,
+					z0 = z,
+					x1 = x + rng:NextNumber(size.min, size.max),
+					z1 = z + rng:NextNumber(size.min, size.max),
+				}, Enum.Material.Grass)
+			end
 		end
 	end
 end
@@ -121,6 +165,7 @@ end
 function Ground.build(rng: Random): { Vector3 }
 	terrain:Clear()
 	slab()
+	paving()
 	for _, rect in Map.RIVER do
 		waterBody(rect, Map.RIVER_DEPTH)
 	end

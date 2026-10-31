@@ -37,7 +37,7 @@
       "$properties": {
         "StreamingEnabled": true,
         "StreamingMinRadius": 128,
-        "StreamingTargetRadius": 768,
+        "StreamingTargetRadius": 640,
         "StreamingIntegrityMode": "MinimumRadiusPause",
         "StreamOutBehavior": "Opportunistic"
       }
@@ -50,6 +50,86 @@
     "Lighting": {
       "$properties": {
         "Technology": "Future"
+      }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "AG_BrickRed": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Brick",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 8,
+          "ColorMap": "rbxassetid://118498323079906",
+          "NormalMap": "rbxassetid://81587711738799",
+          "RoughnessMap": "rbxassetid://115742255916101"
+        }
+      },
+      "AG_BrickBrown": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Brick",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 8,
+          "ColorMap": "rbxassetid://98786899577456",
+          "NormalMap": "rbxassetid://86930522540059",
+          "RoughnessMap": "rbxassetid://137658001290947"
+        }
+      },
+      "AG_WallConcrete": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 16,
+          "ColorMap": "rbxassetid://106345069699639",
+          "NormalMap": "rbxassetid://72281514080708",
+          "RoughnessMap": "rbxassetid://117173687720636"
+        }
+      },
+      "AG_Plaster": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 16,
+          "ColorMap": "rbxassetid://126445733648780",
+          "NormalMap": "rbxassetid://135691715228629",
+          "RoughnessMap": "rbxassetid://121455980515225"
+        }
+      },
+      "AG_Asphalt": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 14,
+          "ColorMap": "rbxassetid://96117432884708",
+          "NormalMap": "rbxassetid://109252791050120",
+          "RoughnessMap": "rbxassetid://89060192238178"
+        }
+      },
+      "AG_Sidewalk": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 8,
+          "ColorMap": "rbxassetid://72687960637099",
+          "NormalMap": "rbxassetid://127099588541888",
+          "RoughnessMap": "rbxassetid://76910719606288"
+        }
+      },
+      "AG_RustPaint": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Metal",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 7,
+          "ColorMap": "rbxassetid://86258340060519",
+          "NormalMap": "rbxassetid://115087685460558",
+          "RoughnessMap": "rbxassetid://124835359449273"
+        }
       }
     }
   }

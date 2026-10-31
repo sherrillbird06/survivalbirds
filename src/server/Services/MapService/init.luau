@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local ZoneService = require(script.Parent.ZoneService)
 local InventoryService = require(script.Parent.InventoryService)
 local Ground = require(script.Ground)
@@ -30,18 +31,57 @@ local function folder(parent: Instance, name: string): Model
 	return model
 end
 
-local function atmosphere()
-	if Lighting:FindFirstChildOfClass("Atmosphere") then
-		return
-	end
-	local air = Instance.new("Atmosphere")
-	air.Density = 0.32
-	air.Offset = 0.12
-	air.Haze = 1.6
-	air.Glare = 0.2
-	air.Color = Color3.fromRGB(199, 199, 188)
-	air.Decay = Color3.fromRGB(106, 112, 125)
+-- Config/WorldLook: light, air, cloud, grade and terrain colours.
+local function applyLook()
+	local light = WorldLook.LIGHTING
+	Lighting.Brightness = light.brightness
+	Lighting.Ambient = light.ambient
+	Lighting.OutdoorAmbient = light.outdoorAmbient
+	Lighting.EnvironmentDiffuseScale = light.diffuseScale
+	Lighting.EnvironmentSpecularScale = light.specularScale
+	Lighting.GeographicLatitude = light.latitude
+	Lighting.ShadowSoftness = light.shadowSoftness
+
+	local air = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	local tuning = WorldLook.ATMOSPHERE
+	air.Density = tuning.density
+	air.Offset = tuning.offset
+	air.Haze = tuning.haze
+	air.Glare = tuning.glare
+	air.Color = tuning.color
+	air.Decay = tuning.decay
 	air.Parent = Lighting
+
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "WorldGrade"
+	grade.Saturation = WorldLook.GRADE.saturation
+	grade.Contrast = WorldLook.GRADE.contrast
+	grade.Brightness = WorldLook.GRADE.brightness
+	grade.TintColor = WorldLook.GRADE.tint
+	grade.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "WorldBloom"
+	bloom.Intensity = WorldLook.BLOOM.intensity
+	bloom.Size = WorldLook.BLOOM.size
+	bloom.Threshold = WorldLook.BLOOM.threshold
+	bloom.Parent = Lighting
+
+	local rays = Instance.new("SunRaysEffect")
+	rays.Name = "WorldRays"
+	rays.Intensity = WorldLook.SUN_RAYS.intensity
+	rays.Spread = WorldLook.SUN_RAYS.spread
+	rays.Parent = Lighting
+
+	local terrain = Workspace.Terrain
+	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = WorldLook.CLOUDS.cover
+	clouds.Density = WorldLook.CLOUDS.density
+	clouds.Color = WorldLook.CLOUDS.color
+	clouds.Parent = terrain
+	for material, color in WorldLook.TERRAIN_COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
 end
 
 -- Whether the generated map exists (other services can check before placing things).
@@ -94,7 +134,7 @@ function MapService.init()
 	end
 	zones.Parent = Workspace
 	map.Parent = Workspace
-	atmosphere()
+	applyLook()
 	built = true
 	print(
 		string.format(

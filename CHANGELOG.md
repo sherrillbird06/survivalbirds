@@ -114,3 +114,10 @@
     - the bag and quest log opening with their bars and closing again
     - swipe-to-look turning about 30° for a short swipe, as configured
     - Not yet tested on a real phone or tablet, or in portrait
+- **M10b World look (0.10.1):** the city rebuilt to the user's realistic reference shots.
+  - **Materials:** seven original PBR sets drawn by `assets/textures/build_materials.py` (red and brown brick, concrete, plaster, asphalt, sidewalk slabs, rusted paint) as MaterialVariants. Buildings pick a wall by district.
+  - **Buildings:** the Blender city kit (`assets/blender/City_Kit.md`) puts real window panels on every wall: stone surrounds, hoods, sills, frames and glass that reflects the sky. Shopfronts with signs, house fronts and industrial fronts too.
+  - **Streets:** raised sidewalks, double yellow lines, worn edge lines, cracks, crosswalks, traffic signals, hydrants, bins and utility poles.
+  - **Planting:** leafy street and yard trees, tall grass and ferns. Vines are paused at the user's request.
+  - **Light:** overcast sky, grey fog, a muted grade, longer shadows; city districts are paved, with overgrown lots. Cars and containers rust.
+  - Playtested in Studio: 60 fps downtown, about 130k parts. The map build now yields so it can't hit the script timeout.
