@@ -69,9 +69,8 @@ def running_bond(courses, per_course, mortar):
     return ids, mask
 
 
-def brick(name, palette, mortar_color, soot=0.45):
-    courses, per_course = 24, 8
-    ids, mask = running_bond(courses, per_course, 2.4)
+def brick(name, palette, mortar_color, soot=0.45, courses=24, per_course=8, mortar=2.4):
+    ids, mask = running_bond(courses, per_course, mortar)
     count = courses * per_course
     pick = rng.integers(0, len(palette), count)
     tone = rng.normal(1.0, 0.11, count)
@@ -166,10 +165,11 @@ def rust(name):
     save(name, color, height, rough, 4.0)
 
 
-brick("BrickRed", [(128, 62, 46), (112, 54, 42), (140, 74, 54), (98, 50, 42)], (120, 112, 100))
-brick("BrickBrown", [(104, 76, 58), (92, 66, 52), (118, 88, 66), (82, 62, 52)], (106, 100, 90))
-concrete("WallConcrete", (138, 134, 124), 0.65, lines=True)
-concrete("Plaster", (178, 170, 152), 0.7, pits=0.004)
-asphalt("Asphalt")
-sidewalk("Sidewalk")
-rust("RustPaint")
+if __name__ == "__main__":
+    brick("BrickRed", [(128, 62, 46), (112, 54, 42), (140, 74, 54), (98, 50, 42)], (120, 112, 100))
+    brick("BrickBrown", [(104, 76, 58), (92, 66, 52), (118, 88, 66), (82, 62, 52)], (106, 100, 90))
+    concrete("WallConcrete", (138, 134, 124), 0.65, lines=True)
+    concrete("Plaster", (178, 170, 152), 0.7, pits=0.004)
+    asphalt("Asphalt")
+    sidewalk("Sidewalk")
+    rust("RustPaint")

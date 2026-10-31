@@ -18,6 +18,7 @@ local Ground = require(script.Ground)
 local City = require(script.City)
 local Regions = require(script.Regions)
 local Landmarks = require(script.Landmarks)
+local BenchmarkStreet = require(script.BenchmarkStreet)
 local Sites = require(script.Sites)
 
 local MapService = { priority = -20 } -- before the dev range and every system that reads the map
@@ -42,15 +43,26 @@ local function applyLook()
 	Lighting.GeographicLatitude = light.latitude
 	Lighting.ShadowSoftness = light.shadowSoftness
 
-	local air = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	local tuning = WorldLook.ATMOSPHERE
-	air.Density = tuning.density
-	air.Offset = tuning.offset
-	air.Haze = tuning.haze
-	air.Glare = tuning.glare
-	air.Color = tuning.color
-	air.Decay = tuning.decay
-	air.Parent = Lighting
+	-- Classic distance fog over a plain overcast sky: buildings really fade into grey down a
+	-- street. An Atmosphere would turn this fog off, and never gets this thick at street range.
+	local air = Lighting:FindFirstChildOfClass("Atmosphere")
+	if air then
+		air:Destroy()
+	end
+	local fog = WorldLook.FOG
+	Lighting.FogStart = fog.start
+	Lighting.FogEnd = fog.finish
+	Lighting.FogColor = fog.color
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.SkyboxBk = fog.skySide
+	sky.SkyboxDn = fog.skyBottom
+	sky.SkyboxFt = fog.skySide
+	sky.SkyboxLf = fog.skySide
+	sky.SkyboxRt = fog.skySide
+	sky.SkyboxUp = fog.skyTop
+	sky.CelestialBodiesShown = false
+	sky.StarCount = 0
+	sky.Parent = Lighting
 
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "WorldGrade"
@@ -74,14 +86,17 @@ local function applyLook()
 	rays.Parent = Lighting
 
 	local terrain = Workspace.Terrain
-	local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
-	clouds.Cover = WorldLook.CLOUDS.cover
-	clouds.Density = WorldLook.CLOUDS.density
-	clouds.Color = WorldLook.CLOUDS.color
-	clouds.Parent = terrain
 	for material, color in WorldLook.TERRAIN_COLORS do
 		terrain:SetMaterialColor(material, color)
 	end
+end
+
+-- Fog follows the clock: bright fog would glow against the night sky.
+local function fogColor(hour: number): Color3
+	local fog = WorldLook.FOG
+	local day = math.clamp((hour - fog.dawn.from) / (fog.dawn.to - fog.dawn.from), 0, 1)
+		* math.clamp((fog.dusk.to - hour) / (fog.dusk.to - fog.dusk.from), 0, 1)
+	return fog.nightColor:Lerp(fog.color, day)
 end
 
 -- Whether the generated map exists (other services can check before placing things).
@@ -125,6 +140,7 @@ function MapService.init()
 	Landmarks.contestedWall(landmarks)
 	local volumes, halls = Landmarks.metro(folder(map, "Metro"))
 	Sites.build(folder(map, "Sites"), zones, rng, volumes, halls)
+	BenchmarkStreet.build(map)
 
 	local parts = 0
 	for _, descendant in map:GetDescendants() do
@@ -150,6 +166,12 @@ function MapService.start()
 	if not built then
 		return
 	end
+	task.spawn(function()
+		while true do
+			Lighting.FogColor = fogColor(Lighting.ClockTime)
+			task.wait(WorldLook.FOG.updateSeconds)
+		end
+	end)
 	-- district name toast when crossing into a new district
 	ZoneService.Entered:Connect(function(player: Player, zoneId: string)
 		local district = Map.district(zoneId)

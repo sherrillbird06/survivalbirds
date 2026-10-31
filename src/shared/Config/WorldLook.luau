@@ -1,5 +1,5 @@
 --!strict
--- The world's light and ground (M10b): overcast with soft shadows and thick fog,
+-- The world's light and ground: overcast with soft shadows and thick fog,
 -- paved city districts with overgrown lots, darker desaturated grass, and the
 -- density of planting and street furniture. MapService applies the light when the
 -- map is built; Ground reads the paving and City the street.
@@ -7,34 +7,32 @@
 local WorldLook = {}
 
 WorldLook.LIGHTING = table.freeze({
-	brightness = 3.2,
-	ambient = Color3.fromRGB(70, 72, 74),
-	outdoorAmbient = Color3.fromRGB(150, 152, 152),
+	brightness = 2.5,
+	ambient = Color3.fromRGB(58, 60, 62),
+	outdoorAmbient = Color3.fromRGB(122, 124, 124),
 	diffuseScale = 0.8,
 	specularScale = 0.4,
 	latitude = 28, -- a lower sun: longer shadows
 	shadowSoftness = 0.5,
 })
 
-WorldLook.ATMOSPHERE = table.freeze({
-	density = 0.6,
-	offset = 0.2,
-	haze = 3.2,
-	glare = 0,
-	color = Color3.fromRGB(200, 202, 200),
-	decay = Color3.fromRGB(168, 170, 168),
-})
-
-WorldLook.CLOUDS = table.freeze({
-	cover = 0.9,
-	density = 0.6,
-	color = Color3.fromRGB(205, 207, 207),
+WorldLook.FOG = table.freeze({
+	start = 30,
+	finish = 480, -- nothing is visible past this, which also hides streaming
+	color = Color3.fromRGB(196, 198, 194), -- the sky's horizon colour
+	nightColor = Color3.fromRGB(7, 8, 10),
+	dawn = { from = 5, to = 7 }, -- fog brightens over these hours
+	dusk = { from = 18, to = 20 }, -- and darkens over these
+	updateSeconds = 2,
+	skySide = "rbxassetid://89326386954141",
+	skyTop = "rbxassetid://116587156701421",
+	skyBottom = "rbxassetid://118070770926270",
 })
 
 WorldLook.GRADE = table.freeze({
-	saturation = -0.2,
-	contrast = 0.08,
-	brightness = 0.02,
+	saturation = -0.12,
+	contrast = 0.14,
+	brightness = -0.02,
 	tint = Color3.fromRGB(248, 247, 244),
 })
 

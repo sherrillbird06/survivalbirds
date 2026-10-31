@@ -4,9 +4,10 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.10.2",
+	VERSION = "0.10.3",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.10.3  One rebuilt street sets the new art standard; thick fog across the map.",
 		"0.10.2  Real glass: see through it, crack it, shatter it.",
 		"0.10.1  A new city: real brick, deep windows, trees, grass and fog.",
 		"0.10.0  Play on phones and tablets: touch controls for the game and every menu.",
