@@ -1,4 +1,4 @@
-"""The realistic city kit: window panels with real depth, shopfronts, house and
+"""The realistic city kit: window panels with real depth, house and
 industrial fronts, foliage and street furniture. Run it in a Blender session or:
 
     blender -b --factory-startup --python assets/blender/scripts/build_city_kit.py -- .
@@ -27,10 +27,9 @@ BAY = 12.0
 rng = random.Random(23)
 
 # Atlas cells (col, row, cols wide, rows tall), with row 0 at the top of the image.
-GLASS = {"clear": (0, 0), "clear2": (1, 0), "dark": (2, 0), "blinds": (3, 0), "curtain": (0, 1), "cracked": (1, 1)}
-PLYWOOD, BLACK, STONE, FRAME, WHITE, SHUTTER = (2, 1), (3, 1), (0, 2), (1, 2), (2, 2), (3, 2)
-SIGNS = [(k % 4, 3 + (k // 4) * 0.5) for k in range(8)]
-KINDS = ["clear"] * 7 + ["clear2"] * 5 + ["dark"] * 5 + ["blinds"] * 3 + ["curtain"] * 2 + ["cracked", "boarded", "gutted"]
+GLASS = {"clear": (0, 0), "clear2": (1, 0), "dark": (2, 0), "blinds": (3, 0), "curtain": (0, 1)}
+STONE, FRAME, WHITE, SHUTTER = (0, 2), (1, 2), (2, 2), (3, 2)
+KINDS = ["clear"] * 8 + ["clear2"] * 6 + ["dark"] * 6 + ["blinds"] * 2 + ["curtain"]
 
 
 def cell_uv(cell, height=1.0, inset=0.01):
@@ -94,12 +93,7 @@ def window(b, cx, floor_z, kind, width, height, sill_z, style, frame=FRAME, trim
     x0, x1 = cx - width / 2, cx + width / 2
     z0, z1 = floor_z + sill_z, floor_z + sill_z + height
     glass_y = -0.12
-    if kind == "gutted":
-        b.plane(x0, x1, z0, z1, glass_y, cell_uv(BLACK))
-    elif kind == "boarded":
-        b.plane(x0, x1, z0, z1, glass_y, cell_uv(BLACK))
-    else:
-        b.plane(x0, x1, z0, z1, glass_y, cell_uv(GLASS[kind]))
+    b.plane(x0, x1, z0, z1, glass_y, cell_uv(GLASS[kind]))
     if style == "A":  # heavy stone surround, standing out from the wall like the panes sit deep
         ring, depth = 0.5, -0.62
         b.box(x0 - ring, x1 + ring, z1, z1 + ring, depth, 0, trim)
@@ -113,19 +107,16 @@ def window(b, cx, floor_z, kind, width, height, sill_z, style, frame=FRAME, trim
         b.box(x0 - ring, x0, z0, z1, depth, 0, frame)
         b.box(x1, x1 + ring, z0, z1, depth, 0, frame)
         b.box(x0 - 0.5, x1 + 0.5, z0 - 0.42, z0, -0.8, 0, trim)
-    if kind == "boarded":
-        b.box(x0 - 0.05, x1 + 0.05, z0, z1, depth - 0.1, depth + 0.04, PLYWOOD)
-    elif kind != "gutted":
-        bar = 0.13
-        y0, y1 = glass_y - 0.16, glass_y
-        b.box(x0, x1, z1 - bar, z1, y0, y1, frame)
-        b.box(x0, x1, z0, z0 + bar, y0, y1, frame)
-        b.box(x0, x0 + bar, z0, z1, y0, y1, frame)
-        b.box(x1 - bar, x1, z0, z1, y0, y1, frame)
-        mid = cx
-        b.box(mid - bar / 2, mid + bar / 2, z0, z1, y0, y1, frame)
-        rail = z0 + (z1 - z0) * 0.62
-        b.box(x0, x1, rail - bar / 2, rail + bar / 2, y0, y1, frame)
+    bar = 0.13
+    y0, y1 = glass_y - 0.16, glass_y
+    b.box(x0, x1, z1 - bar, z1, y0, y1, frame)
+    b.box(x0, x1, z0, z0 + bar, y0, y1, frame)
+    b.box(x0, x0 + bar, z0, z1, y0, y1, frame)
+    b.box(x1 - bar, x1, z0, z1, y0, y1, frame)
+    mid = cx
+    b.box(mid - bar / 2, mid + bar / 2, z0, z1, y0, y1, frame)
+    rail = z0 + (z1 - z0) * 0.62
+    b.box(x0, x1, rail - bar / 2, rail + bar / 2, y0, y1, frame)
 
 
 def panel(name, bays, floors, style):
@@ -139,36 +130,6 @@ def panel(name, bays, floors, style):
         band = 0.3 if style == "A" else 0.16
         b.box(-width / 2, width / 2, floor * BAY, floor * BAY + 0.42, -band, 0, STONE)
     b.box(-width / 2, width / 2, height - 0.42, height, -0.3, 0, STONE)
-    return b.build(name)
-
-
-def shop(b, x0, x1, kind, sign):
-    h = BAY
-    b.box(x0, x0 + 0.7, 0, h, -1.0, 0, STONE)  # pilasters
-    b.box(x1 - 0.7, x1, 0, h, -1.0, 0, STONE)
-    b.box(x0, x1, 9.4, h, -1.2, 0, FRAME)  # fascia
-    col, row = sign
-    u0, v0, u1, v1 = cell_uv((col, row), 0.5)
-    b.quad((x0 + 0.8, -1.24, 9.7), (x1 - 0.8, -1.24, 9.7), (x1 - 0.8, -1.24, 11.7), (x0 + 0.8, -1.24, 11.7), (u0, v0, u1, v1))
-    ix0, ix1 = x0 + 0.7, x1 - 0.7
-    b.box(ix0, ix1, 0, 1.6, -0.74, 0, FRAME)  # stall riser
-    if kind == "shutter":
-        b.plane(ix0, ix1, 1.6, 9.4, -0.5, cell_uv(SHUTTER))
-    elif kind == "boarded":
-        b.box(ix0, ix1, 1.6, 9.4, -0.72, -0.5, PLYWOOD)
-    else:
-        b.plane(ix0, ix1, 1.6, 9.4, -0.2, cell_uv(GLASS["cracked" if kind == "broken" else rng.choice(["clear", "clear2", "dark"])]))
-        bar = 0.16
-        doorx = ix1 - 3.6
-        for x in (ix0, doorx, ix1 - bar):
-            b.box(x, x + bar, 1.6, 9.4, -0.42, -0.2, FRAME)
-        b.box(ix0, ix1, 8.0, 8.0 + bar, -0.42, -0.2, FRAME)
-
-
-def shopfront(name, kinds, signs):
-    b = Builder()
-    for k, kind in enumerate(kinds):
-        shop(b, -24 + k * BAY, -24 + (k + 1) * BAY, kind, SIGNS[signs[k]])
     return b.build(name)
 
 
@@ -383,8 +344,6 @@ def main():
     for style in "AB":
         for bays, floors in ((4, 8), (4, 4), (4, 2), (2, 4), (2, 2)):
             panel(f"Panel{bays}x{floors}{style}", bays, floors, style)
-    shopfront("ShopA", ["glass", "shutter", "broken", "boarded"], [0, 1, 2, 3])
-    shopfront("ShopB", ["shutter", "glass", "glass", "shutter"], [4, 5, 6, 7])
     house_front("HouseFront", True)
     house_front("HouseBack", False)
     industrial()

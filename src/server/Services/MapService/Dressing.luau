@@ -7,9 +7,11 @@
 -- greybox layout the rest of the game was tuned on. A place built without
 -- Assets.Props keeps the plain greybox look.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Facades = require(ReplicatedStorage.Shared.Config.Facades)
+local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
 
@@ -46,6 +48,12 @@ if kit then
 				part.Transparency = look.transparency or 0
 				part.CastShadow = look.shadow ~= false
 				part.MaterialVariant = look.variant or ""
+				part.Reflectance = look.reflectance or 0
+				if look.pane then -- breakable car windows
+					part.CanQuery = true
+					part.CollisionGroup = GlassConfig.GROUP
+					CollectionService:AddTag(part, GlassConfig.TAG)
+				end
 			end
 		end
 	end
@@ -279,12 +287,12 @@ end
 
 local WIDE_ROWS, NARROW_ROWS, COLUMNS = { 8, 4, 2 }, { 4, 2 }, { 4, 2 }
 
--- Covers a wall with window panels from `bottom` up, in a grid of the kit's sizes, each
+-- Covers a wall with window panels, in a grid of the kit's sizes, each
 -- stretched a little so the bays fill the wall. `letter` is the building's window style.
-local function panelWall(part: BasePart, face: Enum.NormalId, letter: string, bottom: number)
+local function panelWall(part: BasePart, face: Enum.NormalId, letter: string)
 	local foot, up, normal = faceFrame(part, face)
 	local size = faceSize(part, face)
-	local height = size.Y - bottom
+	local height = size.Y
 	if height < Facades.BAY or size.X < Facades.BAY then
 		return
 	end
@@ -297,7 +305,7 @@ local function panelWall(part: BasePart, face: Enum.NormalId, letter: string, bo
 	for _, columnBays in chunks(bays, COLUMNS) do
 		local moduleBays = if columnBays >= Facades.PANEL_WIDTH then 4 else 2
 		local w = columnBays * bayWidth
-		local z = bottom
+		local z = 0
 		for _, rowFloors in chunks(floors, if moduleBays == 4 then WIDE_ROWS else NARROW_ROWS) do
 			local moduleFloors = if rowFloors >= 8 then 8 elseif rowFloors >= 4 then 4 else 2
 			if moduleBays == 2 and moduleFloors == 8 then
@@ -329,15 +337,8 @@ local function letterForBuilding(): string
 	return if rng:NextNumber() < 0.6 then "A" else "B"
 end
 
--- Skins a part as a building's walls: `faces` (default all four), `shopFace` keeps
--- its ground floor for Dressing.storefront.
-function Dressing.facade(
-	part: BasePart,
-	styleName: string,
-	faces: { Enum.NormalId }?,
-	shopFace: Enum.NormalId?,
-	letter: string?
-)
+-- Skins a part as a building's walls: `faces` (default all four).
+function Dressing.facade(part: BasePart, styleName: string, faces: { Enum.NormalId }?, letter: string?)
 	local choice = Facades.STYLES[styleName]
 	if choice == nil then
 		return
@@ -347,7 +348,7 @@ function Dressing.facade(
 	if kind == "Panels" then
 		local style = letter or letterForBuilding()
 		for _, face in list do
-			panelWall(part, face, style, if face == shopFace then Facades.STOREFRONT_HEIGHT else 0)
+			panelWall(part, face, style)
 		end
 	elseif kind == "Curtain" then
 		local tile = Facades.CURTAIN.tile
@@ -435,8 +436,11 @@ function Dressing.crosswalk(parent: Instance, position: Vector3, width: number, 
 	part.Parent = parent
 end
 
--- Each wall of an enterable shell (Kit.hollow) and the face of it that looks outward.
+-- The face of each wall of an enterable shell (Kit.hollow) that looks outward.
 local SHELL_FACES: { [string]: Enum.NormalId } = {
+	BackHead = Enum.NormalId.Back,
+	LeftHead = Enum.NormalId.Left,
+	RightHead = Enum.NormalId.Right,
 	Back = Enum.NormalId.Back,
 	Left = Enum.NormalId.Left,
 	Right = Enum.NormalId.Right,
@@ -444,38 +448,22 @@ local SHELL_FACES: { [string]: Enum.NormalId } = {
 	FrontR = Enum.NormalId.Front,
 }
 
--- Skins the outside of an enterable shell's walls. Panels sit on the outer face and a
--- doorway stays open: the lintel over it and any front stub too narrow for a bay stay bare.
+-- Skins an enterable shell: the wall variant on everything but the glass, and window
+-- panels on the floors above its real ground-floor windows, in brick and stone districts.
 function Dressing.facadeShell(shell: Model, styleName: string, variant: string?)
+	local choice = Facades.STYLES[styleName]
 	local letter = letterForBuilding()
 	for _, wall in shell:GetChildren() do
-		if wall:IsA("BasePart") and variant then
-			wall.MaterialVariant = variant
-		end
-		local face = SHELL_FACES[wall.Name]
-		if face and wall:IsA("BasePart") then
-			Dressing.facade(wall, styleName, { face }, nil, letter)
-		end
-	end
-end
-
--- A ground-floor strip of shops on the side of `box` that faces `outward` (the street).
--- The face it took, for Dressing.facade to start the windows above it.
-function Dressing.storefront(box: BasePart, styleName: string, outward: Vector3): Enum.NormalId?
-	local choice = Facades.STYLES[styleName]
-	if choice == nil or choice.storefronts == nil or rng:NextNumber() >= choice.storefronts then
-		return nil
-	end
-	local best, bestDot = Enum.NormalId.Front, -math.huge
-	for _, face in SIDES do
-		local normal = box.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face))
-		local dot = normal:Dot(outward)
-		if dot > bestDot then
-			best, bestDot = face, dot
+		if wall:IsA("BasePart") and wall.Name ~= "GlassPane" then
+			if variant then
+				wall.MaterialVariant = variant
+			end
+			local face = SHELL_FACES[wall.Name]
+			if face and choice and choice.kind == "Panels" then
+				Dressing.facade(wall, styleName, { face }, letter)
+			end
 		end
 	end
-	frontRow(box, best, { "ShopA", "ShopB" }, 48, Facades.STOREFRONT_HEIGHT)
-	return best
 end
 
 local function roofPart(

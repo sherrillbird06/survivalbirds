@@ -14,7 +14,6 @@ New image uploads take a few minutes to process. Until then surfaces render plai
 | Piece | Use | Triangles |
 |---|---|---|
 | `Panels/Panel{bays}x{floors}{A,B}` (4x8, 4x4, 4x2, 2x4, 2x2) | Windows on city walls. A has a heavy stone surround, B a plain lintel and sill | 400-3,500 |
-| `Panels/ShopA`, `ShopB` | Ground-floor shopfronts, 48 x 12 studs | ~260 |
 | `Panels/HouseFront`, `HouseBack` | One-storey house walls | ~300 |
 | `Panels/IndustrialFront` | Clerestory glazing, roller door, steel door | ~200 |
 | `GrassTall`, `GrassLow`, `Fern` | Ground cover | 110-440 |

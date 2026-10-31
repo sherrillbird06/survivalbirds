@@ -112,8 +112,7 @@ local function building(
 	yaw: number,
 	rng: Random,
 	overgrowth: number,
-	styleName: string,
-	outward: Vector3
+	styleName: string
 ): BasePart?
 	local color, material, variant = Dressing.wallLook(styleName, pick(rng, style.colors), style.material)
 	local t = rng:NextNumber() ^ 1.7 -- most buildings are on the low side of the range
@@ -144,8 +143,7 @@ local function building(
 	local box = Kit.box(parent, "Building", Vector3.new(side, height, depth), x, z, color, material, yaw)
 	box.MaterialVariant = variant
 	Dressing.building(parent, box.CFrame, box.Size, overgrowth, true)
-	local shopFace = Dressing.storefront(box, styleName, outward)
-	Dressing.facade(box, styleName, nil, shopFace)
+	Dressing.facade(box, styleName)
 	Dressing.weathering(box)
 	Dressing.roof(parent, box)
 	local tower = height > 120
@@ -235,10 +233,7 @@ local function cityBlock(
 			if cz + rowDepth / 2 <= inner.z1 and not blocked(cx, cz, side / 2) then
 				local yaw = if cz < (inner.z0 + inner.z1) / 2 then math.pi else 0
 				table.insert(footprints, { x = cx, z = cz, r = math.max(side, rowDepth) * 0.72 })
-				local center = Vector3.new((inner.x0 + inner.x1) / 2, 0, (inner.z0 + inner.z1) / 2)
-				local outward = Vector3.new(cx, 0, cz) - center
-				local box =
-					building(parent, style, cx, cz, side * 0.9, yaw, rng, overgrowth, styleName, outward)
+				local box = building(parent, style, cx, cz, side * 0.9, yaw, rng, overgrowth, styleName)
 				if box then
 					table.insert(placed, box)
 				end

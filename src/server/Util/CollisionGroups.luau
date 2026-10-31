@@ -4,6 +4,9 @@
 -- creature attacks are resolved by CreatureService, not by contact physics.
 
 local PhysicsService = game:GetService("PhysicsService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 
 local CHARACTERS = "Characters"
 local CREATURES = "Creatures"
@@ -14,6 +17,20 @@ for _, group in { CHARACTERS, CREATURES } do
 	end
 end
 PhysicsService:CollisionGroupSetCollidable(CHARACTERS, CREATURES, false)
+
+-- Glass (Config/Glass): rays in BULLETS pass through it and rays in RAY see only it.
+for _, group in { GlassConfig.GROUP, GlassConfig.BULLETS, GlassConfig.RAY, GlassConfig.SHARDS } do
+	if not PhysicsService:IsCollisionGroupRegistered(group) then
+		PhysicsService:RegisterCollisionGroup(group)
+	end
+end
+PhysicsService:CollisionGroupSetCollidable(GlassConfig.BULLETS, GlassConfig.GROUP, false)
+for _, group in { "Default", CHARACTERS, CREATURES, GlassConfig.BULLETS, GlassConfig.SHARDS } do
+	PhysicsService:CollisionGroupSetCollidable(GlassConfig.RAY, group, false)
+end
+for _, group in { CHARACTERS, CREATURES, GlassConfig.GROUP, GlassConfig.SHARDS } do
+	PhysicsService:CollisionGroupSetCollidable(GlassConfig.SHARDS, group, false)
+end
 
 local CollisionGroups = {}
 

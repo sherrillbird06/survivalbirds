@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Config.Weapons)
+local GlassConfig = require(Shared.Config.Glass)
 local InputConfig = require(Shared.Config.Input)
 local Ballistics = require(Shared.Util.Ballistics)
 local CameraController = require(script.Parent.CameraController)
@@ -44,6 +45,7 @@ local lastActivityAt = -math.huge
 
 local shotParams = RaycastParams.new()
 shotParams.FilterType = Enum.RaycastFilterType.Exclude
+shotParams.CollisionGroup = GlassConfig.BULLETS -- rounds pass through glass; the server breaks it
 
 local WeaponController = {
 	priority = 50,

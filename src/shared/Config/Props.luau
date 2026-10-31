@@ -18,12 +18,20 @@ export type Look = {
 	collide: ("Hull" | "Box")?,
 	shadow: boolean?, -- false: no shadow (grass)
 	variant: string?, -- MaterialVariant over the material (default.project.json)
+	pane: boolean?, -- breakable glass (Config/Glass)
+	reflectance: number?,
 }
 
 local M = Enum.Material
 local rgb = Color3.fromRGB
 
-local GLASS: Look = { material = M.Glass, color = rgb(40, 52, 56), transparency = 0.2 }
+local GLASS: Look = {
+	material = M.SmoothPlastic,
+	color = rgb(120, 134, 138),
+	transparency = 0.6,
+	reflectance = 0.3,
+	pane = true,
+}
 local DARK: Look = { material = M.Rubber, color = rgb(30, 30, 32) }
 local METAL: Look = { material = M.Metal, color = rgb(60, 62, 64) }
 local TRUNK: Look = { material = M.Wood, color = rgb(78, 60, 46) }

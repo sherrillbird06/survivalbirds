@@ -3,8 +3,9 @@
 -- per window panel (Panels) and one Model per prop, then selects it for Save to File.
 -- Atlas ids are from assets/textures/build_facades.py after upload.
 
-local FACADE_COLOR = "rbxassetid://73212477068125"
-local FACADE_ROUGH = "rbxassetid://133737209030976"
+local FACADE_COLOR = "rbxassetid://90699610251818"
+local FACADE_ROUGH = "rbxassetid://123637446188111"
+local FACADE_METAL = "rbxassetid://104239690576420"
 local FOLIAGE_COLOR = "rbxassetid://97569595777564"
 
 -- Pieces with no atlas: material and colour, as Config/Props does for the prop kit.
@@ -22,7 +23,7 @@ local LOOKS = {
 local SOLID = { Hydrant_Body = true, TrashCan_Body = true, TrafficSignal_Pole = true, UtilityPole_Pole = true }
 
 local function isFacade(name: string): boolean
-	return name:match("^Panel") ~= nil or name:match("^Shop") ~= nil or name:match("^House") ~= nil or name == "IndustrialFront"
+	return name:match("^Panel") ~= nil or name:match("^House") ~= nil or name == "IndustrialFront"
 end
 
 local function isFoliage(name: string): boolean
@@ -75,6 +76,7 @@ for _, part in kit:GetChildren() do
 		local look = Instance.new("SurfaceAppearance")
 		look.ColorMap = FACADE_COLOR
 		look.RoughnessMap = FACADE_ROUGH
+		look.MetalnessMap = FACADE_METAL
 		look.Parent = part
 		part.Parent = panels
 	elseif isFoliage(name) then

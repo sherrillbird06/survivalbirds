@@ -10,7 +10,6 @@ export type Kind = "Panels" | "House" | "Industrial" | "Curtain"
 export type StyleFacade = {
 	kind: Kind,
 	walls: { Wall }?,
-	storefronts: number?, -- chance a building's street face gets shops
 }
 
 local function wall(variant: string, material: Enum.Material, r: number, g: number, b: number): Wall
@@ -27,7 +26,6 @@ local Facades = {}
 Facades.STYLES = table.freeze({
 	Downtown = {
 		kind = "Panels",
-		storefronts = 0.6,
 		walls = {
 			wall("AG_BrickRed", BRICK, 255, 255, 255),
 			wall("AG_BrickRed", BRICK, 214, 206, 200),
@@ -46,7 +44,6 @@ Facades.STYLES = table.freeze({
 	},
 	Contested = {
 		kind = "Panels",
-		storefronts = 0.5,
 		walls = {
 			wall("AG_BrickBrown", BRICK, 196, 190, 186),
 			wall("AG_WallConcrete", CONCRETE, 176, 172, 166),
@@ -65,7 +62,6 @@ Facades.STYLES = table.freeze({
 
 Facades.BAY = 12 -- studs per window bay and per floor
 Facades.PANEL_WIDTH = 4 -- bays in the widest panel (see Dressing.facade)
-Facades.STOREFRONT_HEIGHT = 12
 Facades.CAP_HEIGHT = 0.8 -- parapet slab over the roof edge
 Facades.ROOF_CLUTTER = 3 -- AC units, vents and tanks on a roof (up to)
 Facades.ROOF_CLUTTER_CHANCE = 0.55

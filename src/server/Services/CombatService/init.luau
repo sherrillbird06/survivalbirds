@@ -24,9 +24,11 @@ local WeaponModel = require(Shared.Util.WeaponModel)
 local Items = require(Shared.Config.Items)
 local Weapons = require(Shared.Config.Weapons)
 local CombatConfig = require(Shared.Config.Combat)
+local GlassConfig = require(Shared.Config.Glass)
 
 local HitValidation = require(script.HitValidation)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
+local GlassService = require(script.Parent.GlassService)
 local InventoryService = require(script.Parent.InventoryService)
 
 type WeaponDef = Weapons.WeaponDef
@@ -320,6 +322,7 @@ end
 
 local npcParams = RaycastParams.new()
 npcParams.FilterType = Enum.RaycastFilterType.Exclude
+npcParams.CollisionGroup = GlassConfig.BULLETS
 
 -- An NPC fires one round. The server is the authority here, so it raycasts itself;
 -- `canDamage` lets the caller skip allies. Returns what the round hit.
@@ -348,6 +351,7 @@ function CombatService.fireFromNpc(
 			end
 		end
 	end
+	GlassService.shot(origin, endPoint)
 	replicateShot(shooter, def.id, origin, endPoint, hitCharacter)
 	return result
 end
@@ -404,6 +408,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 			applyHit(player, state, def, shot, victim, part)
 		end
 	end
+	GlassService.shot(shot.origin, shot.endPoint)
 	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
 end
 

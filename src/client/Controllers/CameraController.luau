@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local CameraConfig = require(Shared.Config.Camera)
+local GlassConfig = require(Shared.Config.Glass)
 local Spring = require(Shared.Util.Spring)
 local InputController = require(script.Parent.InputController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -52,6 +53,7 @@ local recoil =
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
+castParams.CollisionGroup = GlassConfig.BULLETS -- the camera isn't pushed in by glass
 castParams.RespectCanCollide = true -- foliage and decals (CanCollide off) never block the camera
 
 local CameraController = {

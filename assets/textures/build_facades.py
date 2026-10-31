@@ -212,63 +212,77 @@ def shutter(w, h):
     return image
 
 
-def sign(w, h, name, back):
-    image = plain(w, h, back, 0.34, 5)
-    d = ImageDraw.Draw(image)
-    # the cell is 2:1 but a sign is about 5:1 on the building: drawn tall here so it stretches back
-    face = font(120)
-    box = d.textbbox((0, 0), name, font=face)
-    text = Image.new("RGBA", (box[2] - box[0] + 8, box[3] - box[1] + 8), (0, 0, 0, 0))
-    ImageDraw.Draw(text).text((4 - box[0], 4 - box[1]), name, font=face, fill=(200, 194, 178, 225))
-    text = text.resize((int(w * 0.9 * min(1, len(name) / 8)), int(h * 0.6)), Image.LANCZOS)
-    image.alpha_composite(text, ((w - text.width) // 2, (h - text.height) // 2))
-    def run(d2):
-        for _ in range(12):
-            x = rng.uniform(0, w)
-            d2.rectangle([x, 0, x + 12, h], fill=(0, 0, 0, 40))
-
-    over(image, soft((w, h), run, 8))
-    return image
-
-
 def atlas():
-    """Facade kit atlas, 4 x 4 cells. assets/blender/scripts/build_city_kit.py maps UVs onto these."""
+    """Facade kit atlas, 4 x 4 cells. assets/blender/scripts/build_city_kit.py maps UVs onto these.
+    Panes are smooth and metallic, so the engine reflects the real sky in them as the camera
+    moves: nothing is painted on them but a little dirt."""
     cell = 512
     side = cell * 4
     color = Image.new("RGBA", (side, side), (0, 0, 0, 255))
     rough = Image.new("L", (side, side), 230)
-    d = ImageDraw.Draw(rough)
-    panes = [
-        (0, 0, glass(cell, cell, 6, None, 0.66)),
-        (1, 0, glass(cell, cell, -8, None, 0.58)),
-        (2, 0, glass(cell, cell, -14, None, 0.34)),
-        (3, 0, glass(cell, cell, 0, blinds, 0.45)),
-        (0, 1, glass(cell, cell, 0, curtains, 0.45)),
-        (1, 1, glass(cell, cell, 4, None, 0.6)),
-    ]
-    for col, row, pane in panes:
-        color.paste(pane, (col * cell, row * cell))
-        d.rectangle(cell_box(col, row), fill=34)
-    crack_lines(color, cell_box(1, 1), 11)
-    color.paste(plywood(cell, cell), (2 * cell, cell))
-    color.paste(Image.new("RGBA", (cell, cell), (8, 8, 9, 255)), (3 * cell, cell))
+    metal = Image.new("L", (side, side), 0)
+    dr, dm = ImageDraw.Draw(rough), ImageDraw.Draw(metal)
+    panes = [(0, 0, (58, 64, 68)), (1, 0, (46, 50, 54)), (2, 0, (30, 33, 36))]
+    for col, row, tone in panes:
+        color.paste(plain(cell, cell, tone, 0.1, 6), (col * cell, row * cell))
+        dr.rectangle(cell_box(col, row), fill=22)
+        dm.rectangle(cell_box(col, row), fill=190)
+    # blinds and curtains behind the pane: duller, the cloth showing through
+    color.paste(plain(cell, cell, (84, 80, 72), 0.14, 6), (3 * cell, 0))
+    blinded = ImageDraw.Draw(color)
+    for y in range(0, cell, 18):
+        blinded.line([(3 * cell, y), (4 * cell, y)], fill=(52, 50, 46, 255), width=3)
+    dr.rectangle(cell_box(3, 0), fill=70)
+    dm.rectangle(cell_box(3, 0), fill=120)
+    x = np.arange(cell)
+    folds = 0.74 + 0.26 * np.sin(x * 0.11) * np.sin(x * 0.037)
+    cloth = np.array([84, 74, 62])[None, None, :] * folds[None, :, None] * np.ones((cell, cell, 3))
+    color.paste(Image.fromarray(np.dstack([cloth, np.full((cell, cell), 255.0)]).astype(np.uint8), "RGBA"), (0, cell))
+    dr.rectangle(cell_box(0, 1), fill=80)
+    dm.rectangle(cell_box(0, 1), fill=110)
     color.paste(plain(cell, cell, (158, 152, 138), 0.3, 10), (0, 2 * cell))  # precast stone
     color.paste(plain(cell, cell, (48, 50, 52), 0.2, 8), (cell, 2 * cell))  # frame paint
     color.paste(plain(cell, cell, (200, 196, 186), 0.2, 8), (2 * cell, 2 * cell))  # white trim
-    d.rectangle(cell_box(1, 2), fill=130)
-    d.rectangle(cell_box(2, 2), fill=150)
+    dr.rectangle(cell_box(1, 2), fill=130)
+    dr.rectangle(cell_box(2, 2), fill=150)
     color.paste(shutter(cell, cell), (3 * cell, 2 * cell))
-    d.rectangle(cell_box(3, 2), fill=170)
-    signs = [
-        ("PHARMACY", (34, 52, 58)), ("HARDWARE", (66, 44, 36)), ("GROCERY", (44, 56, 44)), ("LAUNDRY", (46, 46, 50)),
-        ("DINER", (82, 40, 36)), ("BARBER", (32, 42, 62)), ("BAKERY", (86, 66, 40)), ("PAWN LOANS", (54, 50, 34)),
-    ]
-    half = cell // 2
-    for k, (name, back) in enumerate(signs):
-        color.paste(sign(cell, half, name, back), ((k % 4) * cell, 3 * cell + (k // 4) * half))
-    d.rectangle([0, 3 * cell, side, side], fill=150)
+    dr.rectangle(cell_box(3, 2), fill=170)
     save(color, "Atlas_Facade_Color.png")
     save(rough.convert("RGBA"), "Atlas_Facade_Rough.png")
+    save(metal.convert("RGBA"), "Atlas_Facade_Metal.png")
+
+
+def crack_star():
+    """Where a round hit a pane: fine fractures out of a small crushed spot, two rings
+    joining them, on transparent. A Decal, drawn large and scaled down so the lines stay thin."""
+    side = 2048
+    image = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    d = ImageDraw.Draw(image)
+    cx, cy = side / 2, side / 2
+    rays = []
+    for k in range(17):
+        angle = k * math.tau / 17 + rng.uniform(-0.12, 0.12)
+        px, py = cx, cy
+        points = [(px, py)]
+        reach = rng.uniform(0.34, 0.49) * side
+        for j in range(7):
+            step = reach / 7
+            angle += rng.uniform(-0.1, 0.1)
+            px += math.cos(angle) * step
+            py += math.sin(angle) * step
+            points.append((px, py))
+        rays.append(points)
+        d.line(points, fill=(232, 238, 240, 225), width=rng.choice([2, 3, 3, 4]))
+    for ring in (2, 4):
+        for a, b in zip(rays, rays[1:] + rays[:1]):
+            if rng.random() < 0.72:
+                d.line([a[ring], b[ring]], fill=(226, 232, 234, 170), width=2)
+    for _ in range(30):
+        a = rng.uniform(0, math.tau)
+        r = rng.uniform(4, 40)
+        d.line([(cx, cy), (cx + math.cos(a) * r, cy + math.sin(a) * r)], fill=(240, 244, 246, 240), width=3)
+    d.ellipse([cx - 11, cy - 11, cx + 11, cy + 11], fill=(246, 248, 248, 250))
+    save(image, "Crack_Star.png", 2)
 
 
 def leaf_cluster(size, greens, count):
@@ -422,4 +436,5 @@ weathering()
 road("Road_AlongU.png", True)
 road("Road_AlongV.png", False)
 crosswalk()
+crack_star()
 print("textures written to", OUT)

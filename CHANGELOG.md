@@ -116,8 +116,13 @@
     - Not yet tested on a real phone or tablet, or in portrait
 - **M10b World look (0.10.1):** the city rebuilt to the user's realistic reference shots.
   - **Materials:** seven original PBR sets drawn by `assets/textures/build_materials.py` (red and brown brick, concrete, plaster, asphalt, sidewalk slabs, rusted paint) as MaterialVariants. Buildings pick a wall by district.
-  - **Buildings:** the Blender city kit (`assets/blender/City_Kit.md`) puts real window panels on every wall: stone surrounds, hoods, sills, frames and glass that reflects the sky. Shopfronts with signs, house fronts and industrial fronts too.
+  - **Buildings:** the Blender city kit (`assets/blender/City_Kit.md`) puts real window panels on every wall: stone surrounds, hoods, sills and frames, with panes that reflect the real sky. House and industrial fronts too. Shop signs, boarded windows and drawn-on cracks were tried and removed at the user's request.
   - **Streets:** raised sidewalks, double yellow lines, worn edge lines, cracks, crosswalks, traffic signals, hydrants, bins and utility poles.
   - **Planting:** leafy street and yard trees, tall grass and ferns. Vines are paused at the user's request.
   - **Light:** overcast sky, grey fog, a muted grade, longer shadows; city districts are paved, with overgrown lots. Cars and containers rust.
   - Playtested in Studio: 60 fps downtown, about 130k parts. The map build now yields so it can't hit the script timeout.
+- **M10e Breakable glass (0.10.2):** clear panes in the back and side walls of enterable buildings and on car windows, after the user's Container Yard clip.
+  - Enterable buildings now have real window openings, so you can see through them into the rooms and out the other side.
+  - A round leaves a thin star crack and the next shatters the pane: shards fall from a pool of 60, and the opening is clear to climb through. Panes come back after 10 minutes.
+  - The server decides every hit (`GlassService`), for player and NPC fire alike. Bullets, the camera and line of sight pass through glass; people can't until it breaks.
+  - Playtested in Studio: a real rifle round through the game's fire remote cracked, then broke, a pane.

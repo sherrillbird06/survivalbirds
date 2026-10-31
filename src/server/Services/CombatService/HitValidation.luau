@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local CombatConfig = require(Shared.Config.Combat)
+local GlassConfig = require(Shared.Config.Glass)
 
 local TAG = CombatConfig.COMBATANT_TAG
 
@@ -23,6 +24,7 @@ local HEAD_ACCESSORIES: { [Enum.AccessoryType]: boolean } = {
 -- World-only raycasts: every combatant is excluded, so bodies never block line of sight.
 local worldParams = RaycastParams.new()
 worldParams.FilterType = Enum.RaycastFilterType.Exclude
+worldParams.CollisionGroup = GlassConfig.BULLETS -- you can see and shoot through glass
 
 local function refreshFilter()
 	worldParams.FilterDescendantsInstances = CollectionService:GetTagged(TAG)

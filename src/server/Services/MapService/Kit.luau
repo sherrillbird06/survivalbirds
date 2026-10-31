@@ -6,7 +6,9 @@
 -- by Dressing; the greybox part stays as the invisible collider.
 
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 local Dressing = require(script.Parent.Dressing)
 
 local Kit = {}
@@ -137,6 +139,19 @@ function Kit.sidewalk(parent: Instance, x: number, z: number, width: number, dep
 	slab.MaterialVariant = "AG_Sidewalk"
 end
 
+-- A clear, breakable sheet of glass (Config/Glass, GlassService).
+function Kit.pane(parent: Instance, size: Vector3, cframe: CFrame): BasePart
+	local look = GlassConfig.PANE
+	-- not the Glass material: at this transparency it all but vanishes, with no sheen
+	local pane = Kit.part(parent, "GlassPane", size, cframe, look.color, Enum.Material.SmoothPlastic)
+	pane.Transparency = look.transparency
+	pane.Reflectance = look.reflectance
+	pane.CastShadow = false
+	pane.CollisionGroup = GlassConfig.GROUP
+	Kit.tag(pane, GlassConfig.TAG)
+	return pane
+end
+
 -- Enterable shell: four walls with a doorway on the front (-Z local), an upper
 -- floor slab with a stair ramp, and a roof. The doorway faces `yaw`.
 function Kit.hollow(
@@ -157,9 +172,53 @@ function Kit.hollow(
 	local function wall(name: string, wallSize: Vector3, offset: Vector3)
 		Kit.part(model, name, wallSize, origin * CFrame.new(offset), color, material)
 	end
-	wall("Back", Vector3.new(w, h, t), Vector3.new(0, h / 2, d / 2 - t / 2))
-	wall("Left", Vector3.new(t, h, d), Vector3.new(-w / 2 + t / 2, h / 2, 0))
-	wall("Right", Vector3.new(t, h, d), Vector3.new(w / 2 - t / 2, h / 2, 0))
+	-- A wall with real glazed windows on the ground floor: a foot and a head full
+	-- length, piers between the openings, and a breakable pane in each (Config/Glass).
+	local function glazed(name: string, length: number, center: Vector3, alongX: boolean)
+		local window = GlassConfig.WINDOW
+		local count = math.clamp(
+			math.floor((length - window.margin) / (window.width + window.margin)),
+			0,
+			window.maxCount
+		)
+		local head = window.sill + window.height
+		if count == 0 or h < head + 1 then
+			local size = if alongX then Vector3.new(length, h, t) else Vector3.new(t, h, length)
+			wall(name, size, center + Vector3.yAxis * h / 2)
+			return
+		end
+		local function piece(suffix: string, a: number, b: number, y0: number, y1: number)
+			if b - a > 0.05 and y1 - y0 > 0.05 then
+				local mid = (a + b) / 2
+				local size = if alongX then Vector3.new(b - a, y1 - y0, t) else Vector3.new(t, y1 - y0, b - a)
+				local along = if alongX then Vector3.xAxis * mid else Vector3.zAxis * mid
+				wall(name .. suffix, size, center + along + Vector3.yAxis * (y0 + y1) / 2)
+			end
+		end
+		piece("Foot", -length / 2, length / 2, 0, window.sill)
+		piece("Head", -length / 2, length / 2, head, h)
+		local spacing = length / count
+		local edge = -length / 2
+		for k = 1, count do
+			local middle = -length / 2 + (k - 0.5) * spacing
+			piece("Pier", edge, middle - window.width / 2, window.sill, head)
+			edge = middle + window.width / 2
+			local along = if alongX then Vector3.xAxis * middle else Vector3.zAxis * middle
+			local thin = GlassConfig.PANE.thickness
+			local size = if alongX
+				then Vector3.new(window.width, window.height, thin)
+				else Vector3.new(thin, window.height, window.width)
+			Kit.pane(
+				model,
+				size,
+				origin * CFrame.new(center + along + Vector3.yAxis * (window.sill + head) / 2)
+			)
+		end
+		piece("Pier", edge, length / 2, window.sill, head)
+	end
+	glazed("Back", w, Vector3.new(0, 0, d / 2 - t / 2), true)
+	glazed("Left", d, Vector3.new(-w / 2 + t / 2, 0, 0), false)
+	glazed("Right", d, Vector3.new(w / 2 - t / 2, 0, 0), false)
 	local side = (w - door) / 2
 	wall("FrontL", Vector3.new(side, h, t), Vector3.new(-w / 2 + side / 2, h / 2, -d / 2 + t / 2))
 	wall("FrontR", Vector3.new(side, h, t), Vector3.new(w / 2 - side / 2, h / 2, -d / 2 + t / 2))
