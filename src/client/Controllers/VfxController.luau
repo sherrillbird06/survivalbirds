@@ -1,9 +1,10 @@
 --!strict
--- Shot visuals: muzzle flash and smoke, tracer, impact puff, bullet holes and
--- blood splats, for local shots (immediately) and replicated player/NPC shots.
--- Effects are pooled client-only parts under the camera, so they never
--- replicate or block rays. Flipbooks, sounds and per-material impacts come
--- with the polish pass.
+-- Shot visuals for local shots (immediately) and replicated player/NPC shots: a muzzle
+-- flash and smoke, a short streak of tracer, and an impact that depends on what was hit
+-- (Config/Effects): dust and chips, sparks, splinters or dirt, with a mark left on the
+-- surface. Bodies spray and leave blood on the floor and on any wall behind them.
+-- Particles come from one hidden part; marks and streaks are pooled client-only parts
+-- under the camera, so they never replicate or block rays.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,94 +14,81 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
+local Effects = require(Shared.Config.Effects)
 local Weapons = require(Shared.Config.Weapons)
 local CameraController = require(script.Parent.CameraController)
+local SoundController = require(script.Parent.SoundController)
 local ViewmodelController = require(script.Parent.ViewmodelController)
 local WeaponController = require(script.Parent.WeaponController)
 
-type Fade = { startedAt: number, duration: number, from: number, startSize: Vector3, grow: Vector3? }
+type Streak = { part: BasePart, position: Vector3, direction: Vector3, left: number }
+type Pool = { parts: { BasePart }, next: number }
 
-local TRACER_TIME = 0.07
-local FLASH_TIME = 0.05
-local PUFF_TIME = 0.14
-local SMOKE_TIME = 0.6
-local FLASH_COLOR = Color3.fromRGB(255, 196, 110)
-local DUST_COLOR = Color3.fromRGB(196, 186, 168)
-local SMOKE_COLOR = Color3.fromRGB(170, 170, 166)
-local BLOOD_COLOR = Color3.fromRGB(120, 12, 12)
+local TEX = Effects.TEXTURES
+local TRACER = Effects.TRACER
+local FLASH_LIGHT_TIME = 0.05
 
 local player = Players.LocalPlayer
 local folder = Instance.new("Folder")
 folder.Name = "AG_Vfx"
 
-local fades: { [BasePart]: Fade } = {}
-local pools: { [string]: { parts: { BasePart }, next: number } } = {}
+local rng = Random.new()
+local anchor: Attachment? = nil
+local emitters: { [string]: ParticleEmitter } = {}
+local light: PointLight? = nil
+local lightOffAt = 0
+local streaks: { Streak } = {}
+local tracerPool: Pool = { parts = {}, next = 1 }
+local holes: Pool = { parts = {}, next = 1 }
+local bloods: Pool = { parts = {}, next = 1 }
 
 local normalParams = RaycastParams.new()
 normalParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local VfxController = { priority = 60 }
 
-local function newPart(shape: Enum.PartType, color: Color3, material: Enum.Material): Part
-	local part = Instance.new("Part")
-	part.Shape = shape
-	part.Color = color
-	part.Material = material
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Transparency = 1
-	part.Parent = folder
-	return part
-end
-
-local function definePool(name: string, size: number, make: () -> BasePart)
-	local parts = table.create(size)
-	for i = 1, size do
-		parts[i] = make()
-	end
-	pools[name] = { parts = parts, next = 1 }
-end
-
--- Round-robin: the oldest effect is recycled when the pool is full.
-local function take(name: string): BasePart
-	local pool = pools[name]
+local function take(pool: Pool): BasePart
 	local part = pool.parts[pool.next]
 	pool.next = pool.next % #pool.parts + 1
 	return part
 end
 
--- Fades `part` from `from` transparency to invisible over `duration`, optionally growing by `grow`.
-local function fade(part: BasePart, from: number, duration: number, grow: Vector3?)
-	part.Transparency = from
-	fades[part] =
-		{ startedAt = os.clock(), duration = duration, from = from, startSize = part.Size, grow = grow }
-	local light = part:FindFirstChildOfClass("PointLight")
-	if light then
-		light.Enabled = true
-	end
+local function range(low: number, high: number): NumberRange
+	return NumberRange.new(low, high)
 end
 
-local function updateFades()
-	local now = os.clock()
-	for part, entry in fades do
-		local alpha = (now - entry.startedAt) / entry.duration
-		if alpha >= 1 then
-			part.Transparency = 1
-			fades[part] = nil
-			local light = part:FindFirstChildOfClass("PointLight")
-			if light then
-				light.Enabled = false
-			end
-		else
-			part.Transparency = entry.from + (1 - entry.from) * alpha
-			local grow = entry.grow
-			if grow then
-				part.Size = entry.startSize + grow * alpha
-			end
-		end
+local function emitter(name: string, texture: string, properties: { [string]: any }): ParticleEmitter
+	local made = Instance.new("ParticleEmitter")
+	made.Name = name
+	made.Texture = texture
+	made.Rate = 0
+	made.Enabled = false
+	made.LightInfluence = 1
+	made.Rotation = range(0, 360)
+	made.RotSpeed = range(-60, 60)
+	for key, value in properties do
+		(made :: any)[key] = value
+	end
+	made.Parent = anchor
+	emitters[name] = made
+	return made
+end
+
+local function emit(name: string, count: number, color: Color3?)
+	local made = emitters[name]
+	if color then
+		made.Color = ColorSequence.new(color)
+	end
+	made:Emit(count)
+end
+
+-- Points the emitters' +Y along `normal` at `position`.
+local function aimAt(position: Vector3, normal: Vector3)
+	local a = anchor
+	if a then
+		local side = if math.abs(normal.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis
+		local right = side:Cross(normal).Unit
+		a.WorldCFrame = CFrame.fromMatrix(position, right, normal, right:Cross(normal))
 	end
 end
 
@@ -116,126 +104,274 @@ local function toolMuzzle(character: Model?): Vector3?
 	return if attachment and attachment:IsA("Attachment") then attachment.WorldPosition else nil
 end
 
-local function muzzleFlash(position: Vector3)
-	local flash = take("Flash")
-	flash.Size = Vector3.one * (0.35 + math.random() * 0.2)
-	flash.CFrame = CFrame.new(position)
-	fade(flash, 0.15, FLASH_TIME)
+local function muzzleFlash(position: Vector3, direction: Vector3, scale: number)
+	aimAt(position, direction)
+	emitters.Flash.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5 * scale),
+		NumberSequenceKeypoint.new(0.5, 1.2 * scale),
+		NumberSequenceKeypoint.new(1, 0.2 * scale),
+	})
+	emit("Flash", 1)
+	emit("Smoke", 1)
+	local glow = light
+	local a = anchor
+	if glow and a then
+		glow.Enabled = true
+		lightOffAt = os.clock() + FLASH_LIGHT_TIME
+	end
 end
 
+-- A short bright streak that flies to where the round went, instead of a beam that
+-- joins the gun to the target. Close shots don't get one: it would cross the camera.
 local function tracer(from: Vector3, to: Vector3)
-	local length = (to - from).Magnitude
-	if length < 0.5 then
+	local offset = to - from
+	local length = offset.Magnitude
+	if length < TRACER.minDistance then
 		return
 	end
-	local part = take("Tracer")
-	part.Size = Vector3.new(0.05, 0.05, length)
-	part.CFrame = CFrame.lookAt(from, to) * CFrame.new(0, 0, -length / 2)
-	fade(part, 0.3, TRACER_TIME)
+	local part = take(tracerPool)
+	part.Size = Vector3.new(TRACER.width, TRACER.width, TRACER.length)
+	part.Transparency = TRACER.transparency
+	local direction = offset / length
+	table.insert(streaks, {
+		part = part,
+		position = from + direction * TRACER.startAhead,
+		direction = direction,
+		left = length - TRACER.startAhead,
+	})
 end
 
-local function muzzleSmoke(position: Vector3)
-	local smoke = take("Smoke")
-	smoke.Size = Vector3.one * 0.4
-	smoke.CFrame = CFrame.new(position + Vector3.yAxis * 0.1)
-	fade(smoke, 0.55, SMOKE_TIME, Vector3.one * 1.6)
+local function updateStreaks(dt: number)
+	for index = #streaks, 1, -1 do
+		local streak = streaks[index]
+		local step = TRACER.speed * dt
+		streak.position += streak.direction * step
+		streak.left -= step
+		if streak.left <= 0 then
+			streak.part.Transparency = 1
+			table.remove(streaks, index)
+		else
+			streak.part.CFrame = CFrame.lookAlong(streak.position, streak.direction)
+		end
+	end
+	if light and light.Enabled and os.clock() > lightOffAt then
+		light.Enabled = false
+	end
 end
 
--- A flat splat on the floor under a body hit; stays until the pool recycles it.
-local function bloodSplat(position: Vector3)
-	normalParams.FilterDescendantsInstances = { folder, Workspace.CurrentCamera :: Instance }
+-- Lays a pooled flat mark on a surface, turned at random.
+local function mark(pool: Pool, position: Vector3, normal: Vector3, size: number, texture: string?)
+	local part = take(pool)
+	part.Size = Vector3.new(size, 0.02, size)
+	local side = if math.abs(normal.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis
+	local right = side:Cross(normal).Unit
+	local frame = CFrame.fromMatrix(position + normal * 0.03, right, normal, right:Cross(normal))
+	part.CFrame = frame * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+	local decal = part:FindFirstChildOfClass("Decal")
+	if decal then
+		if texture then
+			decal.Texture = texture
+		end
+		decal.Transparency = 0
+	end
+end
+
+local function canMark(part: Instance): boolean
+	return part:IsA("Terrain") or (part:IsA("BasePart") and part.Anchored)
+end
+
+local function bloodAt(position: Vector3, normal: Vector3, size: number)
+	local texture = if rng:NextNumber() < 0.5 then TEX.blood1 else TEX.blood2
+	mark(bloods, position, normal, size, texture)
+end
+
+-- Blood from a body hit: on the floor beneath it and, if one's close, the wall behind it.
+local function bloodSpatter(position: Vector3, direction: Vector3)
+	local camera = Workspace.CurrentCamera
+	normalParams.FilterDescendantsInstances = { folder, camera :: Instance, player.Character :: Instance }
 	local floor = Workspace:Raycast(position, -Vector3.yAxis * 8, normalParams)
-	if floor == nil or not floor.Instance.Anchored then
+	if floor and canMark(floor.Instance) and not isCharacterPart(floor.Instance) then
+		bloodAt(floor.Position, floor.Normal, rng:NextNumber(1.6, 3))
+	end
+	local wall = Workspace:Raycast(position, direction * Effects.BLOOD_WALL_REACH, normalParams)
+	if wall and canMark(wall.Instance) and not isCharacterPart(wall.Instance) then
+		bloodAt(wall.Position, wall.Normal, rng:NextNumber(1.8, 3.4))
+	end
+end
+
+local function impact(
+	position: Vector3,
+	normal: Vector3,
+	direction: Vector3,
+	material: Enum.Material?,
+	hitPart: Instance?,
+	hitCharacter: boolean
+)
+	aimAt(position, normal)
+	if hitCharacter then
+		emit("Dust", 4, Effects.BLOOD_MIST)
+		emit("Chips", 5, Effects.BLOOD_MIST)
+		bloodSpatter(position, direction)
 		return
 	end
-	local splat = take("Blood")
-	local size = 0.9 + math.random() * 1.1
-	splat.Size = Vector3.new(0.03, size, size * (0.7 + math.random() * 0.5))
-	splat.CFrame = CFrame.lookAlong(floor.Position + floor.Normal * 0.02, floor.Normal)
-		* CFrame.Angles(0, math.pi / 2, 0)
-		* CFrame.Angles(math.random() * math.pi * 2, 0, 0)
-	splat.Transparency = 0.1
-end
-
-local function impact(position: Vector3, normal: Vector3?, hitPart: BasePart?, hitCharacter: boolean)
-	local puff = take("Puff")
-	puff.Color = if hitCharacter then BLOOD_COLOR else DUST_COLOR
-	puff.Size = Vector3.one * (if hitCharacter then 0.45 else 0.3)
-	puff.CFrame = CFrame.new(position)
-	fade(puff, 0.2, PUFF_TIME)
-
-	if hitCharacter then
-		bloodSplat(position)
-	elseif normal and hitPart and hitPart.Anchored then
-		-- Holes only on static geometry; they'd float off anything that moves.
-		local hole = take("Hole")
-		hole.CFrame = CFrame.lookAlong(position + normal * 0.012, normal) * CFrame.Angles(0, math.pi / 2, 0)
-		hole.Transparency = 0.05
+	local surface = Effects.surfaceOf(material)
+	local look = Effects.SURFACES[surface]
+	if look.dust > 0 then
+		emit("Dust", look.dust, look.color)
 	end
+	if look.chips > 0 then
+		emit("Chips", look.chips, look.chipColor)
+	end
+	if look.sparks > 0 then
+		emit("Sparks", look.sparks)
+	end
+	if hitPart and canMark(hitPart) then
+		mark(holes, position, normal, look.markSize, if surface == "Metal" then TEX.holeMetal else TEX.hole)
+	end
+	SoundController.impact(position, surface)
 end
 
-local function onLocalShot(_def: Weapons.WeaponDef, endPoint: Vector3, result: RaycastResult?)
+local function onLocalShot(def: Weapons.WeaponDef, endPoint: Vector3, result: RaycastResult?)
 	local muzzle = ViewmodelController.getMuzzlePosition()
 		or toolMuzzle(player.Character)
 		or CameraController.getEyePosition()
-	muzzleFlash(muzzle)
-	muzzleSmoke(muzzle)
+	local offset = endPoint - muzzle
+	local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.zAxis
+	muzzleFlash(muzzle, direction, if def.class == "Pistol" then 0.75 else 1)
 	tracer(muzzle, endPoint)
 	if result then
-		impact(result.Position, result.Normal, result.Instance, isCharacterPart(result.Instance))
+		impact(
+			result.Position,
+			result.Normal,
+			direction,
+			result.Material,
+			result.Instance,
+			isCharacterPart(result.Instance)
+		)
 	end
 end
 
 local function onRemoteShot(shot: Types.ShotReplication)
 	local muzzle = toolMuzzle(shot.shooter) or shot.origin
-	muzzleFlash(muzzle)
-	muzzleSmoke(muzzle)
-	tracer(muzzle, shot.endPoint)
-
-	-- The server only relays the end point; probe it locally for a surface normal.
-	local direction = shot.endPoint - shot.origin
-	if direction.Magnitude < 0.1 then
+	local offset = shot.endPoint - shot.origin
+	if offset.Magnitude < 0.1 then
 		return
 	end
-	local camera = Workspace.CurrentCamera
-	normalParams.FilterDescendantsInstances = { folder, camera :: Instance }
-	local probe = Workspace:Raycast(shot.endPoint - direction.Unit * 0.5, direction.Unit, normalParams)
+	local direction = offset.Unit
+	local def = Weapons.get(shot.weaponId)
+	muzzleFlash(muzzle, direction, if def and def.class == "Pistol" then 0.75 else 1)
+	tracer(muzzle, shot.endPoint)
+
+	-- The server only relays the end point; probe it locally for the surface.
+	normalParams.FilterDescendantsInstances = { folder, Workspace.CurrentCamera :: Instance }
+	local probe = Workspace:Raycast(shot.endPoint - direction * 0.5, direction, normalParams)
 	if probe then
-		impact(probe.Position, probe.Normal, probe.Instance, shot.hitCharacter)
+		impact(probe.Position, probe.Normal, direction, probe.Material, probe.Instance, shot.hitCharacter)
 	elseif shot.hitCharacter then
-		impact(shot.endPoint, nil, nil, true)
+		impact(shot.endPoint, -direction, direction, nil, nil, true)
+	end
+end
+
+local function hiddenPart(name: string, color: Color3, material: Enum.Material): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Color = color
+	part.Material = material
+	part.Transparency = 1
+	part.Parent = folder
+	return part
+end
+
+local function markPool(pool: Pool, name: string, count: number, texture: string)
+	for index = 1, count do
+		local part = hiddenPart(name, Color3.new(), Enum.Material.SmoothPlastic)
+		part.Size = Vector3.new(0.1, 0.02, 0.1)
+		part.CFrame = CFrame.new(0, -500, 0)
+		local decal = Instance.new("Decal")
+		decal.Face = Enum.NormalId.Top
+		decal.Texture = texture
+		decal.Transparency = 1
+		decal.Parent = part
+		pool.parts[index] = part
 	end
 end
 
 function VfxController.init()
-	definePool("Flash", 8, function(): BasePart
-		local part = newPart(Enum.PartType.Ball, FLASH_COLOR, Enum.Material.Neon)
-		local light = Instance.new("PointLight")
-		light.Color = FLASH_COLOR
-		light.Brightness = 4
-		light.Range = 10
-		light.Shadows = false
-		light.Enabled = false
-		light.Parent = part
-		return part
-	end)
-	definePool("Tracer", 24, function(): BasePart
-		return newPart(Enum.PartType.Block, Color3.fromRGB(255, 226, 170), Enum.Material.Neon)
-	end)
-	definePool("Puff", 16, function(): BasePart
-		return newPart(Enum.PartType.Ball, DUST_COLOR, Enum.Material.SmoothPlastic)
-	end)
-	definePool("Smoke", 16, function(): BasePart
-		return newPart(Enum.PartType.Ball, SMOKE_COLOR, Enum.Material.SmoothPlastic)
-	end)
-	definePool("Blood", 30, function(): BasePart
-		return newPart(Enum.PartType.Cylinder, Color3.fromRGB(86, 8, 8), Enum.Material.SmoothPlastic)
-	end)
-	definePool("Hole", 60, function(): BasePart
-		local hole = newPart(Enum.PartType.Cylinder, Color3.fromRGB(18, 18, 18), Enum.Material.SmoothPlastic)
-		hole.Size = Vector3.new(0.02, 0.2, 0.2)
-		return hole
-	end)
+	local base = hiddenPart("Host", Color3.new(), Enum.Material.SmoothPlastic)
+	base.Size = Vector3.one * 0.1
+	base.CFrame = CFrame.new(0, -500, 0)
+	local at = Instance.new("Attachment")
+	at.Parent = base
+	anchor = at
+
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(255, 196, 110)
+	glow.Brightness = 1.8
+	glow.Range = 9
+	glow.Shadows = false
+	glow.Enabled = false
+	glow.Parent = at
+	light = glow
+
+	emitter("Flash", TEX.flash, {
+		Lifetime = range(0.04, 0.06),
+		Speed = range(0, 0),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 2,
+	})
+	emitter("Smoke", TEX.smoke, {
+		Lifetime = range(0.5, 0.9),
+		Speed = range(0.8, 2.2),
+		Drag = 3,
+		Acceleration = Vector3.yAxis * 1.4,
+		Size = NumberSequence.new(0.25, 1.5),
+		Transparency = NumberSequence.new(0.78, 1),
+		Color = ColorSequence.new(Color3.fromRGB(190, 190, 186)),
+	})
+	emitter("Dust", TEX.smoke, {
+		Lifetime = range(0.3, 0.65),
+		Speed = range(3, 8),
+		Drag = 7,
+		SpreadAngle = Vector2.new(32, 32),
+		Acceleration = -Vector3.yAxis * 3,
+		Size = NumberSequence.new(0.2, 1.3),
+		Transparency = NumberSequence.new(0.35, 1),
+	})
+	emitter("Chips", TEX.chip, {
+		Lifetime = range(0.25, 0.55),
+		Speed = range(10, 22),
+		SpreadAngle = Vector2.new(42, 42),
+		Acceleration = -Vector3.yAxis * 60,
+		Size = NumberSequence.new(0.1),
+		RotSpeed = range(-500, 500),
+	})
+	emitter("Sparks", TEX.spark, {
+		Lifetime = range(0.08, 0.22),
+		Speed = range(18, 40),
+		SpreadAngle = Vector2.new(48, 48),
+		Acceleration = -Vector3.yAxis * 70,
+		Size = NumberSequence.new(0.09, 0),
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 3,
+		Rotation = range(0, 0),
+		RotSpeed = range(0, 0),
+	})
+
+	for index = 1, TRACER.pool do
+		local part = hiddenPart("Tracer", TRACER.color, Enum.Material.Neon)
+		part.CFrame = CFrame.new(0, -500, 0)
+		tracerPool.parts[index] = part
+	end
+	markPool(holes, "Hole", Effects.HOLE_POOL, TEX.hole)
+	markPool(bloods, "Blood", Effects.BLOOD_POOL, TEX.blood1)
 
 	WeaponController.Fired:Connect(onLocalShot)
 	Net.ShotFired:onClient(onRemoteShot)
@@ -243,7 +379,7 @@ end
 
 function VfxController.start()
 	folder.Parent = Workspace.CurrentCamera
-	RunService.RenderStepped:Connect(updateFades)
+	RunService.RenderStepped:Connect(updateStreaks)
 end
 
 return VfxController

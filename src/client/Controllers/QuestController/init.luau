@@ -393,8 +393,8 @@ local function markerFor(model: Model)
 	name.BackgroundTransparency = 1
 	name.Position = UDim2.fromOffset(0, 32)
 	name.Size = UDim2.new(1, 0, 0, 34)
-	name.FontFace = Theme.FONT_BOLD
-	name.TextSize = 13
+	name.FontFace = Theme.FONT
+	name.TextSize = 10
 	name.TextColor3 = Theme.TEXT
 	name.TextStrokeTransparency = 0.5
 	name.Text = `{string.upper(giver.displayName)}\n{string.upper(giver.title)}`

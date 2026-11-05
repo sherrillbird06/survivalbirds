@@ -8,9 +8,11 @@
 -- preview rigs. Pieces never collide or block raycasts, so hit detection
 -- still uses the body parts. Cloth detail stops drawing past CLOTH_DISTANCE.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AppearanceConfig = require(script.Parent.Parent.Config.Appearance)
+local CatalogHair = require(script.Parent.CatalogHair)
 
 type Appearance = AppearanceConfig.Appearance
 type Style = AppearanceConfig.Style
@@ -120,6 +122,34 @@ local function sideOf(part: BasePart): string?
 		return "Right"
 	end
 	return nil
+end
+
+-- Welds a modelled piece of equipment to its body part. False if it hasn't been imported.
+local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gear): boolean
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("Gear")
+	local source = library and library:FindFirstChild(gear.asset)
+	local attach = bodyPart(rig, gear.on)
+	if source == nil or attach == nil then
+		return false
+	end
+	for _, child in source:GetChildren() do
+		if child:IsA("BasePart") then
+			local part = child:Clone()
+			part.CFrame = attach.CFrame * child.CFrame
+			part.Anchored = false
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = attach
+			weld.Part1 = part
+			weld.Parent = part
+			part.Parent = folder
+		end
+	end
+	return true
 end
 
 local function makePiece(folder: Instance, rig: Model, piece: Piece, color: Color3): BasePart?
@@ -519,6 +549,50 @@ local function drawEmblem(
 	end
 end
 
+-- Wears a catalog accessory on its matching attachment. Tints it flat when the chosen
+-- colour isn't the one its texture was painted in.
+local function wearCatalogHair(rig: Model, style: Style, colorIndex: number, color: Color3): boolean
+	local accessory = style.catalog and CatalogHair.clone(style.catalog)
+	if accessory == nil then
+		return false
+	end
+	local handle = accessory:FindFirstChild("Handle")
+	local mount = handle and handle:FindFirstChildOfClass("Attachment")
+	local head = bodyPart(rig, "Head")
+	local target = head and mount and head:FindFirstChild(mount.Name)
+	if
+		handle == nil
+		or not handle:IsA("BasePart")
+		or mount == nil
+		or head == nil
+		or target == nil
+		or not target:IsA("Attachment")
+	then
+		accessory:Destroy()
+		return false
+	end
+	handle.CFrame = target.WorldCFrame * mount.CFrame:Inverse()
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	if
+		style.native ~= colorIndex
+		and handle:IsA("MeshPart")
+		and handle:FindFirstChildOfClass("SurfaceAppearance") == nil
+	then
+		handle.TextureID = ""
+		handle.Color = color
+		handle.Material = Enum.Material.SmoothPlastic
+	end
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = head
+	weld.Part1 = handle
+	weld.Parent = handle
+	accessory.Parent = rig
+	return true
+end
+
 local function setScale(humanoid: Humanoid, name: string, value: number): boolean
 	local scale = humanoid:FindFirstChild(name)
 	if scale and scale:IsA("NumberValue") and math.abs(scale.Value - value) > 1e-3 then
@@ -597,10 +671,22 @@ function Look.apply(rig: Model, raw: unknown)
 	local hidesHair, hidesFace, eyeBand = false, false, false
 	local headColor: Color3? = nil
 	local packPiece: BasePart? = nil
+	local shirt: Style? = nil
+	local trousers: Style? = nil
 	for _, slot in AppearanceConfig.SLOT_ORDER do
 		local style = AppearanceConfig.style(slot, appearance[slot])
+		if slot == "boots" and trousers then
+			style = nil -- the boots are part of the trousers' painting
+		end
 		if style then
-			local paints: { AppearanceConfig.Paint } = style.paint or {}
+			if style.shirt then
+				shirt = style
+			end
+			if style.trousers then
+				trousers = style
+			end
+			local painted = style.shirt ~= nil or style.trousers ~= nil
+			local paints: { AppearanceConfig.Paint } = if painted then {} else style.paint or {}
 			for _, paint in paints do
 				local color = resolve(paint.color, style, context)
 				for _, name in paint.parts do
@@ -612,7 +698,7 @@ function Look.apply(rig: Model, raw: unknown)
 					end
 				end
 			end
-			local prints: { Print } = style.prints or {}
+			local prints: { Print } = if painted then {} else style.prints or {}
 			for _, print in prints do
 				for _, name in print.parts do
 					local part = bodyPart(rig, name)
@@ -623,7 +709,12 @@ function Look.apply(rig: Model, raw: unknown)
 					end
 				end
 			end
-			local pieces: { Piece } = style.pieces or {}
+			local modelled = false
+			local gear: { AppearanceConfig.Gear } = style.gear or {}
+			for _, item in gear do
+				modelled = wearGear(folder, rig, item) or modelled
+			end
+			local pieces: { Piece } = if modelled then {} else style.pieces or {}
 			for index, piece in pieces do
 				local made = makePiece(folder, rig, piece, resolve(piece.color, style, context))
 				if slot == "backpack" and index == 1 then
@@ -638,6 +729,19 @@ function Look.apply(rig: Model, raw: unknown)
 			end
 		end
 	end
+
+	if shirt then
+		local clothing = Instance.new("Shirt")
+		clothing.ShirtTemplate = shirt.shirt :: string
+		clothing.Parent = rig
+	end
+	if trousers then
+		local clothing = Instance.new("Pants")
+		clothing.PantsTemplate = trousers.trousers :: string
+		clothing.Parent = rig
+	end
+	-- what the first-person arms wear, since the body underneath is bare skin
+	rig:SetAttribute("SleeveColor", if shirt and not shirt.shortSleeves then shirt.primary else nil)
 
 	for part, entries in printed do
 		for _, entry in entries do
@@ -658,16 +762,34 @@ function Look.apply(rig: Model, raw: unknown)
 
 	if not hidesHair then
 		local hair = AppearanceConfig.find(AppearanceConfig.HAIR, appearance.hair)
-		local pieces: { Piece } = if hair and hair.pieces then hair.pieces else {}
+		local worn = hair ~= nil
+			and hair.catalog ~= nil
+			and wearCatalogHair(rig, hair, appearance.hairColor :: number, context.hair)
+		local pieces: { Piece } = if hair and hair.pieces and not worn then hair.pieces else {}
 		for _, piece in pieces do
 			makePiece(folder, rig, piece, context.hair)
 		end
 	end
 	if not hidesFace then
 		local facialHair = AppearanceConfig.find(AppearanceConfig.FACIAL_HAIR, appearance.facialHair)
-		local pieces: { Piece } = if facialHair and facialHair.pieces then facialHair.pieces else {}
-		for _, piece in pieces do
-			makePiece(folder, rig, piece, context.hair)
+		local head = bodyPart(rig, "Head")
+		local paint: { AppearanceConfig.Patch } = if facialHair and facialHair.facePaint
+			then facialHair.facePaint
+			else {}
+		if head then
+			for _, patch in paint do
+				local drawn = box(
+					canvas(canvases, head, Enum.NormalId.Front, DETAIL_PIXELS, FACE_DISTANCE).gui,
+					patch.x,
+					patch.y,
+					patch.w,
+					patch.h,
+					context.hair,
+					2,
+					patch.round
+				)
+				drawn.BackgroundTransparency = if facialHair then facialHair.faceAlpha or 0 else 0
+			end
 		end
 	end
 
@@ -689,13 +811,15 @@ function Look.apply(rig: Model, raw: unknown)
 			hidesFace
 		)
 	end
-	drawTattoo(canvases, rig, appearance, context)
+	if shirt == nil or shirt.shortSleeves then
+		drawTattoo(canvases, rig, appearance, context)
+	end
 
 	-- faction armband on the left upper arm, and the patch on the backpack
 	local armband = makePiece(folder, rig, {
 		on = "LeftUpperArm",
-		size = Vector3.new(1.08, 0.26, 1.08),
-		offset = Vector3.new(0, 0.12, 0),
+		size = Vector3.new(1.05, 0.16, 1.05),
+		offset = Vector3.new(0, 0.1, 0),
 		color = "accent1",
 		material = Enum.Material.SmoothPlastic,
 	}, context.accent1)

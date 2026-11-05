@@ -112,6 +112,8 @@ return table.freeze({
 	AmmoState = define("AmmoState", {}) :: Remote<Types.AmmoState>,
 	-- server -> shooter: validated hit, for hitmarkers and damage numbers
 	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
+	-- server -> victim: you were hit
+	DamageTaken = define("DamageTaken", {}) :: Remote<Types.DamageTaken>,
 	-- server -> nearby players: someone else's shot, for tracers
 	ShotFired = define("ShotFired", { unreliable = true }) :: Remote<Types.ShotReplication>,
 

@@ -9,7 +9,7 @@ local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local MovementController = require(script.Parent.Parent.MovementController)
 local Style = require(script.Parent.Style)
 
-local BAR_HEIGHT = 5
+local BAR_HEIGHT = 4
 local ARMOR_HEIGHT = 3
 local BAR_GAP = 8
 

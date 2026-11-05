@@ -13,6 +13,7 @@ export type ModelPart = {
 	cframe: CFrame, -- relative to the Handle (grip); barrel points along -Z, up is +Y
 	color: Color3,
 	material: Enum.Material,
+	transparency: number?,
 }
 
 export type WeaponDef = {
@@ -59,8 +60,8 @@ export type WeaponDef = {
 	sounds: { fire: string, reload: string }, -- asset ids; filled in the audio pass
 }
 
-local GUNMETAL = Color3.fromRGB(46, 48, 52)
-local POLYMER = Color3.fromRGB(28, 29, 31)
+local GUNMETAL = Color3.fromRGB(72, 75, 80)
+local POLYMER = Color3.fromRGB(46, 48, 50)
 local TAN = Color3.fromRGB(128, 112, 84)
 local LENS = Color3.fromRGB(150, 40, 36)
 
@@ -129,17 +130,40 @@ local DEFS: { WeaponDef } = {
 				part("Stock", Vector3.new(0.22, 0.42, 0.85), Vector3.new(0, 0.3, 0.8), TAN),
 				part("Magazine", Vector3.new(0.18, 0.6, 0.3), Vector3.new(0, -0.05, -0.62), POLYMER),
 				part("SightBase", Vector3.new(0.16, 0.1, 0.36), Vector3.new(0, 0.6, -0.42), POLYMER),
-				part("SightHousing", Vector3.new(0.2, 0.22, 0.08), Vector3.new(0, 0.74, -0.56), POLYMER),
+				-- an open reflex sight: a thin frame you look through, with a dot floating in it
+				part("SightFrameL", Vector3.new(0.035, 0.34, 0.08), Vector3.new(-0.2, 0.76, -0.56), POLYMER),
+				part("SightFrameR", Vector3.new(0.035, 0.34, 0.08), Vector3.new(0.2, 0.76, -0.56), POLYMER),
+				part("SightFrameT", Vector3.new(0.44, 0.04, 0.08), Vector3.new(0, 0.94, -0.56), POLYMER),
+				part("SightFrameB", Vector3.new(0.44, 0.1, 0.1), Vector3.new(0, 0.6, -0.56), POLYMER),
 				part(
-					"SightLens",
-					Vector3.new(0.14, 0.14, 0.02),
-					Vector3.new(0, 0.74, -0.51),
+					"SightDot",
+					Vector3.new(0.012, 0.012, 0.012),
+					Vector3.new(0, 0.76, -0.56),
 					LENS,
-					Enum.Material.Glass
+					Enum.Material.Neon
 				),
+				part(
+					"TopRail",
+					Vector3.new(0.14, 0.06, 1.2),
+					Vector3.new(0, 0.58, -0.75),
+					GUNMETAL,
+					Enum.Material.Metal
+				),
+				part("ChargingHandle", Vector3.new(0.2, 0.06, 0.12), Vector3.new(0, 0.58, 0.28), POLYMER),
+				part(
+					"GasBlock",
+					Vector3.new(0.14, 0.16, 0.14),
+					Vector3.new(0, 0.44, -1.86),
+					GUNMETAL,
+					Enum.Material.Metal
+				),
+				part("FrontPost", Vector3.new(0.05, 0.22, 0.05), Vector3.new(0, 0.62, -1.88), POLYMER),
+				part("FlashHider", Vector3.new(0.13, 0.13, 0.2), Vector3.new(0, 0.4, -2.3), POLYMER),
+				part("Foregrip", Vector3.new(0.12, 0.34, 0.14), Vector3.new(0, 0.08, -1.42), POLYMER),
+				part("TriggerGuard", Vector3.new(0.05, 0.05, 0.3), Vector3.new(0, -0.02, -0.22), POLYMER),
 			},
 			muzzle = Vector3.new(0, 0.4, -2.36),
-			sight = Vector3.new(0, 0.74, -0.3),
+			sight = Vector3.new(0, 0.76, -0.3),
 		},
 		sounds = { fire = "", reload = "" },
 	},

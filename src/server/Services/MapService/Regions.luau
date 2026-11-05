@@ -15,6 +15,8 @@ local Kit = require(script.Parent.Kit)
 
 type District = Map.District
 
+local breathe = require(script.Parent.Breathe)
+
 local Regions = {}
 
 local terrainParams = RaycastParams.new()
@@ -37,6 +39,7 @@ function Regions.forest(parent: Instance, district: District, rng: Random)
 	local valleyZ = -2600
 	-- trees, thinner in the valley so it stays a sniping lane
 	for _ = 1, 1300 do
+		breathe()
 		local x = rng:NextNumber(rect.x0 + 20, rect.x1 - 20)
 		local z = rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
 		local inValley = math.abs(z - valleyZ) < 180
@@ -47,6 +50,7 @@ function Regions.forest(parent: Instance, district: District, rng: Random)
 	-- undergrowth, drawn from Dressing's own random so the layout above stays put
 	if Dressing.enabled() then
 		for _ = 1, Props.DRESSING.forestFloor do
+			breathe()
 			local x = Dressing.rng:NextNumber(rect.x0 + 20, rect.x1 - 20)
 			local z = Dressing.rng:NextNumber(rect.z0 + 20, rect.z1 - 20)
 			if free(x, z, 3) then

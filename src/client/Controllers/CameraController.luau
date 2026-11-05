@@ -235,6 +235,12 @@ local function update(dt: number)
 		readLookInput(dt, settings)
 	end
 
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local dead = humanoid ~= nil and humanoid.Health <= 0
+	if dead then
+		aimRequested = false
+	end
+
 	local aiming = isAiming()
 	shoulder.target = if rightShoulder then 1 else -1
 	aim.target = if aiming then 1 else 0
@@ -254,7 +260,8 @@ local function update(dt: number)
 
 	castParams.FilterDescendantsInstances = { character, camera }
 
-	local rotation = CFrame.fromEulerAnglesYXZ(pitch + recoil.position.X, yaw + recoil.position.Y, 0)
+	local viewPitch = pitch + recoil.position.X
+	local rotation = CFrame.fromEulerAnglesYXZ(viewPitch, yaw + recoil.position.Y, 0)
 	local eye = root.Position + Vector3.yAxis * (CameraConfig.FOCUS_HEIGHT + height.position)
 	-- Peek sideways from the eye first, so leaning never pushes the view through a wall.
 	local pivot = sweep(eye, eye + rotation.RightVector * lean.position * CameraConfig.LEAN_OFFSET)

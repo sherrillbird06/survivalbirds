@@ -29,6 +29,9 @@ export type Body = {
 
 local NpcFactory = {}
 
+-- nobody out here is smiling
+local GRIM_FACES = { "Steady", "Stern", "Weary", "Sly" }
+
 local function pick<T>(rng: Random, list: { T }): T
 	return list[rng:NextInteger(1, #list)]
 end
@@ -37,7 +40,7 @@ end
 local function rollLook(faction: Factions.Faction, rng: Random): { [string]: string | number }
 	local look: { [string]: string | number } = {
 		skin = pick(rng, faction.skins),
-		face = pick(rng, AppearanceConfig.FACES).id,
+		face = pick(rng, GRIM_FACES),
 		eyeColor = rng:NextInteger(1, #AppearanceConfig.EYE_COLORS),
 		hair = pick(rng, AppearanceConfig.HAIR).id,
 		hairColor = rng:NextInteger(1, #AppearanceConfig.HAIR_COLORS),

@@ -15,6 +15,7 @@ local WIDGETS: { Widget } = {
 	require(script.Crosshair),
 	require(script.AmmoPanel),
 	require(script.HitFeedback),
+	require(script.DamageFeedback),
 	require(script.Notices),
 	require(script.QuestTracker),
 	require(script.EventBanner),

@@ -1,9 +1,10 @@
 --!strict
--- Bottom-center hotbar: V (unarmed) and 1-9, with the held slot outlined in the
+-- Bottom-center hotbar: V (unarmed) and the weapon slots, with the held slot outlined in the
 -- accent color. Slots 1 and 2 show the equipped Primary and Sidearm items, named
 -- in their rarity color.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Theme = require(Shared.Config.Theme)
@@ -62,20 +63,23 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 		strokes[slot] = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
 		frames[slot] = frame
 
-		-- tap a slot to draw it (touch screens), as if its key were pressed
-		local tap = Instance.new("TextButton")
-		tap.Name = "Tap"
-		tap.Text = ""
-		tap.BackgroundTransparency = 1
-		tap.Size = UDim2.fromScale(1, 1)
-		tap.Parent = frame
-		tap.Activated:Connect(function()
-			local keyCode = SLOT_KEYS[slot]
-			if keyCode then
-				InputController.press("Hotbar", true, keyCode)
-				InputController.press("Hotbar", false, keyCode)
-			end
-		end)
+		-- tap a slot to draw it, as if its key were pressed. Touch screens only: with a mouse
+		-- these would swap weapons whenever a shot was fired with the cursor over the bar.
+		if UserInputService.TouchEnabled then
+			local tap = Instance.new("TextButton")
+			tap.Name = "Tap"
+			tap.Text = ""
+			tap.BackgroundTransparency = 1
+			tap.Size = UDim2.fromScale(1, 1)
+			tap.Parent = frame
+			tap.Activated:Connect(function()
+				local keyCode = SLOT_KEYS[slot]
+				if keyCode then
+					InputController.press("Hotbar", true, keyCode)
+					InputController.press("Hotbar", false, keyCode)
+				end
+			end)
+		end
 	end
 
 	-- weapon id drawn from each hotbar slot, from the equipped items

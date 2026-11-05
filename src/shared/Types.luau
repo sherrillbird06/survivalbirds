@@ -240,6 +240,13 @@ export type ExtractionState = {
 export type AimState = {
 	pitch: number,
 	lean: number,
+	aiming: boolean,
+}
+
+-- This player was hit: for the screen edge, the direction arc and the camera jolt.
+export type DamageTaken = {
+	power: number, -- 0..1
+	from: Vector3?, -- where it came from
 }
 
 -- Another combatant's shot (player or NPC), for tracers and impacts.

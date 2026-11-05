@@ -348,14 +348,14 @@ local function highlight(index: number)
 	for i, entry in buttons do
 		local on = i == index and entry.item.enabled()
 		TweenService:Create(entry.underline, TweenInfo.new(0.18), {
-			Size = UDim2.fromOffset(if on then entry.button.TextBounds.X else 0, 2),
+			Size = UDim2.fromOffset(if on then entry.button.TextBounds.X else 0, 1),
 		}):Play()
 		TweenService:Create(entry.button, TweenInfo.new(0.18), {
 			Position = UDim2.fromOffset(if on then 10 else 0, 0),
 			TextColor3 = if not entry.item.enabled()
-				then Theme.TEXT_DIM
-				elseif on then Theme.ACCENT
-				else Theme.TEXT,
+				then Color3.fromRGB(88, 88, 86)
+				elseif on then Color3.fromRGB(232, 230, 222)
+				else Theme.TEXT_DIM,
 		}):Play()
 	end
 end
@@ -379,38 +379,36 @@ end
 local function logo(parent: Instance)
 	local group = Instance.new("CanvasGroup")
 	group.BackgroundTransparency = 1
-	group.Position = UDim2.fromOffset(60, 54)
-	group.Size = UDim2.fromOffset(620, 120)
+	group.Position = UDim2.fromOffset(62, 60)
+	group.Size = UDim2.fromOffset(380, 64)
 	group.Parent = parent
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.fromScale(1, 1)
 	title.FontFace = LOGO_FONT
 	title.Text = "AFTERGROWTH"
-	title.TextSize = 104
-	title.TextColor3 = Color3.fromRGB(232, 228, 218)
+	title.TextSize = 54
+	title.TextColor3 = Color3.fromRGB(206, 203, 194)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.Parent = group
 	local rng = Random.new(7)
-	for _ = 1, 26 do
+	for _ = 1, 16 do
 		local chip = Instance.new("Frame")
 		chip.BorderSizePixel = 0
 		chip.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
 		chip.BackgroundTransparency = rng:NextNumber(0.1, 0.5)
-		chip.Position = UDim2.fromOffset(rng:NextNumber(0, 600), rng:NextNumber(10, 110))
-		chip.Size = UDim2.fromOffset(rng:NextNumber(4, 40), rng:NextNumber(1, 4))
+		chip.Position = UDim2.fromOffset(rng:NextNumber(0, 320), rng:NextNumber(10, 54))
+		chip.Size = UDim2.fromOffset(rng:NextNumber(3, 22), rng:NextNumber(1, 2))
 		chip.Rotation = rng:NextNumber(-25, 25)
 		chip.ZIndex = 2
 		chip.Parent = group
 	end
-	local tagline =
-		label(parent, "T W E N T Y   Y E A R S   A F T E R   T H E   F A L L", 13, true, Theme.TEXT_DIM)
-	tagline.Position = UDim2.fromOffset(66, 172)
 	local rule = Instance.new("Frame")
 	rule.BorderSizePixel = 0
-	rule.BackgroundColor3 = Theme.ACCENT
-	rule.Position = UDim2.fromOffset(66, 196)
-	rule.Size = UDim2.fromOffset(120, 2)
+	rule.BackgroundColor3 = Theme.LINE
+	rule.BackgroundTransparency = 0.4
+	rule.Position = UDim2.fromOffset(66, 128)
+	rule.Size = UDim2.fromOffset(64, 1)
 	rule.Parent = parent
 end
 
@@ -440,10 +438,10 @@ local function buildGui()
 
 	local list = Instance.new("Frame")
 	list.BackgroundTransparency = 1
-	list.Position = UDim2.fromOffset(66, 240)
+	list.Position = UDim2.fromOffset(66, 158)
 	list.Size = UDim2.fromOffset(360, 420)
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 2)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 	list.Parent = screen
@@ -457,35 +455,11 @@ local function buildGui()
 			{ id = "Load", text = "LOAD", enabled = always },
 		},
 		{
-			{
-				id = "Tutorial",
-				text = "TUTORIAL",
-				enabled = function(): boolean
-					return false
-				end,
-				soon = true,
-			},
 			{ id = "Play", text = "PLAY", enabled = always },
-			{
-				id = "JoinSquad",
-				text = "JOIN SQUAD",
-				enabled = function(): boolean
-					return false
-				end,
-				soon = true,
-			},
 		},
 		{
 			{ id = "Customize", text = "CUSTOMIZE", enabled = created },
 			{ id = "Options", text = "OPTIONS", enabled = always },
-			{
-				id = "Store",
-				text = "STORE",
-				enabled = function(): boolean
-					return false
-				end,
-				soon = true,
-			},
 		},
 		{ { id = "Quit", text = "QUIT", enabled = always } },
 	}
@@ -495,7 +469,7 @@ local function buildGui()
 			order += 1
 			local gap = Instance.new("Frame")
 			gap.BackgroundTransparency = 1
-			gap.Size = UDim2.fromOffset(10, 14)
+			gap.Size = UDim2.fromOffset(10, 10)
 			gap.LayoutOrder = order
 			gap.Parent = list
 		end
@@ -503,15 +477,15 @@ local function buildGui()
 			order += 1
 			local holder = Instance.new("Frame")
 			holder.BackgroundTransparency = 1
-			holder.Size = UDim2.fromOffset(360, 32)
+			holder.Size = UDim2.fromOffset(360, 25)
 			holder.LayoutOrder = order
 			holder.Parent = list
 			local button = Instance.new("TextButton")
 			button.BackgroundTransparency = 1
 			button.AutomaticSize = Enum.AutomaticSize.X
-			button.Size = UDim2.fromOffset(0, 30)
-			button.FontFace = Theme.FONT_BOLD
-			button.TextSize = 24
+			button.Size = UDim2.fromOffset(0, 24)
+			button.FontFace = Theme.FONT
+			button.TextSize = 15
 			button.Text = item.text
 			button.TextColor3 = Theme.TEXT
 			button.TextXAlignment = Enum.TextXAlignment.Left
@@ -520,7 +494,7 @@ local function buildGui()
 			underline.BorderSizePixel = 0
 			underline.BackgroundColor3 = Theme.ACCENT
 			underline.Position = UDim2.new(0, 0, 1, -1)
-			underline.Size = UDim2.fromOffset(0, 2)
+			underline.Size = UDim2.fromOffset(0, 1)
 			underline.Parent = button
 			if item.soon then
 				local tag = label(holder, "SOON", 10, true, Theme.TEXT_DIM)
@@ -538,10 +512,6 @@ local function buildGui()
 			end)
 		end
 	end
-
-	local credit = label(screen, string.upper(GameConfig.MENU_MUSIC), 11, true, Theme.TEXT_DIM)
-	credit.AnchorPoint = Vector2.new(1, 0)
-	credit.Position = UDim2.new(1, -40, 0, 30)
 
 	local version = Instance.new("Frame")
 	version.BackgroundTransparency = 1
@@ -598,7 +568,7 @@ open = function()
 	if gui then
 		gui.Enabled = true
 	end
-	highlight(if created() then 1 else 4)
+	highlight(if created() then 1 else 3)
 end
 
 function MainMenuController.start()

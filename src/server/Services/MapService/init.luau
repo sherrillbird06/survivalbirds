@@ -8,6 +8,7 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MaterialService = game:GetService("MaterialService")
 local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
@@ -19,18 +20,12 @@ local City = require(script.City)
 local Regions = require(script.Regions)
 local Landmarks = require(script.Landmarks)
 local BenchmarkStreet = require(script.BenchmarkStreet)
+local WildSection = require(script.WildSection)
 local Sites = require(script.Sites)
 
 local MapService = { priority = -20 } -- before the dev range and every system that reads the map
 
 local built = false
-
-local function folder(parent: Instance, name: string): Model
-	local model = Instance.new("Model")
-	model.Name = name
-	model.Parent = parent
-	return model
-end
 
 -- Config/WorldLook: light, air, cloud, grade and terrain colours.
 local function applyLook()
@@ -85,6 +80,7 @@ local function applyLook()
 	rays.Spread = WorldLook.SUN_RAYS.spread
 	rays.Parent = Lighting
 
+	MaterialService:SetBaseMaterialOverride(Enum.Material.Mud, "AG_ForestFloor")
 	local terrain = Workspace.Terrain
 	for material, color in WorldLook.TERRAIN_COLORS do
 		terrain:SetMaterialColor(material, color)
@@ -118,38 +114,58 @@ function MapService.init()
 
 	Ground.build(rng)
 	local terrainSeconds = os.clock() - started
-	for _, district in Map.DISTRICTS do
-		local parent = folder(map, district.id)
-		local city = Map.CITY[district.style]
-		if city then
-			City.build(parent, district, city, rng)
-		elseif district.style == "Forest" then
-			Regions.forest(parent, district, rng)
-		elseif district.style == "Reservoir" then
-			Regions.reservoir(parent, district, rng)
-		elseif district.style == "RailYard" then
-			Regions.railYard(parent, district, rng)
-		elseif district.style == "Port" then
-			Regions.port(parent, district, rng)
-		end
+	-- The map goes live first and each stage joins it on its own, handing the server back in
+	-- between: parenting it all at once runs past the script timeout on a slow machine.
+	map.Parent = Workspace
+	local function stage(name: string, build: (parent: Folder) -> ())
+		task.wait()
+		local parent = Instance.new("Folder")
+		parent.Name = name
+		build(parent)
+		task.wait()
+		parent.Parent = map
 	end
-	local landmarks = folder(map, "Landmarks")
-	Landmarks.overpass(landmarks)
-	Landmarks.collapsedTower(landmarks, rng)
-	Landmarks.stadium(landmarks)
-	Landmarks.contestedWall(landmarks)
-	local volumes, halls = Landmarks.metro(folder(map, "Metro"))
-	Sites.build(folder(map, "Sites"), zones, rng, volumes, halls)
+	for _, district in Map.DISTRICTS do
+		stage(district.id, function(parent: Folder)
+			local city = Map.CITY[district.style]
+			if city then
+				City.build(parent, district, city, rng)
+			elseif district.style == "Forest" then
+				Regions.forest(parent, district, rng)
+			elseif district.style == "Reservoir" then
+				Regions.reservoir(parent, district, rng)
+			elseif district.style == "RailYard" then
+				Regions.railYard(parent, district, rng)
+			elseif district.style == "Port" then
+				Regions.port(parent, district, rng)
+			end
+		end)
+	end
+	stage("Landmarks", function(parent: Folder)
+		Landmarks.overpass(parent)
+		Landmarks.collapsedTower(parent, rng)
+		Landmarks.stadium(parent)
+		Landmarks.contestedWall(parent)
+	end)
+	local volumes, halls
+	stage("Metro", function(parent: Folder)
+		volumes, halls = Landmarks.metro(parent)
+	end)
+	stage("Sites", function(parent: Folder)
+		Sites.build(parent, zones, rng, volumes, halls)
+	end)
+	task.wait()
 	BenchmarkStreet.build(map)
-
+	task.wait()
+	zones.Parent = Workspace
+	task.wait()
+	WildSection.build(map)
 	local parts = 0
 	for _, descendant in map:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			parts += 1
 		end
 	end
-	zones.Parent = Workspace
-	map.Parent = Workspace
 	applyLook()
 	built = true
 	print(

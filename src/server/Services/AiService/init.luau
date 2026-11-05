@@ -50,7 +50,6 @@ export type SquadSpec = {
 }
 
 local ACTIVE_RANGE = 400
-local BODY_LIFETIME = 10
 
 -- Brain tick interval by distance to the nearest player.
 local function thinkInterval(distance: number): number
@@ -135,6 +134,9 @@ function AiService.spawn(spec: SpawnSpec): Agent?
 		investigate = nil,
 		alertUntil = 0,
 		lastHitAt = -math.huge,
+		staggerUntil = 0,
+		moveSpeed = 0,
+		aimingSent = false,
 		lastAttacker = nil,
 		suppressedUntil = 0,
 		cover = nil,
@@ -171,9 +173,6 @@ function AiService.spawn(spec: SpawnSpec): Agent?
 		agents[body.model] = nil
 		Agent.onDeath(agent)
 		removeFromSquad(agent)
-		task.delay(BODY_LIFETIME, function()
-			body.model:Destroy()
-		end)
 	end)
 	return agent
 end
@@ -246,7 +245,10 @@ function AiService.start()
 	CombatService.Damaged:Connect(function(victim: Model, attacker: Model?)
 		local agent = agents[victim]
 		if agent then
-			Perception.hit(agent, attacker, os.clock())
+			local now = os.clock()
+			Perception.hit(agent, attacker, now)
+			local power = victim:GetAttribute("HitPower")
+			Agent.stagger(agent, now, if type(power) == "number" then power else 0.2)
 		end
 	end)
 	CombatService.ShotHeard:Connect(function(shooter: Model, origin: Vector3, endPoint: Vector3)

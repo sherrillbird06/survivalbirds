@@ -22,4 +22,28 @@ return table.freeze({
 	FIRE_BURST = 3,
 	-- Other players within this distance of the shot see its tracer.
 	SHOT_REPLICATION_RANGE = 700,
+
+	-- However many NPCs are firing, a player takes at most this much per second from
+	-- them: a whole squad in the open has to give you time to reach cover.
+	NPC_DAMAGE_PER_SECOND = 24,
+	NPC_DAMAGE_BURST = 26,
+
+	-- A hit this share of the victim's max health reads as full power.
+	FULL_POWER_SHARE = 0.34,
+
+	-- Staggering an NPC: it can't fire or run for this long, by the power of the hit.
+	STAGGER = table.freeze({ base = 0.1, perPower = 0.45, aimError = 7, slowPower = 0.3, slowSpeed = 3 }),
+
+	CORPSE = table.freeze({
+		maxBodies = 12,
+		lifetime = 90,
+		settleMin = 1.2, -- seconds before it can stiffen
+		settleMax = 5,
+		settleSpeed = 1.2, -- studs per second
+		pushMin = 9, -- studs per second from the killing shot, by its power
+		pushMax = 24,
+		pushUp = 3,
+		limbShare = 0.55,
+		jointFriction = 6,
+	}),
 })

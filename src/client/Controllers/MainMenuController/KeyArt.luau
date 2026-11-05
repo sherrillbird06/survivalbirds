@@ -1,9 +1,9 @@
 --!strict
 -- Main menu key art (brief §7.1), staged live instead of painted: two
 -- survivors in gas masks stand in a dark two-tone hallway facing an Ashjaw
--- silhouetted in a bright doorway at the far end. Fluorescent tubes (one
--- flickering), drifting dust and a slow camera drift give the "subtle animated
--- loop"; a desaturated grade and shallow focus give it a painterly feel.
+-- silhouetted in a pale doorway at the far end, backlit so they read as shapes.
+-- Dying fluorescent tubes (one flickering), drifting dust and a slow camera drift
+-- give the "subtle animated loop"; a near-monochrome grade keeps it bleak.
 -- Everything is client-only and removed when the player deploys.
 
 local Lighting = game:GetService("Lighting")
@@ -94,8 +94,8 @@ end
 function KeyArt.build(): Scene
 	local set = Instance.new("Model")
 	set.Name = "AG_KeyArt"
-	local mauve = Color3.fromRGB(62, 46, 54)
-	local grey = Color3.fromRGB(104, 104, 102)
+	local dado = Color3.fromRGB(58, 60, 58)
+	local grey = Color3.fromRGB(112, 112, 108)
 	local z = -LENGTH / 2
 	part(
 		set,
@@ -114,7 +114,7 @@ function KeyArt.build(): Scene
 	)
 	for _, side in { -1, 1 } do
 		local x = side * (WIDTH / 2 + 0.5)
-		part(set, Vector3.new(1, 5, LENGTH + 20), Vector3.new(x, 2.5, z), mauve, Enum.Material.SmoothPlastic)
+		part(set, Vector3.new(1, 5, LENGTH + 20), Vector3.new(x, 2.5, z), dado, Enum.Material.Concrete)
 		part(
 			set,
 			Vector3.new(1, HEIGHT - 5, LENGTH + 20),
@@ -160,7 +160,7 @@ function KeyArt.build(): Scene
 		set,
 		Vector3.new(WIDTH, HEIGHT + 6, 1),
 		Vector3.new(0, HEIGHT / 2, endZ - 14),
-		Color3.fromRGB(255, 238, 210),
+		Color3.fromRGB(214, 216, 212),
 		Enum.Material.Neon
 	)
 	local surface = Instance.new("SurfaceLight")
@@ -168,7 +168,7 @@ function KeyArt.build(): Scene
 	surface.Brightness = 6
 	surface.Range = 60
 	surface.Angle = 80
-	surface.Color = Color3.fromRGB(255, 232, 200)
+	surface.Color = Color3.fromRGB(216, 220, 220)
 	surface.Parent = glow
 	glow.CFrame = CFrame.lookAt(glow.Position, glow.Position + Vector3.zAxis)
 	part(
@@ -189,7 +189,7 @@ function KeyArt.build(): Scene
 			set,
 			Vector3.new(1.2, 0.3, 7),
 			Vector3.new(0, HEIGHT - 0.2, tz),
-			Color3.fromRGB(205, 225, 235),
+			Color3.fromRGB(150, 158, 160),
 			Enum.Material.Neon
 		)
 		if index == 3 or index == 6 then
@@ -198,7 +198,7 @@ function KeyArt.build(): Scene
 		else
 			local lamp = Instance.new("PointLight")
 			lamp.Brightness = 1.1
-			lamp.Range = 20
+			lamp.Range = 22
 			lamp.Color = Color3.fromRGB(200, 220, 235)
 			lamp.Parent = tube
 			if index == 2 then
@@ -232,7 +232,7 @@ function KeyArt.build(): Scene
 		NumberSequenceKeypoint.new(0.8, 0.45),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	dust.Color = ColorSequence.new(Color3.fromRGB(255, 236, 210))
+	dust.Color = ColorSequence.new(Color3.fromRGB(214, 214, 208))
 	dust.LightEmission = 0.5
 	dust.Acceleration = Vector3.new(0, -0.02, 0)
 	dust.Parent = dustVolume
@@ -241,7 +241,7 @@ function KeyArt.build(): Scene
 
 	-- the two survivors, backs to us, facing the doorway
 	local rigs = {
-		survivor(set, "Hazmat", Vector3.new(-3.6, 0, -16), 0),
+		survivor(set, "Shadow", Vector3.new(-3.6, 0, -16), 0),
 		survivor(set, "Ranger", Vector3.new(3.2, 0, -21), 0.12),
 	}
 	local posers = {}
@@ -251,30 +251,16 @@ function KeyArt.build(): Scene
 			if poser then
 				table.insert(posers, { poser = poser, crouch = i == 2 })
 			end
-			-- a flashlight from the first survivor's chest
-			if i == 1 then
-				local chest = rig:FindFirstChild("UpperTorso")
-				if chest and chest:IsA("BasePart") then
-					local beam = Instance.new("SpotLight")
-					beam.Face = Enum.NormalId.Front
-					beam.Angle = 35
-					beam.Range = 50
-					beam.Brightness = 2
-					beam.Color = Color3.fromRGB(255, 230, 190)
-					beam.Shadows = true
-					beam.Parent = chest
-				end
-			end
 		end
 	end
 
 	-- grade and focus
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "AG_KeyArtGrade"
-	grade.Saturation = -0.4
-	grade.Contrast = 0.18
-	grade.Brightness = -0.03
-	grade.TintColor = Color3.fromRGB(226, 230, 240)
+	grade.Saturation = -0.75
+	grade.Contrast = 0.1
+	grade.Brightness = 0
+	grade.TintColor = Color3.fromRGB(228, 230, 230)
 	grade.Parent = Lighting
 	local focus = Instance.new("DepthOfFieldEffect")
 	focus.Name = "AG_KeyArtFocus"

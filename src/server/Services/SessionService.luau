@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Guard = require(ReplicatedStorage.Shared.Util.Guard)
+local CorpseService = require(script.Parent.CorpseService)
 local DataService = require(script.Parent.DataService)
 
 local RESPAWN_SECONDS = 6
@@ -64,6 +65,7 @@ function SessionService.start()
 							and deployed[player]
 							and player.Character == character
 						then
+							CorpseService.keep(character) -- respawning removes the original
 							spawnCharacter(player)
 						end
 					end)

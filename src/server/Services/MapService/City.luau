@@ -20,6 +20,8 @@ type CityStyle = Map.CityStyle
 
 local MAX_BRIDGE = 400 -- longer wet stretches are a road along the water, not a crossing
 
+local breathe = require(script.Parent.Breathe)
+
 local City = {}
 
 -- Splits [a, b] along a line into dry and wet stretches (water rects with `margin`).
@@ -424,6 +426,7 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 	end
 	for i = 1, #xs - 1 do
 		for j = 1, #zs - 1 do
+			breathe()
 			local inner = {
 				x0 = xs[i] + half + 6,
 				z0 = zs[j] + half + 6,

@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AiRoles = require(Shared.Config.AiRoles)
+local CombatConfig = require(Shared.Config.Combat)
 local Ballistics = require(Shared.Util.Ballistics)
 local ThrowablesConfig = require(Shared.Config.Throwables)
 local CombatService = require(script.Parent.Parent.CombatService)
@@ -78,7 +79,10 @@ local function face(agent: Agent, direction: Vector3)
 end
 
 local function moveTo(agent: Agent, goal: Vector3, speed: number, onDone: ((boolean) -> ())?)
-	agent.humanoid.WalkSpeed = speed
+	agent.moveSpeed = speed
+	if os.clock() >= agent.staggerUntil then
+		agent.humanoid.WalkSpeed = speed
+	end
 	Navigator.moveTo(agent.mover, goal, onDone)
 end
 
@@ -491,7 +495,12 @@ local function canDamage(agent: Agent): (Model) -> boolean
 end
 
 local function tryFire(agent: Agent, now: number, target: Model)
-	if agent.reloading or now < agent.nextShotAt or now - agent.spottedAt < agent.config.reactionTime then
+	if
+		agent.reloading
+		or now < agent.nextShotAt
+		or now < agent.staggerUntil
+		or now - agent.spottedAt < agent.config.reactionTime
+	then
 		return
 	end
 	local cfg = agent.config
@@ -530,6 +539,7 @@ local function tryFire(agent: Agent, now: number, target: Model)
 		agent.reloading = true
 		agent.reloadDoneAt = now + def.reloadTime
 		agent.burstLeft = 0
+		agent.model:SetAttribute("Reloading", true)
 	end
 end
 
@@ -559,12 +569,24 @@ function Agent.step(agent: Agent, dt: number, now: number)
 	if agent.reloading and now >= agent.reloadDoneAt then
 		agent.reloading = false
 		agent.mag = agent.weapon.magSize
+		agent.model:SetAttribute("Reloading", nil)
+	end
+	if agent.staggerUntil > 0 and now >= agent.staggerUntil then
+		agent.staggerUntil = 0
+		if agent.moveSpeed > 0 then
+			agent.humanoid.WalkSpeed = agent.moveSpeed
+		end
 	end
 
 	local fighting = agent.state == "Combat" or agent.state == "Retreat"
 	local target = agent.target
 	local lastKnown = agent.lastKnown
 	local exposed = agent.phase == "Peeking" or agent.phase == "Exposed"
+	local aiming = fighting and exposed and agent.targetVisible
+	if aiming ~= agent.aimingSent then
+		agent.aimingSent = aiming
+		agent.model:SetAttribute("Aiming", aiming)
+	end
 
 	if fighting and lastKnown and (exposed or agent.phase == "Hidden") then
 		local point = if target and agent.targetVisible then Perception.aimPoint(target) else lastKnown
@@ -606,6 +628,22 @@ function Agent.step(agent: Agent, dt: number, now: number)
 			tryFire(agent, now, target)
 		end
 	end
+end
+
+-- A round hit it: the aim is knocked off and, for a moment, it can't fire; a heavy
+-- hit also stops it running. Hits overlap rather than stack, so it can't be stunlocked.
+function Agent.stagger(agent: Agent, now: number, power: number)
+	local tuning = CombatConfig.STAGGER
+	agent.staggerUntil = math.max(agent.staggerUntil, now + tuning.base + tuning.perPower * power)
+	if agent.moveSpeed == 0 then
+		agent.moveSpeed = agent.humanoid.WalkSpeed
+	end
+	if power >= tuning.slowPower then
+		agent.humanoid.WalkSpeed = tuning.slowSpeed
+	end
+	local error = math.rad(tuning.aimError * power)
+	local wobble = CFrame.Angles(agent.rng:NextNumber(-error, error), agent.rng:NextNumber(-error, error), 0)
+	agent.aim = wobble:VectorToWorldSpace(agent.aim).Unit
 end
 
 function Agent.onDeath(agent: Agent)

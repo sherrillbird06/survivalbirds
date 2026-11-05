@@ -3,17 +3,16 @@
 -- same slate panels, 1px lines and all-caps type.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 
 local Style = {}
 
 Style.BOTTOM_MARGIN = 18
-Style.SLOT_SIZE = Vector2.new(54, 40)
+Style.SLOT_SIZE = Vector2.new(78, 38)
 Style.SLOT_GAP = 4
--- V and 1-9; touch screens show only V, 1 and 2 (the slots in use), leaving room for the buttons
-Style.SLOT_COUNT = if UserInputService.TouchEnabled then 3 else 10
+-- V, 1 and 2: the slots in use. Add more here when items can sit on the hotbar.
+Style.SLOT_COUNT = 3
 Style.HOTBAR_WIDTH = Style.SLOT_COUNT * Style.SLOT_SIZE.X + (Style.SLOT_COUNT - 1) * Style.SLOT_GAP
 
 function Style.label(parent: Instance, text: string, textSize: number, bold: boolean?): TextLabel

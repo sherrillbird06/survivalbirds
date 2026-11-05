@@ -10,6 +10,7 @@ local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 
 local CHARACTERS = "Characters"
 local CREATURES = "Creatures"
+local CORPSES = "Corpses"
 
 for _, group in { CHARACTERS, CREATURES } do
 	if not PhysicsService:IsCollisionGroupRegistered(group) then
@@ -32,7 +33,15 @@ for _, group in { CHARACTERS, CREATURES, GlassConfig.GROUP, GlassConfig.SHARDS }
 	PhysicsService:CollisionGroupSetCollidable(GlassConfig.SHARDS, group, false)
 end
 
-local CollisionGroups = {}
+-- Bodies lie on the world but never trip anyone up.
+if not PhysicsService:IsCollisionGroupRegistered(CORPSES) then
+	PhysicsService:RegisterCollisionGroup(CORPSES)
+end
+for _, group in { CHARACTERS, CREATURES, GlassConfig.GROUP, GlassConfig.SHARDS, GlassConfig.RAY } do
+	PhysicsService:CollisionGroupSetCollidable(CORPSES, group, false)
+end
+
+local CollisionGroups = { CORPSES = CORPSES }
 
 -- Puts every part of `model` (and parts added later, like tools) in `group`.
 local function assign(model: Model, group: string)

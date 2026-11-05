@@ -47,6 +47,9 @@ export type Agent = {
 	investigate: Vector3?,
 	alertUntil: number,
 	lastHitAt: number,
+	staggerUntil: number, -- hit hard: can't fire or run until then
+	moveSpeed: number, -- the speed it means to move at, once it recovers
+	aimingSent: boolean,
 	lastAttacker: Model?,
 	suppressedUntil: number,
 

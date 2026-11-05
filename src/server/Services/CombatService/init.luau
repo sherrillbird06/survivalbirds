@@ -32,6 +32,7 @@ local GlassService = require(script.Parent.GlassService)
 local InventoryService = require(script.Parent.InventoryService)
 
 type WeaponDef = Weapons.WeaponDef
+export type Hit = { direction: Vector3, part: BasePart?, power: number }
 type CombatState = {
 	mags: { [string]: number }, -- loaded rounds by weapon item id; kept across deaths
 	equipped: WeaponDef?,
@@ -65,6 +66,10 @@ local CombatService = {
 
 -- Players who have damaged each living target, for kill credit.
 local contributors: { [Model]: { [Player]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+-- The last round that hit each target, for how its body falls.
+local lastHits: { [Model]: Hit } = setmetatable({}, { __mode = "k" }) :: any
+-- How much NPC damage each player can still take right now (Config/Combat).
+local npcBudget: { [Player]: { tokens: number, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function aliveCharacter(player: Player): (Model?, Humanoid?)
 	local character = player.Character
@@ -96,9 +101,65 @@ local function sendAmmo(player: Player, state: CombatState)
 	})
 end
 
+-- Where a weapon rides on the body when it isn't in hand, from each class's mount point.
+local SLUNG: { [string]: { part: string, offset: CFrame } } = {
+	Rifle = {
+		part = "UpperTorso",
+		offset = CFrame.new(0.3, -0.4, 0.68)
+			* CFrame.Angles(0, 0, math.rad(38))
+			* CFrame.Angles(math.rad(90), 0, 0),
+	},
+	Pistol = {
+		part = "RightUpperLeg",
+		offset = CFrame.new(0.62, -0.05, 0.05) * CFrame.Angles(math.rad(-90), 0, 0),
+	},
+}
+
+-- Shows every equipped weapon that isn't the one in hand on the body. Everyone sees it,
+-- since this runs on the server; the first-person view hides it with the rest of the body.
+local function updateSlung(player: Player, state: CombatState)
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	local old = character:FindFirstChild("SlungWeapons")
+	if old then
+		old:Destroy()
+	end
+	local holder = Instance.new("Folder")
+	holder.Name = "SlungWeapons"
+	for _, slotName in Items.HOTBAR_SLOTS do
+		local item = InventoryService.getEquipped(player, slotName)
+		local template = if item then Items.get(item.itemId) else nil
+		local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
+		local mount = if def then SLUNG[def.class] else nil
+		local body = if mount then character:FindFirstChild(mount.part) else nil
+		if
+			def
+			and mount
+			and body
+			and body:IsA("BasePart")
+			and (state.item == nil or state.item.id ~= (item :: any).id)
+		then
+			local model = WeaponModel.build(def, false)
+			local handle = model.PrimaryPart or model:FindFirstChild("Handle") :: BasePart
+			local weld = Instance.new("Weld")
+			weld.Part0 = body
+			weld.Part1 = handle
+			weld.C0 = mount.offset
+			weld.Parent = handle
+			model.Parent = holder
+		end
+	end
+	holder.Parent = character
+end
+
 local function holster(player: Player, state: CombatState)
 	state.reloadToken += 1
 	state.reloading = false
+	if player.Character then
+		player.Character:SetAttribute("Reloading", nil)
+	end
 	if state.tool then
 		state.tool:Destroy()
 		state.tool = nil
@@ -124,6 +185,7 @@ local function equip(player: Player, slot: number)
 	local template = if item then Items.get(item.itemId) else nil
 	local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
 	if item == nil or def == nil or (previous and previous.id == item.id) then
+		updateSlung(player, state)
 		return -- holster slot, empty slot, or pressing the held slot again
 	end
 	if state.mags[item.id] == nil then
@@ -138,6 +200,7 @@ local function equip(player: Player, slot: number)
 	state.item = item
 	state.slot = slot
 	character:SetAttribute("Weapon", def.id)
+	updateSlung(player, state)
 	sendAmmo(player, state)
 end
 
@@ -172,7 +235,9 @@ function CombatService.damage(
 	amount: number,
 	attacker: Model?,
 	weaponId: string,
-	headshot: boolean
+	headshot: boolean,
+	hitPart: BasePart?, -- what it struck, when it was a round
+	travel: Vector3? -- which way it was going; toward the victim if not given
 ): boolean
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 or victim:FindFirstChildOfClass("ForceField") then
@@ -185,6 +250,36 @@ function CombatService.damage(
 		local absorbed = math.min(armor, amount)
 		victim:SetAttribute("Armor", armor - absorbed)
 		toHealth -= absorbed
+	end
+	local root = victim:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local attackerRoot = if attacker then attacker:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+	local direction = travel
+	if
+		direction == nil
+		and root
+		and attackerRoot
+		and (root.Position - attackerRoot.Position).Magnitude > 0.1
+	then
+		direction = (root.Position - attackerRoot.Position).Unit
+	end
+	local power = math.clamp(amount / (humanoid.MaxHealth * CombatConfig.FULL_POWER_SHARE), 0.12, 1)
+	if direction then
+		lastHits[victim] = { direction = direction, part = hitPart, power = power }
+		-- every client flinches the body the same way (PoseController)
+		local seq = victim:GetAttribute("HitSeq")
+		victim:SetAttribute("HitDir", direction)
+		victim:SetAttribute("HitPower", power)
+		victim:SetAttribute("HitSeq", (if type(seq) == "number" then seq else 0) + 1)
+	end
+	local victimPlayer = Players:GetPlayerFromCharacter(victim)
+	if victimPlayer then
+		Net.DamageTaken:fireClient(victimPlayer, {
+			power = power,
+			from = if attackerRoot
+				then attackerRoot.Position
+				elseif root and direction then root.Position - direction * 30
+				else nil,
+		})
 	end
 	if toHealth > 0 then
 		humanoid:TakeDamage(toHealth)
@@ -213,6 +308,11 @@ function CombatService.damage(
 		CombatService.Defeated:Fire(victim, attacker, credited)
 	end
 	return killed
+end
+
+-- The last round that hit `victim`, if any.
+function CombatService.lastHit(victim: Model): Hit?
+	return lastHits[victim]
 end
 
 -- PvpService installs the player-vs-player rules (safe zones, rogue status, Contested Zone).
@@ -274,7 +374,8 @@ local function applyHit(
 		})
 	end
 	damage *= CombatService.hitScale(part, victim)
-	local killed = CombatService.damage(victim, damage, player.Character, def.id, headshot)
+	local killed =
+		CombatService.damage(victim, damage, player.Character, def.id, headshot, part, shot.direction)
 	if killed then
 		refillOnKill(player, state, def)
 		sendAmmo(player, state)
@@ -343,11 +444,38 @@ function CombatService.fireFromNpc(
 		if victim and victim ~= shooter then
 			hitCharacter = true
 			if canDamage(victim) then
-				local headshot = HitValidation.isHeadshot(result.Instance)
+				local victimPlayer = Players:GetPlayerFromCharacter(victim)
+				-- no lucky headshots on players: dying should come from a fight you could read
+				local headshot = victimPlayer == nil and HitValidation.isHeadshot(result.Instance)
 				local damage = Ballistics.damageAt(def, result.Distance, headshot)
 					* damageScale
 					* CombatService.hitScale(result.Instance, victim)
-				CombatService.damage(victim, damage, shooter, def.id, headshot)
+				if victimPlayer then
+					local budget = npcBudget[victimPlayer]
+					local now = os.clock()
+					if budget == nil then
+						budget = { tokens = CombatConfig.NPC_DAMAGE_BURST, at = now }
+						npcBudget[victimPlayer] = budget
+					end
+					budget.tokens = math.min(
+						CombatConfig.NPC_DAMAGE_BURST,
+						budget.tokens + (now - budget.at) * CombatConfig.NPC_DAMAGE_PER_SECOND
+					)
+					budget.at = now
+					damage = math.min(damage, budget.tokens)
+					budget.tokens -= damage
+				end
+				if damage >= 1 then
+					CombatService.damage(
+						victim,
+						damage,
+						shooter,
+						def.id,
+						headshot,
+						result.Instance,
+						direction.Unit
+					)
+				end
 			end
 		end
 	end
@@ -427,6 +555,9 @@ local function onReload(player: Player, weaponId: string)
 	state.reloading = true
 	state.reloadToken += 1
 	local token = state.reloadToken
+	if player.Character then
+		player.Character:SetAttribute("Reloading", true)
+	end
 	sendAmmo(player, state)
 
 	task.delay(reloadTime(player, state, def), function()
@@ -436,6 +567,9 @@ local function onReload(player: Player, weaponId: string)
 		local mag = state.mags[item.id] or 0
 		state.mags[item.id] = mag + InventoryService.consumeAmmo(player, def.caliber, def.magSize - mag)
 		state.reloading = false
+		if player.Character then
+			player.Character:SetAttribute("Reloading", nil)
+		end
 		sendAmmo(player, state)
 	end)
 end
@@ -491,6 +625,9 @@ local function onPlayerAdded(player: Player)
 		humanoid.Died:Connect(function()
 			holster(player, state)
 		end)
+		character:WaitForChild("UpperTorso", 5)
+		character:WaitForChild("RightUpperLeg", 5)
+		updateSlung(player, state)
 	end
 	player.CharacterAdded:Connect(onCharacterAdded)
 	if player.Character then
@@ -528,6 +665,7 @@ function CombatService.start()
 		local current = if slotName then InventoryService.getEquipped(player, slotName) else nil
 		if current == nil or current.id ~= item.id then
 			holster(player, state)
+			updateSlung(player, state)
 		else
 			sendAmmo(player, state)
 		end

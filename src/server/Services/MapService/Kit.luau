@@ -183,16 +183,18 @@ function Kit.hollow(
 		)
 		local head = window.sill + window.height
 		if count == 0 or h < head + 1 then
-			local size = if alongX then Vector3.new(length, h, t) else Vector3.new(t, h, length)
-			wall(name, size, center + Vector3.yAxis * h / 2)
+			local partSize = if alongX then Vector3.new(length, h, t) else Vector3.new(t, h, length)
+			wall(name, partSize, center + Vector3.yAxis * h / 2)
 			return
 		end
 		local function piece(suffix: string, a: number, b: number, y0: number, y1: number)
 			if b - a > 0.05 and y1 - y0 > 0.05 then
 				local mid = (a + b) / 2
-				local size = if alongX then Vector3.new(b - a, y1 - y0, t) else Vector3.new(t, y1 - y0, b - a)
+				local partSize = if alongX
+					then Vector3.new(b - a, y1 - y0, t)
+					else Vector3.new(t, y1 - y0, b - a)
 				local along = if alongX then Vector3.xAxis * mid else Vector3.zAxis * mid
-				wall(name .. suffix, size, center + along + Vector3.yAxis * (y0 + y1) / 2)
+				wall(name .. suffix, partSize, center + along + Vector3.yAxis * (y0 + y1) / 2)
 			end
 		end
 		piece("Foot", -length / 2, length / 2, 0, window.sill)
@@ -205,12 +207,12 @@ function Kit.hollow(
 			edge = middle + window.width / 2
 			local along = if alongX then Vector3.xAxis * middle else Vector3.zAxis * middle
 			local thin = GlassConfig.PANE.thickness
-			local size = if alongX
+			local partSize = if alongX
 				then Vector3.new(window.width, window.height, thin)
 				else Vector3.new(thin, window.height, window.width)
 			Kit.pane(
 				model,
-				size,
+				partSize,
 				origin * CFrame.new(center + along + Vector3.yAxis * (window.sill + head) / 2)
 			)
 		end

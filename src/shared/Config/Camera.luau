@@ -3,7 +3,7 @@
 
 return table.freeze({
 	FOCUS_HEIGHT = 1.6, -- eye height above HumanoidRootPart when standing
-	SHOULDER_OFFSET = Vector3.new(2.1, 0.35, 5.5), -- x = shoulder side, z = distance behind
+	SHOULDER_OFFSET = Vector3.new(2.5, 1.1, 6.6), -- x = shoulder side, z = distance behind
 	COLLISION_RADIUS = 0.45,
 	PITCH_MIN = math.rad(-75),
 	PITCH_MAX = math.rad(70),

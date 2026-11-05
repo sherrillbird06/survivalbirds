@@ -51,6 +51,7 @@ local WeaponController = {
 	priority = 50,
 	-- Fires (def, endPoint, result) for every local shot, before the server answers.
 	Fired = Signal.new(),
+	DryFired = Signal.new(),
 	-- Fires (def?) when the held weapon changes.
 	EquippedChanged = Signal.new(),
 }
@@ -211,6 +212,13 @@ local function step(dt: number)
 	end
 	if MovementController.getState() == "Sprint" then
 		MovementController.suppressSprint(SPRINT_BLOCK_SECONDS)
+	end
+	local loaded = ammo[def.id]
+	if triggerReset and loaded and loaded.mag <= 0 and not reloading then
+		triggerReset = false
+		lastActivityAt = now
+		WeaponController.DryFired:Fire()
+		reload()
 	end
 	if now >= nextShotAt and (def.fireMode == "Auto" or triggerReset) and canFire(def) then
 		fire(def)

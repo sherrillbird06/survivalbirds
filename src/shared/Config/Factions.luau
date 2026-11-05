@@ -38,12 +38,22 @@ local FACTIONS: { [string]: Faction } = {
 			{
 				jacket = "SurvivorCoat",
 				pants = "Cargo",
-				boots = "Work",
-				gloves = "Fingerless",
-				headwear = "Beanie",
-				faceCover = "Bandana",
-				chestRig = "Bandolier",
 				backpack = "Satchel",
+			},
+			{
+				jacket = "Hoodie",
+				pants = "Jeans",
+				backpack = "None",
+			},
+			{
+				jacket = "HoodieRust",
+				pants = "Cargo",
+				backpack = "Satchel",
+			},
+			{
+				jacket = "Polo",
+				pants = "Jeans",
+				backpack = "None",
 			},
 			{
 				jacket = "Undershirt",

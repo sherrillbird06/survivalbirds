@@ -17,6 +17,8 @@ local TILE = 2048
 -- fill, so the slab is filled 2 lower to put the walkable ground at y = 0.
 local SURFACE_OFFSET = 2
 
+local breathe = require(script.Parent.Breathe)
+
 local Ground = {}
 
 local terrain = Workspace.Terrain
@@ -31,6 +33,7 @@ local function slab()
 	local half = Map.HALF
 	for x = -half, half - TILE, TILE do
 		for z = -half, half - TILE, TILE do
+			breathe()
 			fillRect(
 				{ x0 = x, z0 = z, x1 = x + TILE, z1 = z + TILE },
 				-Map.GROUND_DEPTH - SURFACE_OFFSET,
@@ -47,6 +50,7 @@ local function surface(rect: Rect, material: Enum.Material)
 	while x < rect.x1 do
 		local z = rect.z0
 		while z < rect.z1 do
+			breathe()
 			fillRect({
 				x0 = x,
 				z0 = z,
@@ -124,6 +128,7 @@ local function ridgeHills(rng: Random): { Vector3 }
 	local tops = {}
 	local function hill(x: number, z: number, height: number, radius: number)
 		local center = Vector3.new(x, height - radius, z)
+		breathe()
 		terrain:FillBall(center, radius, Enum.Material.Grass)
 		table.insert(tops, Vector3.new(x, height, z))
 	end
@@ -171,6 +176,7 @@ function Ground.build(rng: Random): { Vector3 }
 	end
 	waterBody(Map.SEA, 40)
 	reservoir()
+	breathe()
 	local tops = ridgeHills(rng)
 	floodPools(rng)
 	return tops

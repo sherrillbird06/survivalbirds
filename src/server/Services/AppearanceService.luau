@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Look = require(Shared.Util.Look)
+local CatalogHair = require(Shared.Util.CatalogHair)
 local AppearanceConfig = require(Shared.Config.Appearance)
 local DataService = require(script.Parent.DataService)
 
@@ -108,6 +109,13 @@ end
 
 function AppearanceService.start()
 	publishPreviewRig()
+	local hairIds = {}
+	for _, hair in AppearanceConfig.HAIR do
+		if hair.catalog then
+			table.insert(hairIds, hair.catalog)
+		end
+	end
+	CatalogHair.preload(hairIds)
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
 			dress(player, character)

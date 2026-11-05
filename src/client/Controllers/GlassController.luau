@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
+local SoundController = require(script.Parent.SoundController)
 
 local SHARD = GlassConfig.SHARD
 
@@ -93,6 +94,7 @@ end
 
 local function shatter(pane: BasePart, point: Vector3)
 	clearCrack(pane)
+	SoundController.playAt("Glass_Shatter", point)
 	local camera = Workspace.CurrentCamera
 	if camera == nil or (camera.CFrame.Position - point).Magnitude > SHARD.maxDistance then
 		return
@@ -136,6 +138,7 @@ local function track(instance: Instance)
 		local point = pane:GetAttribute("CrackAt")
 		if typeof(point) == "Vector3" then
 			drawCrack(pane, point)
+			SoundController.playAt("Glass_Crack", point)
 		else
 			clearCrack(pane)
 		end

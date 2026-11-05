@@ -19,6 +19,10 @@
 -- Colors name a source: "skin", "hair", "primary" / "secondary" / "tertiary"
 -- (the style's own), "dark" / "light" (shades of primary), "accent1" or
 -- "accent2" (the player's faction colors). Prints may also use a fixed Color3.
+--
+-- The newer styles replace all of that with real classic clothing, painted by
+-- assets/clothing/build_clothing.py (`shirt`, `trousers`), and hair from the Roblox
+-- catalog (`catalog`). Older styles still use paints and prints until they're redrawn.
 
 export type ColorRef = string
 
@@ -34,6 +38,9 @@ export type Piece = {
 }
 
 export type Paint = { parts: { string }, color: ColorRef }
+
+-- A model from ReplicatedStorage.Assets.Gear, modelled around the body part it mounts to.
+export type Gear = { asset: string, on: string }
 
 -- Print shapes on a 0..1 canvas over one face of a body part (x to the right,
 -- y down, as seen from outside). A patch is a box around its center (round 0.5
@@ -63,6 +70,14 @@ export type Style = {
 	pieces: { Piece }?,
 	paint: { Paint }?,
 	prints: { Print }?,
+	shirt: string?, -- classic Shirt template; replaces paint and prints
+	trousers: string?, -- classic Pants template, boots included; replaces paint, prints and the boots slot
+	shortSleeves: boolean?, -- the shirt leaves the forearms bare
+	catalog: number?, -- hair: a Roblox catalog accessory (see Util/CatalogHair); pieces are the fallback
+	native: number?, -- hair: the HAIR_COLORS entry its texture already is; others get a flat tint
+	gear: { Gear }?, -- modelled equipment (assets/roblox/Gear.rbxm); replaces pieces once imported
+	facePaint: { Patch }?, -- drawn on the face in the hair colour, on the head's front canvas
+	faceAlpha: number?, -- how see-through that paint is
 	hidesHair: boolean?, -- headwear that covers the hair
 	hidesFace: boolean?, -- masks that cover the mouth area (no facial hair drawn)
 	headColor: ColorRef?, -- recolors the head (balaclava)
@@ -103,6 +118,18 @@ local LOWER_LEGS = { "LeftLowerLeg", "RightLowerLeg" }
 local HANDS = { "LeftHand", "RightHand" }
 local FEET = { "LeftFoot", "RightFoot" }
 local AROUND = { "Front", "Back", "Outer" }
+
+-- Uploaded from assets/clothing. Original work; see assets/clothing/README.md.
+local CLOTHING = {
+	HoodieAsh = "rbxassetid://81316336563159",
+	HoodieRust = "rbxassetid://98069125651512",
+	FieldJacketOlive = "rbxassetid://93590893109869",
+	FieldJacketTan = "rbxassetid://109272659857018",
+	TeeBone = "rbxassetid://104128311312864",
+	PoloSlate = "rbxassetid://132955022399334",
+	CargoDrab = "rbxassetid://83930133402618",
+	JeansFaded = "rbxassetid://84289041768532",
+}
 
 local DARK = Color3.fromRGB(26, 27, 29)
 local LEATHER = Color3.fromRGB(92, 64, 44)
@@ -296,16 +323,16 @@ local EYE_COLORS = {
 
 -- Faction accent palette (armband, backpack patch, sleeve patch).
 local ACCENTS = {
-	Color3.fromRGB(255, 120, 30),
-	Color3.fromRGB(200, 40, 36),
-	Color3.fromRGB(230, 196, 60),
-	Color3.fromRGB(70, 150, 80),
-	Color3.fromRGB(56, 120, 190),
-	Color3.fromRGB(120, 70, 160),
-	Color3.fromRGB(230, 230, 224),
+	Color3.fromRGB(148, 98, 62),
+	Color3.fromRGB(122, 54, 48),
+	Color3.fromRGB(150, 130, 74),
+	Color3.fromRGB(84, 102, 70),
+	Color3.fromRGB(70, 88, 112),
+	Color3.fromRGB(88, 70, 100),
+	Color3.fromRGB(190, 188, 180),
 	Color3.fromRGB(30, 30, 32),
-	Color3.fromRGB(120, 200, 200),
-	Color3.fromRGB(150, 90, 50),
+	Color3.fromRGB(96, 120, 118),
+	Color3.fromRGB(110, 82, 58),
 }
 
 -- Small scale changes only: the body keeps avatar proportions.
@@ -327,7 +354,7 @@ local FACES: { Face } = {
 		browY = 0.3,
 		browAngle = 4,
 		browThickness = 0.035,
-		mouth = "Smile",
+		mouth = "Flat",
 		mouthY = 0.69,
 		mouthWidth = 0.2,
 	},
@@ -543,6 +570,8 @@ local HAIR: { Style } = {
 	{
 		id = "Short",
 		name = "Short",
+		catalog = 376548738, -- Brown Charmer Hair (Roblox)
+		native = 3,
 		pieces = {
 			CAP,
 			NAPE,
@@ -555,6 +584,8 @@ local HAIR: { Style } = {
 	},
 	{
 		id = "Swept",
+		catalog = 4374334355, -- Boys Black Undercut (Beeism)
+		native = 1,
 		name = "Swept fringe",
 		pieces = {
 			CAP,
@@ -568,6 +599,8 @@ local HAIR: { Style } = {
 	{
 		id = "Spiky",
 		name = "Spiky",
+		catalog = 13947711266, -- Spiky Anime Boys Emo Hair, Black (Dreamwave Inn)
+		native = 1,
 		pieces = {
 			CAP,
 			NAPE,
@@ -585,6 +618,8 @@ local HAIR: { Style } = {
 	},
 	{
 		id = "Long",
+		catalog = 6778986933, -- Adorbs black long hair (Zayacti)
+		native = 1,
 		name = "Long",
 		pieces = {
 			lock(v(1.12, 0.36, 1.12), v(0, 0.39, 0.03)),
@@ -597,6 +632,8 @@ local HAIR: { Style } = {
 	},
 	{
 		id = "Ponytail",
+		catalog = 376527350, -- Black Ponytail (Roblox)
+		native = 1,
 		name = "Ponytail",
 		pieces = {
 			CAP,
@@ -618,39 +655,53 @@ local HAIR: { Style } = {
 	},
 }
 
+-- appended, not reordered: saved looks store the id
+for _, extra: Style in
+	{
+		{ id = "Messy", name = "Messy", catalog = 7259123616, native = 1 }, -- Black Messy Hairstyle (DIDIgamedev)
+		{ id = "Scruffy", name = "Scruffy", catalog = 9007328131, native = 1 }, -- Black Scruffy Boy Hair (bunnexh)
+		{ id = "Mullet", name = "Mullet", catalog = 7331212788, native = 1 }, -- Mullet Undercut (genkroco)
+		{ id = "Bangs", name = "Bangs", catalog = 6239088262, native = 1 }, -- Black short hair w/ thin bangs (Zayacti)
+		{ id = "Dreads", name = "Dreads", catalog = 9174355709, native = 1 }, -- Sideswept Dreads, Black (Roblox)
+	} :: { Style }
+do
+	table.insert(HAIR, extra)
+end
+
 local FACIAL_HAIR: { Style } = {
 	{ id = "None", name = "None" },
 	{
 		id = "Stubble",
 		name = "Stubble",
-		pieces = {
-			{
-				on = "Head",
-				size = v(1.02, 0.4, 0.6),
-				offset = v(0, -0.3, -0.22),
-				color = "hair",
-				material = Enum.Material.SmoothPlastic,
-				transparency = 0.55,
-			},
+		faceAlpha = 0.62,
+		facePaint = {
+			rect(0.5, 0.82, 0.74, 0.3, "hair", 0.4),
+			rect(0.17, 0.64, 0.1, 0.3, "hair"),
+			rect(0.83, 0.64, 0.1, 0.3, "hair"),
 		},
 	},
 	{
 		id = "Beard",
 		name = "Full beard",
-		pieces = {
-			lock(v(1.06, 0.45, 0.62), v(0, -0.33, -0.22)),
-			lock(v(0.62, 0.28, 0.34), v(0, -0.58, -0.36)),
+		facePaint = {
+			rect(0.5, 0.84, 0.76, 0.34, "hair", 0.4),
+			rect(0.15, 0.62, 0.11, 0.42, "hair"),
+			rect(0.85, 0.62, 0.11, 0.42, "hair"),
+			rect(0.5, 0.63, 0.32, 0.07, "hair", 0.5),
 		},
 	},
 	{
 		id = "Goatee",
 		name = "Goatee",
-		pieces = { lock(v(0.32, 0.3, 0.16), v(0, -0.44, -0.5)) },
+		facePaint = {
+			rect(0.5, 0.82, 0.2, 0.2, "hair", 0.4),
+			rect(0.5, 0.63, 0.24, 0.05, "hair", 0.5),
+		},
 	},
 	{
 		id = "Moustache",
 		name = "Moustache",
-		pieces = { lock(v(0.48, 0.09, 0.12), v(0, -0.16, -0.53)) },
+		facePaint = { rect(0.5, 0.63, 0.34, 0.07, "hair", 0.5) },
 	},
 }
 
@@ -730,7 +781,8 @@ local GEAR: { [string]: { Style } } = {
 		{ id = "None", name = "None" },
 		{
 			id = "Respirator",
-			name = "Half respirator",
+			name = "Gas mask",
+			gear = { { asset = "GasMask", on = "Head" } },
 			primary = RUBBER,
 			secondary = Color3.fromRGB(70, 74, 64),
 			hidesFace = true,
@@ -910,7 +962,9 @@ local GEAR: { [string]: { Style } } = {
 		{
 			id = "Undershirt",
 			name = "T-shirt",
-			primary = Color3.fromRGB(150, 146, 136),
+			primary = Color3.fromRGB(176, 170, 154),
+			shirt = CLOTHING.TeeBone,
+			shortSleeves = true,
 			paint = {
 				{ parts = { "UpperTorso" }, color = "primary" },
 				{ parts = UPPER_ARMS, color = "primary" },
@@ -930,9 +984,35 @@ local GEAR: { [string]: { Style } } = {
 			}),
 		},
 		{
+			id = "Hoodie",
+			name = "Ash hoodie",
+			primary = Color3.fromRGB(112, 112, 108),
+			shirt = CLOTHING.HoodieAsh,
+		},
+		{
+			id = "HoodieRust",
+			name = "Rust hoodie",
+			primary = Color3.fromRGB(116, 78, 62),
+			shirt = CLOTHING.HoodieRust,
+		},
+		{
+			id = "FieldJacket",
+			name = "Olive field jacket",
+			primary = Color3.fromRGB(88, 92, 66),
+			shirt = CLOTHING.FieldJacketOlive,
+		},
+		{
+			id = "Polo",
+			name = "Slate polo",
+			primary = Color3.fromRGB(78, 88, 98),
+			shirt = CLOTHING.PoloSlate,
+			shortSleeves = true,
+		},
+		{
 			id = "SurvivorCoat",
-			name = "Survivor coat",
-			primary = LEATHER,
+			name = "Tan field jacket",
+			shirt = CLOTHING.FieldJacketTan,
+			primary = Color3.fromRGB(134, 116, 88),
 			secondary = FUR,
 			tertiary = Color3.fromRGB(110, 104, 92),
 			paint = { { parts = { "UpperTorso" }, color = "primary" }, { parts = ARMS, color = "primary" } },
@@ -1272,6 +1352,7 @@ local GEAR: { [string]: { Style } } = {
 		{
 			id = "Rucksack",
 			name = "Rucksack",
+			gear = { { asset = "Rucksack", on = "UpperTorso" } },
 			primary = OLIVE,
 			secondary = Color3.fromRGB(110, 90, 66),
 			pieces = {
@@ -1309,6 +1390,10 @@ local GEAR: { [string]: { Style } } = {
 		{
 			id = "Satchel",
 			name = "Satchel",
+			gear = {
+				{ asset = "SatchelBag", on = "LowerTorso" },
+				{ asset = "SatchelStrap", on = "UpperTorso" },
+			},
 			primary = LEATHER,
 			pieces = {
 				{
@@ -1370,6 +1455,7 @@ local GEAR: { [string]: { Style } } = {
 			id = "Cargo",
 			name = "Cargo pants",
 			primary = KHAKI,
+			trousers = CLOTHING.CargoDrab,
 			paint = { { parts = LEGS, color = "primary" }, { parts = { "LowerTorso" }, color = "primary" } },
 			prints = withBelt({
 				{
@@ -1392,6 +1478,7 @@ local GEAR: { [string]: { Style } } = {
 		},
 		{
 			id = "Jeans",
+			trousers = CLOTHING.JeansFaded,
 			name = "Jeans",
 			primary = Color3.fromRGB(62, 74, 96),
 			paint = { { parts = LEGS, color = "primary" }, { parts = { "LowerTorso" }, color = "primary" } },
@@ -1596,15 +1683,15 @@ local DEFAULT: Appearance = {
 	skin = 3,
 	face = "Steady",
 	eyeColor = 1,
-	hair = "Short",
-	hairColor = 2,
+	hair = "Scruffy",
+	hairColor = 1,
 	facialHair = "None",
 	scar = "None",
 	tattoo = "None",
 	headwear = "None",
 	gasMask = "None",
 	faceCover = "None",
-	jacket = "Undershirt",
+	jacket = "Hoodie",
 	chestRig = "None",
 	backpack = "Rucksack",
 	gloves = "None",

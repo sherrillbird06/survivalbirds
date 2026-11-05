@@ -4,12 +4,14 @@
 -- front of the camera with its Sight attachment on the screen center, plus
 -- spring sway from mouse movement and a kick per shot.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local WeaponHolds = require(Shared.Config.WeaponHolds)
 local Weapons = require(Shared.Config.Weapons)
 local Spring = require(Shared.Util.Spring)
 local WeaponModel = require(Shared.Util.WeaponModel)
@@ -39,6 +41,51 @@ function ViewmodelController.getMuzzlePosition(): Vector3?
 	return nil
 end
 
+-- Blocky arms on the gun, coloured like the character's own, so the aimed view is hands
+-- holding a weapon and not a floating one.
+local function addArms(built: Model, handle: BasePart, def: WeaponDef)
+	local hold = WeaponHolds[def.class]
+	local character = Players.LocalPlayer.Character
+	local function limb(name: string, source: string, size: Vector3, frame: CFrame)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Massless = true
+		part.Material = Enum.Material.SmoothPlastic
+		local body = character and character:FindFirstChild(source)
+		part.Color = if body and body:IsA("BasePart") then body.Color else Color3.fromRGB(120, 110, 95)
+		local sleeve = character and character:GetAttribute("SleeveColor")
+		if typeof(sleeve) == "Color3" and string.find(name, "Forearm") then
+			part.Color = sleeve
+		end
+		part.CFrame = handle.CFrame * frame
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = built
+	end
+	local function arm(side: string, hand: Vector3, elbow: Vector3)
+		local toward = (elbow - hand).Unit
+		local length = (elbow - hand).Magnitude
+		limb(side .. "Hand", side .. "Hand", Vector3.new(0.3, 0.26, 0.34), CFrame.lookAlong(hand, toward))
+		limb(
+			side .. "Forearm",
+			side .. "LowerArm",
+			Vector3.new(0.36, 0.36, length),
+			CFrame.lookAlong(hand + toward * (length / 2 + 0.12), toward)
+		)
+	end
+	arm("Right", Vector3.new(0.02, -0.14, 0.06), Vector3.new(0.6, -0.75, 1.4))
+	if hold and hold.support then
+		local support = hold.support
+		arm("Left", support - Vector3.new(0, 0.12, 0), support + Vector3.new(-1.05, -0.5, 1.15))
+	end
+end
+
 local function rebuild(def: WeaponDef?)
 	if model then
 		model:Destroy()
@@ -52,6 +99,7 @@ local function rebuild(def: WeaponDef?)
 	local handle = built.PrimaryPart :: BasePart
 	sightOffset = (handle:FindFirstChild("Sight") :: Attachment).CFrame
 	muzzle = handle:FindFirstChild("Muzzle") :: Attachment?
+	addArms(built, handle, def)
 	for _, descendant in built:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.CastShadow = false

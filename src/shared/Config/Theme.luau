@@ -1,20 +1,21 @@
 --!strict
--- UI palette (brief §7): dark translucent slate panels, thin 1px lines, white
--- all-caps labels, one orange accent for selection/objectives, red for danger.
+-- UI palette: charcoal and ash panels, thin lines, dirty off-white labels, one pale
+-- restrained accent for selection and objectives. Colour is kept for what must read at a
+-- glance (danger, health), and even that is muted.
 
 return table.freeze({
-	PANEL = Color3.fromRGB(18, 22, 26),
+	PANEL = Color3.fromRGB(26, 27, 28),
 	PANEL_TRANSPARENCY = 0.35,
-	LINE = Color3.fromRGB(200, 205, 210),
-	TEXT = Color3.fromRGB(235, 236, 238),
-	TEXT_DIM = Color3.fromRGB(150, 155, 160),
-	ACCENT = Color3.fromRGB(255, 120, 30),
-	DANGER = Color3.fromRGB(215, 45, 40),
-	HEALTH = Color3.fromRGB(110, 196, 112),
-	ARMOR = Color3.fromRGB(214, 222, 230),
-	STAMINA = Color3.fromRGB(104, 150, 230),
-	AMMO = Color3.fromRGB(90, 230, 220),
-	HAZARD = Color3.fromRGB(230, 196, 60), -- contaminated loot (Contested Zone)
+	LINE = Color3.fromRGB(150, 150, 146),
+	TEXT = Color3.fromRGB(214, 212, 204),
+	TEXT_DIM = Color3.fromRGB(136, 136, 132),
+	ACCENT = Color3.fromRGB(196, 180, 150),
+	DANGER = Color3.fromRGB(176, 58, 48),
+	HEALTH = Color3.fromRGB(126, 156, 112),
+	ARMOR = Color3.fromRGB(180, 182, 180),
+	STAMINA = Color3.fromRGB(116, 134, 158),
+	AMMO = Color3.fromRGB(176, 184, 178),
+	HAZARD = Color3.fromRGB(176, 154, 92), -- contaminated loot (Contested Zone)
 	FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
 	FONT_BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold),
 })

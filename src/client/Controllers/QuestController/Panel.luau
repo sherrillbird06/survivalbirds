@@ -209,7 +209,7 @@ local function details(container: Frame, model: ViewModel)
 		return
 	end
 	local quest = row.quest
-	line(container, string.upper(quest.title), 20, Theme.ACCENT, true, 1)
+	line(container, string.upper(quest.title), 14, Theme.ACCENT, true, 1)
 	local statusText = STATUS_TEXT[row.status] or row.status
 	if model.tracked == quest.id then
 		statusText ..= "   ·   TRACKED"
@@ -396,7 +396,7 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 
 	local function render(model: ViewModel)
 		clear(header)
-		line(header, string.upper(model.title), 18, Theme.TEXT, true, 1)
+		line(header, string.upper(model.title), 12, Theme.TEXT_DIM, true, 1)
 		if model.bark then
 			line(header, `"{model.bark}"`, 13, Theme.TEXT_DIM, false, 2)
 		end

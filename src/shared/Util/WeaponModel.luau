@@ -53,6 +53,7 @@ local function fromGreybox(def: WeaponDef): Model
 		part.Color = spec.color
 		part.Material = spec.material
 		part.CFrame = spec.cframe
+		part.Transparency = spec.transparency or 0
 		part.Parent = model
 	end
 
