@@ -18,7 +18,6 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Audio = require(Shared.Config.Audio)
 local CombatConfig = require(Shared.Config.Combat)
-local Effects = require(Shared.Config.Effects)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
 
@@ -79,8 +78,11 @@ function SoundController.play(name: string)
 	if id == nil then
 		return
 	end
-	local sound = localSounds[name]
-	if sound == nil then
+	local existing: Sound? = localSounds[name]
+	local sound: Sound
+	if existing then
+		sound = existing
+	else
 		sound = Instance.new("Sound")
 		sound.Name = name
 		sound.Parent = SoundService
@@ -112,7 +114,7 @@ function SoundController.playAt(name: string, position: Vector3)
 	sound:Play()
 end
 
-function SoundController.impact(position: Vector3, surface: Effects.SurfaceName)
+function SoundController.impact(position: Vector3, surface: string)
 	SoundController.playAt(SURFACE_SOUND[surface], position)
 end
 

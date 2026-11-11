@@ -473,6 +473,11 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "House",
+		position = Vector3.new(-18.900, 18.500, 4.500),
+		size = Vector3.new(3.600, 37.000, 7.000),
+	},
+	{
+		asset = "House",
 		position = Vector3.new(6.750, 0.800, -16.000),
 		size = Vector3.new(19.500, 1.600, 8.000),
 	},

@@ -73,7 +73,10 @@ local function tabRows(tab: string): { Row }
 		}
 	elseif tab == "Head" then
 		return {
-			{ key = "face", label = "Face", kind = "List" },
+			{ key = "eyes", label = "Eyes", kind = "List" },
+			{ key = "brows", label = "Brows", kind = "List" },
+			{ key = "nose", label = "Nose", kind = "List" },
+			{ key = "mouth", label = "Mouth", kind = "List" },
 			{ key = "eyeColor", label = "Eye color", kind = "Color", palette = AppearanceConfig.EYE_COLORS },
 			{ key = "hair", label = "Hair", kind = "List" },
 			{
@@ -83,18 +86,26 @@ local function tabRows(tab: string): { Row }
 				palette = AppearanceConfig.HAIR_COLORS,
 			},
 			{ key = "facialHair", label = "Facial hair", kind = "List" },
-			{ key = "scar", label = "Scar", kind = "List" },
+			{ key = "marks", label = "Wear", kind = "List" },
+			{ key = "pierceNose", label = "Nose piercing", kind = "List" },
+			{ key = "pierceBrow", label = "Brow piercing", kind = "List" },
+			{ key = "pierceLip", label = "Lip piercing", kind = "List" },
 		}
 	elseif tab == "Gear" then
 		local rows: { Row } = {}
 		for _, slot in
 			{
 				"headwear",
-				"gasMask",
+				"eyewear",
 				"faceCover",
+				"gasMask",
+				"neck",
 				"jacket",
+				"coat",
 				"chestRig",
+				"armor",
 				"backpack",
+				"belt",
 				"gloves",
 				"pants",
 				"boots",

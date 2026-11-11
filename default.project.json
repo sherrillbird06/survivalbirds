@@ -130,6 +130,26 @@
           "NormalMap": "rbxassetid://115087685460558",
           "RoughnessMap": "rbxassetid://124835359449273"
         }
+      },
+      "AG_Matte": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "SmoothPlastic",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 4,
+          "ColorMap": "rbxassetid://83176545630271",
+          "RoughnessMap": "rbxassetid://83176545630271"
+        }
+      },
+      "AG_Cloth": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "SmoothPlastic",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 3,
+          "ColorMap": "rbxassetid://85617487867016",
+          "RoughnessMap": "rbxassetid://132775628871931"
+        }
       }
     }
   }

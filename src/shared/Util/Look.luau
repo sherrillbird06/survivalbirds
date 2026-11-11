@@ -20,6 +20,7 @@ type Piece = AppearanceConfig.Piece
 type Stroke = AppearanceConfig.Stroke
 type Print = AppearanceConfig.Print
 type Face = AppearanceConfig.Face
+type FaceLayer = { id: string, name: string, image: string? }
 
 type Context = {
 	skin: Color3,
@@ -72,7 +73,6 @@ local SCLERA = Color3.fromRGB(240, 238, 232)
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
 local TATTOO_INK = Color3.fromRGB(36, 48, 58)
-local SCAR_TINT = Color3.fromRGB(150, 80, 70)
 local CLOTH_PIXELS = 64 -- canvas pixels per stud
 local DETAIL_PIXELS = 160 -- faces and emblems
 local CLOTH_DISTANCE = 80
@@ -125,7 +125,21 @@ local function sideOf(part: BasePart): string?
 end
 
 -- Welds a modelled piece of equipment to its body part. False if it hasn't been imported.
-local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gear): boolean
+-- What each of a model's pieces takes from its style: the cloth the primary colour, the trim
+-- the secondary, fur the tertiary. Leather, metal and the rest keep their own.
+-- Matte finishes (MaterialVariants in default.project.json): flat for skin and hard pieces,
+-- a soft weave for cloth. Both take the part's colour and never catch a highlight.
+local MATTE = "AG_Matte"
+local CLOTH = "AG_Cloth"
+
+local GEAR_TINT: { [string]: string } = {
+	Cloth = "primary",
+	Plastic = "primary",
+	Trim = "secondary",
+	Fur = "tertiary",
+}
+
+local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gear, style: Style): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local library = assets and assets:FindFirstChild("Gear")
 	local source = library and library:FindFirstChild(gear.asset)
@@ -142,6 +156,19 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 			part.CanQuery = false
 			part.CanTouch = false
 			part.Massless = true
+			local tint = GEAR_TINT[part.Name]
+			local colour = if tint == "primary"
+				then style.primary
+				elseif tint == "secondary" then style.secondary
+				elseif tint == "tertiary" then style.tertiary
+				else nil
+			if colour then
+				part.Color = colour
+			end
+			if tint and part.Name ~= "Fur" then
+				part.Material = Enum.Material.SmoothPlastic
+				part.MaterialVariant = if part.Name == "Plastic" then MATTE else CLOTH
+			end
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = attach
 			weld.Part1 = part
@@ -179,6 +206,9 @@ local function makePiece(folder: Instance, rig: Model, piece: Piece, color: Colo
 		* CFrame.Angles(math.rad(rot.X), math.rad(rot.Y), math.rad(rot.Z))
 	part.Color = color
 	part.Material = piece.material or Enum.Material.SmoothPlastic
+	if part.Material == Enum.Material.SmoothPlastic then
+		part.MaterialVariant = MATTE
+	end
 	part.Transparency = piece.transparency or 0
 	part.Anchored = false
 	part.CanCollide = false
@@ -456,6 +486,62 @@ local function drawFace(
 	if eyeBand then
 		box(gui, 0.5, face.eyeY, 0.82, 0.22, context.skin, 1)
 	end
+	-- the painted parts, tinted where the painting is grey: the irises to the eye colour,
+	-- the brows to the hair
+	local parts = AppearanceConfig.FACE_PARTS
+	local eyes = AppearanceConfig.find(parts.eyes, appearance.eyes) or parts.eyes[1]
+	if eyes then
+		local brows = AppearanceConfig.find(parts.brows, appearance.brows) or parts.brows[1]
+		local nose = AppearanceConfig.find(parts.noses, appearance.nose)
+		local mouth = AppearanceConfig.find(parts.mouths, appearance.mouth) or parts.mouths[1]
+		local function layer(image: string, tint: Color3, zIndex: number)
+			local label = Instance.new("ImageLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Image = image
+			label.ImageColor3 = tint
+			label.ZIndex = zIndex
+			label.Parent = gui
+		end
+		layer(eyes.whites, WHITE, 3)
+		layer(eyes.iris, context.eye, 4)
+		layer(eyes.lines, WHITE, 5)
+		if brows and brows.image then
+			layer(brows.image, context.hair, 6)
+		end
+		if nose and nose.image then
+			layer(nose.image, WHITE, 5)
+		end
+		-- wear and scars under the features, facial hair and piercings over them
+		local function part(list: { FaceLayer }, key: string): FaceLayer?
+			local found = AppearanceConfig.find(list, appearance[key])
+			return if found and found.image then found else nil
+		end
+		local marks = part(parts.marks, "marks")
+		if marks then
+			layer(marks.image :: string, WHITE, 1)
+		end
+		local brow = part(parts.pierceBrow, "pierceBrow")
+		if brow then
+			layer(brow.image :: string, WHITE, 8)
+		end
+		if not covered then
+			if mouth and mouth.image then
+				layer(mouth.image, WHITE, 5)
+			end
+			local beard = part(parts.facialHair, "facialHair")
+			if beard then
+				layer(beard.image :: string, context.hair, 7)
+			end
+			for _, key in { "pierceNose", "pierceLip" } do
+				local piercing = part((parts :: any)[key], key)
+				if piercing then
+					layer(piercing.image :: string, WHITE, 8)
+				end
+			end
+		end
+		return
+	end
 	for _, side in { -1, 1 } do
 		local x = 0.5 + side * face.eyeSpacing / 2
 		local w, h = face.eyeSize.X, face.eyeSize.Y
@@ -500,12 +586,6 @@ local function drawFace(
 	end
 	if not covered then
 		drawMouth(c, face, context.skin:Lerp(FEATURE, 0.7))
-		local scar = AppearanceConfig.find(AppearanceConfig.SCARS, appearance.scar)
-		if scar then
-			for _, s in scar.strokes do
-				line(gui, aspect, s, context.skin:Lerp(SCAR_TINT, 0.6), 2)
-			end
-		end
 	end
 end
 
@@ -658,7 +738,8 @@ function Look.apply(rig: Model, raw: unknown)
 		local part = bodyPart(rig, name)
 		if part then
 			part.Color = context.skin
-			part.Material = Enum.Material.SmoothPlastic -- the toy-plastic avatar finish
+			part.Material = Enum.Material.SmoothPlastic
+			part.MaterialVariant = MATTE -- flat and matte, like a painted figure
 			if part:IsA("MeshPart") then
 				part.TextureID = "" -- no avatar textures under the look
 			end
@@ -675,8 +756,8 @@ function Look.apply(rig: Model, raw: unknown)
 	local trousers: Style? = nil
 	for _, slot in AppearanceConfig.SLOT_ORDER do
 		local style = AppearanceConfig.style(slot, appearance[slot])
-		if slot == "boots" and trousers then
-			style = nil -- the boots are part of the trousers' painting
+		if slot == "boots" and trousers and not (style and style.gear) then
+			style = nil -- painted boots are part of the trousers' painting; modelled ones go over them
 		end
 		if style then
 			if style.shirt then
@@ -712,7 +793,7 @@ function Look.apply(rig: Model, raw: unknown)
 			local modelled = false
 			local gear: { AppearanceConfig.Gear } = style.gear or {}
 			for _, item in gear do
-				modelled = wearGear(folder, rig, item) or modelled
+				modelled = wearGear(folder, rig, item, style) or modelled
 			end
 			local pieces: { Piece } = if modelled then {} else style.pieces or {}
 			for index, piece in pieces do
@@ -770,29 +851,6 @@ function Look.apply(rig: Model, raw: unknown)
 			makePiece(folder, rig, piece, context.hair)
 		end
 	end
-	if not hidesFace then
-		local facialHair = AppearanceConfig.find(AppearanceConfig.FACIAL_HAIR, appearance.facialHair)
-		local head = bodyPart(rig, "Head")
-		local paint: { AppearanceConfig.Patch } = if facialHair and facialHair.facePaint
-			then facialHair.facePaint
-			else {}
-		if head then
-			for _, patch in paint do
-				local drawn = box(
-					canvas(canvases, head, Enum.NormalId.Front, DETAIL_PIXELS, FACE_DISTANCE).gui,
-					patch.x,
-					patch.y,
-					patch.w,
-					patch.h,
-					context.hair,
-					2,
-					patch.round
-				)
-				drawn.BackgroundTransparency = if facialHair then facialHair.faceAlpha or 0 else 0
-			end
-		end
-	end
-
 	local head = bodyPart(rig, "Head")
 	if head then
 		if headColor then

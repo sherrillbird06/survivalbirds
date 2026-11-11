@@ -24,6 +24,10 @@
 -- assets/clothing/build_clothing.py (`shirt`, `trousers`), and hair from the Roblox
 -- catalog (`catalog`). Older styles still use paints and prints until they're redrawn.
 
+local Wardrobe = require(script.Parent.Wardrobe)
+local Accessories = require(script.Parent.Accessories)
+local FaceParts = require(script.Parent.FaceParts)
+
 export type ColorRef = string
 
 export type Piece = {
@@ -84,10 +88,15 @@ export type Style = {
 	eyeBand: boolean?, -- skin-colored band around the eyes on a recolored head
 }
 
--- A flat Roblox-style face on a 0..1 canvas over the head's front.
+-- Painted face layers from assets/faces/build_faces.py, stacked on the head's front.
+export type FaceArt = { whites: string, iris: string, lines: string, mouth: string, brows: string }
+
+-- A flat Roblox-style face on a 0..1 canvas over the head's front. With `art` the painted
+-- layers are used and the shape fields only place a mask's eye band.
 export type Face = {
 	id: string,
 	name: string,
+	art: FaceArt?,
 	eyeY: number,
 	eyeSpacing: number,
 	eyeSize: Vector2,
@@ -119,16 +128,63 @@ local HANDS = { "LeftHand", "RightHand" }
 local FEET = { "LeftFoot", "RightFoot" }
 local AROUND = { "Front", "Back", "Outer" }
 
--- Uploaded from assets/clothing. Original work; see assets/clothing/README.md.
+-- The first wardrobe pieces, from assets/clothing/build_clothing.py (the same uploads as their
+-- Config/Wardrobe entries). Original work; see assets/clothing/README.md.
 local CLOTHING = {
-	HoodieAsh = "rbxassetid://81316336563159",
-	HoodieRust = "rbxassetid://98069125651512",
-	FieldJacketOlive = "rbxassetid://93590893109869",
-	FieldJacketTan = "rbxassetid://109272659857018",
-	TeeBone = "rbxassetid://104128311312864",
-	PoloSlate = "rbxassetid://132955022399334",
-	CargoDrab = "rbxassetid://83930133402618",
-	JeansFaded = "rbxassetid://84289041768532",
+	HoodieAsh = "rbxassetid://91196437240921",
+	HoodieRust = "rbxassetid://123094756682084",
+	FieldJacketOlive = "rbxassetid://71662618211340",
+	FieldJacketTan = "rbxassetid://115828716797323",
+	TeeBone = "rbxassetid://81375830955583",
+	PoloSlate = "rbxassetid://114145482070016",
+	CargoDrab = "rbxassetid://92876044186030",
+	JeansFaded = "rbxassetid://99827370854325",
+}
+
+-- Uploaded from assets/faces (build_faces.py). Original work.
+local FACE_ART: { [string]: FaceArt } = {
+	Steady = {
+		whites = "rbxassetid://134613444412976",
+		iris = "rbxassetid://119977576390389",
+		lines = "rbxassetid://136482416100068",
+		mouth = "rbxassetid://106046704575467",
+		brows = "rbxassetid://111995732251560",
+	},
+	Stern = {
+		whites = "rbxassetid://101197443146031",
+		iris = "rbxassetid://115058849078029",
+		lines = "rbxassetid://87252396609932",
+		mouth = "rbxassetid://111046135099169",
+		brows = "rbxassetid://139574308235200",
+	},
+	Weary = {
+		whites = "rbxassetid://71795314206215",
+		iris = "rbxassetid://136621085982510",
+		lines = "rbxassetid://103081074392440",
+		mouth = "rbxassetid://84746657845743",
+		brows = "rbxassetid://134352095433719",
+	},
+	Bright = {
+		whites = "rbxassetid://99064888616304",
+		iris = "rbxassetid://104632466827121",
+		lines = "rbxassetid://117676171575765",
+		mouth = "rbxassetid://104533354566533",
+		brows = "rbxassetid://134250104448936",
+	},
+	Sly = {
+		whites = "rbxassetid://78528616144149",
+		iris = "rbxassetid://123957643568814",
+		lines = "rbxassetid://136381909326905",
+		mouth = "rbxassetid://108680384192083",
+		brows = "rbxassetid://103383521768383",
+	},
+	Grin = {
+		whites = "rbxassetid://92630757844523",
+		iris = "rbxassetid://89968013268668",
+		lines = "rbxassetid://132120290906313",
+		mouth = "rbxassetid://82891588558537",
+		brows = "rbxassetid://93776222486563",
+	},
 }
 
 local DARK = Color3.fromRGB(26, 27, 29)
@@ -347,6 +403,7 @@ local FACES: { Face } = {
 	{
 		id = "Steady",
 		name = "Steady",
+		art = FACE_ART.Steady,
 		eyeY = 0.45,
 		eyeSpacing = 0.34,
 		eyeSize = Vector2.new(0.15, 0.12),
@@ -361,6 +418,7 @@ local FACES: { Face } = {
 	{
 		id = "Stern",
 		name = "Stern",
+		art = FACE_ART.Stern,
 		eyeY = 0.45,
 		eyeSpacing = 0.33,
 		eyeSize = Vector2.new(0.16, 0.11),
@@ -375,6 +433,7 @@ local FACES: { Face } = {
 	{
 		id = "Weary",
 		name = "Weary",
+		art = FACE_ART.Weary,
 		eyeY = 0.46,
 		eyeSpacing = 0.35,
 		eyeSize = Vector2.new(0.15, 0.11),
@@ -389,6 +448,7 @@ local FACES: { Face } = {
 	{
 		id = "Bright",
 		name = "Bright",
+		art = FACE_ART.Bright,
 		eyeY = 0.46,
 		eyeSpacing = 0.35,
 		eyeSize = Vector2.new(0.15, 0.15),
@@ -403,6 +463,7 @@ local FACES: { Face } = {
 	{
 		id = "Sly",
 		name = "Sly",
+		art = FACE_ART.Sly,
 		eyeY = 0.45,
 		eyeSpacing = 0.32,
 		eyeSize = Vector2.new(0.15, 0.09),
@@ -417,6 +478,7 @@ local FACES: { Face } = {
 	{
 		id = "Grin",
 		name = "Grin",
+		art = FACE_ART.Grin,
 		eyeY = 0.45,
 		eyeSpacing = 0.36,
 		eyeSize = Vector2.new(0.15, 0.13),
@@ -427,34 +489,6 @@ local FACES: { Face } = {
 		mouth = "Grin",
 		mouthY = 0.7,
 		mouthWidth = 0.24,
-	},
-}
-
-local SCARS: { Mark } = {
-	{ id = "None", name = "None", strokes = {} },
-	{
-		id = "Cheek",
-		name = "Cheek",
-		strokes = { { x0 = 0.66, y0 = 0.5, x1 = 0.82, y1 = 0.7, width = 0.025 } },
-	},
-	{ id = "Brow", name = "Brow", strokes = { { x0 = 0.26, y0 = 0.2, x1 = 0.36, y1 = 0.5, width = 0.025 } } },
-	{ id = "Lip", name = "Lip", strokes = { { x0 = 0.56, y0 = 0.64, x1 = 0.6, y1 = 0.82, width = 0.022 } } },
-	{
-		id = "Claw",
-		name = "Claw marks",
-		strokes = {
-			{ x0 = 0.6, y0 = 0.32, x1 = 0.86, y1 = 0.62, width = 0.02 },
-			{ x0 = 0.56, y0 = 0.4, x1 = 0.82, y1 = 0.7, width = 0.02 },
-			{ x0 = 0.52, y0 = 0.48, x1 = 0.78, y1 = 0.78, width = 0.02 },
-		},
-	},
-	{
-		id = "Crossed",
-		name = "Crossed",
-		strokes = {
-			{ x0 = 0.18, y0 = 0.56, x1 = 0.34, y1 = 0.72, width = 0.022 },
-			{ x0 = 0.34, y0 = 0.56, x1 = 0.18, y1 = 0.72, width = 0.022 },
-		},
 	},
 }
 
@@ -1010,7 +1044,7 @@ local GEAR: { [string]: { Style } } = {
 		},
 		{
 			id = "SurvivorCoat",
-			name = "Tan field jacket",
+			name = "Quilted jacket",
 			shirt = CLOTHING.FieldJacketTan,
 			primary = Color3.fromRGB(134, 116, 88),
 			secondary = FUR,
@@ -1650,18 +1684,127 @@ local GEAR: { [string]: { Style } } = {
 	},
 }
 
+-- The old blocky and paint-only styles, gone from the lists, and what each became: saved
+-- looks, presets and faction outfits that still name one get its replacement (sanitize).
+local REPLACED: { [string]: { [string]: string } } = {
+	headwear = {
+		Beanie = "BeanieCharcoal",
+		Hood = "HoodUpCharcoal",
+		Cap = "BallCapOlive",
+		Helmet = "HelmetOlive",
+	},
+	gasMask = { Respirator = "GasMaskBlack", FullMask = "GasMaskOlive" },
+	faceCover = {
+		Bandana = "BandanaRed",
+		BoneMask = "BoneMaskBone",
+		Shemagh = "GaiterTan",
+		Balaclava = "KnitBalaclavaBlack",
+	},
+	jacket = {
+		Parka = "PufferOlive",
+		Tactical = "TacticalBlack",
+		FieldShirt = "BDUWoodland",
+		LabCoat = "LabCoat",
+		Rags = "Rags",
+		Robe = "Robe",
+		Hazmat = "Hazmat",
+	},
+	chestRig = { PlateCarrier = "CarrierOlive", Bandolier = "None", ChestRig = "RigOlive" },
+	backpack = { AssaultPack = "RucksackBlack", Rucksack = "RucksackOlive", Satchel = "SatchelCanvas" },
+	gloves = { Fingerless = "FingerlessBlack", Tactical = "LeatherGlovesBlack", Work = "LeatherGlovesTan" },
+	pants = { Tactical = "TacticalPantsBlack", Torn = "RagsPants", Fatigues = "BDUPantsWoodland" },
+	boots = { Work = "None", Combat = "None", Sneakers = "None" },
+	holster = { Thigh = "HolsterThighBlack", Hip = "HolsterHipBrown" },
+}
+for slot, gone in REPLACED do
+	local list = GEAR[slot]
+	if list then
+		for index = #list, 1, -1 do
+			local style = list[index]
+			if gone[style.id] then
+				table.remove(list, index)
+			elseif style.shirt or style.trousers then
+				style.pieces = nil -- the painted garment is the whole look
+			end
+		end
+	end
+end
+table.insert(GEAR.boots, 1, { id = "None", name = "None" })
+
+-- The painted wardrobe (Config/Wardrobe): every garment not already listed above.
+do
+	local function listed(list: { Style }, id: string, template: string): boolean
+		for _, style in list do
+			if style.id == id or style.shirt == template or style.trousers == template then
+				return true
+			end
+		end
+		return false
+	end
+	for _, item in Wardrobe.shirts do
+		if not listed(GEAR.jacket, item.id, item.template) then
+			table.insert(GEAR.jacket, {
+				id = item.id,
+				name = item.name,
+				primary = item.primary,
+				shirt = item.template,
+				shortSleeves = if item.short then true else nil,
+			})
+		end
+	end
+	for _, item in Wardrobe.pants do
+		if not listed(GEAR.pants, item.id, item.template) then
+			table.insert(
+				GEAR.pants,
+				{ id = item.id, name = item.name, primary = item.primary, trousers = item.template }
+			)
+		end
+	end
+end
+
+-- The modelled kit (Config/Accessories), in every colourway; the new slots start empty.
+for _, slot in { "coat", "neck", "eyewear", "armor", "belt" } do
+	if GEAR[slot] == nil then
+		GEAR[slot] = { { id = "None", name = "None" } }
+	end
+end
+local EXTRA_SLOTS: { [string]: string } = { extraBackpack = "backpack", extraFaceCover = "faceCover" }
+for key, styles in Accessories :: { [string]: { Accessories.Accessory } } do
+	local slot = EXTRA_SLOTS[key] or key
+	local list = GEAR[slot]
+	if list then
+		for _, accessory in styles do
+			table.insert(list, {
+				id = accessory.id,
+				name = accessory.name,
+				primary = accessory.primary,
+				secondary = accessory.secondary,
+				tertiary = accessory.tertiary,
+				gear = accessory.gear,
+				hidesHair = accessory.hidesHair,
+				hidesFace = accessory.hidesFace,
+			})
+		end
+	end
+end
+
 -- Order matters: later paints win (gloves over sleeves, suits over trousers),
 -- and a paint wipes earlier prints off the parts it covers.
 local SLOT_ORDER = {
 	"pants",
 	"boots",
 	"jacket",
+	"coat",
+	"neck",
 	"gloves",
 	"chestRig",
 	"backpack",
 	"holster",
 	"faceCover",
 	"gasMask",
+	"eyewear",
+	"armor",
+	"belt",
 	"headwear",
 }
 
@@ -1670,7 +1813,12 @@ local SLOT_NAMES: { [string]: string } = {
 	gasMask = "Gas mask",
 	faceCover = "Face cover",
 	chestRig = "Chest rig",
-	jacket = "Jacket / coat",
+	jacket = "Shirt / jacket",
+	coat = "Coat",
+	neck = "Neck",
+	eyewear = "Eyewear",
+	armor = "Pads / armor",
+	belt = "Belt",
 	backpack = "Backpack",
 	gloves = "Gloves",
 	pants = "Pants",
@@ -1682,21 +1830,33 @@ local DEFAULT: Appearance = {
 	body = "Average",
 	skin = 3,
 	face = "Steady",
+	eyes = "Steady",
+	brows = "Straight",
+	nose = "Line",
+	mouth = "Flat",
 	eyeColor = 1,
 	hair = "Scruffy",
 	hairColor = 1,
 	facialHair = "None",
-	scar = "None",
+	marks = "None",
+	pierceNose = "None",
+	pierceBrow = "None",
+	pierceLip = "None",
 	tattoo = "None",
 	headwear = "None",
 	gasMask = "None",
 	faceCover = "None",
 	jacket = "Hoodie",
+	coat = "None",
+	neck = "None",
+	eyewear = "None",
+	armor = "None",
+	belt = "None",
 	chestRig = "None",
 	backpack = "Rucksack",
 	gloves = "None",
 	pants = "Cargo",
-	boots = "Work",
+	boots = "None",
 	holster = "None",
 	emblem = "Ember",
 	accent1 = 1,
@@ -1714,7 +1874,7 @@ local PRESETS: { { id: string, name: string, look: Appearance } } = {
 			headwear = "Beanie",
 			facialHair = "Beard",
 			pants = "Cargo",
-			boots = "Work",
+			boots = "None",
 			gloves = "Fingerless",
 			backpack = "Rucksack",
 			holster = "Hip",
@@ -1748,7 +1908,7 @@ local PRESETS: { { id: string, name: string, look: Appearance } } = {
 			faceCover = "None",
 			gasMask = "Respirator",
 			pants = "Fatigues",
-			boots = "Work",
+			boots = "None",
 			gloves = "Work",
 			backpack = "Rucksack",
 			holster = "None",
@@ -1789,7 +1949,7 @@ Appearance.EYE_COLORS = EYE_COLORS
 Appearance.ACCENTS = ACCENTS
 Appearance.BODY_TYPES = BODY_TYPES
 Appearance.FACES = FACES
-Appearance.SCARS = SCARS
+Appearance.FACE_PARTS = FaceParts
 Appearance.TATTOOS = TATTOOS
 Appearance.EMBLEMS = EMBLEMS
 Appearance.HAIR = HAIR
@@ -1804,14 +1964,22 @@ Appearance.PRESETS = PRESETS
 function Appearance.options(key: string): ({ { id: string, name: string } }?, number?)
 	if key == "body" then
 		return BODY_TYPES :: any, nil
+	elseif key == "eyes" then
+		return FaceParts.eyes :: any, nil
+	elseif key == "brows" then
+		return FaceParts.brows :: any, nil
+	elseif key == "nose" then
+		return FaceParts.noses :: any, nil
+	elseif key == "mouth" then
+		return FaceParts.mouths :: any, nil
 	elseif key == "face" then
 		return FACES :: any, nil
 	elseif key == "hair" then
 		return HAIR :: any, nil
 	elseif key == "facialHair" then
-		return FACIAL_HAIR :: any, nil
-	elseif key == "scar" then
-		return SCARS :: any, nil
+		return FaceParts.facialHair :: any, nil
+	elseif key == "marks" or key == "pierceNose" or key == "pierceBrow" or key == "pierceLip" then
+		return (FaceParts :: any)[key], nil
 	elseif key == "tattoo" then
 		return TATTOOS :: any, nil
 	elseif key == "emblem" then
@@ -1840,6 +2008,10 @@ function Appearance.sanitize(raw: unknown): Appearance
 	local input = raw :: { [unknown]: unknown }
 	for key in DEFAULT do
 		local value = input[key]
+		local replaced = REPLACED[key]
+		if replaced and type(value) == "string" and replaced[value] then
+			value = replaced[value]
+		end
 		local list, count = Appearance.options(key)
 		local validStyle = list ~= nil and type(value) == "string" and byId(list, value) ~= nil
 		local validColor = count ~= nil

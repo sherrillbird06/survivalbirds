@@ -1,0 +1,1394 @@
+[
+ {
+  "kind": "shirt",
+  "id": "HoodieAsh",
+  "name": "Ash hoodie",
+  "primary": [
+   112,
+   112,
+   108
+  ],
+  "short": false,
+  "file": "Shirt_HoodieAsh.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HoodieRust",
+  "name": "Rust hoodie",
+  "primary": [
+   120,
+   76,
+   58
+  ],
+  "short": false,
+  "file": "Shirt_HoodieRust.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HoodieBlack",
+  "name": "Black hoodie",
+  "primary": [
+   42,
+   42,
+   44
+  ],
+  "short": false,
+  "file": "Shirt_HoodieBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HoodieOlive",
+  "name": "Olive hoodie",
+  "primary": [
+   84,
+   90,
+   62
+  ],
+  "short": false,
+  "file": "Shirt_HoodieOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HoodieNavy",
+  "name": "Navy hoodie",
+  "primary": [
+   46,
+   54,
+   76
+  ],
+  "short": false,
+  "file": "Shirt_HoodieNavy.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HoodieMaroon",
+  "name": "Maroon hoodie",
+  "primary": [
+   96,
+   40,
+   44
+  ],
+  "short": false,
+  "file": "Shirt_HoodieMaroon.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ZipHoodieCharcoal",
+  "name": "Charcoal zip hoodie",
+  "primary": [
+   64,
+   64,
+   66
+  ],
+  "short": false,
+  "file": "Shirt_ZipHoodieCharcoal.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ZipHoodieHeather",
+  "name": "Heather zip hoodie",
+  "primary": [
+   140,
+   138,
+   134
+  ],
+  "short": false,
+  "file": "Shirt_ZipHoodieHeather.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ZipHoodieForest",
+  "name": "Forest zip hoodie",
+  "primary": [
+   50,
+   70,
+   54
+  ],
+  "short": false,
+  "file": "Shirt_ZipHoodieForest.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ZipHoodieMustard",
+  "name": "Mustard zip hoodie",
+  "primary": [
+   158,
+   128,
+   52
+  ],
+  "short": false,
+  "file": "Shirt_ZipHoodieMustard.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "QuiltedTan",
+  "name": "Tan quilted jacket",
+  "primary": [
+   138,
+   118,
+   86
+  ],
+  "short": false,
+  "file": "Shirt_QuiltedTan.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "QuiltedOlive",
+  "name": "Olive quilted jacket",
+  "primary": [
+   78,
+   86,
+   58
+  ],
+  "short": false,
+  "file": "Shirt_QuiltedOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "QuiltedBlack",
+  "name": "Black quilted jacket",
+  "primary": [
+   38,
+   38,
+   40
+  ],
+  "short": false,
+  "file": "Shirt_QuiltedBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "QuiltedNavy",
+  "name": "Navy quilted jacket",
+  "primary": [
+   42,
+   50,
+   70
+  ],
+  "short": false,
+  "file": "Shirt_QuiltedNavy.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FieldJacketOlive",
+  "name": "Olive field jacket",
+  "primary": [
+   86,
+   92,
+   62
+  ],
+  "short": false,
+  "file": "Shirt_FieldJacketOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FieldJacketKhaki",
+  "name": "Khaki field jacket",
+  "primary": [
+   132,
+   118,
+   88
+  ],
+  "short": false,
+  "file": "Shirt_FieldJacketKhaki.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FieldJacketBlack",
+  "name": "Black field jacket",
+  "primary": [
+   40,
+   40,
+   40
+  ],
+  "short": false,
+  "file": "Shirt_FieldJacketBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FieldJacketWoodland",
+  "name": "Woodland field jacket",
+  "primary": [
+   86,
+   92,
+   62
+  ],
+  "short": false,
+  "file": "Shirt_FieldJacketWoodland.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "DenimBlue",
+  "name": "Blue denim jacket",
+  "primary": [
+   74,
+   96,
+   128
+  ],
+  "short": false,
+  "file": "Shirt_DenimBlue.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "DenimBlack",
+  "name": "Black denim jacket",
+  "primary": [
+   44,
+   46,
+   50
+  ],
+  "short": false,
+  "file": "Shirt_DenimBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "DenimFaded",
+  "name": "Faded denim jacket",
+  "primary": [
+   118,
+   138,
+   160
+  ],
+  "short": false,
+  "file": "Shirt_DenimFaded.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "LeatherBlack",
+  "name": "Black leather jacket",
+  "primary": [
+   30,
+   30,
+   32
+  ],
+  "short": false,
+  "file": "Shirt_LeatherBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "LeatherBrown",
+  "name": "Brown leather jacket",
+  "primary": [
+   84,
+   54,
+   36
+  ],
+  "short": false,
+  "file": "Shirt_LeatherBrown.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FlannelRed",
+  "name": "Red flannel",
+  "primary": [
+   150,
+   40,
+   38
+  ],
+  "short": false,
+  "file": "Shirt_FlannelRed.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FlannelGreen",
+  "name": "Green flannel",
+  "primary": [
+   52,
+   82,
+   56
+  ],
+  "short": false,
+  "file": "Shirt_FlannelGreen.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FlannelBlue",
+  "name": "Blue flannel",
+  "primary": [
+   52,
+   66,
+   110
+  ],
+  "short": false,
+  "file": "Shirt_FlannelBlue.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "FlannelBrown",
+  "name": "Brown flannel",
+  "primary": [
+   118,
+   86,
+   58
+  ],
+  "short": false,
+  "file": "Shirt_FlannelBrown.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TeeBone",
+  "name": "Bone t-shirt",
+  "primary": [
+   180,
+   172,
+   154
+  ],
+  "short": true,
+  "file": "Shirt_TeeBone.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TeeBlack",
+  "name": "Black t-shirt",
+  "primary": [
+   36,
+   36,
+   38
+  ],
+  "short": true,
+  "file": "Shirt_TeeBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TeeGrey",
+  "name": "Grey t-shirt",
+  "primary": [
+   122,
+   122,
+   120
+  ],
+  "short": true,
+  "file": "Shirt_TeeGrey.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TeeOlive",
+  "name": "Olive t-shirt",
+  "primary": [
+   80,
+   86,
+   60
+  ],
+  "short": true,
+  "file": "Shirt_TeeOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TeeRed",
+  "name": "Red t-shirt",
+  "primary": [
+   140,
+   56,
+   50
+  ],
+  "short": true,
+  "file": "Shirt_TeeRed.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TeeWhite",
+  "name": "White t-shirt",
+  "primary": [
+   206,
+   202,
+   192
+  ],
+  "short": true,
+  "file": "Shirt_TeeWhite.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TankWhite",
+  "name": "White tank top",
+  "primary": [
+   204,
+   198,
+   186
+  ],
+  "short": true,
+  "file": "Shirt_TankWhite.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TankBlack",
+  "name": "Black tank top",
+  "primary": [
+   36,
+   36,
+   38
+  ],
+  "short": true,
+  "file": "Shirt_TankBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TankOlive",
+  "name": "Olive tank top",
+  "primary": [
+   84,
+   88,
+   62
+  ],
+  "short": true,
+  "file": "Shirt_TankOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ThermalCream",
+  "name": "Cream thermal",
+  "primary": [
+   196,
+   186,
+   162
+  ],
+  "short": false,
+  "file": "Shirt_ThermalCream.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ThermalGrey",
+  "name": "Grey thermal",
+  "primary": [
+   118,
+   116,
+   112
+  ],
+  "short": false,
+  "file": "Shirt_ThermalGrey.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ThermalCharcoal",
+  "name": "Charcoal thermal",
+  "primary": [
+   58,
+   58,
+   60
+  ],
+  "short": false,
+  "file": "Shirt_ThermalCharcoal.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "SweaterOatmeal",
+  "name": "Oatmeal sweater",
+  "primary": [
+   170,
+   156,
+   132
+  ],
+  "short": false,
+  "file": "Shirt_SweaterOatmeal.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "SweaterNavy",
+  "name": "Navy sweater",
+  "primary": [
+   44,
+   52,
+   72
+  ],
+  "short": false,
+  "file": "Shirt_SweaterNavy.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "SweaterMoss",
+  "name": "Moss sweater",
+  "primary": [
+   82,
+   92,
+   62
+  ],
+  "short": false,
+  "file": "Shirt_SweaterMoss.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "WindbreakerOrange",
+  "name": "Orange windbreaker",
+  "primary": [
+   176,
+   92,
+   40
+  ],
+  "short": false,
+  "file": "Shirt_WindbreakerOrange.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "WindbreakerTeal",
+  "name": "Teal windbreaker",
+  "primary": [
+   44,
+   110,
+   112
+  ],
+  "short": false,
+  "file": "Shirt_WindbreakerTeal.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "WindbreakerBlack",
+  "name": "Black windbreaker",
+  "primary": [
+   36,
+   38,
+   40
+  ],
+  "short": false,
+  "file": "Shirt_WindbreakerBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "PufferBlack",
+  "name": "Black puffer",
+  "primary": [
+   34,
+   34,
+   36
+  ],
+  "short": false,
+  "file": "Shirt_PufferBlack.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "PufferRed",
+  "name": "Red puffer",
+  "primary": [
+   140,
+   40,
+   38
+  ],
+  "short": false,
+  "file": "Shirt_PufferRed.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "PufferOlive",
+  "name": "Olive puffer",
+  "primary": [
+   76,
+   84,
+   56
+  ],
+  "short": false,
+  "file": "Shirt_PufferOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HiVisYellow",
+  "name": "Yellow hi-vis",
+  "primary": [
+   196,
+   196,
+   52
+  ],
+  "short": false,
+  "file": "Shirt_HiVisYellow.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "HiVisOrange",
+  "name": "Orange hi-vis",
+  "primary": [
+   208,
+   108,
+   36
+  ],
+  "short": false,
+  "file": "Shirt_HiVisOrange.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "BDUWoodland",
+  "name": "Woodland BDU",
+  "primary": [
+   96,
+   98,
+   70
+  ],
+  "short": false,
+  "file": "Shirt_BDUWoodland.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "BDUDesert",
+  "name": "Desert BDU",
+  "primary": [
+   176,
+   156,
+   120
+  ],
+  "short": false,
+  "file": "Shirt_BDUDesert.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "BDUUrban",
+  "name": "Urban BDU",
+  "primary": [
+   128,
+   128,
+   126
+  ],
+  "short": false,
+  "file": "Shirt_BDUUrban.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ScrubsTeal",
+  "name": "Teal scrubs",
+  "primary": [
+   62,
+   128,
+   128
+  ],
+  "short": true,
+  "file": "Shirt_ScrubsTeal.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ScrubsNavy",
+  "name": "Navy scrubs",
+  "primary": [
+   44,
+   56,
+   86
+  ],
+  "short": true,
+  "file": "Shirt_ScrubsNavy.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "ScrubsWine",
+  "name": "Wine scrubs",
+  "primary": [
+   108,
+   44,
+   62
+  ],
+  "short": true,
+  "file": "Shirt_ScrubsWine.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "Police",
+  "name": "Police uniform",
+  "primary": [
+   40,
+   48,
+   70
+  ],
+  "short": false,
+  "file": "Shirt_Police.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "Security",
+  "name": "Security uniform",
+  "primary": [
+   36,
+   36,
+   38
+  ],
+  "short": false,
+  "file": "Shirt_Security.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TrackNavy",
+  "name": "Navy track jacket",
+  "primary": [
+   40,
+   50,
+   84
+  ],
+  "short": false,
+  "file": "Shirt_TrackNavy.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TrackRed",
+  "name": "Red track jacket",
+  "primary": [
+   150,
+   40,
+   40
+  ],
+  "short": false,
+  "file": "Shirt_TrackRed.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TrackGreen",
+  "name": "Green track jacket",
+  "primary": [
+   40,
+   90,
+   60
+  ],
+  "short": false,
+  "file": "Shirt_TrackGreen.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "PoloSlate",
+  "name": "Slate polo",
+  "primary": [
+   74,
+   86,
+   98
+  ],
+  "short": true,
+  "file": "Shirt_PoloSlate.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "PoloWhite",
+  "name": "White polo",
+  "primary": [
+   200,
+   196,
+   186
+  ],
+  "short": true,
+  "file": "Shirt_PoloWhite.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "PoloGreen",
+  "name": "Green polo",
+  "primary": [
+   52,
+   92,
+   66
+  ],
+  "short": true,
+  "file": "Shirt_PoloGreen.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "LabCoat",
+  "name": "Lab coat",
+  "primary": [
+   214,
+   212,
+   204
+  ],
+  "short": false,
+  "file": "Shirt_LabCoat.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "Hazmat",
+  "name": "Hazmat suit",
+  "primary": [
+   206,
+   172,
+   40
+  ],
+  "short": false,
+  "file": "Shirt_Hazmat.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "Robe",
+  "name": "Cult robe",
+  "primary": [
+   96,
+   30,
+   32
+  ],
+  "short": false,
+  "file": "Shirt_Robe.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "Rags",
+  "name": "Rags",
+  "primary": [
+   118,
+   104,
+   82
+  ],
+  "short": false,
+  "file": "Shirt_Rags.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "Bunker",
+  "name": "Firefighter coat",
+  "primary": [
+   156,
+   132,
+   84
+  ],
+  "short": false,
+  "file": "Shirt_Bunker.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "CoverallBlue",
+  "name": "Blue coveralls",
+  "primary": [
+   56,
+   74,
+   108
+  ],
+  "short": false,
+  "file": "Shirt_CoverallBlue.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "CoverallGrey",
+  "name": "Grey coveralls",
+  "primary": [
+   100,
+   102,
+   100
+  ],
+  "short": false,
+  "file": "Shirt_CoverallGrey.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "CoverallOrange",
+  "name": "Orange coveralls",
+  "primary": [
+   176,
+   96,
+   44
+  ],
+  "short": false,
+  "file": "Shirt_CoverallOrange.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "OvercoatCharcoal",
+  "name": "Charcoal overcoat",
+  "primary": [
+   60,
+   60,
+   62
+  ],
+  "short": false,
+  "file": "Shirt_OvercoatCharcoal.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "OvercoatCamel",
+  "name": "Camel overcoat",
+  "primary": [
+   150,
+   116,
+   80
+  ],
+  "short": false,
+  "file": "Shirt_OvercoatCamel.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TacticalOlive",
+  "name": "Olive tactical shirt",
+  "primary": [
+   78,
+   86,
+   60
+  ],
+  "short": false,
+  "file": "Shirt_TacticalOlive.png"
+ },
+ {
+  "kind": "shirt",
+  "id": "TacticalBlack",
+  "name": "Black tactical shirt",
+  "primary": [
+   36,
+   36,
+   38
+  ],
+  "short": false,
+  "file": "Shirt_TacticalBlack.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CargoDrab",
+  "name": "Drab cargo pants",
+  "primary": [
+   92,
+   90,
+   70
+  ],
+  "short": false,
+  "file": "Pants_CargoDrab.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CargoBlack",
+  "name": "Black cargo pants",
+  "primary": [
+   38,
+   38,
+   40
+  ],
+  "short": false,
+  "file": "Pants_CargoBlack.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CargoKhaki",
+  "name": "Khaki cargo pants",
+  "primary": [
+   140,
+   124,
+   94
+  ],
+  "short": false,
+  "file": "Pants_CargoKhaki.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CargoGrey",
+  "name": "Grey cargo pants",
+  "primary": [
+   100,
+   100,
+   98
+  ],
+  "short": false,
+  "file": "Pants_CargoGrey.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JeansFaded",
+  "name": "Faded jeans",
+  "primary": [
+   70,
+   86,
+   108
+  ],
+  "short": false,
+  "file": "Pants_JeansFaded.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JeansDark",
+  "name": "Dark jeans",
+  "primary": [
+   40,
+   50,
+   74
+  ],
+  "short": false,
+  "file": "Pants_JeansDark.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JeansBlack",
+  "name": "Black jeans",
+  "primary": [
+   40,
+   40,
+   44
+  ],
+  "short": false,
+  "file": "Pants_JeansBlack.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JeansRipped",
+  "name": "Ripped jeans",
+  "primary": [
+   84,
+   104,
+   130
+  ],
+  "short": false,
+  "file": "Pants_JeansRipped.png"
+ },
+ {
+  "kind": "pants",
+  "id": "WorkDuck",
+  "name": "Duck work pants",
+  "primary": [
+   132,
+   100,
+   64
+  ],
+  "short": false,
+  "file": "Pants_WorkDuck.png"
+ },
+ {
+  "kind": "pants",
+  "id": "WorkGrey",
+  "name": "Grey work pants",
+  "primary": [
+   96,
+   96,
+   94
+  ],
+  "short": false,
+  "file": "Pants_WorkGrey.png"
+ },
+ {
+  "kind": "pants",
+  "id": "BDUPantsWoodland",
+  "name": "Woodland BDU pants",
+  "primary": [
+   96,
+   98,
+   70
+  ],
+  "short": false,
+  "file": "Pants_BDUPantsWoodland.png"
+ },
+ {
+  "kind": "pants",
+  "id": "BDUPantsDesert",
+  "name": "Desert BDU pants",
+  "primary": [
+   176,
+   156,
+   120
+  ],
+  "short": false,
+  "file": "Pants_BDUPantsDesert.png"
+ },
+ {
+  "kind": "pants",
+  "id": "BDUPantsUrban",
+  "name": "Urban BDU pants",
+  "primary": [
+   128,
+   128,
+   126
+  ],
+  "short": false,
+  "file": "Pants_BDUPantsUrban.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JoggersGrey",
+  "name": "Grey joggers",
+  "primary": [
+   122,
+   122,
+   120
+  ],
+  "short": false,
+  "file": "Pants_JoggersGrey.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JoggersBlack",
+  "name": "Black joggers",
+  "primary": [
+   38,
+   38,
+   40
+  ],
+  "short": false,
+  "file": "Pants_JoggersBlack.png"
+ },
+ {
+  "kind": "pants",
+  "id": "JoggersNavy",
+  "name": "Navy joggers",
+  "primary": [
+   44,
+   52,
+   76
+  ],
+  "short": false,
+  "file": "Pants_JoggersNavy.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ShortsKhaki",
+  "name": "Khaki shorts",
+  "primary": [
+   140,
+   124,
+   94
+  ],
+  "short": false,
+  "file": "Pants_ShortsKhaki.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ShortsOlive",
+  "name": "Olive shorts",
+  "primary": [
+   80,
+   86,
+   60
+  ],
+  "short": false,
+  "file": "Pants_ShortsOlive.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ShortsDenim",
+  "name": "Denim shorts",
+  "primary": [
+   78,
+   96,
+   122
+  ],
+  "short": false,
+  "file": "Pants_ShortsDenim.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ScrubPantsTeal",
+  "name": "Teal scrub pants",
+  "primary": [
+   62,
+   128,
+   128
+  ],
+  "short": false,
+  "file": "Pants_ScrubPantsTeal.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ScrubPantsNavy",
+  "name": "Navy scrub pants",
+  "primary": [
+   44,
+   56,
+   86
+  ],
+  "short": false,
+  "file": "Pants_ScrubPantsNavy.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ScrubPantsWine",
+  "name": "Wine scrub pants",
+  "primary": [
+   108,
+   44,
+   62
+  ],
+  "short": false,
+  "file": "Pants_ScrubPantsWine.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CoverallPantsBlue",
+  "name": "Blue coverall pants",
+  "primary": [
+   56,
+   74,
+   108
+  ],
+  "short": false,
+  "file": "Pants_CoverallPantsBlue.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CoverallPantsGrey",
+  "name": "Grey coverall pants",
+  "primary": [
+   100,
+   102,
+   100
+  ],
+  "short": false,
+  "file": "Pants_CoverallPantsGrey.png"
+ },
+ {
+  "kind": "pants",
+  "id": "CoverallPantsOrange",
+  "name": "Orange coverall pants",
+  "primary": [
+   176,
+   96,
+   44
+  ],
+  "short": false,
+  "file": "Pants_CoverallPantsOrange.png"
+ },
+ {
+  "kind": "pants",
+  "id": "HikingStone",
+  "name": "Stone hiking pants",
+  "primary": [
+   150,
+   140,
+   120
+  ],
+  "short": false,
+  "file": "Pants_HikingStone.png"
+ },
+ {
+  "kind": "pants",
+  "id": "HikingCharcoal",
+  "name": "Charcoal hiking pants",
+  "primary": [
+   62,
+   64,
+   66
+  ],
+  "short": false,
+  "file": "Pants_HikingCharcoal.png"
+ },
+ {
+  "kind": "pants",
+  "id": "LeatherPants",
+  "name": "Leather pants",
+  "primary": [
+   30,
+   30,
+   32
+  ],
+  "short": false,
+  "file": "Pants_LeatherPants.png"
+ },
+ {
+  "kind": "pants",
+  "id": "TrackPantsNavy",
+  "name": "Navy track pants",
+  "primary": [
+   40,
+   50,
+   84
+  ],
+  "short": false,
+  "file": "Pants_TrackPantsNavy.png"
+ },
+ {
+  "kind": "pants",
+  "id": "TrackPantsRed",
+  "name": "Red track pants",
+  "primary": [
+   150,
+   40,
+   40
+  ],
+  "short": false,
+  "file": "Pants_TrackPantsRed.png"
+ },
+ {
+  "kind": "pants",
+  "id": "TrackPantsGreen",
+  "name": "Green track pants",
+  "primary": [
+   40,
+   90,
+   60
+  ],
+  "short": false,
+  "file": "Pants_TrackPantsGreen.png"
+ },
+ {
+  "kind": "pants",
+  "id": "BunkerPants",
+  "name": "Firefighter pants",
+  "primary": [
+   156,
+   132,
+   84
+  ],
+  "short": false,
+  "file": "Pants_BunkerPants.png"
+ },
+ {
+  "kind": "pants",
+  "id": "PolicePants",
+  "name": "Police trousers",
+  "primary": [
+   40,
+   48,
+   70
+  ],
+  "short": false,
+  "file": "Pants_PolicePants.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ChinosTan",
+  "name": "Tan chinos",
+  "primary": [
+   150,
+   132,
+   100
+  ],
+  "short": false,
+  "file": "Pants_ChinosTan.png"
+ },
+ {
+  "kind": "pants",
+  "id": "ChinosNavy",
+  "name": "Navy chinos",
+  "primary": [
+   46,
+   54,
+   74
+  ],
+  "short": false,
+  "file": "Pants_ChinosNavy.png"
+ },
+ {
+  "kind": "pants",
+  "id": "TacticalPantsOlive",
+  "name": "Olive tactical pants",
+  "primary": [
+   78,
+   86,
+   60
+  ],
+  "short": false,
+  "file": "Pants_TacticalPantsOlive.png"
+ },
+ {
+  "kind": "pants",
+  "id": "TacticalPantsBlack",
+  "name": "Black tactical pants",
+  "primary": [
+   36,
+   36,
+   38
+  ],
+  "short": false,
+  "file": "Pants_TacticalPantsBlack.png"
+ },
+ {
+  "kind": "pants",
+  "id": "HazmatPants",
+  "name": "Hazmat pants",
+  "primary": [
+   206,
+   172,
+   40
+  ],
+  "short": false,
+  "file": "Pants_HazmatPants.png"
+ },
+ {
+  "kind": "pants",
+  "id": "RobePants",
+  "name": "Cult robe skirt",
+  "primary": [
+   96,
+   30,
+   32
+  ],
+  "short": false,
+  "file": "Pants_RobePants.png"
+ },
+ {
+  "kind": "pants",
+  "id": "RagsPants",
+  "name": "Torn trousers",
+  "primary": [
+   104,
+   92,
+   72
+  ],
+  "short": false,
+  "file": "Pants_RagsPants.png"
+ }
+]

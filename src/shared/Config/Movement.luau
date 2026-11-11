@@ -54,6 +54,39 @@ return table.freeze({
 		CLEARANCE = Vector3.new(1.8, 4.4, 1.8), -- free space needed where the character lands
 	}),
 
+	-- The gait Util/Pose lays over walking and running. Each cycle is key poses for one leg,
+	-- { hip, knee, ankle } in degrees: `near` from its heel strike through contact, down,
+	-- passing and up while it carries the body, then `far` the same four while it swings
+	-- through behind and ahead. Hip + swings the thigh forward, knee - bends it, ankle +
+	-- lifts the toe. The body's height comes from keeping the lowest foot on the ground;
+	-- a run's `lift` (studs) also leaves the ground between steps. Walk blends into run
+	-- between the two speeds.
+	GAIT = table.freeze({
+		walkSpeed = 12.5,
+		runSpeed = 20,
+		stride = 4.4, -- studs per step at a walk
+		runStride = 7,
+		crouchScale = 0.6, -- a crouch takes shorter, lower steps
+		maxTurn = 50, -- the hips turn up to this far toward a strafe
+		walk = table.freeze({
+			near = { { 20, -4, 4 }, { 12, -16, 6 }, { -2, -6, 2 }, { -14, -4, -10 } },
+			far = { { -18, -16, -6 }, { -4, -40, -4 }, { 16, -48, 8 }, { 24, -20, 6 } },
+			lean = 3, -- degrees forward
+			arms = 0.8, -- of the opposite thigh's swing
+			elbow = 14,
+			twist = 6, -- hips and shoulders turn against each other with the stride
+		}),
+		run = table.freeze({
+			near = { { 28, -12, 12 }, { 16, -38, 14 }, { -4, -26, 6 }, { -30, -8, -28 } },
+			far = { { -26, -70, -14 }, { 8, -105, -20 }, { 44, -92, -6 }, { 50, -48, 6 } },
+			lift = { -0.12, -0.22, -0.06, 0.16 },
+			lean = 10,
+			arms = 1.1,
+			elbow = 85,
+			twist = 10,
+		}),
+	}),
+
 	-- Animation asset ids per movement state; empty until the M3 animation pass.
 	-- MovementController plays these when set, otherwise the state only changes speed/camera.
 	ANIMATIONS = table.freeze({

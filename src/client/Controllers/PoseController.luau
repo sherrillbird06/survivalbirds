@@ -29,7 +29,7 @@ local SPRINT_SPEED = 15
 
 local player = Players.LocalPlayer
 local posers: { [Model]: Pose.Poser } = {}
-local reloadStarted: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local reloadStarted: { [Model]: number? } = setmetatable({}, { __mode = "k" }) :: any
 local lastSent = { pitch = math.huge, lean = math.huge, aiming = false, at = 0 }
 
 local PoseController = { priority = 80 }

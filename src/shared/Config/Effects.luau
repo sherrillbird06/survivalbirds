@@ -61,7 +61,7 @@ Effects.SURFACES = table.freeze({
 		sparks = 0,
 		markSize = 0.7,
 	},
-} :: { [SurfaceName]: Surface })
+} :: { [string]: Surface })
 
 local BY_MATERIAL: { [Enum.Material]: SurfaceName } = {
 	[M.Metal] = "Metal",
@@ -79,7 +79,8 @@ local BY_MATERIAL: { [Enum.Material]: SurfaceName } = {
 }
 
 function Effects.surfaceOf(material: Enum.Material?): SurfaceName
-	return material and BY_MATERIAL[material] or "Concrete"
+	local surface: SurfaceName = material and BY_MATERIAL[material] or "Concrete"
+	return surface
 end
 
 Effects.BLOOD_MIST = rgb(92, 10, 10)

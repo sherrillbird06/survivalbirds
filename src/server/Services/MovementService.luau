@@ -37,7 +37,7 @@ function MovementService.init()
 		if pitch == nil or lean == nil then
 			return nil
 		end
-		return { pitch = pitch, lean = lean, aiming = raw.aiming == true }
+		return { pitch = pitch, lean = lean, aiming = raw ~= nil and raw.aiming == true }
 	end, function(player: Player, aim: Types.AimState)
 		local character = player.Character
 		if character then

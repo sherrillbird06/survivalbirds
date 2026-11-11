@@ -22,12 +22,14 @@ local rad = math.rad
 
 local Holds: { [string]: Hold } = {
 	Rifle = {
-		hip = { grip = CFrame.new(0.62, 0.2, -0.95) * CFrame.Angles(rad(-2), rad(-4), 0), yaw = 40 },
-		aim = { grip = CFrame.new(0.3, 0.3, -1.08), yaw = 30 },
+		-- bladed: shoulders turned well round, so with the stock in the right shoulder pocket an
+		-- avatar's short left arm still reaches the foregrip
+		hip = { grip = CFrame.new(0.95, 0.24, -0.75), yaw = 55 },
+		aim = { grip = CFrame.new(0.55, 0.42, -0.8), yaw = 55 },
 		sprint = {
-			-- carried across the chest, muzzle up past the left shoulder: stays in view from behind
-			grip = CFrame.new(0.42, -0.42, -0.72) * CFrame.Angles(rad(58), rad(28), rad(-6)),
-			yaw = 22,
+			-- carried low across the body, muzzle past the left shoulder and clear of the face
+			grip = CFrame.new(0.3, -0.75, -0.8) * CFrame.Angles(rad(48), rad(40), rad(-10)),
+			yaw = 25,
 		},
 		support = Vector3.new(0, 0.08, -1.12), -- on the foregrip
 		sprintSupport = true,
@@ -38,7 +40,8 @@ local Holds: { [string]: Hold } = {
 		kickRecovery = 26,
 	},
 	Pistol = {
-		hip = { grip = CFrame.new(0.12, -0.08, -1.42), yaw = 6 },
+		-- out to the right of the body, where the shoulder camera can see it
+		hip = { grip = CFrame.new(0.45, 0.12, -1.35), yaw = 14 },
 		aim = { grip = CFrame.new(0.1, 0.34, -1.6), yaw = 4 },
 		sprint = {
 			grip = CFrame.new(1.2, -1.3, -0.5) * CFrame.Angles(rad(-58), 0, 0),

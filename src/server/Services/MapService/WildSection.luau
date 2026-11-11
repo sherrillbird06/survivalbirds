@@ -24,10 +24,31 @@ local SEARCH_STEP = 40
 
 local WildSection = {}
 
-local function clear(district: Instance)
+-- The stamped trees and plants, kept when the imported kit is older than Config/Wild and is
+-- missing the trees meant to replace them, so the Ridge is never left bare.
+local OLD_GROWTH = {
+	Trunk = true,
+	TreePine = true,
+	TreeBroad = true,
+	TreeSlim = true,
+	TreeDead = true,
+	Bush = true,
+	Fern = true,
+}
+
+local function missingTrees(source: Instance): boolean
+	for _, entry in Wild.SCATTER do
+		if entry.trunk and source:FindFirstChild(entry.model) == nil then
+			return true
+		end
+	end
+	return false
+end
+
+local function clear(district: Instance, keepTrees: boolean)
 	for _, child in district:GetChildren() do
 		breathe()
-		if Wild.DROP[child.Name] then
+		if Wild.DROP[child.Name] and not (keepTrees and OLD_GROWTH[child.Name]) then
 			child:Destroy()
 		end
 	end
@@ -349,7 +370,13 @@ function WildSection.build(map: Instance)
 	end
 	local rect: Rect = district.rect
 	local rng = Random.new(Wild.SEED)
-	clear(folder)
+	local keepTrees = missingTrees(source)
+	if keepTrees then
+		warn(
+			"[WildSection] Assets.Wild is missing the new trees; keeping the old forest. Import Wild_Kit.fbx."
+		)
+	end
+	clear(folder, keepTrees)
 	forestFloor(rect)
 	relief(rect, rng)
 	local section = Instance.new("Folder")

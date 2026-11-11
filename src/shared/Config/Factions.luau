@@ -18,6 +18,9 @@ export type Faction = {
 	-- `skins`, palette indices), face, hair and eyes, under the faction emblem.
 	skins: { number },
 	outfits: { { [string]: string | number } },
+	-- Config/Wardrobe ids (prefixes) members may wear instead of the outfit's own jacket and
+	-- pants, about half the time, so a crowd of them isn't all in uniform.
+	wardrobe: { shirts: { string }, pants: { string } }?,
 	emblem: string,
 	accent1: number, -- Config.Appearance ACCENTS indices
 	accent2: number,
@@ -29,6 +32,35 @@ export type Faction = {
 local FACTIONS: { [string]: Faction } = {
 	Scavengers = {
 		id = "Scavengers",
+		wardrobe = {
+			shirts = {
+				"Hoodie",
+				"ZipHoodie",
+				"Flannel",
+				"Tee",
+				"Thermal",
+				"Sweater",
+				"Denim",
+				"Puffer",
+				"Windbreaker",
+				"Overcoat",
+				"HiVis",
+				"Coverall",
+				"Scrubs",
+				"Track",
+			},
+			pants = {
+				"Jeans",
+				"Work",
+				"Joggers",
+				"Chinos",
+				"Hiking",
+				"Cargo",
+				"Shorts",
+				"CoverallPants",
+				"TrackPants",
+			},
+		},
 		displayName = "Scavenger",
 		color = Color3.fromRGB(176, 92, 40),
 		health = 100,
@@ -92,6 +124,10 @@ local FACTIONS: { [string]: Faction } = {
 	},
 	Militia = {
 		id = "Militia",
+		wardrobe = {
+			shirts = { "BDU", "FieldJacket", "Tactical", "Quilted", "Police", "Security", "Thermal" },
+			pants = { "BDUPants", "TacticalPants", "Cargo", "PolicePants" },
+		},
 		displayName = "Militia",
 		color = Color3.fromRGB(96, 120, 70),
 		health = 120,
@@ -181,6 +217,10 @@ local FACTIONS: { [string]: Faction } = {
 	},
 	Raiders = {
 		id = "Raiders",
+		wardrobe = {
+			shirts = { "Leather", "Tank", "Tee", "Hoodie", "Denim", "Flannel", "Track" },
+			pants = { "LeatherPants", "Jeans", "Cargo", "Joggers", "TrackPants" },
+		},
 		displayName = "Raider",
 		color = Color3.fromRGB(46, 46, 52),
 		health = 130,

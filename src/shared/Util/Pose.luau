@@ -1,7 +1,7 @@
 --!strict
--- Procedural pose layer for R15 rigs: crouch, prone, aim pitch, lean, hit flinches
--- and weapon holds, layered on top of whatever the Animator plays. It stands in for
--- authored stance animations and keeps supplying aim pitch and lean alongside them.
+-- Procedural pose layer for R15 rigs: a gait driven by the rig's real speed and
+-- direction, crouch, prone, aim pitch, lean, hit reactions and weapon holds, layered on
+-- top of whatever the Animator plays. It stands in for authored animations.
 --
 -- With a known weapon in hand (Config/WeaponHolds) the weapon's place is decided
 -- first, then both arms are solved to reach it, so the hands stay on the gun through
@@ -15,6 +15,7 @@
 -- joints); both expose Transform the same way.
 
 local Spring = require(script.Parent.Spring)
+local Movement = require(script.Parent.Parent.Config.Movement)
 local WeaponHolds = require(script.Parent.Parent.Config.WeaponHolds)
 local Weapons = require(script.Parent.Parent.Config.Weapons)
 
@@ -57,14 +58,69 @@ local JOINT_NAMES = {
 
 -- The shared surface of Motor6D and AnimationConstraint that the pose layer touches.
 type Joint = { Transform: CFrame }
+-- A leg's measurements: thigh and shin length, the sole's depth under the ankle and half
+-- the foot's length.
+type Leg = { thigh: number, shin: number, depth: number, half: number }
 
 local MAX_PITCH = math.rad(70)
-local FLINCH_DEGREES = 26
+local FLINCH_DEGREES = 34
+local GAIT = Movement.GAIT
 local rad = math.rad
 
 local function pitchX(degrees: number): CFrame
 	return CFrame.Angles(rad(degrees), 0, 0)
 end
+
+-- Catmull-Rom through four values, for a smooth path between key poses.
+local function smooth(a: number, b: number, c: number, d: number, t: number): number
+	local t2, t3 = t * t, t * t * t
+	return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3)
+end
+
+-- One leg's 8 key poses round a whole cycle: carrying the body, then swinging through.
+local function legKeys(near: { { number } }, far: { { number } }): { { number } }
+	local keys = table.clone(near)
+	table.move(far, 1, #far, #keys + 1, keys)
+	return keys
+end
+
+-- Component `j` of a looping list of keys at `phase` (0..1).
+local function sampleLoop(keys: { { number } }, phase: number, j: number): number
+	local count = #keys
+	local x = phase * count
+	local i = math.floor(x)
+	local function at(n: number): number
+		return keys[n % count + 1][j]
+	end
+	return smooth(at(i - 1), at(i), at(i + 1), at(i + 2), x - i)
+end
+
+-- A value keyed through one step (4 keys), repeating every step.
+local function sampleStep(values: { number }, phase: number): number
+	local x = (phase * 8) % 4
+	local i = math.floor(x)
+	local function at(n: number): number
+		return values[n % 4 + 1]
+	end
+	return smooth(at(i - 1), at(i), at(i + 1), at(i + 2), x - i)
+end
+
+-- How far a leg reaches below the hip to the lowest point of its foot, at a pose
+-- (degrees from hanging straight down).
+local function reachDown(leg: Leg, pose: { number }): number
+	local shin = rad(pose[1] + pose[2])
+	local sole = rad(pose[1] + pose[2] + pose[3])
+	return leg.thigh * math.cos(rad(pose[1]))
+		+ leg.shin * math.cos(shin)
+		+ leg.depth * math.cos(sole)
+		+ leg.half * math.abs(math.sin(sole))
+end
+
+local WALK_KEYS = legKeys(GAIT.walk.near, GAIT.walk.far)
+local RUN_KEYS = legKeys(GAIT.run.near, GAIT.run.far)
+-- how far apart the thighs are at a heel strike, for how far through its stride a body is
+local WALK_SPAN = GAIT.walk.near[1][1] - GAIT.walk.far[1][1]
+local RUN_SPAN = GAIT.run.near[1][1] - GAIT.run.far[1][1]
 
 -- A joint's two frames: on its parent part and on its child part.
 local function frames(joint: Instance): (CFrame, CFrame)
@@ -116,15 +172,23 @@ function Pose.new(rig: Model): Poser?
 	local supportHand = Spring.new(1, 12, 1)
 	local recoil = Spring.new(0, 26, 0.6)
 	-- x: bent back (+) or forward (-) by the hit, y: twisted, z: leaning sideways
-	local flinch = Spring.vector(Vector3.zero, 11, 0.42)
+	local flinch = Spring.vector(Vector3.zero, 13, 0.5)
+	-- a heavy hit buckles the knees for a moment
+	local buckle = Spring.new(0, 9, 0.55)
+	local gait = Spring.new(0, 8, 1)
+	local hipTurn = Spring.new(0, 8, 1)
+	local phase = 0
+	local flinchNow = Vector3.zero
+	local leanNow = 0
 	local applied: { [Joint]: CFrame } = {}
 	local heldTool: Tool? = nil
 
+	-- Every offset this frame is recorded in full, so remove() takes all of it back out.
 	local function set(name: string, offset: CFrame)
 		local motor = motors[name]
 		if motor then
 			motor.Transform *= offset
-			applied[motor] = offset
+			applied[motor] = (applied[motor] or CFrame.identity) * offset
 		end
 	end
 
@@ -134,7 +198,7 @@ function Pose.new(rig: Model): Poser?
 		if motor then
 			local current = motor.Transform
 			local wanted = current:Lerp(rotation, alpha)
-			applied[motor] = current:Inverse() * wanted
+			applied[motor] = (applied[motor] or CFrame.identity) * current:Inverse() * wanted
 			motor.Transform = wanted
 		end
 	end
@@ -146,11 +210,31 @@ function Pose.new(rig: Model): Poser?
 		return c0 * motors[name].Transform * c1:Inverse()
 	end
 
+	local function measureLeg(side: string): Leg?
+		local hip: Instance? = instances[side .. "Hip"]
+		local knee: Instance? = instances[side .. "Knee"]
+		local ankle: Instance? = instances[side .. "Ankle"]
+		local foot = rig:FindFirstChild(side .. "Foot")
+		if hip == nil or knee == nil or ankle == nil or foot == nil or not foot:IsA("BasePart") then
+			return nil
+		end
+		local _, hipOnThigh = frames(hip)
+		local kneeOnThigh, kneeOnShin = frames(knee)
+		local ankleOnShin, ankleOnFoot = frames(ankle)
+		return {
+			thigh = (kneeOnThigh.Position - hipOnThigh.Position).Magnitude,
+			shin = (ankleOnShin.Position - kneeOnShin.Position).Magnitude,
+			depth = ankleOnFoot.Position.Y + foot.Size.Y / 2,
+			half = foot.Size.Z / 2,
+		}
+	end
+	local rightLeg, leftLeg = measureLeg("Right"), measureLeg("Left")
+
 	-- Two-bone reach, in the upper torso's space. Returns the upper and lower arm rotations.
 	local function solveArm(side: string, wrist: Vector3, pole: Vector3): (CFrame?, CFrame?)
-		local shoulderJoint = instances[side .. "Shoulder"]
-		local elbowJoint = instances[side .. "Elbow"]
-		local wristJoint = instances[side .. "Wrist"]
+		local shoulderJoint: Instance? = instances[side .. "Shoulder"]
+		local elbowJoint: Instance? = instances[side .. "Elbow"]
+		local wristJoint: Instance? = instances[side .. "Wrist"]
 		if shoulderJoint == nil or elbowJoint == nil or wristJoint == nil then
 			return nil, nil
 		end
@@ -224,6 +308,7 @@ function Pose.new(rig: Model): Poser?
 			* root.CFrame.Rotation
 			* CFrame.new(0, 0.5, 0)
 			* CFrame.Angles(look * (1 - s), 0, 0)
+			* CFrame.Angles(rad(flinchNow.X * 0.6), rad(flinchNow.Y * 0.9), rad(-14 * leanNow))
 			* CFrame.new(0, -0.5, 0)
 		local weapon = upperTorso:Inverse() * aimFrame * grip
 
@@ -247,17 +332,17 @@ function Pose.new(rig: Model): Poser?
 		if reload then
 			local magazine = weapon:PointToWorldSpace(hold.magazine)
 			local belt = Vector3.new(-1.05, -1.2, -0.25)
-			local phase: Vector3
+			local reach: Vector3
 			if reload < 0.22 then
-				phase = target:Lerp(magazine, reload / 0.22)
+				reach = target:Lerp(magazine, reload / 0.22)
 			elseif reload < 0.5 then
-				phase = magazine:Lerp(belt, (reload - 0.22) / 0.28)
+				reach = magazine:Lerp(belt, (reload - 0.22) / 0.28)
 			elseif reload < 0.82 then
-				phase = belt:Lerp(magazine, (reload - 0.5) / 0.32)
+				reach = belt:Lerp(magazine, (reload - 0.5) / 0.32)
 			else
-				phase = magazine:Lerp(target, (reload - 0.82) / 0.18)
+				reach = magazine:Lerp(target, (reload - 0.82) / 0.18)
 			end
-			target = phase
+			target = reach
 		end
 		local leftShoulder = frames(instances.LeftShoulder).Position
 		local _, leftWristOnHand = frames(instances.LeftWrist)
@@ -288,9 +373,10 @@ function Pose.new(rig: Model): Poser?
 			return
 		end
 		local into = root.CFrame:VectorToObjectSpace(direction)
-		local strength = power * FLINCH_DEGREES * 22 -- velocity: the spring turns it into degrees
-		-- shot from in front (into = +Z) bends the body back
-		flinch.velocity += Vector3.new(into.Z, -into.X * 0.8, -into.X) * strength
+		local strength = (0.35 + power) * FLINCH_DEGREES * 22 -- velocity: the spring turns it into degrees
+		-- shot from in front (into = +Z) bends the body back; from the side, it twists and tips away
+		flinch.velocity += Vector3.new(into.Z, -into.X * 0.9, -into.X) * strength
+		buckle.velocity += math.max(0, power - 0.25) * 9
 	end
 
 	function poser.fired(_self: Poser)
@@ -331,6 +417,54 @@ function Pose.new(rig: Model): Poser?
 		supportHand:step(dt)
 		recoil:step(dt)
 		local f = flinch:step(dt)
+		local k = math.max(0, buckle:step(dt))
+		flinchNow, leanNow = f, l
+
+		-- The gait: how fast and which way the rig is really moving, from its own velocity.
+		local root = rig:FindFirstChild("HumanoidRootPart")
+		local humanoid = rig:FindFirstChildOfClass("Humanoid")
+		local velocity = if root and root:IsA("BasePart")
+			then root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity)
+			else Vector3.zero
+		local speed = Vector2.new(velocity.X, velocity.Z).Magnitude
+		local grounded = humanoid == nil or humanoid.FloorMaterial ~= Enum.Material.Air
+		gait.target = if grounded and p < 0.5 then math.clamp((speed - 0.8) / 3, 0, 1) else 0
+		local g = gait:step(dt)
+		local run = math.clamp((speed - GAIT.walkSpeed) / (GAIT.runSpeed - GAIT.walkSpeed), 0, 1) * (1 - c)
+		local function blend(walking: number, running: number): number
+			return walking + (running - walking) * run
+		end
+		local stepScale = 1 - (1 - GAIT.crouchScale) * c
+		local stride = blend(GAIT.stride, GAIT.runStride) * stepScale
+		-- backing up plays the cycle in reverse; on a strafe the hips turn toward the way they go
+		local heading = if speed > 0.5 then math.atan2(velocity.X, -velocity.Z) else 0
+		local backward = math.abs(heading) > math.pi / 2 + 0.2
+		local facing = math.deg(if backward then heading - math.sign(heading) * math.pi else heading)
+		hipTurn.target = math.clamp(facing, -GAIT.maxTurn, GAIT.maxTurn) * g
+		local turn = hipTurn:step(dt)
+		local outward = math.sin(rad(math.clamp(facing - turn, -60, 60) * g))
+		phase = (phase + dt * speed / (stride * 2) * (if backward then -1 else 1)) % 1
+
+		local legPose: { [string]: { number } } = {}
+		for index, side in { "Right", "Left" } do
+			local at = (phase + (index - 1) * 0.5) % 1
+			local pose = {}
+			for j = 1, 3 do
+				pose[j] = blend(sampleLoop(WALK_KEYS, at, j), sampleLoop(RUN_KEYS, at, j)) * stepScale
+			end
+			legPose[side] = pose
+		end
+		-- -1..1: the left leg ahead .. the right
+		local wave =
+			math.clamp((legPose.Right[1] - legPose.Left[1]) / (blend(WALK_SPAN, RUN_SPAN) * stepScale), -1, 1)
+		-- the body rides as low as the lowest foot puts it; a run leaves the ground between steps
+		local bodyY = 0
+		if rightLeg and leftLeg then
+			local lowest = math.max(reachDown(rightLeg, legPose.Right), reachDown(leftLeg, legPose.Left))
+			bodyY = lowest - (rightLeg.thigh + rightLeg.shin + rightLeg.depth)
+		end
+		local airborne = sampleStep(GAIT.run.lift, phase) * stepScale - bodyY
+		bodyY = (bodyY + run * (airborne + math.sqrt(airborne * airborne + 0.0025)) / 2) * g
 
 		local shoulderYaw = 0
 		if hold then
@@ -340,34 +474,81 @@ function Pose.new(rig: Model): Poser?
 			shoulderYaw *= a
 		end
 		local ready = if hold then a * (1 - s) * (0.14 + 0.1 * m) else 0 -- knees soft with a weapon up
-		local lowered = c + ready * (1 - c)
+		-- knees soft with a weapon up, straightening out on the move
+		local soft = ready * (1 - c) * (1 - 0.6 * g) + k * 0.45
 
-		-- Root carries the whole body: crouch drops and tips forward, prone lies flat.
+		-- On the move the gait owns the body: whatever walk the Animator plays is let go.
+		for _, name in { "Root", "Waist", "Neck" } do
+			setAbsolute(name, CFrame.identity, g)
+		end
+		-- Root carries the whole body: crouch drops and leans in, prone lies flat, a lean
+		-- shifts the hips out, a run leans forward. The hips turn toward a strafe and swing
+		-- with the stride; the shoulders turn back against them.
+		local runLean = blend(GAIT.walk.lean, GAIT.run.lean) * g * (1 - c)
+		local forwardLean = runLean + s * a * 6 -- the legs are kept upright under it
+		local twist = blend(GAIT.walk.twist, GAIT.run.twist) * wave * g
+		local pelvis = twist * 0.5
+		local shoulders = twist * 0.5 * (1 - 0.7 * a) -- a weapon up steadies the shoulders
+		local lookBody = 0.2 + 0.35 * a -- with nothing to aim, the head does most of the looking
 		set(
 			"Root",
-			CFrame.new(0, -1.15 * lowered - 2.3 * p, 0)
-				* pitchX(-12 * c - 5 * ready - 82 * p - s * a * 6)
-				* CFrame.Angles(0, 0, rad(-6 * l - f.Z * 0.25))
+			CFrame.new(0.55 * l, -1.15 * c - 0.5 * soft - 2.3 * p + bodyY, 0)
+				* CFrame.Angles(0, rad(pelvis - turn), 0)
+				* pitchX(-16 * c - 5 * ready - 82 * p - forwardLean - 9 * k)
+				* CFrame.Angles(0, 0, rad(-8 * l - f.Z * 0.3))
 		)
 		set(
 			"Waist",
-			CFrame.Angles(look * 0.55 + rad(f.X), rad(-shoulderYaw + f.Y), rad(-18 * l - f.Z * 0.75))
+			CFrame.Angles(
+				look * lookBody + rad(f.X - 5 * c),
+				rad(-shoulderYaw + f.Y + turn - pelvis - shoulders),
+				rad(-24 * l - f.Z * 0.8)
+			)
 		)
+		-- the head stays nearer level than the body: through a lean, a run and a hit
 		set(
 			"Neck",
-			CFrame.Angles(look * 0.45 + rad(60 * p + f.X * 0.6), rad(shoulderYaw * 0.9), rad(-f.Z * 0.5))
+			CFrame.Angles(
+				look * (1 - lookBody) + rad(60 * p + f.X * 0.9 + runLean * 0.6),
+				rad(shoulderYaw * 0.9 + shoulders),
+				rad(10 * l - f.Z * 0.6)
+			)
 		)
 
-		-- Legs fold so the feet stay roughly planted while the hips drop.
-		local hip = pitchX(75 * lowered)
-		set("LeftHip", hip)
-		set("RightHip", hip)
-		local knee = pitchX(-110 * lowered)
-		set("LeftKnee", knee)
-		set("RightKnee", knee)
-		local ankle = pitchX(48 * lowered)
-		set("LeftAnkle", ankle)
-		set("RightAnkle", ankle)
+		-- Legs: the keyed cycle, half a cycle apart, swung out to the side as well when the
+		-- way they go is wider than the hips turn.
+		for _, side in { "Left", "Right" } do
+			local pose = legPose[side]
+			local hip = rad(pose[1])
+			setAbsolute(side .. "Hip", CFrame.Angles(hip, 0, hip * outward), g)
+			setAbsolute(side .. "Knee", pitchX(pose[2]), g)
+			setAbsolute(side .. "Ankle", pitchX(pose[3]), g)
+		end
+
+		-- A crouch stands staggered, left foot forward, rather than squatting on its heels;
+		-- on the move both legs take the same steps. A lean bends the knee on its side.
+		local leanBend = math.max(0, l)
+		for _, side in { "Left", "Right" } do
+			local front = if side == "Left" then 1 - 0.5 * g else 0.5 * g
+			local into = if side == "Right" then leanBend else math.max(0, -l)
+			set(side .. "Hip", pitchX((48 + 40 * front) * c + 75 * soft + 14 * into + forwardLean))
+			set(side .. "Knee", pitchX(-(122 - 26 * front) * c - 110 * soft - 22 * into))
+			set(side .. "Ankle", pitchX((62 - 32 * front) * c + 48 * soft + 8 * into))
+		end
+
+		-- Arms with nothing in them swing with the opposite leg, bending more as the pace
+		-- picks up.
+		local freeArms = g * (1 - a) * (1 - p)
+		if freeArms > 0.01 then
+			local elbow = blend(GAIT.walk.elbow, GAIT.run.elbow)
+			local swing = blend(GAIT.walk.arms, GAIT.run.arms)
+			for _, side in { "Left", "Right" } do
+				local forward = legPose[if side == "Left" then "Right" else "Left"][1] * swing
+				local out = if side == "Left" then -1 else 1
+				setAbsolute(side .. "Shoulder", CFrame.Angles(rad(forward), 0, rad(5 * out)), freeArms)
+				setAbsolute(side .. "Elbow", pitchX(elbow + math.max(0, forward) * 0.5), freeArms)
+			end
+		end
 
 		if hold and tool and a > 0.01 then
 			holdWeapon(hold, tool, look, a, input.reload)

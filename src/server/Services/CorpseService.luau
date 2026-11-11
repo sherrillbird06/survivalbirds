@@ -180,7 +180,7 @@ local function ragdoll(model: Model, humanoid: Humanoid)
 					end
 				end
 			end
-			joint.Enabled = false
+			(joint :: Instance & { Enabled: boolean }).Enabled = false
 		end
 	end
 	for _, descendant in model:GetDescendants() do
@@ -255,7 +255,7 @@ end
 function CorpseService.keep(model: Model)
 	freeze(model)
 	model.Archivable = true
-	local copy = model:Clone()
+	local copy: Model? = model:Clone()
 	model.Archivable = false
 	if copy == nil then
 		return

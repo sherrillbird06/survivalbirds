@@ -32,9 +32,9 @@ Wild.DROP = table.freeze({
 -- How many of each across the district. `gap` keeps them apart, so a giant has room and ferns
 -- can crowd; `grove` pulls them into patches rather than an even sprinkle.
 Wild.SCATTER = table.freeze({
-	{ model = "OakC", count = 340, gap = 40, scale = { 0.85, 1.2 }, trunk = 6.2 },
-	{ model = "OakA", count = 560, gap = 34, scale = { 0.8, 1.2 }, trunk = 5.2 },
-	{ model = "OakB", count = 520, gap = 30, scale = { 0.8, 1.2 }, trunk = 4.4 },
+	{ model = "OakC", count = 340, gap = 40, scale = { 0.85, 1.2 }, trunk = 8.4 },
+	{ model = "OakA", count = 560, gap = 34, scale = { 0.8, 1.2 }, trunk = 7 },
+	{ model = "OakB", count = 520, gap = 30, scale = { 0.8, 1.2 }, trunk = 6 },
 	{ model = "SpruceC", count = 420, gap = 26, scale = { 0.85, 1.15 }, trunk = 4.4 },
 	{ model = "SpruceA", count = 880, gap = 22, scale = { 0.8, 1.2 }, trunk = 3.8 },
 	{ model = "SpruceB", count = 980, gap = 18, scale = { 0.75, 1.2 }, trunk = 3 },

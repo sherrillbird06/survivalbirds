@@ -75,21 +75,22 @@ local function drawCrack(pane: BasePart, point: Vector3)
 end
 
 local function shard(): WedgePart
-	local part = pool[nextShard]
+	local part: WedgePart? = pool[nextShard]
 	if part == nil then
-		part = Instance.new("WedgePart")
-		part.Name = "GlassShard"
-		part.Material = Enum.Material.Glass
-		part.Color = SHARD.color
-		part.Transparency = SHARD.transparency
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.CollisionGroup = GlassConfig.SHARDS
-		pool[nextShard] = part
+		local made = Instance.new("WedgePart")
+		made.Name = "GlassShard"
+		made.Material = Enum.Material.Glass
+		made.Color = SHARD.color
+		made.Transparency = SHARD.transparency
+		made.CanQuery = false
+		made.CanTouch = false
+		made.CastShadow = false
+		made.CollisionGroup = GlassConfig.SHARDS
+		pool[nextShard] = made
+		part = made
 	end
 	nextShard = nextShard % SHARD.pool + 1
-	return part
+	return part :: WedgePart
 end
 
 local function shatter(pane: BasePart, point: Vector3)

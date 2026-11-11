@@ -68,21 +68,26 @@ local function addArms(built: Model, handle: BasePart, def: WeaponDef)
 		weld.Parent = part
 		part.Parent = built
 	end
+	-- elbows stay in front of the eye: past it, a forearm runs through the camera and fills
+	-- the corner of the screen
+	local sight = (handle:FindFirstChild("Sight") :: Attachment).Position
+	local nearest = sight.Z + def.ads.eyeDistance - 0.45
 	local function arm(side: string, hand: Vector3, elbow: Vector3)
+		elbow = Vector3.new(elbow.X, elbow.Y, math.min(elbow.Z, nearest))
 		local toward = (elbow - hand).Unit
 		local length = (elbow - hand).Magnitude
 		limb(side .. "Hand", side .. "Hand", Vector3.new(0.3, 0.26, 0.34), CFrame.lookAlong(hand, toward))
 		limb(
 			side .. "Forearm",
 			side .. "LowerArm",
-			Vector3.new(0.36, 0.36, length),
+			Vector3.new(0.3, 0.3, length),
 			CFrame.lookAlong(hand + toward * (length / 2 + 0.12), toward)
 		)
 	end
-	arm("Right", Vector3.new(0.02, -0.14, 0.06), Vector3.new(0.6, -0.75, 1.4))
+	arm("Right", Vector3.new(0.02, -0.14, 0.06), Vector3.new(0.75, -1.0, 1.4))
 	if hold and hold.support then
 		local support = hold.support
-		arm("Left", support - Vector3.new(0, 0.12, 0), support + Vector3.new(-1.05, -0.5, 1.15))
+		arm("Left", support - Vector3.new(0, 0.12, 0), support + Vector3.new(-1.0, -0.75, 1.15))
 	end
 end
 

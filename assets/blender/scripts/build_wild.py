@@ -247,7 +247,7 @@ def grown_trunk(key, height, radius, top_radius, sway, roots=6, flare=2.3, rings
         for step in range(3):
             q = p + Vector((math.cos(a), math.sin(a), 0)) * out / 3 + Vector((0, 0, -0.5 if step == 2 else -0.15))
             a += rng.uniform(-0.4, 0.4)
-            between(key, p, q, radius * 0.3 * (1 - step * 0.26), radius * 0.3 * (1 - (step + 1) * 0.26), 6)
+            between(key, p, q, radius * 0.42 * (1 - step * 0.26), radius * 0.42 * (1 - (step + 1) * 0.26), 7)
             p = q
     return line
 
@@ -536,9 +536,9 @@ def stump(asset, seed):
 
 
 def forest():
-    oak("OakA", 11, 62, 2.6, 28, main=6)
-    oak("OakB", 12, 54, 2.2, 24, main=5, ivy_up=0.75)
-    oak("OakC", 13, 70, 3.1, 31, main=7)
+    oak("OakA", 11, 62, 3.5, 28, main=6)
+    oak("OakB", 12, 54, 3.0, 24, main=5, ivy_up=0.75)
+    oak("OakC", 13, 70, 4.2, 31, main=7)
     birch("BirchA", 21, 48, 0.95, 2.2)
     birch("BirchB", 22, 40, 0.8, 3.6)
     spruce("SpruceA", 31, 86, 1.9)
@@ -1108,18 +1108,16 @@ def house():
             x = (dx0 + dx1) / 2 + side * ((dx1 - dx0) / 2 + 1) * tt
             box(f"{a}_Shingle", (((dx1 - dx0) / 2 + 1) / 7 * 1.14 / math.cos(droofslope), 9.6, 0.14), (x, dy + 4, droof - (droof - dtop) * tt * 1.05 + 0.1), (0, side * droofslope, 0))
 
-    # brick chimney with a stepped head, up through the roof at the side
-    for k in range(14):
-        z = 1.2 + k * 2.54
-        cap = k >= 12
-        box(brick, (2.2 if cap else 3.4, 4.0 if not cap else 5.0, 2.6), (w + 1.5 if k < 8 else 11.2, 3.4 if k < 8 else 3.4, z))
-    for k in range(5):
-        z = 12.6 + k * 4
-        if k < 5:
-            box(brick, (3.0, 3.6, 4.1), (11.2, 3.4, z + 12))
-    box(f"{a}_Stone", (3.9, 4.5, 0.4), (11.2, 3.4, 35.8), bevel=0.04)
-    box(brick, (2.4, 3.1, 1.1), (11.2, 3.4, 36.4))
-    cyl(f"{a}_Metal", 0.5, 0.42, 1.5, (11.2, 3.4, 37.3), segments=10)
+    # a brick chimney up the outside of the gable wall: wide at the fire, stepped in at the eaves,
+    # and clear of the ridge, with a stone cap and two clay pots
+    cx, cy = w + 1.9, 4.5
+    for z0, z1, sx, sy in ((-1, 12, 3.6, 7), (12, 15, 3.2, 5.6), (15, 37, 2.6, 4.4)):
+        box(brick, (sx, sy, z1 - z0), (cx - (3.6 - sx) / 2, cy, (z0 + z1) / 2))
+    solid(a, cx - 1.8, cx + 1.8, cy - 3.5, cy + 3.5, 0, 37)
+    box(f"{a}_Stone", (3.4, 5.2, 0.4), (cx - 0.5, cy, 37.2), bevel=0.04)
+    box(brick, (2.2, 3.6, 0.9), (cx - 0.5, cy, 37.8))
+    for dy in (-0.9, 0.9):
+        cyl(f"{a}_Metal", 0.46, 0.38, 1.5, (cx - 0.5, cy + dy, 38.9), segments=10)
 
     # porch across the left of the front: posts, rail, boards, shallow roof, sagging at one end
     py0, py1, px0, px1 = -d - 8, -d, -16.5, 3.0

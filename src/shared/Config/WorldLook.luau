@@ -41,7 +41,7 @@ WorldLook.SUN_RAYS = table.freeze({ intensity = 0.03, spread = 0.6 })
 
 WorldLook.TERRAIN_COLORS = table.freeze({
 	[Enum.Material.Grass] = Color3.fromRGB(74, 84, 54),
-	[Enum.Material.Mud] = Color3.fromRGB(255, 255, 255), -- the forest floor; its colour is in AG_ForestFloor
+	[Enum.Material.Mud] = Color3.fromRGB(70, 60, 46), -- the forest floor (AG_ForestFloor, when uploaded, carries the detail)
 	[Enum.Material.Rock] = Color3.fromRGB(94, 92, 84),
 	[Enum.Material.Pavement] = Color3.fromRGB(112, 112, 108),
 	[Enum.Material.Concrete] = Color3.fromRGB(122, 120, 114),

@@ -14,6 +14,7 @@ local CombatConfig = require(Shared.Config.Combat)
 local AiRoles = require(Shared.Config.AiRoles)
 local Factions = require(Shared.Config.Factions)
 local Weapons = require(Shared.Config.Weapons)
+local Wardrobe = require(Shared.Config.Wardrobe)
 local Look = require(Shared.Util.Look)
 local WeaponModel = require(Shared.Util.WeaponModel)
 local NpcAnimator = require(script.Parent.NpcAnimator)
@@ -31,9 +32,27 @@ local NpcFactory = {}
 
 -- nobody out here is smiling
 local GRIM_FACES = { "Steady", "Stern", "Weary", "Sly" }
+local GRIM_EYES = { "Steady", "Sharp", "Narrow", "Tired", "Hooded", "Fierce", "Slit" }
+local GRIM_BROWS = { "Straight", "Stern", "Thick", "Furrowed", "Worried", "Thin" }
+local NOSES = { "None", "Line", "Hook", "Button", "Broad" }
+local GRIM_MOUTHS = { "Flat", "Frown", "Scowl", "Grim", "Smirk", "Open" }
 
 local function pick<T>(rng: Random, list: { T }): T
 	return list[rng:NextInteger(1, #list)]
+end
+
+-- A wardrobe garment whose id starts with one of `prefixes`.
+local function pickWardrobe(rng: Random, entries: { Wardrobe.Entry }, prefixes: { string }): string?
+	local matches = {}
+	for _, entry in entries do
+		for _, prefix in prefixes do
+			if string.sub(entry.id, 1, #prefix) == prefix then
+				table.insert(matches, entry.id)
+				break
+			end
+		end
+	end
+	return if #matches > 0 then pick(rng, matches) else nil
 end
 
 -- A member's look: a faction outfit on a rolled face, hair and skin.
@@ -41,16 +60,31 @@ local function rollLook(faction: Factions.Faction, rng: Random): { [string]: str
 	local look: { [string]: string | number } = {
 		skin = pick(rng, faction.skins),
 		face = pick(rng, GRIM_FACES),
+		eyes = pick(rng, GRIM_EYES),
+		brows = pick(rng, GRIM_BROWS),
+		nose = pick(rng, NOSES),
+		mouth = pick(rng, GRIM_MOUTHS),
 		eyeColor = rng:NextInteger(1, #AppearanceConfig.EYE_COLORS),
 		hair = pick(rng, AppearanceConfig.HAIR).id,
 		hairColor = rng:NextInteger(1, #AppearanceConfig.HAIR_COLORS),
-		facialHair = pick(rng, AppearanceConfig.FACIAL_HAIR).id,
+		facialHair = pick(rng, AppearanceConfig.FACE_PARTS.facialHair).id,
+		-- the wasteland leaves its marks
+		marks = pick(rng, { "None", "Grime", "Weathered", "Bags", "Grime" }),
 		emblem = faction.emblem,
 		accent1 = faction.accent1,
 		accent2 = faction.accent2,
 	}
 	for key, value in pick(rng, faction.outfits) do
 		look[key] = value
+	end
+	local pool = faction.wardrobe
+	if pool and rng:NextNumber() < 0.55 then
+		local shirt = pickWardrobe(rng, Wardrobe.shirts, pool.shirts)
+		local pants = pickWardrobe(rng, Wardrobe.pants, pool.pants)
+		if shirt and pants then
+			look.jacket = shirt
+			look.pants = pants
+		end
 	end
 	return look
 end
