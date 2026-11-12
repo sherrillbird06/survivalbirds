@@ -254,12 +254,13 @@ class House:
         rng = B.rng
 
         def blocked(u, v):
-            for u0, u1, v0, v1, _ in holes:
-                if u0 - 0.4 < u < u1 + 0.4 and v0 - 0.3 < v < v1 + 0.5:
+            for u0, u1, v0, v1, kind in holes:
+                pad = 2.2 if kind == "door" else 0.4
+                if u0 - pad < u < u1 + pad and v0 - 0.3 < v < v1 + (1.5 if kind == "door" else 0.5):
                     return True
             return False
 
-        roots = max(1, int(fr.w * coverage / 4))
+        roots = max(2, int(fr.w * coverage / 2.2))
         for _ in range(roots):
             u = rng.uniform(0.5, fr.w - 0.5)
             stack = [(u, 0.2, 0.0, rng.uniform(self.top * 0.4, self.top + 1.0) * coverage + self.top * 0.2 * coverage)]
@@ -276,8 +277,10 @@ class House:
                         break
                     here = fr.p(nu, nv, 0.12)
                     B.tube(self.a, "Vine", prev, here, 0.06, 0.05, 3, smooth=False)
-                    for _ in range(3):
-                        lu, lv = nu + rng.uniform(-0.6, 0.6), nv + rng.uniform(-0.4, 0.4)
+                    for _ in range(5):
+                        lu, lv = nu + rng.uniform(-0.8, 0.8), nv + rng.uniform(-0.5, 0.5)
+                        if blocked(lu, lv):
+                            continue
                         size = rng.uniform(1.0, 1.7)
                         tilt = rng.uniform(-0.6, 0.6)
                         spin = rng.uniform(0, math.tau)
@@ -292,11 +295,50 @@ class House:
                         stack.append((nu, nv, heading + rng.choice((-0.8, 0.8)), reach * rng.uniform(0.6, 0.95)))
                     prev, u, v = here, nu, nv
 
+    def grime(self):
+        """The alpha grime layer (Grime.png atlas) a hair off each wall: a dirt band along the foot,
+        rain streaks from every sill and from the eaves, damp stains and algae between the openings."""
+        rng = B.rng
+        cells = {"streak": (0.0, 0.5, 0.5, 1.0), "dirt": (0.5, 0.5, 1.0, 1.0), "stain": (0.0, 0.0, 0.5, 0.5), "algae": (0.5, 0.0, 1.0, 0.5)}
+
+        def decal(fr, cell, u0, u1, v0, v1, h=0.035):
+            a, b, c, d = cells[cell]
+            B.add(self.a, "Grime", [tuple(fr.p(u0, v0, h)), tuple(fr.p(u1, v0, h)), tuple(fr.p(u1, v1, h)), tuple(fr.p(u0, v1, h))],
+                  [(a, b), (c, b), (c, d), (a, d)])
+
+        for side, fr in self.faces().items():
+            holes = self.openings(side, fr.w)
+            u = -0.05
+            while u < fr.w:
+                step = min(rng.uniform(5, 8), fr.w + 0.05 - u)
+                decal(fr, "dirt", u, u + step, 0, rng.uniform(3.0, 4.5), 0.4)
+                u += step
+            for u0, u1, v0, v1, kind in holes:
+                if kind == "window":
+                    decal(fr, "streak", u0 - 0.3, u1 + 0.3, v0 - rng.uniform(3.5, 6.5), v0 - 0.25)
+            u = 0.0
+            while u < fr.w:
+                step = min(rng.uniform(5, 8), fr.w - u)
+                decal(fr, "streak", u, u + step, self.top - rng.uniform(3, 5.5), self.top - 0.65)
+                u += step
+
+            def clear(cu, cv, r):
+                return all(not (h[0] - r < cu < h[1] + r and h[2] - r < cv < h[3] + r) for h in holes)
+
+            for cell, count, size in (("stain", 3, (2.5, 5.5)), ("algae", 3, (3.5, 7.0))):
+                for _ in range(count):
+                    r = rng.uniform(*size) / 2
+                    cu = rng.uniform(r, fr.w - r)
+                    cv = rng.uniform(1.5, self.top * (0.45 if cell == "algae" else 0.9))
+                    if clear(cu, cv, r * 0.6):
+                        decal(fr, cell, cu - r, cu + r, cv - r, cv + r)
+
     def build(self, chimney_side=1, ivy=()):
         self.walls()
         self.roof()
         self.chimney(chimney_side)
         self.floors()
+        self.grime()
         for side, coverage in ivy:
             self.ivy(side, coverage)
 
@@ -304,7 +346,7 @@ class House:
 def build():
     House("TownRender", 15.0, 11.0, "Render", 1.1).build(1, ivy=(("W", 0.9), ("S", 0.45)))
     House("TownBoard", 14.0, 10.5, "Clapboard", 1.3).build(-1, ivy=(("E", 0.6),))
-    House("TownRenderWide", 18.0, 11.5, "Render", 1.6).build(-1, ivy=(("S", 0.8), ("E", 1.0), ("N", 0.5)))
+    House("TownRenderWide", 18.0, 11.5, "Render", 1.6).build(-1, ivy=(("S", 0.55), ("E", 0.8)))
     House("TownBungalow", 15.0, 11.0, "Clapboard", 1.4, storeys=1).build(1, ivy=(("W", 0.7),))
 
 
@@ -325,7 +367,7 @@ def layout():
         handle.write("\n".join(lines))
 
 
-PREVIEW_COLORS = {"Ivy": (0.18, 0.32, 0.12), "Vine": (0.25, 0.2, 0.15), "Render": (0.85, 0.83, 0.78), "Clapboard": (0.7, 0.74, 0.72), "Trim": (0.9, 0.88, 0.82), "Shingles": (0.22, 0.22, 0.24),
+PREVIEW_COLORS = {"Grime": (0.3, 0.28, 0.24), "Ivy": (0.18, 0.32, 0.12), "Vine": (0.25, 0.2, 0.15), "Render": (0.85, 0.83, 0.78), "Clapboard": (0.7, 0.74, 0.72), "Trim": (0.9, 0.88, 0.82), "Shingles": (0.22, 0.22, 0.24),
                   "Concrete": (0.55, 0.54, 0.5), "Gutter": (0.15, 0.15, 0.15), "Door": (0.35, 0.25, 0.18), "Plaster": (0.8, 0.78, 0.72),
                   "Floor": (0.4, 0.3, 0.2), "Glass": (0.4, 0.5, 0.55), "Room": (0.04, 0.04, 0.04), "Cloth": (0.5, 0.4, 0.35),
                   "PaintWhite": (0.9, 0.9, 0.88), "Detail": (0.5, 0.45, 0.35), "Dark": (0.08, 0.08, 0.08)}

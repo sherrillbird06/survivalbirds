@@ -259,3 +259,60 @@ if __name__ == "__main__":
     clover()
     leaves()
     print("wrote", OUT)
+
+
+def grime():
+    """Grime.png, a 2 x 2 atlas of alpha grime laid over the town houses' walls:
+    (0,0) rain streaks running down from a sill or the eaves, (1,0) a dirt band rising from the
+    foot of a wall, (0,1) a damp stain with a darker tide mark, (1,1) green algae."""
+    size = 512
+    nrng = np.random.default_rng(5)
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+
+    def noise(cx, cy, seed):
+        local = np.random.default_rng(seed)
+        n = local.random((cy, cx))
+        n = np.vstack([n, n[:1]])
+        n = np.hstack([n, n[:, :1]])
+        big = Image.fromarray((n * 255).astype(np.uint8)).resize((size * (cx + 1) // cx, size * (cy + 1) // cy), Image.BICUBIC)
+        return np.asarray(big, np.float32)[:size, :size] / 255
+
+    cells = []
+    # streaks: thin runs, fading toward the bottom, heavier in a few columns
+    cols = noise(48, 2, 1) * 0.6 + noise(160, 3, 2) * 0.4
+    fade = np.clip(1 - yy / size, 0, 1) ** 0.8
+    a = np.clip((cols - 0.4) * 2.6, 0, 1) * fade * 0.9
+    rgb = np.dstack([np.full((size, size), 44), np.full((size, size), 41), np.full((size, size), 34)])
+    cells.append((rgb, a))
+    # base dirt: dark at the foot, a ragged top edge, splash spots
+    edge = 0.55 + 0.15 * noise(12, 2, 3) + 0.08 * noise(48, 4, 4)
+    height = 1 - yy / size  # 0 at the foot of the cell, 1 at its top
+    a = np.clip((edge * 0.7 - height) * 3.0, 0, 1) * 0.8
+    a = np.maximum(a, (noise(64, 64, 6) > 0.8) * np.clip(0.9 - height * 1.5, 0, 1) * 0.5)
+    rgb = np.dstack([np.full((size, size), 66), np.full((size, size), 58), np.full((size, size), 44)])
+    cells.append((rgb, a))
+    # damp stain: an irregular blotch, darker at its edge
+    r = np.sqrt((xx - size / 2) ** 2 + (yy - size / 2) ** 2) / (size * 0.42)
+    r = r + (noise(8, 8, 7) - 0.5) * 0.45
+    body = np.clip((1 - r) * 3, 0, 1) * 0.35
+    rim = np.exp(-((r - 0.95) / 0.06) ** 2) * 0.45
+    a = np.clip(body + rim, 0, 0.8)
+    rgb = np.dstack([np.full((size, size), 92), np.full((size, size), 80), np.full((size, size), 58)])
+    cells.append((rgb, a))
+    # algae: patchy green, heavier low down
+    g = noise(10, 10, 8) * 0.6 + noise(40, 40, 9) * 0.4
+    a = np.clip((g - 0.48) * 3.0, 0, 1) * np.clip(1.3 - yy / size, 0, 1) * 0.7
+    rgb = np.dstack([np.full((size, size), 64), np.full((size, size), 86), np.full((size, size), 42)])
+    rgb = rgb * (0.8 + 0.4 * noise(80, 80, 10))[..., None]
+    cells.append((rgb, a))
+    atlas = np.zeros((size * 2, size * 2, 4), np.float32)
+    for k, (rgb, a) in enumerate(cells):
+        ox, oy = (k % 2) * size, (k // 2) * size
+        atlas[oy:oy + size, ox:ox + size, :3] = rgb
+        atlas[oy:oy + size, ox:ox + size, 3] = a * 255
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray(np.clip(atlas, 0, 255).astype(np.uint8), "RGBA").save(os.path.join(OUT, "Grime.png"))
+
+
+if __name__ == "__main__":
+    grime()

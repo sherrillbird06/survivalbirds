@@ -31,6 +31,7 @@ local SURFACE = {
 	PaintWhite = { id("119485372753408"), nil, id("87173788226010"), false, false },
 	Detail = { id("93673836366026"), nil, nil, false, false },
 	Ivy = { id("75284421028372"), nil, nil, true, true },
+	Grime = { id("132796388339691"), nil, nil, true, false },
 }
 local PLAIN = {
 	Gutter = { M.Metal, rgb(52, 52, 50) },
@@ -101,7 +102,7 @@ for _, part in kit:GetDescendants() do
 				part.DoubleSided = true
 			end)
 		end
-		part.CastShadow = piece ~= "Glass"
+		part.CastShadow = piece ~= "Glass" and piece ~= "Grime"
 	elseif plain then
 		part.Material = plain[1]
 		part.Color = plain[2]
