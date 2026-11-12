@@ -71,6 +71,26 @@ end
 
 -- Low swells so nothing's a flat plane, with bedrock breaking through here and there. Clear of
 -- the road. Balls sunk deep, so all that shows is the top of one.
+
+-- Grass comes back where light reaches: clearings (low-frequency noise), the valley floor and
+-- its shoulders. Terrain grass is the engine's own, so these patches grow real swaying blades.
+local function clearings(rect: Rect)
+	local cell = Wild.GRASS_CELL
+	for x = rect.x0, rect.x1 - cell, cell do
+		breathe()
+		for z = rect.z0, rect.z1 - cell, cell do
+			local cx, cz = x + cell / 2, z + cell / 2
+			local n = math.noise(cx / 260, cz / 260, 7.3) + 0.35 * math.noise(cx / 70, cz / 70, 2.1)
+			local valley = math.abs(cz - Wild.VALLEY_Z) < Wild.VALLEY_HALF
+			if n > Wild.GRASS_THRESHOLD or (valley and n > Wild.GRASS_THRESHOLD - 0.4) then
+				local region = Region3.new(Vector3.new(x, -30, z), Vector3.new(x + cell, 220, z + cell))
+					:ExpandToGrid(VOXEL)
+				Workspace.Terrain:ReplaceMaterial(region, VOXEL, Enum.Material.Mud, Enum.Material.Grass)
+			end
+		end
+	end
+end
+
 local function relief(rect: Rect, rng: Random)
 	local function spot(): (number, number)
 		return rng:NextNumber(rect.x0, rect.x1), rng:NextNumber(rect.z0, rect.z1)
@@ -190,19 +210,24 @@ local function findGround(
 	return nil
 end
 
--- Clapboard walls in a faded paint of their own (Wild.CLAPBOARD, Wild.HOUSE_PAINT).
-local paintIndex = 0
-local function paintWalls(model: Instance)
-	paintIndex += 1
-	local tint = Wild.HOUSE_PAINT[(paintIndex - 1) % #Wild.HOUSE_PAINT + 1]
+-- Brick walls (Wild.HOUSE_WALLS): the clapboards come off and the wall behind takes the
+-- benchmark street's brick, each house a different one. The flat plant cards come off too.
+local wallIndex = 0
+local function dressWalls(model: Instance)
+	wallIndex += 1
+	local walls = Wild.HOUSE_WALLS[(wallIndex - 1) % #Wild.HOUSE_WALLS + 1]
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part.Name == "Siding" then
-			local look = part:FindFirstChildOfClass("SurfaceAppearance")
-			if look then
-				look.ColorMap = Wild.CLAPBOARD.color
-				look.NormalMap = Wild.CLAPBOARD.normal
-				look.RoughnessMap = Wild.CLAPBOARD.rough
-				look.Color = tint
+		if part:IsA("BasePart") then
+			if part.Name == "Siding" or Wild.STRIP[part.Name] then
+				part:Destroy()
+			elseif part.Name == "Sheath" then
+				local look = part:FindFirstChildOfClass("SurfaceAppearance")
+				if look then
+					look.ColorMap = walls.color
+					look.NormalMap = walls.normal
+					look.RoughnessMap = walls.rough
+					look.Color = walls.tint
+				end
 			end
 		end
 	end
@@ -217,7 +242,7 @@ local function placeLocation(parent: Instance, source: Instance, name: string, c
 	local frame = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, math.rad(yaw), 0)
 	local placed = model:Clone()
 	placed:PivotTo(frame)
-	paintWalls(placed)
+	dressWalls(placed)
 	for _, entry in Layout.COLLIDERS do
 		if entry.asset == name then
 			local part = Instance.new("Part")
@@ -266,7 +291,7 @@ function WildSection.house(parent: Instance, frame: CFrame, enterable: boolean)
 	end
 	local placed = model:Clone()
 	placed:PivotTo(frame)
-	paintWalls(placed)
+	dressWalls(placed)
 	local function collider(size: Vector3, at: CFrame)
 		local part = Instance.new("Part")
 		part.Name = "Collider"
@@ -379,8 +404,11 @@ local function scatter(parent: Instance, source: Instance, rect: Rect, taken: { 
 			radius = rng:NextNumber(Wild.GROVE_RADIUS[1], Wild.GROVE_RADIUS[2]),
 		})
 	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local flora = assets and assets:FindFirstChild("Flora")
 	for _, entry in Wild.SCATTER do
-		local model = source:FindFirstChild(entry.model)
+		local from = if entry.kit == "Flora" then flora else source
+		local model = from and from:FindFirstChild(entry.model)
 		if model and model:IsA("Model") then
 			local folder = Instance.new("Folder")
 			folder.Name = entry.model
@@ -454,6 +482,7 @@ function WildSection.build(map: Instance)
 	end
 	clear(folder, keepTrees)
 	forestFloor(rect)
+	clearings(rect)
 	relief(rect, rng)
 	local section = Instance.new("Folder")
 	section.Name = "WildSection"

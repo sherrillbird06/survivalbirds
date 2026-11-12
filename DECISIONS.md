@@ -196,3 +196,8 @@ Cheap-to-change defaults chosen without asking. One line each; revisit freely.
 - **The benchmark's pieces are the kit.** The street kit imports `build_benchmark.py` and calls its own functions (car, pole, lamp, hydrant, bin, signal, grass), so the fill is the benchmark's quality by construction. New pieces use the same helpers and PBR sets and are judged beside them in the game's light before they ship.
 - **Wires are Beams.** A sagging wire between two placed poles can't be baked into a mesh. Beams between attachments on the poles' colliders, curved downward, cost one instance per wire and sag correctly at any span.
 - **Suburb houses keep the old random sequence.** The modelled house draws the same three numbers Kit.house did, so the sites placed after the districts (loot, spawns, quest givers) don't move.
+- **Engine grass over cards.** Roblox's terrain decoration grows real, swaying 3D grass on Grass voxels; it had been off. Lawns and clearings use it, and the flora kit covers everything that isn't terrain grass. No flat alpha cards for grass anywhere.
+- **Plants as geometry, not cards.** Card plants read as stickers from the side. The flora kit builds every blade and leaf as geometry (one-sided, drawn double-sided by `MeshPart.DoubleSided`), textured but never alpha-cut. Particles are the only alpha.
+- **Brick, not painted clapboard.** Procedural painted wood never matched the city; the benchmark's brick sets do. The houses keep their modelled trim, porches and roofs and take brick walls.
+- **Script-built animals are out.** The crow looked like a toy. Birds wait for a properly sculpted model.
+- **Show only finished work.** Test renders and edit-mode captures aren't shown to the owner; only in-game results that meet the bar.

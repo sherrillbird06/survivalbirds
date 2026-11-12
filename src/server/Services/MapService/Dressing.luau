@@ -59,7 +59,33 @@ if kit then
 	end
 end
 
+-- The old prop kit's flat grass cards and blob trees give way to the flora kit's real plants and
+-- the forest kit's trees wherever those are in the place. Picked from their own Random, so the
+-- rest of the dressing doesn't shift.
+local flora = assets and assets:FindFirstChild("Flora")
+local wild = assets and assets:FindFirstChild("Wild")
+local swapRng = Random.new(Map.SEED + 23)
+local SWAP: { [string]: { from: Instance?, names: { string } } } = {
+	GrassTall = { from = flora, names = { "Tussock", "TussockDry", "Foxtail", "Tussock", "Nettle" } },
+	GrassLow = { from = flora, names = { "Tuft", "Tuft", "Tussock" } },
+	Grass = { from = flora, names = { "Tuft", "Tussock", "TussockDry" } },
+	Fern = { from = flora, names = { "Dock", "Nettle", "Tussock" } },
+	Bush = { from = flora, names = { "BushLow", "BushA" } },
+	TreePine = { from = wild, names = { "SpruceA", "SpruceB", "SpruceC" } },
+	TreeBroad = { from = wild, names = { "OakA", "OakB", "OakC" } },
+	TreeSlim = { from = wild, names = { "BirchA", "BirchB" } },
+	TreeDead = { from = wild, names = { "SnagA", "SnagB" } },
+	TreeOak = { from = wild, names = { "OakA", "OakB" } },
+}
+
 local function template(prop: string): Model?
+	local swap = SWAP[prop]
+	if swap and swap.from then
+		local found = swap.from:FindFirstChild(swap.names[swapRng:NextInteger(1, #swap.names)])
+		if found and found:IsA("Model") then
+			return found
+		end
+	end
 	local found = (kit and kit:FindFirstChild(prop)) or (cityKit and cityKit:FindFirstChild(prop))
 	return if found and found:IsA("Model") then found else nil
 end
@@ -100,6 +126,7 @@ function Dressing.place(parent: Instance, prop: string, pivot: CFrame, scale: nu
 		return nil
 	end
 	local model = source:Clone()
+	model.Name = prop -- a swapped-in plant keeps the old name, which the forest clears by
 	if scale and math.abs(scale - 1) > 0.01 then
 		model:ScaleTo(scale)
 	end
@@ -138,7 +165,19 @@ function Dressing.tree(parent: Instance, position: Vector3, height: number, fore
 		elseif rng:NextNumber() < 0.6 then "TreeBroad"
 		else "TreeSlim"
 	local pivot = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, 2 * math.pi), 0)
-	return Dressing.place(parent, prop, pivot, height / Dressing.height(prop)) ~= nil
+	local source = template(prop)
+	if source == nil then
+		return false
+	end
+	local model = source:Clone()
+	model.Name = prop -- the forest clears the old trees by these names (Config/Wild.DROP)
+	local size = model:GetExtentsSize().Y
+	if size > 0 then
+		model:ScaleTo(height / size)
+	end
+	model:PivotTo(pivot)
+	model.Parent = parent
+	return true
 end
 
 -- A random point on one of the box's four walls, `out` studs off it, at its

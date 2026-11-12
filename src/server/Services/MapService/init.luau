@@ -81,6 +81,10 @@ local function applyLook()
 	for material, color in WorldLook.TERRAIN_COLORS do
 		terrain:SetMaterialColor(material, color)
 	end
+	-- real grass: the engine's own blades grow on every Grass voxel and sway in the wind
+	terrain.Decoration = true
+	terrain.GrassLength = WorldLook.GRASS_LENGTH
+	Workspace.GlobalWind = WorldLook.WIND
 end
 
 -- Fog follows the clock: bright fog would glow against the night sky.

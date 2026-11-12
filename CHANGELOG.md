@@ -136,3 +136,10 @@
   - **District ambience:** a bed per district under the wind (forest birds on the Ridge and in the suburbs, dock creaks and a far-off drone at the port, rail yard and industrial estate), crossfaded as you cross a border.
   - **Baked map:** release places carry the map (`scripts/studio/bake_map.luau`), so a server starts in seconds instead of building it (about 35 s plugged in, 98 s on battery). Rojo builds still generate it.
   - **Ridge:** the new forest kit is live, and the House's back door is walkable (the stair was solid to the floor across it).
+- **0.11.1 Real grass, real plants, brick houses, a world that moves:** the user called the card grass stickers and the house walls poor.
+  - **Terrain grass is on.** `Terrain.Decoration` had never been enabled, so every blade of grass in the game was a flat card. Lawns, lots and now the forest's clearings grow the engine's own grass, and `Workspace.GlobalWind` sways it, drifts the camp smoke and blows leaves.
+  - **Flora kit** (`assets/blender/scripts/build_flora.py`, `assets/roblox/Flora.rbxm`, 14 plants). Grass tussocks, foxtail, thistle, dock, cow parsley, nettle, reeds, three bushes and a sapling, all real geometry with no alpha cards: tapered blades that bend, cupped leaves with midribs, stalks as tubes. They replace every card in the game: the forest's grass and shrubs, the city's kerb grass, building-foot greenery and bushes, and the fill's planting. Every house gets bushes and weeds round its walls.
+  - **Brick houses:** the frame house's clapboards (and the dark sheathing behind its missing boards, which read as black bars) are gone. Its walls take the benchmark street's own brick sets, red and brown, some weathered pale or sooted. The flat grass cards on its foundation are stripped.
+  - **Trees:** the city's and suburbs' blob trees are now the forest kit's oaks, spruces, birches and snags.
+  - **Life:** leaves tumble down under the trees, dust and pollen drift in the light, and flies swarm over rubbish (`LifeController`, `Config/Life`).
+  - The crow was built and cut: it didn't reach the bar.

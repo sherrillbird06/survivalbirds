@@ -47,15 +47,19 @@ Wild.SCATTER = table.freeze({
 	{ model = "LogA", count = 480, gap = 24, scale = { 0.8, 1.15 } },
 	{ model = "LogB", count = 620, gap = 16, scale = { 0.8, 1.2 } },
 	{ model = "StumpA", count = 600, gap = 8, scale = { 0.8, 1.3 } },
-	{ model = "ShrubA", count = 1500, gap = 6, scale = { 0.7, 1.25 }, grove = true },
-	{ model = "ShrubB", count = 2000, gap = 5, scale = { 0.7, 1.25 }, grove = true },
+	{ model = "BushA", count = 1400, gap = 7, scale = { 0.75, 1.25 }, grove = true, kit = "Flora" },
+	{ model = "BushLow", count = 2200, gap = 6, scale = { 0.75, 1.3 }, grove = true, kit = "Flora" },
+	{ model = "Sapling", count = 500, gap = 8, scale = { 0.8, 1.4 }, kit = "Flora" },
 	{ model = "BrambleA", count = 1800, gap = 5, scale = { 0.7, 1.3 }, grove = true },
-	{ model = "FernB", count = 5000, gap = 3, scale = { 0.7, 1.3 }, grove = true },
-	{ model = "FernA", count = 7500, gap = 2, scale = { 0.7, 1.3 }, grove = true },
-	{ model = "GrassB", count = 4000, gap = 2, scale = { 0.7, 1.3 }, grove = true },
-	{ model = "GrassA", count = 6000, gap = 2, scale = { 0.7, 1.3 } },
-	{ model = "MossPatch", count = 3000, gap = 4, scale = { 0.7, 1.4 }, grove = true },
-	{ model = "Litter", count = 9000, gap = 4, scale = { 0.8, 1.5 } },
+	{ model = "FernB", count = 3000, gap = 3, scale = { 0.7, 1.3 }, grove = true },
+	{ model = "FernA", count = 5000, gap = 2, scale = { 0.7, 1.3 }, grove = true },
+	{ model = "Nettle", count = 1500, gap = 4, scale = { 0.8, 1.2 }, grove = true, kit = "Flora" },
+	{ model = "Dock", count = 1500, gap = 4, scale = { 0.8, 1.3 }, kit = "Flora" },
+	{ model = "Foxtail", count = 2000, gap = 3, scale = { 0.8, 1.3 }, kit = "Flora" },
+	{ model = "Thistle", count = 300, gap = 5, scale = { 0.8, 1.2 }, kit = "Flora" },
+	{ model = "Parsley", count = 500, gap = 4, scale = { 0.8, 1.2 }, kit = "Flora" },
+	{ model = "TussockDry", count = 3000, gap = 3, scale = { 0.8, 1.4 }, kit = "Flora" },
+	{ model = "Tussock", count = 6000, gap = 2.5, scale = { 0.8, 1.4 }, kit = "Flora" },
 } :: {
 	{
 		model: string,
@@ -64,6 +68,7 @@ Wild.SCATTER = table.freeze({
 		scale: { number },
 		trunk: number?,
 		grove: boolean?,
+		kit: string?, -- "Flora" for the flora kit; the forest kit otherwise
 	}
 })
 Wild.GROVES = 520
@@ -91,20 +96,33 @@ Wild.PLACES = table.freeze({
 Wild.ROLLED = table.freeze({ Cabin = 8, Camp = 8, House = 3 } :: { [string]: number })
 
 -- The ground itself: low swells and hollows, and bedrock breaking through.
--- The frame houses' walls: weathered clapboard (assets/textures/build_town_tex.py), each house
--- a different faded paint. Applied to the kit's Siding meshes at build time.
-Wild.CLAPBOARD = table.freeze({
-	color = "rbxassetid://133194699822979",
-	normal = "rbxassetid://77841090355986",
-	rough = "rbxassetid://104092551075620",
+-- The houses are brick, in the benchmark street's own brick sets: the clapboards come off and
+-- the wall behind them takes the brick (WildSection). Each house gets one of these, in turn.
+local function brick(color: string, normal: string, rough: string, tint: Color3)
+	return table.freeze({
+		color = "rbxassetid://" .. color,
+		normal = "rbxassetid://" .. normal,
+		rough = "rbxassetid://" .. rough,
+		tint = tint,
+	})
+end
+local RED = { "135160936340803", "92400290323630", "77501743554354" }
+local BROWN = { "136624948095390", "115492242129887", "85578680997916" }
+Wild.HOUSE_WALLS = table.freeze({
+	brick(RED[1], RED[2], RED[3], Color3.new(1, 1, 1)),
+	brick(BROWN[1], BROWN[2], BROWN[3], Color3.new(1, 1, 1)),
+	brick(RED[1], RED[2], RED[3], Color3.fromRGB(214, 200, 188)), -- weathered pale
+	brick(BROWN[1], BROWN[2], BROWN[3], Color3.fromRGB(178, 166, 152)), -- sooted
 })
-Wild.HOUSE_PAINT = table.freeze({
-	Color3.fromRGB(214, 208, 194),
-	Color3.fromRGB(176, 188, 196),
-	Color3.fromRGB(200, 188, 150),
-	Color3.fromRGB(172, 182, 160),
-	Color3.fromRGB(196, 170, 160),
-})
+-- Flat cards on the ground (moss patches, leaf litter) went too: the forest floor's texture
+-- carries both. Flat plant cards the kit's buildings carry read as stickers, so they come off, and the
+-- flora kit's real plants go round the walls instead (MapService/Fill).
+Wild.STRIP = table.freeze({ Grass = true } :: { [string]: boolean })
+
+-- Terrain grass patches in the forest floor (WildSection.clearings): cells of GRASS_CELL studs
+-- whose noise is over the threshold, and more of them along the valley.
+Wild.GRASS_CELL = 16
+Wild.GRASS_THRESHOLD = 0.22
 
 Wild.HUMMOCKS = 1800
 Wild.HUMMOCK_RADIUS = table.freeze({ 10, 34 })

@@ -87,7 +87,7 @@ work.
   each district separately.
 
 ### Built in source but NOT in the game yet (needs the PC)
-- Nothing outstanding from the forest or street kits: both are imported (`Wild.rbxm`, `StreetKit.rbxm`).
+- Nothing outstanding from the forest, street or flora kits: all three are imported (`Wild.rbxm`, `StreetKit.rbxm`, `Flora.rbxm`).
 - **The published place must be rebaked** before it shows any of 0.11.0 (see section 7, step 1).
 
 ### Not tested at all

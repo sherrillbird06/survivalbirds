@@ -30,6 +30,7 @@ local TAU = 2 * math.pi
 
 local rng = Random.new(Map.SEED + FillConfig.SEED_OFFSET)
 local kit: Instance
+local flora: Instance? = nil
 local folder: Folder
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Include
@@ -162,6 +163,9 @@ local function place(name: string, cframe: CFrame, scale: number?): Model?
 			part.Parent = model
 		end
 	end
+	if name == "TrashBags" then
+		CollectionService:AddTag(model, "Flies") -- LifeController puts a swarm over it
+	end
 	model.Parent = folder
 	return model
 end
@@ -174,18 +178,53 @@ local function anyWay(at: Vector3): CFrame
 	return CFrame.new(at) * CFrame.Angles(0, rng:NextNumber(0, TAU), 0)
 end
 
--- Grass and ferns where dirt collects round something: what makes the benchmark street read.
+-- A plant from the flora kit (real grass, weeds and bushes; nothing flat), standing at `at`.
+local function grow(names: { string }, at: Vector3, scale: number): Model?
+	local source = flora and flora:FindFirstChild(pick(names))
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:ScaleTo(scale)
+	model:PivotTo(anyWay(at))
+	model.Parent = folder
+	return model
+end
+
+-- Grass and weeds where dirt collects round something: what makes the benchmark street read.
 local function plant(centre: Vector3, count: number, inner: number, outer: number)
 	for _ = 1, count do
 		local a = rng:NextNumber(0, TAU)
 		local r = rng:NextNumber(inner, outer)
 		local at = ground(centre.X + math.cos(a) * r, centre.Z + math.sin(a) * r)
 		if at then
-			place(
-				if rng:NextNumber() < 0.78 then "GrassClump" else "Fern",
-				anyWay(at),
-				rng:NextNumber(0.75, 1.3)
-			)
+			grow(FillConfig.WEEDS, at, rng:NextNumber(0.8, 1.3))
+		end
+	end
+end
+
+-- Bushes along a house's front and weeds round its walls, on the ground, never the porch.
+local function garden(house: Model)
+	local frame = house:GetPivot()
+	local tuning = FillConfig.GARDEN
+	for _ = 1, tuning.bushes do
+		local where = frame * Vector3.new(rng:NextNumber(-15, 15), 0, rng:NextNumber(-17, -14))
+		local at, kind = ground(where.X, where.Z)
+		if at and kind == "terrain" then
+			grow(FillConfig.BUSHES, at, rng:NextNumber(0.8, 1.15))
+		end
+	end
+	for _ = 1, tuning.weeds do
+		local side = rng:NextInteger(1, 4)
+		local offset = if side == 1
+			then Vector3.new(rng:NextNumber(-17, 17), 0, 13.5)
+			elseif side == 2 then Vector3.new(18, 0, rng:NextNumber(-12, 12))
+			elseif side == 3 then Vector3.new(-18, 0, rng:NextNumber(-12, 12))
+			else Vector3.new(rng:NextNumber(-17, 17), 0, -14)
+		local where = frame * offset
+		local at, kind = ground(where.X, where.Z)
+		if at and kind == "terrain" then
+			grow(FillConfig.WEEDS, at, rng:NextNumber(0.85, 1.25))
 		end
 	end
 end
@@ -537,6 +576,7 @@ function Fill.build(map: Instance)
 		return
 	end
 	kit = source
+	flora = (assets :: Instance):FindFirstChild("Flora")
 	folder = Instance.new("Folder")
 	folder.Name = "Fill"
 	folder.Parent = map
@@ -590,6 +630,14 @@ function Fill.build(map: Instance)
 		for _ = 1, tuning.wrecksOffRoad do
 			breathe()
 			offRoadWreck(rect)
+		end
+		if flora then
+			for _, child in parent:GetDescendants() do
+				if child.Name == "House" and child:IsA("Model") then
+					breathe()
+					garden(child)
+				end
+			end
 		end
 	end
 end

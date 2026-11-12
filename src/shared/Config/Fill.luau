@@ -20,6 +20,11 @@ Fill.POLES = table.freeze({
 	wires = { 1, 2, 3, 4, 6, 7 }, -- which insulators (StreetKitLayout.WIRES.Pole) carry a wire
 })
 
+-- Flora kit plants (assets/roblox/Flora.rbxm) planted round props and houses.
+Fill.WEEDS = table.freeze({ "Tuft", "Tussock", "TussockDry", "Tussock", "Dock", "Nettle", "Foxtail", "Tuft" })
+Fill.BUSHES = table.freeze({ "BushLow", "BushLow", "BushA" })
+Fill.GARDEN = table.freeze({ bushes = 3, weeds = 5 }) -- per house
+
 Fill.CAR_COLORS = table.freeze({
 	Color3.fromRGB(46, 62, 92),
 	Color3.fromRGB(150, 138, 118),

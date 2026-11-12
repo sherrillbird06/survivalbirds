@@ -78,4 +78,8 @@ WorldLook.STREET = table.freeze({
 })
 WorldLook.LOT_SIZE = table.freeze({ min = 40, max = 120 })
 
+-- Terrain grass (Terrain.Decoration) and the wind that sways it, drifts smoke and blows leaves.
+WorldLook.GRASS_LENGTH = 0.8
+WorldLook.WIND = Vector3.new(6, 0, 3)
+
 return table.freeze(WorldLook)
