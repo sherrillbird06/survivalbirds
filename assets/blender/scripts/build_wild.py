@@ -950,6 +950,8 @@ def house():
     for x, y, sx, sy in ((0, -d, w * 2 + 1, 1.4), (0, d, w * 2 + 1, 1.4), (-w, 0, 1.4, d * 2 + 1), (w, 0, 1.4, d * 2 + 1)):
         box(block, (sx, sy, 4.4), (x, y, -0.7), bevel=0.05)
     solid(a, -w, w, -d, d, 0, g0)
+    # half-height step outside the back door, so walking in from the yard doesn't stall on the sill
+    solid(a, -3.4, 0.8, d, d + 1.4, 0, 0.8)
     box(plank, (w * 2 - 0.4, d * 2 - 0.4, 0.3), (0, 0, g0 - 0.15))
 
     # ground floor walls: sheathing with the boards over it, holes for every door and window
@@ -1185,7 +1187,8 @@ def house():
         z = g0 + (k + 1) * rise
         box(plank, (tread + 0.1, 3.0, 0.2), (x, 9.3, z - 0.1))
         box(trim, (0.12, 2.9, rise), (x - tread / 2, 9.3, z - rise / 2))
-        solid(a, x - tread / 2, x + tread / 2, 7.8, 10.8, g0, z)
+        # a 1-stud tread, not a block down to the floor: the back door opens under the stair
+        solid(a, x - tread / 2, x + tread / 2, 7.8, 10.8, max(g0, z - 1.0), z)
         if k % 2 == 0 and not 8 <= k <= 12:
             box(trim, (0.16, 0.16, 3), (x, 7.9, z + 1.5))
     # sitting room: a settee with its cushions pulled, a low table on its side, a shelf emptied out
