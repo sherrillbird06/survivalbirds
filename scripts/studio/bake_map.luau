@@ -1,0 +1,25 @@
+-- Studio command-bar step for a release place: bakes the generated map into the place so live
+-- servers start in seconds instead of building it (~35 s, longer on a slow machine).
+--   1. rojo build -o build/release.rbxl   (binary: the baked map is too big for .rbxlx)
+--   2. Open it in Studio (Edit mode) and run this file in the command bar.
+--   3. Save, then publish from that file.
+-- Rebake whenever Config/Map, Config/Wild or anything in Services/MapService changes:
+-- MapService trusts a baked map and never rebuilds it.
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Build = require(ServerScriptService.Server.Services.MapService.Build) :: any
+
+for _, name in { "Map", "MapZones" } do
+	local old = Workspace:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+end
+local report = Build.run()
+local map = Workspace:FindFirstChild("Map")
+assert(map, "the build made no Workspace.Map")
+map:SetAttribute("Baked", true)
+print(report)
+print("[bake_map] baked. Save the place, then publish it.")

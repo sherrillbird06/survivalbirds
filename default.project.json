@@ -150,6 +150,17 @@
           "ColorMap": "rbxassetid://85617487867016",
           "RoughnessMap": "rbxassetid://132775628871931"
         }
+      },
+      "AG_ForestFloor": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Mud",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 14,
+          "ColorMap": "rbxassetid://135727995307691",
+          "NormalMap": "rbxassetid://140080115001039",
+          "RoughnessMap": "rbxassetid://126880412351293"
+        }
       }
     }
   }

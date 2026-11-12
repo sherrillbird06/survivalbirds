@@ -11,7 +11,7 @@ end
 local function id(n: string): string
 	return "rbxassetid://" .. n
 end
-local ATLAS = { id("96093946471111") }
+local ATLAS = { id("72397478613022") } -- Atlas_Wild, 3 x 3 cells
 local BARK = { id("70597295114722"), id("103058714714463") }
 local LOG = { id("120005836405984"), id("117247049060007"), id("90768985496826") }
 local PLANKS = { id("126954650377061"), id("136210029812012"), id("77908881624151") }
