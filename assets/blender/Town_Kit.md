@@ -35,7 +35,6 @@ MapService/TownSection places them on the suburb lots (`src/server/Services/MapS
     dressers with drawers out, bookcases, boxes, pictures hanging crooked or fallen. Papers,
     leaves, water stains and fallen plaster on the floors; leaks, peeling paint, mould and cracks
     on the walls; an attic with rafters seen through the broken ceilings.
-  - **`<House>Shut`:** planks and a brace nailed over both doors, for the houses that stay shut.
 - **Fences:** FencePicket and FencePicketB (pointed pickets, some gone, snapped or leaning),
   FenceBoard and FenceBoardB (close boards, split and slipped), each a 24-stud piece with posts
   every 12; FencePost and FenceBoardPost close a run; FenceGate hangs open on its post. A piece
@@ -43,12 +42,12 @@ MapService/TownSection places them on the suburb lots (`src/server/Services/MapS
 
 ## In the game
 - One house per suburb lot, its paint, roof, door and inside walls from TownSection's palettes.
-- About a third stand open and walkable on the full colliders (the stair is one pitched ramp);
-  the rest wear their Shut boards and get one solid body plus their porch steps.
+- Every house stands open and is walkable on the full colliders (the stair is one pitched ramp).
+  Boarding most of them shut to save parts was tried and dropped: the planks looked a mess.
 - Each lot: pickets across the front with a gate at the path and down the front yard's sides,
   close boards down the back garden and across the back, every boundary once.
 
 ## Rules
 - Judge in the game's light against the references before showing anything.
 - Minor looks are folded together at build time (`MERGE` in the script) to keep a house to
-  35–39 meshes: there are about 2,000 suburb lots.
+  35–39 meshes, and there are no colliders over inside doorways: there are about 2,000 suburb lots.

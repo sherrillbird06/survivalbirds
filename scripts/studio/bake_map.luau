@@ -21,5 +21,9 @@ local report = Build.run()
 local map = Workspace:FindFirstChild("Map")
 assert(map, "the build made no Workspace.Map")
 map:SetAttribute("Baked", true)
+-- terrain grass: only Studio (or the Rojo project) can switch it on, never a game script
+local WorldLook = require(game:GetService("ReplicatedStorage").Shared.Config.WorldLook) :: any
+Workspace.Terrain.Decoration = true
+Workspace.Terrain.GrassLength = WorldLook.GRASS_LENGTH
 print(report)
 print("[bake_map] baked. Save the place, then publish it.")

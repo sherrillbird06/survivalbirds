@@ -40,6 +40,12 @@
         "StreamingTargetRadius": 640,
         "StreamingIntegrityMode": "MinimumRadiusPause",
         "StreamOutBehavior": "Opportunistic"
+      },
+      "Terrain": {
+        "$properties": {
+          "Decoration": true,
+          "GrassLength": 0.8
+        }
       }
     },
     "Players": {

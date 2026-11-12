@@ -2,11 +2,11 @@
 -- The town houses (assets/blender/scripts/build_town.py, ReplicatedStorage.Assets.Town) on the
 -- suburb lots, and the fences round the lots.
 --
--- Each house is turned to its road and painted from a palette. About a third stand open and are
--- walkable through every room on TownLayout's colliders (stair ramp included); the rest are
--- boarded up, planks over both doors, with one solid body and their porch steps. Fences run post
--- to post: pickets across the front with a gate at the path and down the front yards' sides,
--- close boards down the back gardens and across the back.
+-- Each house is turned to its road, painted from a palette, and walkable through every room on
+-- TownLayout's colliders (stair ramp included): its doors stand open. (Boarding most of them up to
+-- save parts was tried; the planks looked a mess and players want in.) Fences run post to post:
+-- pickets across the front with a gate at the path and down the front yards' sides, close boards
+-- down the back gardens and across the back.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,7 +16,6 @@ local TownSection = {}
 
 local KINDS = { "TownRender", "TownBoard", "TownRenderWide", "TownBungalow" }
 local WEIGHTS = { 3, 3, 2, 2 }
-local OPEN_CHANCE = 0.35
 local PIECE = 24 -- a fence piece's length, studs
 local PICKET_HEIGHT = 3.6
 local BOARD_HEIGHT = 6.4
@@ -129,37 +128,13 @@ function TownSection.house(parent: Instance, kind: string, frame: CFrame, rng: R
 	placed:SetAttribute("Kind", kind)
 	placed:PivotTo(frame)
 	paint(placed, rng)
-	local open = rng:NextNumber() < OPEN_CHANCE
-	placed:SetAttribute("Open", open)
-	if open then
-		for _, entry in TownLayout.COLLIDERS do
-			if entry.asset == kind then
-				collider(
-					placed,
-					entry.size,
-					frame * CFrame.new(entry.position) * CFrame.Angles(entry.pitch or 0, 0, 0)
-				)
-			end
-		end
-	else
-		local boards = template(kind .. "Shut")
-		if boards then
-			local copy = boards:Clone()
-			copy:PivotTo(frame)
-			for _, part in copy:GetChildren() do
-				part.Parent = placed
-			end
-			copy:Destroy()
-		end
-		local half = info.half
-		collider(placed, Vector3.new(half.X * 2, half.Y, half.Z * 2), frame * CFrame.new(0, half.Y / 2, 0))
-		for _, entry in TownLayout.COLLIDERS do
-			local p = entry.position
-			local outside = math.abs(p.X) > half.X or math.abs(p.Z) > half.Z
-			local loft = p.Y > half.Y
-			if entry.asset == kind and (outside or loft) and entry.pitch == nil then
-				collider(placed, entry.size, frame * CFrame.new(p))
-			end
+	for _, entry in TownLayout.COLLIDERS do
+		if entry.asset == kind then
+			collider(
+				placed,
+				entry.size,
+				frame * CFrame.new(entry.position) * CFrame.Angles(entry.pitch or 0, 0, 0)
+			)
 		end
 	end
 	placed.Parent = parent

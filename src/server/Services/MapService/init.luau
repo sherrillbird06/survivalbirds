@@ -81,9 +81,9 @@ local function applyLook()
 	for material, color in WorldLook.TERRAIN_COLORS do
 		terrain:SetMaterialColor(material, color)
 	end
-	-- real grass: the engine's own blades grow on every Grass voxel and sway in the wind
-	terrain.Decoration = true
-	terrain.GrassLength = WorldLook.GRASS_LENGTH
+	-- real grass: the engine's own blades grow on every Grass voxel and sway in the wind. Game
+	-- scripts can't switch Terrain.Decoration (GrassLength) on, so the place carries it: the Rojo
+	-- project sets both on Workspace.Terrain. Writing them here stopped the server starting.
 	Workspace.GlobalWind = WorldLook.WIND
 end
 

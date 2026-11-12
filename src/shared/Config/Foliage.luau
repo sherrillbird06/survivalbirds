@@ -8,7 +8,7 @@ local Foliage = {}
 
 Foliage.CELL = 24 -- studs per cell
 Foliage.RADIUS = 6 -- cells each way round the camera (about 150 studs)
-Foliage.BUDGET_PER_FRAME = 3 -- cells filled per frame while moving
+Foliage.BUDGET_PER_FRAME = 2 -- cells filled per frame while moving (3 hitched on arrival)
 Foliage.SEED = 61
 Foliage.SAMPLES = 50 -- spots tried per cell (a biome's perCell is the most that grow)
 

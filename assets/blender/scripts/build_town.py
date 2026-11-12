@@ -1019,12 +1019,7 @@ class House:
                     solid(a, pos - h, pos + h, lo, c0, z0, z1)
                 else:
                     solid(a, lo, c0, pos - h, pos + h, z0, z1)
-            if c1 > c0:
-                if axis == "y":
-                    solid(a, pos - h, pos + h, c0, c1, z0 + DH, z1)
-                else:
-                    solid(a, c0, c1, pos - h, pos + h, z0 + DH, z1)
-            lo = c1
+            lo = c1  # nothing over the doorways: the gap to the ceiling is too low to pass
 
     def partitions(self):
         h = PT / 2
@@ -1491,30 +1486,6 @@ class House:
                     sx, sy, sz = rng.uniform(1.2, 1.8), rng.uniform(1.2, 1.6), rng.uniform(0.9, 1.4)
                     p.box("Box", rng.uniform(-1, 1), sy / 2 + 0.1, 0, sx, sy, sz, rng.uniform(-0.3, 0.3))
 
-    def shut(self):
-        """`<House>Shut`: planks nailed across both doorways from outside, for a house that stays
-        shut (the suburbs board most of theirs)."""
-        group = self.a + "Shut"
-        for side in ("S", "N"):
-            fr = self.faces()[side]
-            for u0, u1, v0, v1, kind in self.openings(side, fr.w):
-                if kind != "door":
-                    continue
-                cx = (u0 + u1) / 2
-                half = (u1 - u0) / 2 + 0.9
-                v = v0 + 0.8
-                while v < v1 - 0.4:
-                    tilt = rng.uniform(-0.12, 0.12)
-                    c = fr.p(cx + rng.uniform(-0.2, 0.2), v, 0.5)
-                    along = fr.u * math.cos(tilt) + Z * math.sin(tilt)
-                    obox(group, "Board", c, along * (half + rng.uniform(-0.3, 0.3)), (Z * math.cos(tilt) - fr.u * math.sin(tilt)) * rng.uniform(0.38, 0.5), fr.n * 0.07)
-                    v += rng.uniform(1.25, 1.7)
-                # a brace corner to corner over them
-                a_ = fr.p(cx - (half - 0.6), v0 + 1.2, 0.64)
-                b_ = fr.p(cx + (half - 0.6), v1 - 1.0, 0.64)
-                along = b_ - a_
-                obox(group, "Board", (a_ + b_) / 2, along / 2, along.cross(fr.n).normalized() * 0.4, fr.n * 0.07)
-
     def build(self, ivy=()):
         HOUSES[self.a] = self
         self.walls()
@@ -1528,7 +1499,6 @@ class House:
         self.grime()
         for side, coverage in ivy:
             self.ivy(side, coverage)
-        self.shut()
 
 
 HOUSES = {}

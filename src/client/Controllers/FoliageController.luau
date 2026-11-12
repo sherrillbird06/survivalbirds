@@ -4,6 +4,8 @@
 -- the same cell always grows the same plants, for every player. A ray down finds the ground at
 -- each spot, and its terrain material picks the biome; anything that isn't terrain (a road, a
 -- floor, a roof) stays bare. Cells that fall out of range give their plants back to a pool.
+-- Cells are keyed by a number made from their coordinates: a Vector2 key is a new object every
+-- frame, so a table never finds it again and the same cells were refilled endlessly.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,11 +16,12 @@ local Foliage = require(ReplicatedStorage.Shared.Config.Foliage)
 local FoliageController = { priority = 92 }
 
 type Placed = { model: Model, name: string }
+type Cell = { x: number, z: number, placed: { Placed } }
 
 local kit: Instance? = nil
 local folder: Folder
 local pools: { [string]: { Model } } = {}
-local cells: { [Vector2]: { Placed } } = {}
+local cells: { [number]: Cell } = {}
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 rays.IgnoreWater = false
@@ -60,13 +63,16 @@ local function pick(rng: Random, plants: { Foliage.Entry }): Foliage.Entry
 	return plants[#plants]
 end
 
-local function fill(key: Vector2)
+local function cellKey(x: number, z: number): number
+	return (x + 32768) * 65536 + (z + 32768)
+end
+
+local function fill(cx: number, cz: number)
 	local placed: { Placed } = {}
-	cells[key] = placed
+	cells[cellKey(cx, cz)] = { x = cx, z = cz, placed = placed }
 	local size = Foliage.CELL
-	local rng = Random.new((key.X * 73856093 + key.Y * 19349663 + Foliage.SEED) % 2147483647)
-	-- the cell's material sets its biome; sample its centre first
-	local x0, z0 = key.X * size, key.Y * size
+	local rng = Random.new((cx * 73856093 + cz * 19349663 + Foliage.SEED) % 2147483647)
+	local x0, z0 = cx * size, cz * size
 	for _ = 1, Foliage.SAMPLES do
 		local x, z = x0 + rng:NextNumber(0, size), z0 + rng:NextNumber(0, size)
 		local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -900, 0), rays)
@@ -97,10 +103,10 @@ local function fill(key: Vector2)
 	end
 end
 
-local function clear(key: Vector2)
-	local placed = cells[key]
-	if placed then
-		for _, p in placed do
+local function clear(key: number)
+	local cell = cells[key]
+	if cell then
+		for _, p in cell.placed do
 			give(p)
 		end
 		cells[key] = nil
@@ -127,8 +133,8 @@ function FoliageController.start()
 		local at = camera.CFrame.Position
 		local cx, cz = math.floor(at.X / Foliage.CELL), math.floor(at.Z / Foliage.CELL)
 		-- drop cells out of range
-		for key in cells do
-			if math.abs(key.X - cx) > radius + 1 or math.abs(key.Y - cz) > radius + 1 then
+		for key, cell in cells do
+			if math.abs(cell.x - cx) > radius + 1 or math.abs(cell.z - cz) > radius + 1 then
 				clear(key)
 			end
 		end
@@ -138,9 +144,8 @@ function FoliageController.start()
 			for dx = -ring, ring do
 				for dz = -ring, ring do
 					if math.max(math.abs(dx), math.abs(dz)) == ring then
-						local key = Vector2.new(cx + dx, cz + dz)
-						if cells[key] == nil then
-							fill(key)
+						if cells[cellKey(cx + dx, cz + dz)] == nil then
+							fill(cx + dx, cz + dz)
 							budget -= 1
 							if budget <= 0 then
 								return
