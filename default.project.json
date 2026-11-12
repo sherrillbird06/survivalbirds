@@ -161,6 +161,96 @@
           "NormalMap": "rbxassetid://97004560275028",
           "RoughnessMap": "rbxassetid://126880412351293"
         }
+      },
+      "AG_Render": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://80085107350381",
+          "NormalMap": "rbxassetid://136699875698918"
+        }
+      },
+      "AG_GrimePlaster": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://75413047066056",
+          "NormalMap": "rbxassetid://120934533416865"
+        }
+      },
+      "AG_OldBrick": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Brick",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://114078636117826",
+          "NormalMap": "rbxassetid://134337891472300"
+        }
+      },
+      "AG_Clapboard": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://98561691027051",
+          "NormalMap": "rbxassetid://121677043028408"
+        }
+      },
+      "AG_OldShingles": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "RoofShingles",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://130800463580102",
+          "NormalMap": "rbxassetid://130185659521645"
+        }
+      },
+      "AG_PaintedTrim": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Wood",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://128759035035655",
+          "NormalMap": "rbxassetid://110771050197814"
+        }
+      },
+      "AG_FloorBoards": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "WoodPlanks",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://95871796806054",
+          "NormalMap": "rbxassetid://71950596237422"
+        }
+      },
+      "AG_Wallpaper": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plaster",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://109058790867937",
+          "NormalMap": "rbxassetid://98702647456519"
+        }
+      },
+      "AG_StainedConcrete": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 40,
+          "ColorMap": "rbxassetid://110367306417010",
+          "NormalMap": "rbxassetid://79173743646199"
+        }
       }
     }
   }

@@ -44,8 +44,6 @@ Wild.SCATTER = table.freeze({
 	{ model = "SnagB", count = 280, gap = 20, scale = { 0.8, 1.2 }, trunk = 4 },
 	{ model = "RockB", count = 380, gap = 22, scale = { 0.7, 1.3 } },
 	{ model = "RockA", count = 1100, gap = 12, scale = { 0.6, 1.3 } },
-	{ model = "LogA", count = 480, gap = 24, scale = { 0.8, 1.15 } },
-	{ model = "LogB", count = 620, gap = 16, scale = { 0.8, 1.2 } },
 	{ model = "StumpA", count = 600, gap = 8, scale = { 0.8, 1.3 } },
 	{ model = "BushA", count = 1400, gap = 7, scale = { 0.75, 1.25 }, grove = true, kit = "Flora" },
 	{ model = "BushLow", count = 2200, gap = 6, scale = { 0.75, 1.3 }, grove = true, kit = "Flora" },
