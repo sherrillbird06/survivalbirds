@@ -263,7 +263,7 @@ if __name__ == "__main__":
 
 def grime():
     """Grime.png, a 2 x 2 atlas of alpha grime laid over the town houses' walls:
-    (0,0) rain streaks running down from a sill or the eaves, (1,0) a dirt band rising from the
+    (0,0) a dirty wash and broad rain runs down from a sill or the eaves, (1,0) a dirt band rising from the
     foot of a wall, (0,1) a damp stain with a darker tide mark, (1,1) green algae."""
     size = 512
     nrng = np.random.default_rng(5)
@@ -278,17 +278,21 @@ def grime():
         return np.asarray(big, np.float32)[:size, :size] / 255
 
     cells = []
-    # streaks: thin runs, fading toward the bottom, heavier in a few columns
-    cols = noise(48, 2, 1) * 0.6 + noise(160, 3, 2) * 0.4
-    fade = np.clip(1 - yy / size, 0, 1) ** 0.8
-    a = np.clip((cols - 0.4) * 2.6, 0, 1) * fade * 0.9
-    rgb = np.dstack([np.full((size, size), 44), np.full((size, size), 41), np.full((size, size), 34)])
+    # a dirty wash spreading down from the sill or eave, and a few broad runs through it
+    fade = np.clip(1 - yy / size, 0, 1)
+    wash = fade ** 1.4 * (0.6 + 0.4 * noise(5, 2, 1)) * 0.5
+    runs = np.clip((noise(9, 2, 2) - 0.5) * 2.0, 0, 1) * fade ** 0.7 * 0.16
+    edge = np.clip(np.minimum(xx, size - 1 - xx) / (size * 0.2), 0, 1) ** 1.5
+    a = np.clip(wash + runs, 0, 0.6) * edge * np.clip(yy / (size * 0.04), 0, 1)
+    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(8)), np.float32) / 255
+    rgb = np.dstack([np.full((size, size), 70), np.full((size, size), 64), np.full((size, size), 52)])
     cells.append((rgb, a))
-    # base dirt: dark at the foot, a ragged top edge, splash spots
+    # base dirt: darkest at the foot, fading up a soft uneven edge, a few faint splashes
     edge = 0.55 + 0.15 * noise(12, 2, 3) + 0.08 * noise(48, 4, 4)
     height = 1 - yy / size  # 0 at the foot of the cell, 1 at its top
-    a = np.clip((edge * 0.7 - height) * 3.0, 0, 1) * 0.8
-    a = np.maximum(a, (noise(64, 64, 6) > 0.8) * np.clip(0.9 - height * 1.5, 0, 1) * 0.5)
+    a = np.clip(1 - height / (edge * 0.75), 0, 1) ** 1.6 * 0.72
+    a = np.maximum(a, (noise(64, 64, 6) > 0.86) * np.clip(0.6 - height * 1.5, 0, 1) * 0.3)
+    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6)), np.float32) / 255
     rgb = np.dstack([np.full((size, size), 66), np.full((size, size), 58), np.full((size, size), 44)])
     cells.append((rgb, a))
     # damp stain: an irregular blotch, darker at its edge
