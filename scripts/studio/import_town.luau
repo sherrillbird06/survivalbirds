@@ -1,7 +1,8 @@
 -- Studio command-bar step after importing assets/export/Town_Kit.fbx (scale 0.01, Upload to
--- Roblox on): makes ReplicatedStorage.Assets.Town, one Model per house pivoted on its origin, each
--- mesh's look from its <Asset>_<Mat> name: built-in materials for walls, trim, roofs, floors and
--- plaster, the benchmark's glass, cloth and boards, alpha ivy and grime.
+-- Roblox on): makes ReplicatedStorage.Assets.Town, one Model per house (and per fence piece)
+-- pivoted on its origin, each mesh's look from its <Asset>_<Mat> name: built-in materials for the
+-- walls, trim, roofs, floors, rooms and furniture; the benchmark's glass, cloth and boards; alpha
+-- ivy, grass and grime outside; decay on the inside walls, clutter on the floors and pictures.
 -- Then selects the folder for Save to File as assets/roblox/Town.rbxm.
 
 local M = Enum.Material
@@ -21,8 +22,40 @@ local VARIANT = {
 	Door = { M.Wood, rgb(84, 64, 50) },
 	Shingles = { M.RoofShingles, rgb(84, 82, 80) },
 	Concrete = { M.Concrete, rgb(140, 136, 128) },
-	Plaster = { M.Plaster, rgb(190, 182, 166) },
-	Floor = { M.WoodPlanks, rgb(110, 86, 64) },
+	-- inside
+	WallA = { M.Plaster, rgb(150, 152, 134) },
+	WallB = { M.Plaster, rgb(170, 156, 142) },
+	Ceiling = { M.Plaster, rgb(182, 178, 168) },
+	Floor = { M.WoodPlanks, rgb(112, 88, 66) },
+	Stair = { M.WoodPlanks, rgb(92, 70, 52) },
+	Furn = { M.Wood, rgb(88, 64, 46) },
+	FurnLight = { M.Wood, rgb(146, 120, 90) },
+	Fabric = { M.Fabric, rgb(104, 88, 70) },
+	FabricB = { M.Fabric, rgb(76, 88, 92) },
+	Mattress = { M.Fabric, rgb(166, 156, 136) },
+	Blanket = { M.Fabric, rgb(112, 96, 110) },
+	Carpet = { M.Carpet, rgb(112, 66, 56) },
+	Box = { M.Cardboard, rgb(156, 124, 88) },
+	Tape = { M.SmoothPlastic, rgb(178, 152, 112) },
+	Paper = { M.SmoothPlastic, rgb(206, 200, 184) },
+	Cabinet = { M.Wood, rgb(138, 148, 126) },
+	Worktop = { M.Marble, rgb(176, 172, 162) },
+	Steel = { M.Metal, rgb(150, 152, 150) },
+	Appliance = { M.SmoothPlastic, rgb(196, 192, 180) },
+	Ceramic = { M.SmoothPlastic, rgb(214, 210, 200) },
+	BookA = { M.Fabric, rgb(112, 44, 38) },
+	BookB = { M.Fabric, rgb(42, 60, 86) },
+	BookC = { M.Fabric, rgb(88, 92, 54) },
+	Screen = { M.Glass, rgb(22, 26, 26) },
+	Beam = { M.Wood, rgb(74, 60, 46) },
+	Radiator = { M.Metal, rgb(190, 186, 176) },
+	Hearth = { M.Slate, rgb(70, 68, 64) },
+	Mantel = { M.Marble, rgb(196, 190, 178) },
+	Shade = { M.Fabric, rgb(176, 160, 120) },
+	-- fences
+	Picket = { M.Wood, rgb(200, 196, 184) },
+	Post = { M.Wood, rgb(120, 112, 100) },
+	Board = { M.WoodPlanks, rgb(126, 116, 100) },
 }
 -- { color, normal?, rough?, alpha?, double-sided? }
 local SURFACE = {
@@ -32,6 +65,10 @@ local SURFACE = {
 	Detail = { id("93673836366026"), nil, nil, false, false },
 	Ivy = { id("75284421028372"), nil, nil, true, true },
 	Grime = { id("132796388339691"), nil, nil, true, false },
+	Decay = { id("100800549369506"), nil, nil, true, false },
+	Clutter = { id("103700994607577"), nil, nil, true, false },
+	Picture = { id("108564350217553"), nil, nil, false, false },
+	Blades = { id("127922532284457"), nil, nil, true, true },
 }
 local PLAIN = {
 	Gutter = { M.Metal, rgb(52, 52, 50) },
@@ -39,6 +76,7 @@ local PLAIN = {
 	Dark = { M.Metal, rgb(24, 24, 26) },
 	Vine = { M.Wood, rgb(70, 56, 42) },
 }
+local NO_SHADOW = { Glass = true, Grime = true, Decay = true, Clutter = true, Picture = true }
 
 local kit = workspace:FindFirstChild("Town_Kit")
 assert(kit, "import assets/export/Town_Kit.fbx first")
@@ -102,7 +140,7 @@ for _, part in kit:GetDescendants() do
 				part.DoubleSided = true
 			end)
 		end
-		part.CastShadow = piece ~= "Glass" and piece ~= "Grime"
+		part.CastShadow = not NO_SHADOW[piece]
 	elseif plain then
 		part.Material = plain[1]
 		part.Color = plain[2]
@@ -119,4 +157,4 @@ end
 folder.Parent = assets
 kit:Destroy()
 game:GetService("Selection"):Set({ folder })
-return #folder:GetChildren() .. " houses; unmapped: " .. table.concat(missing, ", ")
+return #folder:GetChildren() .. " models; unmapped: " .. table.concat(missing, ", ")

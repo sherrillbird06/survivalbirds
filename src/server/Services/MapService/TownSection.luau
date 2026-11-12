@@ -1,0 +1,255 @@
+--!strict
+-- The town houses (assets/blender/scripts/build_town.py, ReplicatedStorage.Assets.Town) on the
+-- suburb lots, and the fences round the lots.
+--
+-- Each house is turned to its road and painted from a palette. About a third stand open and are
+-- walkable through every room on TownLayout's colliders (stair ramp included); the rest are
+-- boarded up, planks over both doors, with one solid body and their porch steps. Fences run post
+-- to post: pickets across the front with a gate at the path and down the front yards' sides,
+-- close boards down the back gardens and across the back.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local TownLayout = require(ReplicatedStorage.Shared.Config.TownLayout)
+
+local TownSection = {}
+
+local KINDS = { "TownRender", "TownBoard", "TownRenderWide", "TownBungalow" }
+local WEIGHTS = { 3, 3, 2, 2 }
+local OPEN_CHANCE = 0.35
+local PIECE = 24 -- a fence piece's length, studs
+local PICKET_HEIGHT = 3.6
+local BOARD_HEIGHT = 6.4
+local DAMAGED_CHANCE = 0.3
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+-- Faded paint, per mesh name (the importer names each mesh after its look).
+local PALETTE: { [string]: { Color3 } } = {
+	Render = {
+		rgb(214, 210, 200),
+		rgb(222, 208, 180),
+		rgb(192, 192, 186),
+		rgb(208, 188, 176),
+		rgb(186, 194, 172),
+		rgb(214, 196, 156),
+	},
+	Clapboard = {
+		rgb(176, 182, 172),
+		rgb(156, 172, 184),
+		rgb(198, 188, 162),
+		rgb(150, 150, 146),
+		rgb(178, 148, 128),
+		rgb(204, 202, 194),
+	},
+	Trim = { rgb(206, 200, 188), rgb(214, 204, 176), rgb(196, 190, 176) },
+	Door = { rgb(84, 64, 50), rgb(58, 68, 86), rgb(104, 44, 38), rgb(52, 72, 56), rgb(150, 146, 136) },
+	Shingles = { rgb(84, 82, 80), rgb(96, 80, 70), rgb(70, 74, 80), rgb(60, 58, 56) },
+	WallA = { rgb(150, 152, 134), rgb(176, 164, 140), rgb(140, 150, 156), rgb(160, 150, 124) },
+	WallB = { rgb(170, 156, 142), rgb(186, 176, 150), rgb(160, 170, 150), rgb(150, 140, 150) },
+	Carpet = { rgb(112, 66, 56), rgb(70, 82, 70), rgb(96, 84, 64) },
+	Fabric = { rgb(104, 88, 70), rgb(92, 74, 74), rgb(84, 90, 72) },
+}
+
+local function source(): Instance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	return assets and assets:FindFirstChild("Town")
+end
+
+local function template(name: string): Model?
+	local town = source()
+	local model = town and town:FindFirstChild(name)
+	return if model and model:IsA("Model") then model else nil
+end
+
+function TownSection.ready(): boolean
+	return template("TownRender") ~= nil and template("FencePicket") ~= nil
+end
+
+function TownSection.pick(rng: Random): string
+	local total = 0
+	for _, w in WEIGHTS do
+		total += w
+	end
+	local roll = rng:NextNumber() * total
+	for i, w in WEIGHTS do
+		roll -= w
+		if roll <= 0 then
+			return KINDS[i]
+		end
+	end
+	return KINDS[1]
+end
+
+-- Half the footprint (X, Z) of a house kind, wall-plate height in Y.
+function TownSection.half(kind: string): Vector3
+	return TownLayout.HOUSES[kind].half
+end
+
+local function collider(parent: Instance, size: Vector3, at: CFrame)
+	local part = Instance.new("Part")
+	part.Name = "Collider"
+	part.Anchored = true
+	part.Transparency = 1
+	part.CastShadow = false
+	part.CanTouch = false
+	part.Size = size
+	part.CFrame = at
+	part.Parent = parent
+end
+
+local function paint(model: Model, rng: Random)
+	local picks: { [string]: Color3 } = {}
+	for key, list in PALETTE do
+		picks[key] = list[rng:NextInteger(1, #list)]
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("MeshPart") then
+			local color = picks[part.Name]
+			if color then
+				part.Color = color
+			end
+		end
+	end
+end
+
+-- Places a house of `kind` at `frame` (its front to the frame's -Z). Returns the model, named
+-- "House" so the fill's gardens find it.
+function TownSection.house(parent: Instance, kind: string, frame: CFrame, rng: Random): Model?
+	local source_ = template(kind)
+	local info = TownLayout.HOUSES[kind]
+	if source_ == nil or info == nil then
+		return nil
+	end
+	local placed = source_:Clone()
+	placed.Name = "House"
+	placed:SetAttribute("Kind", kind)
+	placed:PivotTo(frame)
+	paint(placed, rng)
+	local open = rng:NextNumber() < OPEN_CHANCE
+	placed:SetAttribute("Open", open)
+	if open then
+		for _, entry in TownLayout.COLLIDERS do
+			if entry.asset == kind then
+				collider(
+					placed,
+					entry.size,
+					frame * CFrame.new(entry.position) * CFrame.Angles(entry.pitch or 0, 0, 0)
+				)
+			end
+		end
+	else
+		local boards = template(kind .. "Shut")
+		if boards then
+			local copy = boards:Clone()
+			copy:PivotTo(frame)
+			for _, part in copy:GetChildren() do
+				part.Parent = placed
+			end
+			copy:Destroy()
+		end
+		local half = info.half
+		collider(placed, Vector3.new(half.X * 2, half.Y, half.Z * 2), frame * CFrame.new(0, half.Y / 2, 0))
+		for _, entry in TownLayout.COLLIDERS do
+			local p = entry.position
+			local outside = math.abs(p.X) > half.X or math.abs(p.Z) > half.Z
+			local loft = p.Y > half.Y
+			if entry.asset == kind and (outside or loft) and entry.pitch == nil then
+				collider(placed, entry.size, frame * CFrame.new(p))
+			end
+		end
+	end
+	placed.Parent = parent
+	return placed
+end
+
+-- Where a house's front door opens, in the world.
+function TownSection.frontDoor(kind: string, frame: CFrame): Vector3
+	return frame * TownLayout.HOUSES[kind].front
+end
+
+-- Stretches a placed fence piece along its own X to `factor` of its length.
+local function stretch(model: Model, factor: number)
+	local pivot = model:GetPivot()
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local rel = pivot:ToObjectSpace(part.CFrame)
+			local axis = rel.Rotation:VectorToObjectSpace(Vector3.xAxis)
+			local scale = Vector3.one
+				+ Vector3.new(math.abs(axis.X), math.abs(axis.Y), math.abs(axis.Z)) * (factor - 1)
+			part.Size = part.Size * scale
+			part.CFrame = pivot * CFrame.new(rel.X * factor, rel.Y, rel.Z) * rel.Rotation
+		end
+	end
+end
+
+-- A fence from `a` to `b` (on the ground), its face toward `face`: whole pieces stretched to fit,
+-- a post closing the far end, one collider along it.
+function TownSection.fence(
+	parent: Instance,
+	a: Vector3,
+	b: Vector3,
+	style: "Picket" | "Board",
+	face: Vector3,
+	rng: Random
+)
+	local span = b - a
+	local length = span.Magnitude
+	if length < 1.5 then
+		return
+	end
+	local dir = span.Unit
+	-- the pieces face their +Z, which is dir x up: start from the other end to turn them round
+	if dir:Cross(Vector3.yAxis):Dot(face) < 0 then
+		a, b = b, a
+		dir = -dir
+	end
+	local count = math.max(1, math.floor(length / PIECE + 0.5))
+	local each = length / count
+	for k = 0, count - 1 do
+		local damaged = rng:NextNumber() < DAMAGED_CHANCE
+		local name = if style == "Picket"
+			then (if damaged then "FencePicketB" else "FencePicket")
+			else (if damaged then "FenceBoardB" else "FenceBoard")
+		local source_ = template(name)
+		if source_ then
+			local piece = source_:Clone()
+			piece:PivotTo(CFrame.fromMatrix(a + dir * (each * k), dir, Vector3.yAxis))
+			stretch(piece, each / PIECE)
+			piece.Parent = parent
+		end
+	end
+	local post = template(if style == "Picket" then "FencePost" else "FenceBoardPost")
+	if post then
+		local copy = post:Clone()
+		copy:PivotTo(CFrame.fromMatrix(b, dir, Vector3.yAxis))
+		copy.Parent = parent
+	end
+	local height = if style == "Picket" then PICKET_HEIGHT else BOARD_HEIGHT
+	local across = dir:Cross(Vector3.yAxis)
+	collider(
+		parent,
+		Vector3.new(length, height, 0.6),
+		CFrame.fromMatrix((a + b) / 2 + Vector3.yAxis * (height / 2) + across * 0.3, dir, Vector3.yAxis)
+	)
+end
+
+-- A picket gate hanging open across the gap from `g0` to `g1` in a fence that faces `face`.
+function TownSection.gate(parent: Instance, g0: Vector3, g1: Vector3, face: Vector3)
+	local source_ = template("FenceGate")
+	if source_ == nil then
+		return
+	end
+	local dir = (g1 - g0).Unit
+	if dir:Cross(Vector3.yAxis):Dot(face) < 0 then
+		g0 = g1
+		dir = -dir
+	end
+	local copy = source_:Clone()
+	copy:PivotTo(CFrame.fromMatrix(g0, dir, Vector3.yAxis))
+	copy.Parent = parent
+end
+
+return TownSection

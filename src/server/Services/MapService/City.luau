@@ -13,6 +13,7 @@ local Props = require(ReplicatedStorage.Shared.Config.Props)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
+local TownSection = require(script.Parent.TownSection)
 local WildSection = require(script.Parent.WildSection)
 
 type Rect = Map.Rect
@@ -179,6 +180,10 @@ end
 
 type Footprint = { x: number, z: number, r: number }
 
+-- One house per lot along both long sides of the block, front to the road. With the town kit
+-- in Assets these are the modelled town houses with their fences (TownSection); without it, the
+-- frame house or the greybox. The lot draws stay the same either way, so the sites placed after
+-- the districts don't move; the town's own choices come from a Random of the block's own.
 local function suburbBlock(
 	parent: Instance,
 	style: CityStyle,
@@ -187,32 +192,98 @@ local function suburbBlock(
 	footprints: { Footprint }
 )
 	local step = style.lot.max + style.gap
-	for _, row in { { z = inner.z0 + 22, yaw = math.pi }, { z = inner.z1 - 22, yaw = 0 } } do
+	local town = TownSection.ready()
+	local townRng = Random.new(math.floor(inner.x0 * 7 + inner.z0 * 13))
+	for _, row in
+		{
+			{ z = inner.z0 + 22, yaw = math.pi, front = inner.z0, sign = 1 },
+			{ z = inner.z1 - 22, yaw = 0, front = inner.z1, sign = -1 },
+		}
+	do
+		local lots: { { x: number, kind: string, frame: CFrame } } = {}
 		for x = inner.x0 + step / 2, inner.x1 - step / 2, step do
 			if not blocked(x, row.z, 24) then
 				table.insert(footprints, { x = x, z = row.z, r = 22 })
 				local hollow = rng:NextNumber() < style.hollowChance
 				local color = pick(rng, style.colors)
-				if WildSection.canHouse() then
-					-- the modelled frame house, front to the road (its front is the model's -Z). Draws
-					-- what Kit.house would, so the sites placed after the districts don't move.
+				local frame = CFrame.new(x, 0, row.z) * CFrame.Angles(0, row.yaw + math.pi, 0)
+				if town then
 					rng:NextNumber()
 					rng:NextNumber()
 					rng:NextNumber()
-					local frame = CFrame.new(x, 0, row.z) * CFrame.Angles(0, row.yaw + math.pi, 0)
+					local kind = TownSection.pick(townRng)
+					if TownSection.house(parent, kind, frame, townRng) then
+						table.insert(lots, { x = x, kind = kind, frame = frame })
+					end
+				elseif WildSection.canHouse() then
+					rng:NextNumber()
+					rng:NextNumber()
+					rng:NextNumber()
 					WildSection.house(parent, frame, hollow)
 				else
 					Kit.house(parent, x, row.z, row.yaw, rng, color, hollow)
 				end
-				if rng:NextNumber() < 0.5 then
-					Kit.box(
+				rng:NextNumber() -- the old lot fence's draw
+			end
+		end
+		-- fences: pickets along the front with a gate at the path and down the front yards, close
+		-- boards down the back gardens and across the back, each lot boundary once
+		local s = row.sign
+		local street = Vector3.new(0, 0, -s)
+		local zFront = row.front + s * 1.5
+		local zHouse = row.z - s * 12.5
+		local zBack = row.z + s * 44
+		local sides: { [number]: boolean } = {}
+		for _, lot in lots do
+			local x0, x1 = lot.x - step / 2 + 1, lot.x + step / 2 - 1
+			local door = TownSection.frontDoor(lot.kind, lot.frame)
+			local g0, g1 = math.clamp(door.X - 2.4, x0 + 3, x1 - 8), 0
+			g1 = g0 + 4.8
+			TownSection.fence(
+				parent,
+				Vector3.new(x0, 0, zFront),
+				Vector3.new(g0, 0, zFront),
+				"Picket",
+				street,
+				townRng
+			)
+			TownSection.fence(
+				parent,
+				Vector3.new(g1, 0, zFront),
+				Vector3.new(x1, 0, zFront),
+				"Picket",
+				street,
+				townRng
+			)
+			TownSection.gate(parent, Vector3.new(g0, 0, zFront), Vector3.new(g1, 0, zFront), street)
+			TownSection.fence(
+				parent,
+				Vector3.new(x0, 0, zBack),
+				Vector3.new(x1, 0, zBack),
+				"Board",
+				-street,
+				townRng
+			)
+			for _, sx in { x0, x1 } do
+				local key = math.floor(sx + 0.5)
+				if not sides[key] and not sides[key - 2] and not sides[key + 2] then
+					sides[key] = true
+					local outward = Vector3.new(if sx < lot.x then -1 else 1, 0, 0)
+					TownSection.fence(
 						parent,
-						"Fence",
-						Vector3.new(step - 8, 3.6, 0.8),
-						x,
-						(inner.z0 + inner.z1) / 2,
-						Kit.BARK,
-						Enum.Material.WoodPlanks
+						Vector3.new(sx, 0, zFront),
+						Vector3.new(sx, 0, zHouse),
+						"Picket",
+						outward,
+						townRng
+					)
+					TownSection.fence(
+						parent,
+						Vector3.new(sx, 0, zHouse),
+						Vector3.new(sx, 0, zBack),
+						"Board",
+						outward,
+						townRng
 					)
 				end
 			end
