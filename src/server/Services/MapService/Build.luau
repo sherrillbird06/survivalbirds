@@ -1,6 +1,6 @@
 --!strict
 -- Generates the whole world from Config.Map: terrain, every district, landmarks, the metro,
--- the tagged sites and the Ridge forest. Seeded, so every run makes the same map. Runs at
+-- the tagged sites, the Ridge forest and the world fill (Fill). Seeded, so every run makes the same map. Runs at
 -- server start when the place has no map, or once in Studio edit mode to bake the map into
 -- the place (scripts/studio/bake_map.luau), so live servers skip the ~35 s build.
 
@@ -15,6 +15,7 @@ local Landmarks = require(script.Parent.Landmarks)
 local BenchmarkStreet = require(script.Parent.BenchmarkStreet)
 local WildSection = require(script.Parent.WildSection)
 local Sites = require(script.Parent.Sites)
+local Fill = require(script.Parent.Fill)
 
 local Build = {}
 
@@ -87,6 +88,9 @@ function Build.run(): string
 	zones.Parent = Workspace
 	timed("Wild", function()
 		WildSection.build(map)
+	end)
+	timed("Fill", function()
+		Fill.build(map)
 	end)
 	local parts = 0
 	for _, descendant in map:GetDescendants() do

@@ -23,7 +23,7 @@ from mathutils import Vector
 if "--" in sys.argv:
     ROOT = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
 else:
-    ROOT = KIT_ROOT  # noqa: F821 (set by whoever runs this inside a Blender session)
+    ROOT = globals().get("KIT_ROOT", os.getcwd())  # set by whoever runs this inside a Blender session
 
 rng = random.Random(1907)
 Z = Vector((0, 0, 1))
@@ -1450,6 +1450,8 @@ def main():
     return report
 
 
-report = main()
-result = {"meshes": len(report), "quads": sum(report.values()), "largest": sorted(report.items(), key=lambda kv: -kv[1])[:12], "colliders": len(colliders), "panes": len(panes)}
-print("BUILD_RESULT", result)
+# build_street_kit.py imports this file for its street pieces, so only build when run directly
+if __name__ == "__main__":
+    report = main()
+    result = {"meshes": len(report), "quads": sum(report.values()), "largest": sorted(report.items(), key=lambda kv: -kv[1])[:12], "colliders": len(colliders), "panes": len(panes)}
+    print("BUILD_RESULT", result)

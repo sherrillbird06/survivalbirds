@@ -91,6 +91,21 @@ Wild.PLACES = table.freeze({
 Wild.ROLLED = table.freeze({ Cabin = 8, Camp = 8, House = 3 } :: { [string]: number })
 
 -- The ground itself: low swells and hollows, and bedrock breaking through.
+-- The frame houses' walls: weathered clapboard (assets/textures/build_town_tex.py), each house
+-- a different faded paint. Applied to the kit's Siding meshes at build time.
+Wild.CLAPBOARD = table.freeze({
+	color = "rbxassetid://133194699822979",
+	normal = "rbxassetid://77841090355986",
+	rough = "rbxassetid://104092551075620",
+})
+Wild.HOUSE_PAINT = table.freeze({
+	Color3.fromRGB(214, 208, 194),
+	Color3.fromRGB(176, 188, 196),
+	Color3.fromRGB(200, 188, 150),
+	Color3.fromRGB(172, 182, 160),
+	Color3.fromRGB(196, 170, 160),
+})
+
 Wild.HUMMOCKS = 1800
 Wild.HUMMOCK_RADIUS = table.freeze({ 10, 34 })
 Wild.HUMMOCK_RISE = table.freeze({ 0.6, 3.4 })

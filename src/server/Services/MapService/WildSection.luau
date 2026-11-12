@@ -190,6 +190,24 @@ local function findGround(
 	return nil
 end
 
+-- Clapboard walls in a faded paint of their own (Wild.CLAPBOARD, Wild.HOUSE_PAINT).
+local paintIndex = 0
+local function paintWalls(model: Instance)
+	paintIndex += 1
+	local tint = Wild.HOUSE_PAINT[(paintIndex - 1) % #Wild.HOUSE_PAINT + 1]
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Name == "Siding" then
+			local look = part:FindFirstChildOfClass("SurfaceAppearance")
+			if look then
+				look.ColorMap = Wild.CLAPBOARD.color
+				look.NormalMap = Wild.CLAPBOARD.normal
+				look.RoughnessMap = Wild.CLAPBOARD.rough
+				look.Color = tint
+			end
+		end
+	end
+end
+
 local function placeLocation(parent: Instance, source: Instance, name: string, center: Vector3, yaw: number)
 	local model = source:FindFirstChild(name)
 	if model == nil or not model:IsA("Model") then
@@ -199,6 +217,7 @@ local function placeLocation(parent: Instance, source: Instance, name: string, c
 	local frame = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, math.rad(yaw), 0)
 	local placed = model:Clone()
 	placed:PivotTo(frame)
+	paintWalls(placed)
 	for _, entry in Layout.COLLIDERS do
 		if entry.asset == name then
 			local part = Instance.new("Part")
@@ -221,6 +240,63 @@ local function placeLocation(parent: Instance, source: Instance, name: string, c
 		if entry.asset == name then
 			local at = frame * CFrame.new(entry.position)
 			Kit.crate(placed, at.Position.X, at.Position.Z, entry.yaw + math.rad(yaw), at.Position.Y)
+		end
+	end
+	placed.Parent = parent
+end
+
+-- The frame house as a suburb house (City.luau): its walls painted, and either the full
+-- colliders and breakable windows so you can walk in, or (most of them, to keep the part count
+-- where the greybox houses had it) one solid body with the porch, steps and chimney outside it.
+-- No loot crates either way: the suburbs' loot stays where it was.
+local HOUSE_BODY = { half = Vector3.new(17.2, 0, 12.2), size = Vector3.new(34, 21.6, 24), y = 12.4 }
+
+function WildSection.canHouse(): boolean
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local source = assets and assets:FindFirstChild("Wild")
+	return Wild.ENABLED and source ~= nil and source:FindFirstChild("House") ~= nil
+end
+
+function WildSection.house(parent: Instance, frame: CFrame, enterable: boolean)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local source = assets and assets:FindFirstChild("Wild")
+	local model = source and source:FindFirstChild("House")
+	if model == nil or not model:IsA("Model") then
+		return
+	end
+	local placed = model:Clone()
+	placed:PivotTo(frame)
+	paintWalls(placed)
+	local function collider(size: Vector3, at: CFrame)
+		local part = Instance.new("Part")
+		part.Name = "Collider"
+		part.Anchored = true
+		part.Transparency = 1
+		part.CastShadow = false
+		part.CanTouch = false
+		part.Size = size
+		part.CFrame = at
+		part.Parent = placed
+	end
+	if enterable then
+		for _, entry in Layout.COLLIDERS do
+			if entry.asset == "House" then
+				collider(entry.size, frame * CFrame.new(entry.position))
+			end
+		end
+		for _, entry in Layout.PANES do
+			if entry.asset == "House" then
+				Kit.pane(placed, entry.size, frame * CFrame.new(entry.position))
+			end
+		end
+	else
+		collider(HOUSE_BODY.size, frame * CFrame.new(0, HOUSE_BODY.y, 0))
+		for _, entry in Layout.COLLIDERS do
+			local p = entry.position
+			local outside = math.abs(p.X) > HOUSE_BODY.half.X or math.abs(p.Z) > HOUSE_BODY.half.Z
+			if entry.asset == "House" and outside then
+				collider(entry.size, frame * CFrame.new(p))
+			end
 		end
 	end
 	placed.Parent = parent

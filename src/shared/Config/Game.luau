@@ -4,7 +4,7 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	VERSION = "0.10.3",
+	VERSION = "0.11.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
 		"0.10.3  One rebuilt street sets the new art standard; thick fog across the map.",

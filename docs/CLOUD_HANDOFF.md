@@ -87,24 +87,8 @@ work.
   each district separately.
 
 ### Built in source but NOT in the game yet (needs the PC)
-- **Forest kit v3** (`assets/blender/scripts/build_wild.py`, export `assets/export/Wild_Kit.fbx`).
-  - Trees: oaks A, B and C, spruces A, B and C, birches A and B, and snags A and B. Each has a
-    rooted trunk, forked limbs, and leaves only on the twigs.
-  - Ground cover: shrubs, bramble, ferns, grass, leaf litter and moss patches.
-  - Other pieces: fallen logs with root plates, rocks and a stump.
-  - **House:** two-storey, with walls cut for real openings, lapped boards, roof courses with a
-    collapsed back bedroom, a dormer, porch, stair and interiors.
-  - **RoadStop:** rebuilt with a steel canopy frame, heaved slabs and a block kiosk.
-- **The repo's `assets/roblox/Wild.rbxm` is still the OLD kit** (TreeGiant, TreeTall and so on).
-  `Config/Wild.luau` already names the NEW models (OakA, SpruceA and the rest).
-  **Until the new kit is imported, the Ridge forest builds with almost no trees.**
-- **New foliage atlas:** `assets/textures/wild/Atlas_Wild.png`, 3 x 3 cells. It isn't uploaded,
-  and `scripts/studio/import_wild.luau` ATLAS still points at the old 2-cell atlas.
-- **Forest floor PBR set:** `assets/textures/wild/ForestFloor_*`. It isn't uploaded.
-  `MapService/init.luau` calls `SetBaseMaterialOverride(Mud, "AG_ForestFloor")`, but no
-  `AG_ForestFloor` MaterialVariant exists in `default.project.json` yet.
-- **Terrain relief:** hummocks and rock outcrops are in `WildSection.relief`. Untested.
-- **Type checks:** `scripts/check.sh` fails on strict-type errors only (see section 6, step 1).
+- Nothing outstanding from the forest or street kits: both are imported (`Wild.rbxm`, `StreetKit.rbxm`).
+- **The published place must be rebaked** before it shows any of 0.11.0 (see section 7, step 1).
 
 ### Not tested at all
 - Two-player multiplayer sync.
@@ -189,26 +173,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ## 7. Needs the PC (write the exact steps here as you add to it)
 
-1. **Upload the textures** with the Studio MCP `upload_image`:
-   - `Atlas_Wild.png`
-   - `ForestFloor_Color.png`, `ForestFloor_Normal.png`, `ForestFloor_Rough.png`
-
-   Put the new atlas id in `scripts/studio/import_wild.luau` (ATLAS). Add an `AG_ForestFloor`
-   MaterialVariant to `default.project.json`: BaseMaterial Mud, StudsPerTile about 14, and the
-   three ids.
-2. **Import the forest kit.** Open the build, Import `assets/export/Wild_Kit.fbx` at scale 0.01,
-   run `scripts/studio/import_wild.luau` in the command bar, and Save to File the selected folder
-   over `assets/roblox/Wild.rbxm`. Then rebuild.
-3. **Playtest the Ridge.** Look for:
-   - the new trees and the forest floor
-   - the House and RoadStop: walk in, climb the stairs, check doors are passable, break glass
-   - the frame rate with all of it loaded
-   - how long the map takes to build (40 s before this work)
-4. **Re-tune weapon holds** for the Blender rifle and pistol (`Config/WeaponHolds`). The rifle's
+1. **Publish a baked place.** `rojo build -o build/release.rbxl`, open it in Studio, run
+   `scripts/studio/bake_map.luau` in the command bar (about two minutes), save, then publish from
+   that file. Servers then start in seconds. Rebake after any change to `Config/Map`,
+   `Config/Wild`, `Config/Fill` or anything in `Services/MapService`.
+2. **Re-tune weapon holds** for the Blender rifle and pistol (`Config/WeaponHolds`). The rifle's
    foregrip is now at Handle-relative z -1.12. Also re-check sprint visibility and the left-hand
    gap.
-5. **Listen to all 26 sounds** and replace any that sound bad.
-6. **Test multiplayer and phone** with friends on the published place.
+3. **Listen to all 26 sounds and the district beds** and replace any that sound bad.
+4. **Test multiplayer and phone** with friends on the published place.
 
 ## 8. Where things are
 

@@ -11,12 +11,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Audio = require(Shared.Config.Audio)
+local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
@@ -241,6 +243,46 @@ function SoundController.init()
 	end)
 end
 
+-- District beds (Audio.BEDS): one looping Sound per bed, faded up for the district the
+-- camera is in and down everywhere else. Styles that share a recording share the Sound.
+local function startBeds()
+	local byId: { [string]: Sound? } = {}
+	local sounds: { Sound } = {}
+	for _, bed in Audio.BEDS do
+		if byId[bed.id] == nil then
+			local sound = Instance.new("Sound")
+			sound.Name = "Bed"
+			sound.SoundId = bed.id
+			sound.Volume = 0
+			sound.Looped = true
+			sound.Parent = SoundService
+			byId[bed.id] = sound
+			table.insert(sounds, sound)
+		end
+	end
+	local current: string? = nil
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local camera = Workspace.CurrentCamera
+			local at = if camera then camera.CFrame.Position else Vector3.zero
+			local district = Map.districtAt(at.X, at.Z)
+			local style = if district then district.style else nil
+			if style ~= current then
+				current = style
+				local bed = if style then Audio.BEDS[style] else nil
+				for _, sound in sounds do
+					local want = if bed and sound.SoundId == bed.id then bed.volume else 0
+					if want > 0 and not sound.IsPlaying then
+						sound:Play()
+					end
+					TweenService:Create(sound, TweenInfo.new(Audio.BED_FADE), { Volume = want }):Play()
+				end
+			end
+		end
+	end)
+end
+
 function SoundController.start()
 	-- walls and effects are ready before you deploy, not white for the first few seconds
 	task.spawn(function()
@@ -257,6 +299,7 @@ function SoundController.start()
 	ambience.Looped = true
 	ambience.Parent = SoundService
 	ambience:Play()
+	startBeds()
 
 	local tag = CombatConfig.COMBATANT_TAG
 	CollectionService:GetInstanceAddedSignal(tag):Connect(track)

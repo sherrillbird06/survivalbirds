@@ -157,8 +157,8 @@
           "BaseMaterial": "Mud",
           "MaterialPattern": "Organic",
           "StudsPerTile": 14,
-          "ColorMap": "rbxassetid://135727995307691",
-          "NormalMap": "rbxassetid://140080115001039",
+          "ColorMap": "rbxassetid://124519416460964",
+          "NormalMap": "rbxassetid://97004560275028",
           "RoughnessMap": "rbxassetid://126880412351293"
         }
       }

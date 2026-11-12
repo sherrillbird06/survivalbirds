@@ -13,6 +13,7 @@ twigs and moss, so the ground stops smearing when you stand on it.
 
 import math
 import os
+import sys
 import random
 
 import numpy as np
@@ -322,6 +323,9 @@ def normal_from(height, strength):
     return (n * 0.5 + 0.5) * 255
 
 
+FLOOR_LIFT = 2.05
+
+
 def forest_floor():
     size = 1024
     soil = fractal(size, 11, (8, 32, 128, 256))
@@ -346,7 +350,9 @@ def forest_floor():
     pixels = pixels * (1 - moss * 0.85) + np.array([58, 72, 36], dtype=np.float32) * (0.6 + 0.8 * fine) * moss * 0.85
     bare = np.clip((0.42 - fractal(size, 14, (4, 16, 64))) * 9, 0, 1)[:, :, None]
     pixels = pixels * (1 - bare * 0.75) + color * bare * 0.75
-    Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), "RGB").save(os.path.join(OUT, "ForestFloor_Color.png"))
+    # lifted to real leaf-litter brown: the terrain tints it near white (WorldLook), and a floor
+    # this dark went black underfoot and blew out to white against the fog
+    Image.fromarray(np.clip(pixels * FLOOR_LIFT, 0, 255).astype(np.uint8), "RGB").save(os.path.join(OUT, "ForestFloor_Color.png"))
     luma = pixels.mean(axis=2) / 255
     height = luma * 0.8 + fine[:, :, 0] * 0.3 + moss[:, :, 0] * 0.25
     Image.fromarray(normal_from(height, 5.0).astype(np.uint8), "RGB").save(os.path.join(OUT, "ForestFloor_Normal.png"))
@@ -357,8 +363,10 @@ def forest_floor():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    atlas()
+    if "--floor" not in sys.argv:
+        atlas()
     forest_floor()
 
 
-main()
+if __name__ == "__main__":
+    main()

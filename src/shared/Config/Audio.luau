@@ -83,6 +83,21 @@ Audio.SOUNDS = {
 -- Looping under everything, quiet. "Storm Drain Presence 1 (SFX)", wind-like.
 Audio.AMBIENCE = table.freeze({ id = "rbxassetid://9119643864", volume = 0.12, source = "PSE" })
 
+-- A bed per district style under the wind, crossfaded as you cross into a district
+-- (SoundController). All PSE. A style with no entry keeps just the wind.
+Audio.BEDS = table.freeze({
+	-- "Mountain Birds 1 (SFX)": light distant birds, heavy air
+	Forest = { id = "rbxassetid://9112832288", volume = 0.32 },
+	-- "Mountain Birds 2 (SFX)"
+	Suburbs = { id = "rbxassetid://9112832297", volume = 0.22 },
+	Reservoir = { id = "rbxassetid://9112832297", volume = 0.18 },
+	-- "Dock Ambience 1 (SFX)": rope creaks, metal clanks, an industrial drone far off
+	Port = { id = "rbxassetid://9112773041", volume = 0.3 },
+	RailYard = { id = "rbxassetid://9112773041", volume = 0.2 },
+	Industrial = { id = "rbxassetid://9112773041", volume = 0.14 },
+} :: { [string]: { id: string, volume: number } })
+Audio.BED_FADE = 4 -- seconds to crossfade between beds
+
 Audio.STEP_RANGE = 70 -- rigs farther than this make no footsteps
 Audio.STRIDE = 5.6 -- studs between footsteps
 

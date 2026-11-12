@@ -13,6 +13,7 @@ local Props = require(ReplicatedStorage.Shared.Config.Props)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
+local WildSection = require(script.Parent.WildSection)
 
 type Rect = Map.Rect
 type District = Map.District
@@ -190,15 +191,19 @@ local function suburbBlock(
 		for x = inner.x0 + step / 2, inner.x1 - step / 2, step do
 			if not blocked(x, row.z, 24) then
 				table.insert(footprints, { x = x, z = row.z, r = 22 })
-				Kit.house(
-					parent,
-					x,
-					row.z,
-					row.yaw,
-					rng,
-					pick(rng, style.colors),
-					rng:NextNumber() < style.hollowChance
-				)
+				local hollow = rng:NextNumber() < style.hollowChance
+				local color = pick(rng, style.colors)
+				if WildSection.canHouse() then
+					-- the modelled frame house, front to the road (its front is the model's -Z). Draws
+					-- what Kit.house would, so the sites placed after the districts don't move.
+					rng:NextNumber()
+					rng:NextNumber()
+					rng:NextNumber()
+					local frame = CFrame.new(x, 0, row.z) * CFrame.Angles(0, row.yaw + math.pi, 0)
+					WildSection.house(parent, frame, hollow)
+				else
+					Kit.house(parent, x, row.z, row.yaw, rng, color, hollow)
+				end
 				if rng:NextNumber() < 0.5 then
 					Kit.box(
 						parent,
