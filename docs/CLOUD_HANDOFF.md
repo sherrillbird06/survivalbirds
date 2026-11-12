@@ -182,6 +182,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
    gap.
 3. **Listen to all 26 sounds and the district beds** and replace any that sound bad.
 4. **Test multiplayer and phone** with friends on the published place.
+5. **0.11.2 town houses:** `build/release5.rbxl` is baked with them (421k parts). Before
+   publishing it, play it: walk an open house's stairs and rooms, cross into the forest and back
+   (AirController), and read the frame rate in the suburbs. Rebuilding the kit is in
+   `assets/blender/Town_Kit.md`; its texture ids live in `scripts/studio/import_town.luau`.
 
 ## 8. Where things are
 

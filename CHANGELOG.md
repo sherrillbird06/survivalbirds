@@ -143,3 +143,17 @@
   - **Trees:** the city's and suburbs' blob trees are now the forest kit's oaks, spruces, birches and snags.
   - **Life:** leaves tumble down under the trees, dust and pollen drift in the light, and flies swarm over rubbish (`LifeController`, `Config/Life`).
   - The crow was built and cut: it didn't reach the bar.
+- **0.11.2 Town houses, inside and out:** the user rejected the brick and the low-poly houses, called the fences disconnected and the suburbs and forest empty, and gave five references: an ivy-covered white house, a grimy abandoned interior, a sunlit forest, an overgrown mall and a foggy street.
+  - **Town kit** (`assets/blender/Town_Kit.md`, `assets/roblox/Town.rbxm`): four houses (two-storey render, two-storey clapboard, a wider render house, a bungalow) replace the frame house on all 1,977 suburb lots, each painted from a palette. Outside: sash windows in mixed condition, an open panelled door, porch, gable roof with fascia and bargeboards, gutters with weeds (one hanging off), moss, ivy, and a soft grime layer. Two of the four have the roof fallen in over a room.
+  - **Every house has a modelled inside:** hall and staircase to a landing, four rooms a floor, a fireplace, and furniture left as it was: sofas and armchairs, beds, wardrobes and dressers with drawers out, bookcases, a kitchen run, a bathroom, boxes, crooked and fallen pictures. Floors carry papers, leaves, stains and fallen plaster; walls carry leaks, peeling paint, mould and cracks; broken ceilings open onto the attic's rafters.
+  - **Open or boarded:** about a third of the houses (673) are walkable through every room, stairs included. The rest have planks nailed over their doors and are solid.
+  - **Fences that join:** each lot is fenced post to post. Pickets run across the front, with a gate at the path, and down the front yard; close boards run down the back garden and across the back. The old random fence runs are gone from the suburbs.
+  - **Denser growth:** more ground cover round the player, tall grass weighted up on lawns.
+  - **Forest air:** crossing into the forest, the city's fog thins and a warmer sunlit haze comes up (`AirController`); crossing back, the fog returns.
+  - Checked in Studio on a baked place (`build/release5.rbxl`, 421k parts, 117 s bake):
+    - streets, yards, two open interiors and the forest, captured in the game's light (`docs/review/0.11.2/`)
+    - ground cover simulated with the controller's own rules, because edit mode doesn't run it
+  - Not yet tested in play mode:
+    - walking the stairs and rooms on the colliders
+    - the forest air crossfade
+    - frame rate with the extra parts

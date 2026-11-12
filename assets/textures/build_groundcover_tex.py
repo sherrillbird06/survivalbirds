@@ -280,39 +280,38 @@ def grime():
     cells = []
     fine = noise(110, 110, 21) * 0.55 + noise(260, 260, 22) * 0.45  # the mottle every cell shares
 
-    def cover(density, strength=0.86, k=7.0):
-        """Speckled coverage: a pixel shows where the mottle beats 1 - density."""
-        c = np.clip((density - (1 - fine)) * k, 0, 1) * strength
-        return np.asarray(Image.fromarray((c * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+    def soft(a, blur=3.0):
+        return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(blur)), np.float32) / 255
 
-    # a dirty wash spreading down from the sill or eave, broad runs through it
+    def smooth(t):
+        t = np.clip(t, 0, 1)
+        return t * t * (3 - 2 * t)
+
+    mottle = 0.7 + 0.3 * fine
+    # a dirty wash spreading down from the sill or eave: no edge anywhere, just less of it lower down
     fade = np.clip(1 - yy / size, 0, 1)
-    side = np.clip(np.minimum(xx, size - 1 - xx) / (size * 0.18), 0, 1)
-    runs = np.clip((noise(9, 2, 2) - 0.45) * 2.2, 0, 1) * fade ** 0.6 * 0.5
-    density = (fade ** 1.3 * (0.55 + 0.45 * noise(5, 2, 1)) * 0.75 + runs) * side * np.clip(yy / (size * 0.03), 0, 1)
-    rgb = np.dstack([np.full((size, size), 92.0), np.full((size, size), 84.0), np.full((size, size), 68.0)])
-    rgb *= (0.85 + 0.3 * noise(40, 40, 23))[..., None]
-    cells.append((rgb, cover(density, 0.8)))
-    # base dirt: thick at the foot, thinning up an uneven edge, a few splashes
-    edge = 0.55 + 0.15 * noise(12, 2, 3) + 0.08 * noise(48, 4, 4)
+    side = smooth(np.minimum(xx, size - 1 - xx) / (size * 0.35))
+    a = 0.5 * fade ** 1.6 * side * mottle * (0.75 + 0.25 * noise(6, 2, 1)) * smooth(yy / (size * 0.05))
+    rgb = np.dstack([np.full((size, size), 84.0), np.full((size, size), 76.0), np.full((size, size), 62.0)])
+    cells.append((rgb, soft(a)))
+    # base dirt: heaviest at the foot, thinning upward
+    edge = 0.6 + 0.12 * noise(12, 2, 3)
     height = 1 - yy / size  # 0 at the foot of the cell, 1 at its top
-    density = np.clip(1 - height / (edge * 0.8), 0, 1) ** 1.1 + (noise(64, 64, 6) > 0.88) * np.clip(0.5 - height, 0, 1)
+    a = 0.6 * smooth(1 - height / edge) ** 1.3 * mottle * side ** 0.3
     rgb = np.dstack([np.full((size, size), 78.0), np.full((size, size), 68.0), np.full((size, size), 52.0)])
-    rgb *= (0.85 + 0.3 * noise(40, 40, 24))[..., None]
-    cells.append((rgb, cover(density, 0.86)))
-    # damp stain: an irregular blotch, a darker tide mark at its edge
-    r = np.sqrt((xx - size / 2) ** 2 + (yy - size / 2) ** 2) / (size * 0.42)
-    r = r + (noise(8, 8, 7) - 0.5) * 0.45
-    density = np.clip((1 - r) * 2.2, 0, 1) * 0.7 + np.exp(-((r - 0.95) / 0.05) ** 2)
-    rgb = np.dstack([np.full((size, size), 104.0), np.full((size, size), 92.0), np.full((size, size), 68.0)])
-    rgb *= (1 - 0.3 * np.exp(-((r - 0.95) / 0.05) ** 2))[..., None]
-    cells.append((rgb, cover(density, 0.82)))
-    # algae: patchy green, heavier low down
+    cells.append((rgb, soft(a)))
+    # damp: a soft patch fading out at its edges, no ring
+    r = np.sqrt((xx - size / 2) ** 2 + (yy - size / 2) ** 2) / (size * 0.48)
+    r = r + (noise(6, 6, 7) - 0.5) * 0.35
+    a = 0.42 * smooth(1 - r) * mottle
+    rgb = np.dstack([np.full((size, size), 100.0), np.full((size, size), 90.0), np.full((size, size), 70.0)])
+    cells.append((rgb, soft(a)))
+    # algae: patchy green, heavier low down, soft-edged
     g = noise(10, 10, 8) * 0.6 + noise(40, 40, 9) * 0.4
-    density = np.clip((g - 0.42) * 2.4, 0, 1) * np.clip(1.3 - yy / size, 0, 1)
+    a = 0.6 * smooth((g - 0.45) * 2.5) * np.clip(1.3 - yy / size, 0, 1) * mottle
     rgb = np.dstack([np.full((size, size), 70.0), np.full((size, size), 92.0), np.full((size, size), 46.0)])
     rgb = rgb * (0.8 + 0.4 * noise(80, 80, 10))[..., None]
-    cells.append((rgb, cover(density, 0.88)))
+    cells.append((rgb, soft(a, 2.0)))
     atlas = np.zeros((size * 2, size * 2, 4), np.float32)
     for k, (rgb, a) in enumerate(cells):
         ox, oy = (k % 2) * size, (k // 2) * size
