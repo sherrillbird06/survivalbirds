@@ -46,6 +46,15 @@ def fbm(size, base, seed, octaves=4):
     return out / total
 
 
+def cover(density, seed, strength=0.86, k=7.0, size=None):
+    """Speckled coverage at strong alpha: in game only strong alpha shows, so softness comes
+    from how dense the speckle is."""
+    size = size or CELL * SS
+    fine = value_noise(size, 110, seed) * 0.55 + value_noise(size, 260, seed + 1) * 0.45
+    c = np.clip((density - (1 - fine)) * k, 0, 1) * strength
+    return np.asarray(Image.fromarray((c * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255
+
+
 def bleed(arr):
     """Fill the colour of transparent pixels from their neighbours."""
     alpha = arr[..., 3:4] / 255
@@ -162,10 +171,10 @@ def plaster_fall():
     big = CELL * SS
     yy, xx = np.mgrid[0:big, 0:big].astype(np.float32)
     r = np.sqrt((xx - big / 2) ** 2 + (yy - big / 2) ** 2) / (big * 0.45)
-    dust = np.clip(1 - r + (fbm(big, 4, 21) - 0.5) * 0.6, 0, 1) ** 1.5 * 0.75
+    dust = np.clip(1 - r + (fbm(big, 4, 21) - 0.5) * 0.6, 0, 1) ** 1.2
     arr = np.zeros((big, big, 4), np.float32)
     arr[..., :3] = (196, 190, 178)
-    arr[..., 3] = dust * 255
+    arr[..., 3] = cover(dust, 25, 0.85) * 255
     img = Image.fromarray(arr.astype(np.uint8), "RGBA")
     shadow = Image.new("L", (big, big), 0)
     sd = ImageDraw.Draw(shadow)
@@ -204,14 +213,11 @@ def floor_stain():
         d = np.sqrt((xx / big - cx) ** 2 + (yy / big - cy) ** 2) / rad
         field = np.maximum(field, np.clip(1.4 - d, 0, None))
     r = 1.0 - (field - 0.4) + (fbm(big, 6, 31) - 0.5) * 0.45
-    body = np.clip((1 - r) * 2.5, 0, 1) * 0.32
-    rim = np.exp(-((r - 0.98) / 0.07) ** 2) * 0.3
-    ring2 = np.exp(-((r - 0.7) / 0.05) ** 2) * 0.14
-    a = np.clip(body + rim + ring2, 0, 0.55)
+    density = np.clip((1 - r) * 2.0, 0, 1) * 0.75 + np.exp(-((r - 0.98) / 0.06) ** 2) + np.exp(-((r - 0.7) / 0.04) ** 2) * 0.5
     arr = np.zeros((big, big, 4), np.float32)
-    arr[..., :3] = np.dstack([np.full((big, big), 52.0, np.float32), np.full((big, big), 40.0, np.float32), np.full((big, big), 28.0, np.float32)])
+    arr[..., :3] = np.dstack([np.full((big, big), 64.0, np.float32), np.full((big, big), 48.0, np.float32), np.full((big, big), 32.0, np.float32)])
     arr[..., :3] *= (0.85 + 0.3 * fbm(big, 12, 32))[..., None]
-    arr[..., 3] = a * 255
+    arr[..., 3] = cover(density, 33, 0.8) * 255
     return to_array(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA"))
 
 
@@ -245,10 +251,9 @@ def leak():
     runs = np.clip((cols - 0.45) * 3, 0, 1) * np.clip((length - down) * 4, 0, 1)
     top = np.clip((0.22 - down) * 5, 0, 1) * (0.6 + 0.4 * fbm(big, 6, 54))
     tide = np.exp(-((down - 0.2 - (fbm(big, 4, 55) - 0.5) * 0.15) / 0.012) ** 2) * 0.6
-    a = np.clip(runs * 0.6 + top * 0.55 + tide, 0, 0.85)
-    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)), np.float32) / 255
+    a = cover(np.clip(runs * 0.85 + top * 0.8 + tide * 1.4, 0, 1.2), 57, 0.82)
     arr = np.zeros((big, big, 4), np.float32)
-    arr[..., :3] = (86, 62, 34)
+    arr[..., :3] = (112, 84, 50)
     arr[..., :3] *= (0.8 + 0.4 * fbm(big, 10, 56))[..., None]
     arr[..., 3] = a * 255
     return to_array(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA"))

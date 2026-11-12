@@ -1085,40 +1085,40 @@ class House:
         while u < u_hi - 0.5:
             step = min(rng.uniform(4, 7), u_hi - u)
             if clear(u, u + step, z0, z0 + 1.6):
-                put("Grime", GRIME["dirt"], u, u + step, z0 + 0.2, z0 + rng.uniform(1.2, 2.2))
+                put("Grime", GRIME["dirt"], u, u + step, z0 + 0.45, z0 + rng.uniform(2.4, 3.8))
             u += step
         span = u_hi - u_lo
-        for _ in range(int(span / 6 * bias + rng.random())):
+        for _ in range(int(span / 4 * bias + rng.random())):
             wv = rng.uniform(3, 6)
             uu = rng.uniform(u_lo, max(u_lo, u_hi - wv))
             hv = rng.uniform(3, 6.5)
             if clear(uu, uu + wv, z1 - hv, z1):
                 put("Decay", DECAY["leak"], uu, uu + wv, z1 - hv, z1 - 0.02)
-        for _ in range(int(span / 8 * bias + rng.random())):
+        for _ in range(int(span / 5 * bias + rng.random())):
             s = rng.uniform(1.8, 4.5)
             uu = rng.uniform(u_lo, max(u_lo, u_hi - s))
             vv = rng.uniform(z0 + 1.0, z1 - s - 0.2)
             if clear(uu, uu + s, vv, vv + s * 0.85):
                 put("Decay", DECAY["peel"], uu, uu + s, vv, vv + s * 0.85)
-        if rng.random() < 0.5 * bias:
+        if rng.random() < 0.75 * bias:
             s = rng.uniform(2.5, 4.5)
             uu = u_lo if rng.random() < 0.5 else u_hi - s
             if clear(uu, uu + s, z1 - s, z1):
                 put("Decay", DECAY["mould"], uu, uu + s, z1 - s, z1 - 0.02)
-        if rng.random() < 0.35 * bias:
+        if rng.random() < 0.5 * bias:
             s = rng.uniform(3, 5)
             uu = rng.uniform(u_lo, max(u_lo, u_hi - s))
             vv = rng.uniform(z0 + 2, z1 - s)
             if clear(uu, uu + s, vv, vv + s):
                 put("Decay", DECAY["cracks"], uu, uu + s, vv, vv + s)
-        for _ in range(2):
-            if rng.random() < 0.55 * bias:
+        for _ in range(3):
+            if rng.random() < 0.65 * bias:
                 s = rng.uniform(2.5, 5.5)
                 uu = rng.uniform(u_lo, max(u_lo, u_hi - s))
                 vv = rng.uniform(z0 + 1, z1 - s)
                 if clear(uu, uu + s, vv, vv + s):
                     put("Grime", GRIME["stain"], uu, uu + s, vv, vv + s)
-        if rng.random() < 0.5 * bias:
+        if rng.random() < 0.7 * bias:
             wv = rng.uniform(2, 4)
             uu = rng.uniform(u_lo, max(u_lo, u_hi - wv))
             hv = rng.uniform(2.5, 5)
@@ -1133,7 +1133,7 @@ class House:
             u = -0.05
             while u < fr.w:
                 step = min(rng.uniform(5, 8), fr.w + 0.05 - u)
-                fr.rect("Grime", u, u + step, 0, rng.uniform(3.0, 4.5), 0.4, GRIME["dirt"])
+                fr.rect("Grime", u, u + step, 0, rng.uniform(3.5, 5.5), 0.4, GRIME["dirt"])
                 u += step
             for u0, u1, v0, v1, kind in holes:
                 if kind == "window":
@@ -1141,13 +1141,13 @@ class House:
             u = 0.0
             while u < fr.w:
                 step = min(rng.uniform(5, 8), fr.w - u)
-                fr.rect("Grime", u, u + step, self.top - rng.uniform(3, 5.5), self.top - 0.65, 0.035, GRIME["streak"])
+                fr.rect("Grime", u, u + step, self.top - rng.uniform(4, 8), self.top - 0.65, 0.035, GRIME["streak"])
                 u += step
 
             def clear(cu, cv, r):
                 return all(not (h[0] - r < cu < h[1] + r and h[2] - r < cv < h[3] + r) for h in holes)
 
-            looks = [("stain", 3, (2.5, 5.5), GRIME, "Grime"), ("algae", 3, (3.5, 7.0), GRIME, "Grime")]
+            looks = [("stain", int(4 * self.neglect), (3.0, 6.5), GRIME, "Grime"), ("algae", int(4 * self.neglect), (4.0, 8.0), GRIME, "Grime")]
             for cell, count, size, atlas, mat in looks:
                 for _ in range(count):
                     r = rng.uniform(*size) / 2
@@ -1368,6 +1368,13 @@ class House:
         for bk, bx, by in self.broken:
             if bk == k and x0 <= bx <= x1 and y0 <= by <= y1:
                 flat(a, "Clutter", CLUTTER["leaves"], bx, by, z + 0.015, 4.0, 4.0, rng.uniform(0, math.tau))
+        # water stains and mould spreading across the ceiling
+        zc = self.ceiling(k) - 0.03
+        for n_ in range(rng.randint(1, 3)):
+            s = rng.uniform(3.5, 7.5)
+            if x1 - x0 > s and y1 - y0 > s:
+                atlas, cell = ("Grime", GRIME["stain"]) if rng.random() < 0.6 else ("Decay", DECAY["mould"])
+                flat(a, atlas, cell, rng.uniform(x0 + s / 2, x1 - s / 2), rng.uniform(y0 + s / 2, y1 - s / 2), zc - n_ * 0.005, s, s * rng.uniform(0.7, 1.0), rng.uniform(0, math.tau), down=True)
 
     def furnish(self):
         for k in range(self.storeys):

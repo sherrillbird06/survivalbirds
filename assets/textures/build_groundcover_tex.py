@@ -278,37 +278,41 @@ def grime():
         return np.asarray(big, np.float32)[:size, :size] / 255
 
     cells = []
-    # a dirty wash spreading down from the sill or eave, and a few broad runs through it
+    fine = noise(110, 110, 21) * 0.55 + noise(260, 260, 22) * 0.45  # the mottle every cell shares
+
+    def cover(density, strength=0.86, k=7.0):
+        """Speckled coverage: a pixel shows where the mottle beats 1 - density."""
+        c = np.clip((density - (1 - fine)) * k, 0, 1) * strength
+        return np.asarray(Image.fromarray((c * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255
+
+    # a dirty wash spreading down from the sill or eave, broad runs through it
     fade = np.clip(1 - yy / size, 0, 1)
-    wash = fade ** 1.4 * (0.6 + 0.4 * noise(5, 2, 1)) * 0.5
-    runs = np.clip((noise(9, 2, 2) - 0.5) * 2.0, 0, 1) * fade ** 0.7 * 0.16
-    edge = np.clip(np.minimum(xx, size - 1 - xx) / (size * 0.2), 0, 1) ** 1.5
-    a = np.clip(wash + runs, 0, 0.6) * edge * np.clip(yy / (size * 0.04), 0, 1)
-    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(8)), np.float32) / 255
-    rgb = np.dstack([np.full((size, size), 70), np.full((size, size), 64), np.full((size, size), 52)])
-    cells.append((rgb, a))
-    # base dirt: darkest at the foot, fading up a soft uneven edge, a few faint splashes
+    side = np.clip(np.minimum(xx, size - 1 - xx) / (size * 0.18), 0, 1)
+    runs = np.clip((noise(9, 2, 2) - 0.45) * 2.2, 0, 1) * fade ** 0.6 * 0.5
+    density = (fade ** 1.3 * (0.55 + 0.45 * noise(5, 2, 1)) * 0.75 + runs) * side * np.clip(yy / (size * 0.03), 0, 1)
+    rgb = np.dstack([np.full((size, size), 92.0), np.full((size, size), 84.0), np.full((size, size), 68.0)])
+    rgb *= (0.85 + 0.3 * noise(40, 40, 23))[..., None]
+    cells.append((rgb, cover(density, 0.8)))
+    # base dirt: thick at the foot, thinning up an uneven edge, a few splashes
     edge = 0.55 + 0.15 * noise(12, 2, 3) + 0.08 * noise(48, 4, 4)
     height = 1 - yy / size  # 0 at the foot of the cell, 1 at its top
-    a = np.clip(1 - height / (edge * 0.75), 0, 1) ** 1.6 * 0.72
-    a = np.maximum(a, (noise(64, 64, 6) > 0.86) * np.clip(0.6 - height * 1.5, 0, 1) * 0.3)
-    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6)), np.float32) / 255
-    rgb = np.dstack([np.full((size, size), 66), np.full((size, size), 58), np.full((size, size), 44)])
-    cells.append((rgb, a))
-    # damp stain: an irregular blotch, darker at its edge
+    density = np.clip(1 - height / (edge * 0.8), 0, 1) ** 1.1 + (noise(64, 64, 6) > 0.88) * np.clip(0.5 - height, 0, 1)
+    rgb = np.dstack([np.full((size, size), 78.0), np.full((size, size), 68.0), np.full((size, size), 52.0)])
+    rgb *= (0.85 + 0.3 * noise(40, 40, 24))[..., None]
+    cells.append((rgb, cover(density, 0.86)))
+    # damp stain: an irregular blotch, a darker tide mark at its edge
     r = np.sqrt((xx - size / 2) ** 2 + (yy - size / 2) ** 2) / (size * 0.42)
     r = r + (noise(8, 8, 7) - 0.5) * 0.45
-    body = np.clip((1 - r) * 3, 0, 1) * 0.35
-    rim = np.exp(-((r - 0.95) / 0.06) ** 2) * 0.45
-    a = np.clip(body + rim, 0, 0.8)
-    rgb = np.dstack([np.full((size, size), 92), np.full((size, size), 80), np.full((size, size), 58)])
-    cells.append((rgb, a))
+    density = np.clip((1 - r) * 2.2, 0, 1) * 0.7 + np.exp(-((r - 0.95) / 0.05) ** 2)
+    rgb = np.dstack([np.full((size, size), 104.0), np.full((size, size), 92.0), np.full((size, size), 68.0)])
+    rgb *= (1 - 0.3 * np.exp(-((r - 0.95) / 0.05) ** 2))[..., None]
+    cells.append((rgb, cover(density, 0.82)))
     # algae: patchy green, heavier low down
     g = noise(10, 10, 8) * 0.6 + noise(40, 40, 9) * 0.4
-    a = np.clip((g - 0.48) * 3.0, 0, 1) * np.clip(1.3 - yy / size, 0, 1) * 0.7
-    rgb = np.dstack([np.full((size, size), 64), np.full((size, size), 86), np.full((size, size), 42)])
+    density = np.clip((g - 0.42) * 2.4, 0, 1) * np.clip(1.3 - yy / size, 0, 1)
+    rgb = np.dstack([np.full((size, size), 70.0), np.full((size, size), 92.0), np.full((size, size), 46.0)])
     rgb = rgb * (0.8 + 0.4 * noise(80, 80, 10))[..., None]
-    cells.append((rgb, a))
+    cells.append((rgb, cover(density, 0.88)))
     atlas = np.zeros((size * 2, size * 2, 4), np.float32)
     for k, (rgb, a) in enumerate(cells):
         ox, oy = (k % 2) * size, (k // 2) * size

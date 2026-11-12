@@ -67,7 +67,7 @@ local function fill(key: Vector2)
 	local rng = Random.new((key.X * 73856093 + key.Y * 19349663 + Foliage.SEED) % 2147483647)
 	-- the cell's material sets its biome; sample its centre first
 	local x0, z0 = key.X * size, key.Y * size
-	for _ = 1, 40 do
+	for _ = 1, Foliage.SAMPLES do
 		local x, z = x0 + rng:NextNumber(0, size), z0 + rng:NextNumber(0, size)
 		local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -900, 0), rays)
 		if hit and hit.Instance == Workspace.Terrain then

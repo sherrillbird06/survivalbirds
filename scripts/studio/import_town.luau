@@ -64,9 +64,9 @@ local SURFACE = {
 	PaintWhite = { id("119485372753408"), nil, id("87173788226010"), false, false },
 	Detail = { id("93673836366026"), nil, nil, false, false },
 	Ivy = { id("75284421028372"), nil, nil, true, true },
-	Grime = { id("84236490534944"), nil, nil, true, false },
-	Decay = { id("100800549369506"), nil, nil, true, false },
-	Clutter = { id("103700994607577"), nil, nil, true, false },
+	Grime = { id("135948751073630"), nil, nil, true, false },
+	Decay = { id("76801139277842"), nil, nil, true, false },
+	Clutter = { id("106221556220002"), nil, nil, true, false },
 	Picture = { id("108564350217553"), nil, nil, false, false },
 	Blades = { id("127922532284457"), nil, nil, true, true },
 }
