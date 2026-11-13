@@ -178,6 +178,47 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
 		},
 	},
+	-- what's left in a house (TownSection's search spots): mostly scraps, sometimes something good
+	House = {
+		rolls = 1,
+		level = 98,
+		rarityBias = 0,
+		entries = {
+			{ item = "Nothing", weight = 34 },
+			{ item = "Scrap", weight = 16, count = { min = 1, max = 3 } },
+			{ item = "Cloth", weight = 14, count = { min = 1, max = 3 } },
+			{ item = "Ammo9mm", weight = 10, count = { min = 6, max = 15 } },
+			{ item = "Ammo556", weight = 8, count = { min = 10, max = 25 } },
+			{ item = "Medkit", weight = 5, count = { min = 1, max = 1 } },
+			{ item = "ArmorKit", weight = 4, count = { min = 1, max = 1 } },
+			{ item = "AnyGear", weight = 7 },
+			{ item = "AnyWeapon", weight = 2 },
+		},
+	},
+	HouseWardrobe = {
+		rolls = 1,
+		level = 100,
+		rarityBias = 0.1,
+		entries = {
+			{ item = "Nothing", weight = 30 },
+			{ item = "Cloth", weight = 26, count = { min = 1, max = 4 } },
+			{ item = "AnyGear", weight = 30 },
+			{ item = "ArmorKit", weight = 7, count = { min = 1, max = 1 } },
+			{ item = "Scrap", weight = 7, count = { min = 1, max = 2 } },
+		},
+	},
+	HouseMedicine = {
+		rolls = 1,
+		level = 98,
+		rarityBias = 0,
+		entries = {
+			{ item = "Nothing", weight = 30 },
+			{ item = "Medkit", weight = 36, count = { min = 1, max = 2 } },
+			{ item = "Cloth", weight = 20, count = { min = 1, max = 2 } },
+			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 1 } },
+			{ item = "Scrap", weight = 4, count = { min = 1, max = 1 } },
+		},
+	},
 	Crate = {
 		rolls = 2,
 		level = 105,

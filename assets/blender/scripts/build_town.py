@@ -1390,6 +1390,7 @@ class House:
                     p = self.against(k, room, 4.2, 1.8, 4.0)
                     if p:
                         tv_stand(p)
+                        self.spot(p, "cabinet", 4.2, 1.7, 1.9)
                     p = self.against(k, room, 3.8, 1.3, 6.6)
                     if p:
                         bookcase(p)
@@ -1401,6 +1402,7 @@ class House:
                     p = self.against(k, room, 2.3, 2.0, 5.6, walls="NW")
                     if p:
                         fridge(p)
+                        self.spot(p, "fridge", 2.3, 2.0, 5.6)
                     x0, x1, y0, y1 = room
                     length = min(x1 - x0 - 3.0, 10.0)
                     p = None
@@ -1411,6 +1413,7 @@ class House:
                         length -= 2.0
                     if p:
                         kitchen_run(p, length, upper=not self.window_behind(k))
+                        self.spot(p, "cupboards", min(length, 4.0), 1.9, 2.3)
                     p = self.middle(k, room, 5.0, 6.2, 2.5, collide=False)
                     if p:
                         dining(p, 5.0, 4)
@@ -1424,6 +1427,7 @@ class House:
                     p = self.against(k, room, 3.6, 1.6, 3.2)
                     if p:
                         dresser(p)
+                        self.spot(p, "drawers", 3.6, 1.6, 3.0)
                     p = self.against(k, room, 3.8, 1.3, 6.6)
                     if p:
                         bookcase(p)
@@ -1436,10 +1440,12 @@ class House:
                         p = self.against(k, room, 3.8, 1.3, 6.6)
                         if p:
                             bookcase(p, books=False)
+                            self.spot(p, "shelves", 3.8, 1.3, 4.0)
                     for _ in range(2):
                         p = self.against(k, room, 4.0, 3.0, 2.0, collide=False)
                         if p:
                             boxes(p, rng.randint(2, 4))
+                            self.spot(p, "boxes", 3.2, 2.6, 1.6)
                 elif name in ("bedroom", "bedroom2"):
                     width = 4.6 if name == "bedroom" else 3.0
                     p = self.against(k, room, width + 0.4, 6.8, 2.0)
@@ -1448,18 +1454,22 @@ class House:
                     p = self.against(k, room, 3.8, 1.9, 6.6)
                     if p:
                         wardrobe(p)
+                        self.spot(p, "wardrobe", 3.8, 1.9, 4.5)
                     p = self.against(k, room, 3.6, 1.6, 3.2)
                     if p:
                         dresser(p)
+                        self.spot(p, "drawers", 3.6, 1.6, 3.0)
                     p = self.against(k, room, 4.0, 3.0, 2.0, collide=False)
                     if p:
                         boxes(p, rng.randint(1, 3))
+                        self.spot(p, "boxes", 3.2, 2.6, 1.6)
                     self.pictures(k, room, 2)
                 elif name == "boxroom":
                     for _ in range(4):
                         p = self.against(k, room, 4.0, 3.0, 2.0, collide=False)
                         if p:
                             boxes(p, rng.randint(2, 5))
+                            self.spot(p, "boxes", 3.2, 2.6, 1.6)
                     p = self.against(k, room, 3.8, 1.3, 6.6)
                     if p:
                         bookcase(p)
@@ -1472,6 +1482,8 @@ class House:
                     wc = self.against(k, room, 1.6, 2.4, 2.6, collide=False)
                     basin = self.against(k, room, 2.0, 1.6, 2.9, collide=False)
                     bathroom(tub, wc, basin)
+                    if basin:
+                        self.spot(basin, "cabinet_bath", 2.0, 1.5, 3.0)
                 elif name in ("hall", "landing"):
                     self.pictures(k, room, 2, walls="SNW" if self.storeys > 1 else "SNEW")
                 self.floor_litter(k, room, name)
@@ -1486,8 +1498,27 @@ class House:
                     sx, sy, sz = rng.uniform(1.2, 1.8), rng.uniform(1.2, 1.6), rng.uniform(0.9, 1.4)
                     p.box("Box", rng.uniform(-1, 1), sy / 2 + 0.1, 0, sx, sy, sz, rng.uniform(-0.3, 0.3))
 
+    def spot(self, p, kind, width, depth, height):
+        """A search spot on a piece of furniture: just in front of it, facing into the room."""
+        facing = p.vec(0, 1, 0)
+        self.spots.append((kind, p.at(0, depth + 0.35, min(height, 4.0) * 0.5), facing, (width, min(height, 4.0))))
+
+    def pick_spots(self, most=6):
+        """Up to `most` spots, one of each kind first, chosen from the house's own seed so the
+        furniture's random sequence (and so the meshes) never moves."""
+        import random as _random
+        local = _random.Random(sum(ord(ch) for ch in self.a) * 7919)
+        by_kind = {}
+        for spot in self.spots:
+            by_kind.setdefault(spot[0], []).append(spot)
+        chosen = [local.choice(group) for _, group in sorted(by_kind.items())]
+        rest = [spot for spot in self.spots if spot not in chosen]
+        local.shuffle(rest)
+        self.spots = (chosen + rest)[:most]
+
     def build(self, ivy=()):
         HOUSES[self.a] = self
+        self.spots = []
         self.walls()
         self.roof()
         self.chimney()
@@ -1496,6 +1527,7 @@ class House:
         self.partitions()
         self.fireplace()
         self.furnish()
+        self.pick_spots()
         self.grime()
         for side, coverage in ivy:
             self.ivy(side, coverage)
@@ -1615,7 +1647,15 @@ def layout():
         bx, by = h.door_back
         lines.append(f"\t{name} = {{ half = Vector3.new({h.w:.3f}, {h.top:.3f}, {h.d:.3f}), ridge = {h.ridge + 0.6:.3f}, "
                      f"front = Vector3.new({-fx:.3f}, 0, {fy:.3f}), back = Vector3.new({-bx:.3f}, 0, {by:.3f}) }},")
-    lines += ["} :: { [string]: { half: Vector3, ridge: number, front: Vector3, back: Vector3 } })", "", "return table.freeze(Layout)", ""]
+    lines += ["} :: { [string]: { half: Vector3, ridge: number, front: Vector3, back: Vector3 } })", "",
+              "-- Search spots on the furniture: where the prompt sits, which way the piece faces (into the",
+              "-- room), its front's width and height, and what it is (TownSection maps kinds to loot).",
+              "Layout.LOOT = table.freeze({"]
+    for name, h in HOUSES.items():
+        for kind, at, facing, (sw, sh) in h.spots:
+            lines.append(f'\t{{ asset = "{name}", kind = "{kind}", position = {R(at)}, facing = {R(facing)}, size = Vector2.new({sw:.2f}, {sh:.2f}) }},')
+    lines += ["} :: { { asset: string, kind: string, position: Vector3, facing: Vector3, size: Vector2 } })", "",
+              "return table.freeze(Layout)", ""]
     path = os.path.join(ROOT, "src", "shared", "Config", "TownLayout.luau")
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines))

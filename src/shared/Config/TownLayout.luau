@@ -965,4 +965,150 @@ Layout.HOUSES = table.freeze({
 	},
 } :: { [string]: { half: Vector3, ridge: number, front: Vector3, back: Vector3 } })
 
+-- Search spots on the furniture: where the prompt sits, which way the piece faces (into the
+-- room), its front's width and height, and what it is (TownSection maps kinds to loot).
+Layout.LOOT =
+	table.freeze({
+		{
+			asset = "TownRender",
+			kind = "boxes",
+			position = Vector3.new(7.849, 12.800, 7.250),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(3.20, 1.60),
+		},
+		{
+			asset = "TownRender",
+			kind = "cabinet",
+			position = Vector3.new(12.150, 2.550, -0.223),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(4.20, 1.90),
+		},
+		{
+			asset = "TownRender",
+			kind = "cabinet_bath",
+			position = Vector3.new(-9.350, 13.500, -3.377),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(2.00, 3.00),
+		},
+		{
+			asset = "TownRender",
+			kind = "cupboards",
+			position = Vector3.new(7.838, 2.750, 7.950),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(4.00, 2.30),
+		},
+		{
+			asset = "TownRender",
+			kind = "drawers",
+			position = Vector3.new(12.250, 13.500, -0.580),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(3.60, 3.00),
+		},
+		{
+			asset = "TownRender",
+			kind = "fridge",
+			position = Vector3.new(11.850, 3.600, 8.081),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(2.30, 4.00),
+		},
+		{
+			asset = "TownBoard",
+			kind = "boxes",
+			position = Vector3.new(10.052, 12.800, 6.750),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(3.20, 1.60),
+		},
+		{
+			asset = "TownBoard",
+			kind = "cabinet_bath",
+			position = Vector3.new(-8.710, 13.500, -2.683),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(2.00, 3.00),
+		},
+		{
+			asset = "TownBoard",
+			kind = "cupboards",
+			position = Vector3.new(7.076, 2.750, 7.450),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(4.00, 2.30),
+		},
+		{
+			asset = "TownBoard",
+			kind = "drawers",
+			position = Vector3.new(-8.810, 3.100, -3.987),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(3.60, 3.00),
+		},
+		{
+			asset = "TownBoard",
+			kind = "fridge",
+			position = Vector3.new(10.850, 3.600, 7.944),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(2.30, 4.00),
+		},
+		{
+			asset = "TownBoard",
+			kind = "boxes",
+			position = Vector3.new(10.867, 12.800, 5.350),
+			facing = Vector3.new(-0.000, 0.000, 1.000),
+			size = Vector2.new(3.20, 1.60),
+		},
+		{
+			asset = "TownRenderWide",
+			kind = "boxes",
+			position = Vector3.new(14.250, 12.800, 4.461),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(3.20, 1.60),
+		},
+		{
+			asset = "TownRenderWide",
+			kind = "cupboards",
+			position = Vector3.new(13.613, 2.750, 8.450),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(4.00, 2.30),
+		},
+		{
+			asset = "TownRenderWide",
+			kind = "drawers",
+			position = Vector3.new(15.250, 13.500, -8.436),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(3.60, 3.00),
+		},
+		{
+			asset = "TownRenderWide",
+			kind = "fridge",
+			position = Vector3.new(8.488, 3.600, 8.350),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(2.30, 4.00),
+		},
+		{
+			asset = "TownRenderWide",
+			kind = "wardrobe",
+			position = Vector3.new(-14.950, 14.000, 8.600),
+			facing = Vector3.new(1.000, 0.000, 0.000),
+			size = Vector2.new(3.80, 4.00),
+		},
+		{
+			asset = "TownRenderWide",
+			kind = "boxes",
+			position = Vector3.new(8.984, 12.800, 7.750),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(3.20, 1.60),
+		},
+		{
+			asset = "TownBungalow",
+			kind = "cupboards",
+			position = Vector3.new(11.017, 2.750, 7.950),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(4.00, 2.30),
+		},
+		{
+			asset = "TownBungalow",
+			kind = "fridge",
+			position = Vector3.new(6.544, 3.600, 7.850),
+			facing = Vector3.new(0.000, 0.000, -1.000),
+			size = Vector2.new(2.30, 4.00),
+		},
+	} :: { { asset: string, kind: string, position: Vector3, facing: Vector3, size: Vector2 } })
+
 return table.freeze(Layout)

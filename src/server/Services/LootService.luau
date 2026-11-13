@@ -211,13 +211,16 @@ local function setupCrate(instance: Instance)
 	end
 	local crate = instance
 	local prompt = Instance.new("ProximityPrompt")
+	-- a container can name itself (a house's drawers, a fridge) and ask for line of sight, so its
+	-- prompt doesn't show through the wall from the next room
+	local label = crate:GetAttribute("ObjectText")
 	prompt.ActionText = "Search"
-	prompt.ObjectText = "Supply Crate"
+	prompt.ObjectText = if type(label) == "string" then label else "Supply Crate"
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
 	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp -- X is dive roll
 	prompt.HoldDuration = 1
 	prompt.MaxActivationDistance = 8
-	prompt.RequiresLineOfSight = false
+	prompt.RequiresLineOfSight = crate:GetAttribute("NeedsSight") == true
 	prompt.Parent = crate
 	prompt.Triggered:Connect(function(player: Player)
 		LootService.search(crate, player)

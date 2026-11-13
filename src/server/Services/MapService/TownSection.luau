@@ -3,7 +3,9 @@
 -- suburb lots, and the fences round the lots.
 --
 -- Each house is turned to its road, painted from a palette, and walkable through every room on
--- TownLayout's colliders (stair ramp included): its doors stand open. (Boarding most of them up to
+-- TownLayout's colliders (stair ramp included): its doors stand open. Its drawers, wardrobes,
+-- cupboards, fridge, shelves, boxes and bathroom cabinet can be searched (LootService, tag
+-- "LootCrate"), up to six spots a house. (Boarding most of them up to
 -- save parts was tried; the planks looked a mess and players want in.) Fences run post to post:
 -- pickets across the front with a gate at the path and down the front yards' sides, close boards
 -- down the back gardens and across the back.
@@ -100,6 +102,41 @@ local function collider(parent: Instance, size: Vector3, at: CFrame)
 	part.Parent = parent
 end
 
+-- Search spot kinds (Config/TownLayout LOOT): the loot table and the prompt's name.
+local SEARCH: { [string]: { table: string, label: string } } = {
+	fridge = { table = "House", label = "Fridge" },
+	cupboards = { table = "House", label = "Cupboards" },
+	cabinet = { table = "House", label = "Cabinet" },
+	shelves = { table = "House", label = "Shelves" },
+	boxes = { table = "House", label = "Boxes" },
+	drawers = { table = "HouseWardrobe", label = "Drawers" },
+	wardrobe = { table = "HouseWardrobe", label = "Wardrobe" },
+	cabinet_bath = { table = "HouseMedicine", label = "Bathroom Cabinet" },
+}
+
+-- An invisible spot in front of a piece of furniture, tagged so LootService gives it a Search
+-- prompt; its front faces into the room, where the loot drops.
+local function searchSpot(parent: Instance, kind: string, position: Vector3, facing: Vector3, size: Vector2)
+	local search = SEARCH[kind]
+	if search == nil then
+		return
+	end
+	local part = Instance.new("Part")
+	part.Name = "SearchSpot"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Transparency = 1
+	part.Size = Vector3.new(size.X, size.Y, 0.2)
+	part.CFrame = CFrame.lookAt(position, position + facing)
+	part:SetAttribute("LootTable", search.table)
+	part:SetAttribute("ObjectText", search.label)
+	part:SetAttribute("NeedsSight", true)
+	part:AddTag("LootCrate")
+	part.Parent = parent
+end
+
 local function paint(model: Model, rng: Random)
 	local picks: { [string]: Color3 } = {}
 	for key, list in PALETTE do
@@ -134,6 +171,17 @@ function TownSection.house(parent: Instance, kind: string, frame: CFrame, rng: R
 				placed,
 				entry.size,
 				frame * CFrame.new(entry.position) * CFrame.Angles(entry.pitch or 0, 0, 0)
+			)
+		end
+	end
+	for _, entry in TownLayout.LOOT do
+		if entry.asset == kind then
+			searchSpot(
+				placed,
+				entry.kind,
+				frame * entry.position,
+				frame:VectorToWorldSpace(entry.facing),
+				entry.size
 			)
 		end
 	end
