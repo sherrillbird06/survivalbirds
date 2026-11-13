@@ -219,6 +219,38 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Scrap", weight = 4, count = { min = 1, max = 1 } },
 		},
 	},
+	-- the city's ground floors (MapService/Buildings): what's left on a shop's shelves and counter
+	Shop = {
+		rolls = 1,
+		level = 100,
+		rarityBias = 0.05,
+		entries = {
+			{ item = "Nothing", weight = 22 },
+			{ item = "Scrap", weight = 14, count = { min = 1, max = 3 } },
+			{ item = "Cloth", weight = 12, count = { min = 1, max = 3 } },
+			{ item = "Medkit", weight = 12, count = { min = 1, max = 1 } },
+			{ item = "Ammo9mm", weight = 12, count = { min = 8, max = 18 } },
+			{ item = "Ammo556", weight = 10, count = { min = 10, max = 30 } },
+			{ item = "ArmorKit", weight = 6, count = { min = 1, max = 1 } },
+			{ item = "AnyGear", weight = 9 },
+			{ item = "AnyWeapon", weight = 3 },
+		},
+	},
+	-- an office lobby's desks and filing cabinets: papers mostly, now and then a guard's kit
+	Office = {
+		rolls = 1,
+		level = 102,
+		rarityBias = 0.1,
+		entries = {
+			{ item = "Nothing", weight = 26 },
+			{ item = "Scrap", weight = 18, count = { min = 1, max = 3 } },
+			{ item = "Ammo9mm", weight = 14, count = { min = 8, max = 20 } },
+			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
+			{ item = "ArmorKit", weight = 8, count = { min = 1, max = 1 } },
+			{ item = "AnyGear", weight = 12 },
+			{ item = "AnyWeapon", weight = 4 },
+		},
+	},
 	Crate = {
 		rolls = 2,
 		level = 105,

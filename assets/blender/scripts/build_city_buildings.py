@@ -4,15 +4,16 @@ called perfect instead of a box with panels stuck on it.
 
 Each building stands alone on its lot with all four sides modelled: brick walk-ups with sash
 windows in deep reveals, stone plinths, belts and heavy cornices, some with a shopfront and a
-stoop; concrete office blocks with board-formed piers, ribbon steel windows and a dark lobby;
-water tanks on some roofs. Windows are in mixed condition, with dark rooms behind them.
+stoop; concrete office blocks with board-formed piers, ribbon steel windows and a lobby;
+water tanks on some roofs. Windows are in mixed condition, with dark rooms behind them. The
+ground floors are built inside and can be walked into (city_interiors.py).
 
     blender -b --factory-startup --python assets/blender/scripts/build_city_buildings.py -- .
 
 Exports assets/export/City_Buildings.fbx (meshes <Asset>_<Mat>, each building centred on the origin,
 its front to -Y, which is the model's -Z in Roblox) and src/shared/Config/CityBuildingsLayout.luau
-(each building's footprint, height and body collider). scripts/studio/import_city_buildings.luau maps
-the looks with the benchmark's PBR sets.
+(each building's footprint and height, its colliders, search spots and ways in).
+scripts/studio/import_city_buildings.luau maps the looks.
 """
 
 import os
@@ -30,53 +31,117 @@ else:
 sys.path.insert(0, os.path.join(ROOT, "assets", "blender", "scripts"))
 
 import build_benchmark as B  # noqa: E402
+import build_town as T  # noqa: E402
+import city_interiors as CI  # noqa: E402
 
 NAME = "City_Buildings"
 EXPORT_DIR = os.path.join(ROOT, "assets", "export")
 PREVIEW_DIR = os.path.join(ROOT, "assets", "blender", "previews", "city_buildings")
 
-# (asset, kind, width (x), depth (y), floors, wall, window style, neglect, shop)
+# (asset, kind, width (x), depth (y), floors, wall, window style, neglect, shop, wall knocked through)
 VARIANTS = [
-    ("WalkupA", "tenement", 56, 56, 3, "BrickRed", "hood", 1.0, None),
-    ("WalkupB", "tenement", 56, 64, 5, "BrickBrown", "lintel", 1.3, None),
-    ("WalkupC", "tenement", 72, 64, 4, "BrickRed", "lintel", 1.6, (14, 40)),
-    ("WalkupD", "tenement", 72, 72, 6, "BrickBrown", "hood", 1.2, None),
-    ("WalkupE", "tenement", 88, 72, 5, "BrickRed", "hood", 1.4, (20, 50)),
-    ("WalkupF", "tenement", 64, 80, 7, "BrickBrown", "lintel", 1.8, None),
-    ("OfficeA", "office", 64, 64, 5, None, None, 1.0, None),
-    ("OfficeB", "office", 80, 72, 8, None, None, 1.0, None),
-    ("OfficeC", "office", 96, 88, 11, None, None, 1.0, None),
+    ("WalkupA", "tenement", 56, 56, 3, "BrickRed", "hood", 1.0, None, False),
+    ("WalkupB", "tenement", 56, 64, 5, "BrickBrown", "lintel", 1.3, None, True),
+    ("WalkupC", "tenement", 72, 64, 4, "BrickRed", "lintel", 1.6, (14, 40), False),
+    ("WalkupD", "tenement", 72, 72, 6, "BrickBrown", "hood", 1.2, None, True),
+    ("WalkupE", "tenement", 88, 72, 5, "BrickRed", "hood", 1.4, (20, 50), False),
+    ("WalkupF", "tenement", 64, 80, 7, "BrickBrown", "lintel", 1.8, None, True),
+    ("OfficeA", "office", 64, 64, 5, None, None, 1.0, None, False),
+    ("OfficeB", "office", 80, 72, 8, None, None, 1.0, None, False),
+    ("OfficeC", "office", 96, 88, 11, None, None, 1.0, None, False),
 ]
 BUILT = []  # (asset, width, depth, height)
 
+# Minor looks folded into others to keep each building to fewer meshes (parts).
+MERGE = dict(T.MERGE)
+MERGE.update({"Paper": "FabricB", "BookB": "BookA", "Carpet": "FabricB", "Mattress": "FabricB", "Worktop": "Cabinet", "Beam": "Furn", "Vine": "Furn"})
+
 
 def build():
-    for asset, kind, w, d, floors, wall, style, neglect, shop in VARIANTS:
-        x0, y0, x1, y1 = -w / 2, -d / 2, w / 2, d / 2
+    for asset, kind, w, d, floors, wall, style, neglect, shop, breach in VARIANTS:
         if kind == "tenement":
-            _, height = B.tenement(asset, x0, y0, x1, y1, wall, floors, style, "SNEW", neglect=neglect,
-                                   door=1, shop_side="S" if shop else None, shop=shop)
+            _, height = CI.walkup(asset, w, d, wall, floors, style, neglect, shop=shop, breach=breach)
             if B.rng.random() < 0.6:
-                B.water_tank(asset, B.rng.uniform(x0 + 8, x1 - 8), B.rng.uniform(y0 + 8, y1 - 8), height - 0.6)
+                B.water_tank(asset, B.rng.uniform(-w / 2 + 8, w / 2 - 8), B.rng.uniform(-d / 2 + 8, d / 2 - 8), height - 0.6)
         else:
-            _, height = B.office(asset, x0, y0, x1, y1, floors, "SNEW")
+            _, height = CI.office(asset, w, d, floors)
         BUILT.append((asset, w, d, height))
 
 
+def merge_looks():
+    for (group, mat) in list(B.meshes):
+        if mat not in MERGE:
+            continue
+        src = B.meshes.pop((group, mat))
+        target = MERGE[mat]
+        if target is None:
+            continue
+        dst = B.meshes[(group, target)]
+        base = len(dst["v"])
+        dst["v"].extend(src["v"])
+        dst["uv"].extend(src["uv"])
+        dst["f"].extend(tuple(i + base for i in f) for f in src["f"])
+
+
 def layout():
+    def R(p):
+        return f"Vector3.new({-p[0]:.3f}, {p[2]:.3f}, {p[1]:.3f})"
+
+    def Rs(s):
+        return f"Vector3.new({s[0]:.3f}, {s[2]:.3f}, {s[1]:.3f})"
+
+    def V(p):
+        return f"Vector3.new({p[0]:.3f}, {p[1]:.3f}, {p[2]:.3f})"
+
+    names = {b[0] for b in BUILT}
     lines = ["--!strict", "-- Generated by assets/blender/scripts/build_city_buildings.py. Don't edit by hand.",
              "-- Per building: its footprint (X by Z, studs, centred on the pivot) and height; the front is",
-             "-- the model's -Z. One body collider fills the footprint to the roof.", "",
+             "-- the model's -Z.", "",
              "local Layout = {}", "", "Layout.BUILDINGS = table.freeze({"]
     for asset, w, d, h in BUILT:
         lines.append(f"\t{asset} = {{ size = Vector3.new({w:.1f}, {h:.2f}, {d:.1f}) }},")
-    lines += ["} :: { [string]: { size: Vector3 } })", "", "return table.freeze(Layout)", ""]
+    lines += ["} :: { [string]: { size: Vector3 } })", "",
+              "-- The solid parts of each building, from its pivot in Roblox axes: the walls with their ways",
+              "-- in left open, the storeys over the ground floor, the partitions and furniture inside, the",
+              "-- stairs as ramps (turned by yaw about Y, then pitch about X).",
+              "Layout.COLLIDERS = table.freeze({"]
+    for asset, c, s, pitch in T.colliders:
+        if asset in names:
+            lines.append(f'\t{{ asset = "{asset}", position = {R(c)}, size = {Rs(s)} }},')
+    for asset, c, s, pitch, yaw in CI.RAMPS:
+        lines.append(f'\t{{ asset = "{asset}", position = {V(c)}, size = {V(s)}, pitch = {pitch:.4f}, yaw = {yaw:.4f} }},')
+    lines += ["} :: { { asset: string, position: Vector3, size: Vector3, pitch: number?, yaw: number? } })", "",
+              "-- Search spots on the furniture: where the prompt sits, which way the piece faces, its front's",
+              "-- width and height, and what it is (MapService/Buildings maps kinds to loot).",
+              "Layout.LOOT = table.freeze({"]
+    for asset in [b[0] for b in BUILT]:
+        for kind, at, facing, (sw, sh) in CI.GROUNDS[asset].spots:
+            lines.append(f'\t{{ asset = "{asset}", kind = "{kind}", position = {R(at)}, facing = {R(facing)}, size = Vector2.new({sw:.2f}, {sh:.2f}) }},')
+    lines += ["} :: { { asset: string, kind: string, position: Vector3, facing: Vector3, size: Vector2 } })", "",
+              "-- The ways in, at the foot of each: what the dressing keeps its ivy and tags clear of.",
+              "Layout.ENTRANCES = table.freeze({"]
+    for asset in [b[0] for b in BUILT]:
+        for point, radius in CI.ENTRANCES[asset]:
+            lines.append(f'\t{{ asset = "{asset}", position = {R(point)}, radius = {radius:.1f} }},')
+    lines += ["} :: { { asset: string, position: Vector3, radius: number } })", "", "return table.freeze(Layout)", ""]
     path = os.path.join(ROOT, "src", "shared", "Config", "CityBuildingsLayout.luau")
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines))
     stylua = shutil.which("stylua")
     if stylua:
         subprocess.run([stylua, path], check=False)
+
+
+COLORS = {"BrickRed": (0.55, 0.28, 0.22), "BrickBrown": (0.45, 0.33, 0.25), "Stone": (0.72, 0.68, 0.6), "Concrete": (0.6, 0.6, 0.58),
+          "Glass": (0.35, 0.45, 0.5), "Room": (0.04, 0.04, 0.04), "Dark": (0.1, 0.1, 0.1), "PaintWhite": (0.9, 0.9, 0.88),
+          "PaintDark": (0.15, 0.17, 0.18), "Cloth": (0.5, 0.4, 0.35), "Detail": (0.5, 0.45, 0.35), "Sign": (0.6, 0.5, 0.3),
+          "WallA": (0.55, 0.57, 0.5), "Ceiling": (0.75, 0.73, 0.69), "Floor": (0.42, 0.32, 0.22), "Tile": (0.5, 0.48, 0.44),
+          "Trim": (0.82, 0.8, 0.74), "Door": (0.35, 0.25, 0.18), "Furn": (0.35, 0.25, 0.18), "FurnLight": (0.57, 0.47, 0.35),
+          "Fabric": (0.59, 0.5, 0.41), "FabricB": (0.46, 0.51, 0.53), "Box": (0.61, 0.49, 0.35), "Cabinet": (0.54, 0.58, 0.49),
+          "Steel": (0.59, 0.6, 0.59), "Appliance": (0.77, 0.75, 0.7), "Ceramic": (0.84, 0.82, 0.78), "BookA": (0.44, 0.17, 0.15),
+          "Screen": (0.09, 0.1, 0.1), "Rubble": (0.38, 0.35, 0.32), "Plaster": (0.7, 0.68, 0.62), "LobbyFloor": (0.58, 0.56, 0.52),
+          "CeilingTile": (0.8, 0.79, 0.75), "Grime": (0.3, 0.28, 0.24), "Decay": (0.4, 0.38, 0.3), "Clutter": (0.45, 0.4, 0.3),
+          "Picture": (0.5, 0.45, 0.4), "Paver": (0.6, 0.58, 0.55)}
 
 
 def render_previews(by_asset):
@@ -90,24 +155,46 @@ def render_previews(by_asset):
     cam.data.lens = 30
     bpy.context.scene.collection.objects.link(cam)
     scene.camera = cam
-    colors = {"BrickRed": (0.55, 0.28, 0.22), "BrickBrown": (0.45, 0.33, 0.25), "Stone": (0.72, 0.68, 0.6), "Concrete": (0.6, 0.6, 0.58),
-              "Glass": (0.35, 0.45, 0.5), "Room": (0.04, 0.04, 0.04), "Dark": (0.1, 0.1, 0.1), "PaintWhite": (0.9, 0.9, 0.88),
-              "PaintDark": (0.15, 0.17, 0.18), "Cloth": (0.5, 0.4, 0.35), "Detail": (0.5, 0.45, 0.35), "Sign": (0.6, 0.5, 0.3)}
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     for asset, objects in by_asset.items():
         for name, other in by_asset.items():
             for obj in other:
                 obj.hide_render = name != asset
-                obj.color = (*colors.get(obj.name.rsplit("_", 1)[-1], (0.6, 0.6, 0.6)), 1)
+                obj.color = (*COLORS.get(obj.name.rsplit("_", 1)[-1], (0.6, 0.6, 0.6)), 1)
         size = next((b for b in BUILT if b[0] == asset), None)
         if size is None:
             print("STRAY_GROUP", asset, [o.name for o in objects][:6])
             continue
-        reach = max(size[1], size[2], size[3]) * 1.3
-        cam.location = Vector((-reach * 0.7, -reach, size[3] * 0.45))
-        cam.rotation_euler = (Vector((0, 0, size[3] * 0.4)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _, w, d, h = size
+        # outside, from the front corner
+        cam.data.type = "PERSP"
+        cam.data.clip_start = 0.1
+        reach = max(w, d, h) * 1.3
+        cam.location = Vector((-reach * 0.7, -reach, h * 0.45))
+        cam.rotation_euler = (Vector((0, 0, h * 0.4)) - cam.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = os.path.join(PREVIEW_DIR, f"{asset}.png")
         bpy.ops.render.render(write_still=True)
+        # the ground floor's plan: looking straight down from just under its ceiling
+        cam.data.type = "ORTHO"
+        cam.data.ortho_scale = max(w, d) + 30
+        cam.location = Vector((0, 0, 13.3))
+        cam.rotation_euler = (0, 0, 0)
+        cam.data.clip_start = 0.01
+        cam.data.clip_end = 40
+        scene.render.filepath = os.path.join(PREVIEW_DIR, f"{asset}_plan.png")
+        bpy.ops.render.render(write_still=True)
+        # inside, from the front door looking in, and from the back looking out
+        cam.data.type = "PERSP"
+        cam.data.lens = 16
+        cam.data.clip_start = 0.1
+        cam.data.clip_end = 400
+        for tag, at, look in (("in", Vector((0, -d / 2 + 4, 7.5)), Vector((0, 0, 4))),
+                              ("back", Vector((w / 4, d / 2 - 4, 6.5)), Vector((-w / 4, -d / 2 + 6, 3)))):
+            cam.location = at
+            cam.rotation_euler = (look - at).to_track_quat("-Z", "Y").to_euler()
+            scene.render.filepath = os.path.join(PREVIEW_DIR, f"{asset}_{tag}.png")
+            bpy.ops.render.render(write_still=True)
+        cam.data.lens = 30
     bpy.data.objects.remove(cam)
 
 
@@ -117,9 +204,10 @@ def main():
     for mesh in list(bpy.data.meshes):
         bpy.data.meshes.remove(mesh)
     B.meshes.clear()
+    T.colliders.clear()
     B.rng.seed(4242)
     build()
-    # the benchmark's stoop() draws into its own group: fold each into its building
+    # the stoops draw into their own group: fold each into its building
     for (group, mat) in list(B.meshes):
         if group.endswith("Stoop"):
             src = B.meshes.pop((group, mat))
@@ -128,6 +216,7 @@ def main():
             dst["v"].extend(src["v"])
             dst["uv"].extend(src["uv"])
             dst["f"].extend(tuple(i + base for i in f) for f in src["f"])
+    merge_looks()
     B.block("Origin", "Marker", (0, 0, 0), (0.2, 0.2, 0.2))
     objs = B.build_meshes()
     by_asset, tris, parts = {}, {}, {}
@@ -138,7 +227,8 @@ def main():
         by_asset.setdefault(asset, []).append(obj)
         tris[asset] = tris.get(asset, 0) + sum(len(p.vertices) - 2 for p in obj.data.polygons)
         parts[asset] = parts.get(asset, 0) + 1
-    render_previews(by_asset)
+    if "--no-previews" not in sys.argv:
+        render_previews(by_asset)
     layout()
     os.makedirs(EXPORT_DIR, exist_ok=True)
     for obj in bpy.context.view_layer.objects:
@@ -149,7 +239,16 @@ def main():
         mesh_smooth_type="FACE", path_mode="AUTO",
     )
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, "assets", "blender", f"{NAME}.blend"))
-    print("BUILD_RESULT", {"tris": tris, "meshes": parts, "heights": {b[0]: round(b[3], 1) for b in BUILT}})
+    counts = {}
+    for c in T.colliders:
+        counts[c[0]] = counts.get(c[0], 0) + 1
+    for r in CI.RAMPS:
+        counts[r[0]] = counts.get(r[0], 0) + 1
+    spots = {a: [s[0] for s in g.spots] for a, g in CI.GROUNDS.items()}
+    mats = sorted({name.rsplit("_", 1)[1] for name in objs})
+    print("BUILD_RESULT", {"tris": tris, "meshes": parts, "colliders": counts, "heights": {b[0]: round(b[3], 1) for b in BUILT}})
+    print("SPOTS", spots)
+    print("MATS", mats)
 
 
 if __name__ == "__main__":

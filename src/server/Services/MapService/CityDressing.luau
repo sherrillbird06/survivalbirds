@@ -64,10 +64,25 @@ local function walls(body: BasePart): { { foot: Vector3, normal: Vector3, across
 	return out
 end
 
--- Growth and tags on one modelled building (its body collider from MapService/Buildings).
-function CityDressing.building(parent: Instance, body: BasePart)
+-- Growth and tags on one modelled building (its body from MapService/Buildings), kept off the
+-- ways in (`keepout`: points at their feet and how far round them to stay clear).
+function CityDressing.building(
+	parent: Instance,
+	body: BasePart,
+	keepout: { { position: Vector3, radius: number } }?
+)
 	if not CityDressing.ready() then
 		return
+	end
+	local function clear(at: Vector3, spread: number): boolean
+		local list: { { position: Vector3, radius: number } } = keepout or {}
+		for _, entry in list do
+			local flat = Vector3.new(at.X - entry.position.X, 0, at.Z - entry.position.Z)
+			if flat.Magnitude < entry.radius + spread then
+				return false
+			end
+		end
+		return true
 	end
 	local rng = spotRandom(body.Position, 11)
 	local sides = walls(body)
@@ -81,7 +96,9 @@ function CityDressing.building(parent: Instance, body: BasePart)
 				elseif rng:NextNumber() < 0.6 then "IvyRiseB"
 				else "IvyRiseA"
 			local at = wall.foot + wall.across * rng:NextNumber(-wall.width * 0.4, wall.width * 0.4)
-			put(parent, name, CFrame.lookAt(at + wall.normal * 0.06, at + wall.normal * 2))
+			if clear(at, if name == "IvyRiseC" then 8 else 6) then
+				put(parent, name, CFrame.lookAt(at + wall.normal * 0.06, at + wall.normal * 2))
+			end
 		end
 	end
 	local hang = Config.IVY_HANG
@@ -105,6 +122,9 @@ function CityDressing.building(parent: Instance, body: BasePart)
 			local at = wall.foot
 				+ wall.across * rng:NextNumber(-wall.width * 0.35, wall.width * 0.35)
 				+ Vector3.yAxis * rng:NextNumber(tags.height[1], tags.height[2])
+			if not clear(at, tags.size.X / 2) then
+				continue
+			end
 			local holder = Instance.new("Part")
 			holder.Name = "Graffiti"
 			holder.Anchored = true

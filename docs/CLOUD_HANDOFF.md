@@ -182,9 +182,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
    gap.
 3. **Listen to all 26 sounds and the district beds** and replace any that sound bad.
 4. **Test multiplayer and phone** with friends on the published place.
-5. **0.11.2 town houses and city buildings:** `build/release10_baked.rbxl` is the latest bake
-   (491k parts: town houses with searchable furniture, the modelled city buildings, and the
-   foggy-street dressing of ivy, graffiti, crowd barriers and skybridges). It was
+5. **0.11.2 town houses and city buildings:** `build/release12_baked.rbxl` is the latest bake
+   (693k parts: town houses with searchable furniture, the modelled city buildings with ground
+   floors you can walk into, and the foggy-street dressing of ivy, graffiti, crowd barriers and
+   skybridges). It was
    playtested in Studio: the server starts, every house walks (stairs included), fences block,
    gates pass, the forest air crossfades, and it holds about 60 fps on a street, in a house and
    in the forest. Publish from that file once two players and a phone have been tried.

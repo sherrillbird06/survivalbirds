@@ -25,11 +25,45 @@ local SETS = {
 }
 local ALPHA = {
 	Glass = pbr("122533582860458", nil, "112250663497589"),
+	-- the town houses' decay atlases, for the ground floors inside
+	Grime = pbr("125254622899159"),
+	Decay = pbr("76801139277842"),
+	Clutter = pbr("106221556220002"),
 }
+SETS.Picture = pbr("108564350217553")
+-- seen from inside and out: the glass, the curtains
+local DOUBLE = { Glass = true, Cloth = true }
+local M = Enum.Material
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
 local PLAIN = {
-	Room = { Enum.Material.SmoothPlastic, Color3.fromRGB(26, 26, 28) },
-	Dark = { Enum.Material.Metal, Color3.fromRGB(24, 24, 26) },
+	Room = { M.SmoothPlastic, rgb(26, 26, 28) },
+	Dark = { M.Metal, rgb(24, 24, 26) },
+	-- the ground floors inside (WallA and Floor are recoloured per building by MapService/Buildings)
+	WallA = { M.Plaster, rgb(126, 128, 112) },
+	Ceiling = { M.Plaster, rgb(182, 178, 168) },
+	Plaster = { M.Plaster, rgb(176, 170, 156) },
+	Floor = { M.WoodPlanks, rgb(112, 88, 66) },
+	Tile = { M.CeramicTiles, rgb(150, 144, 132) },
+	LobbyFloor = { M.Limestone, rgb(168, 164, 154) },
+	CeilingTile = { M.Plaster, rgb(196, 194, 186) },
+	Rubble = { M.Concrete, rgb(112, 106, 98) },
+	Trim = { M.Wood, rgb(196, 190, 176) },
+	Door = { M.Wood, rgb(84, 64, 50) },
+	Furn = { M.Wood, rgb(88, 64, 46) },
+	FurnLight = { M.Wood, rgb(146, 120, 90) },
+	Fabric = { M.Leather, rgb(150, 128, 104) },
+	FabricB = { M.Leather, rgb(118, 130, 134) },
+	Box = { M.Cardboard, rgb(156, 124, 88) },
+	Cabinet = { M.Wood, rgb(138, 148, 126) },
+	Steel = { M.Metal, rgb(150, 152, 150) },
+	Appliance = { M.SmoothPlastic, rgb(196, 192, 180) },
+	Ceramic = { M.SmoothPlastic, rgb(214, 210, 200) },
+	BookA = { M.Fabric, rgb(112, 44, 38) },
+	Screen = { M.Glass, rgb(22, 26, 26) },
 }
+local NO_SHADOW = { Grime = true, Decay = true, Clutter = true, Picture = true }
 
 local kit = workspace:FindFirstChild("City_Buildings")
 assert(kit, "import assets/export/City_Buildings.fbx first")
@@ -84,6 +118,14 @@ for _, part in kit:GetDescendants() do
 		if ALPHA[mat] then
 			look.AlphaMode = Enum.AlphaMode.Transparency
 			part.CastShadow = false
+		end
+		if NO_SHADOW[mat] then
+			part.CastShadow = false
+		end
+		if DOUBLE[mat] then
+			pcall(function()
+				part.DoubleSided = true
+			end)
 		end
 		look.Parent = part
 	elseif PLAIN[mat] then

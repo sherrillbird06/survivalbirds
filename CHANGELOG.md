@@ -160,6 +160,21 @@
     - weathered spray-painted tags on the ground floors (TURN BACK, ASHFALL, NO SAFE ZONE, WE WERE HERE)
     - lines of steel crowd barriers across the roads at about half the crossings, some knocked flat
     - glazed skybridges between tall buildings facing each other across a gap
+  - **City ground floors you can walk into** (`assets/blender/City_Buildings.md`, `city_interiors.py`):
+    - **Walk-ups:**
+      - The stoop door stands open on a landing, with steps down to a corridor and a back door at street level.
+      - Flats are off the corridor, furnished and decayed like the town houses.
+      - The stairs up are buried under the fallen stairwell.
+      - Two of the walk-ups have a corner shop instead, with aisles, a counter, coolers and a stockroom. Its display windows are smashed out, so you can climb in through them too.
+      - Three of them have a wall knocked through to the street.
+    - **Office blocks:** the lobby behind the glass arcade has doors front and back and some panes gone. Inside:
+      - a lift core with one lift prised open, and a chained stair door
+      - a reception desk, sofas, columns and dead planters
+      - a vending machine, a survivors' camp round a fire drum, and a security office
+      - a suspended ceiling with tiles hanging or down
+    - **Solid parts:** each building stands on its own colliders, open only at its doors, missing windows and breaches. Buildings leaning into their rubble stay sealed.
+    - **Search spots:** up to three a building. Shops use the new `Shop` loot table, offices the new `Office` table.
+    - Ladders now go up a side wall instead of across the stoop, and the ivy and tags keep clear of the doors.
   - **Fixed in playtest:**
     - The server didn't start: since 0.11.1, MapService switched on terrain grass, which game scripts aren't allowed to do. The place now carries the setting (Rojo project, bake script).
     - Ground cover leaked: cells were keyed by Vector2, which never matches itself, so the same cells refilled every frame (35,000 plants and 25 fps after a minute). Now about 3,300 plants on a street, 6,000 in the forest.
@@ -169,4 +184,10 @@
     - The forest air: the fog thins over about 1.5 s, then the haze comes up.
     - 59 fps on a suburb street and 58 in the forest, with about 18,000 parts streamed in.
     - In-game shots of streets, yards, two interiors and the forest are in `docs/review/0.11.2/`.
+    - **City ground floors** (`build/release12_baked.rbxl`):
+      - Walked up a stoop, through the door, down into the corridor and out the back door.
+      - The pathfinder reaches every search spot from the street in each placed building type.
+      - Searching a wardrobe drops loot.
+      - 59 fps inside a flat, 52 looking across an office lobby to the street.
+      - The baked map now holds 693,000 parts (up from 491,000), most of them the buildings' invisible colliders. Streaming only sends the nearby ones to a player.
   - Not yet tested: two players, a phone, and the published place.

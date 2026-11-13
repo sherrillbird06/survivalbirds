@@ -247,10 +247,12 @@ function Kit.hollow(
 	return model
 end
 
--- Climbable truss ladder up one face of a box, onto its roof.
-function Kit.ladder(parent: Instance, building: BasePart)
+-- A ladder up a building's wall to its roof: the front (-Z) unless `side` (local) says otherwise.
+function Kit.ladder(parent: Instance, building: BasePart, side: Vector3?)
 	local size = building.Size
-	local face = building.CFrame * CFrame.new(0, 0, -size.Z / 2 - 1)
+	local dir = side or Vector3.new(0, 0, -1)
+	local face = building.CFrame
+		* CFrame.new(dir * (math.abs(dir.X) * size.X / 2 + math.abs(dir.Z) * size.Z / 2 + 1))
 	local truss = Instance.new("TrussPart")
 	truss.Name = "Ladder"
 	truss.Anchored = true

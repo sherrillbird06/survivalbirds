@@ -145,7 +145,8 @@ local function building(
 			local body = Buildings.place(
 				parent,
 				leaning,
-				CFrame.new(x, -sink, z) * CFrame.Angles(tiltX * 0.6, yaw + math.pi, tiltZ * 0.6)
+				CFrame.new(x, -sink, z) * CFrame.Angles(tiltX * 0.6, yaw + math.pi, tiltZ * 0.6),
+				true -- tilted and half sunk: sealed
 			)
 			if body then
 				Dressing.ruin(parent, Vector3.new(x, 0, z), math.max(side, depth) * 0.6)
@@ -178,12 +179,12 @@ local function building(
 		else nil
 	if body then
 		Dressing.building(parent, body.CFrame, body.Size, overgrowth, true)
-		CityDressing.building(parent, body)
+		CityDressing.building(parent, body, Buildings.entrances(body))
 		if height > 120 then
 			rng:NextNumber() -- the crown's draw
 		end
 		if height <= 70 and rng:NextNumber() < style.ladderChance then
-			Kit.ladder(parent, body)
+			Kit.ladder(parent, body, Vector3.xAxis) -- up a side wall, clear of the doors
 			if rng:NextNumber() < 0.6 then
 				Kit.sandbags(parent, x, z - body.Size.Z / 2 + 3, yaw, body.Size.Y) -- rooftop nest
 			end
