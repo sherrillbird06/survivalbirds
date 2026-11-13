@@ -227,7 +227,8 @@ function CityDressing.skybridges(parent: Instance, bodies: { BasePart })
 			else
 				start = Vector3.new(start.X, y, (a.Position.Z + b.Position.Z) / 2)
 			end
-			local model = put(parent, "Skybridge", CFrame.fromMatrix(start, dir, Vector3.yAxis))
+			-- the piece runs along its model's -X (Blender +x), so its frame faces back
+			local model = put(parent, "Skybridge", CFrame.fromMatrix(start, -dir, Vector3.yAxis))
 			if model then
 				stretch(model, (gap + 1) / tuning.length)
 				used[a] = true

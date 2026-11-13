@@ -7,8 +7,8 @@
 local CityDressing = {}
 
 -- per building
-CityDressing.IVY_RISE = { chance = 0.75, most = 3 } -- climbing from the foot of a wall
-CityDressing.IVY_HANG = { chance = 0.4, most = 2 } -- spilling down from the cornice
+CityDressing.IVY_RISE = { chance = 0.9, most = 4 } -- climbing from the foot of a wall
+CityDressing.IVY_HANG = { chance = 0.55, most = 2 } -- spilling down from the cornice
 CityDressing.GRAFFITI = { chance = 0.55, most = 2, size = Vector2.new(11, 5.5), height = { 4.5, 7.5 } }
 
 -- original tags (assets/textures/build_graffiti_tex.py), drawn as Decals
