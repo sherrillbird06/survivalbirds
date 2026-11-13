@@ -146,14 +146,17 @@
 - **0.11.2 Town houses, inside and out:** the user rejected the brick and the low-poly houses, called the fences disconnected and the suburbs and forest empty, and gave five references: an ivy-covered white house, a grimy abandoned interior, a sunlit forest, an overgrown mall and a foggy street.
   - **Town kit** (`assets/blender/Town_Kit.md`, `assets/roblox/Town.rbxm`): four houses (two-storey render, two-storey clapboard, a wider render house, a bungalow) replace the frame house on all 1,977 suburb lots, each painted from a palette. Outside: sash windows in mixed condition, an open panelled door, porch, gable roof with fascia and bargeboards, gutters with weeds (one hanging off), moss, ivy, and a soft grime layer. Two of the four have the roof fallen in over a room.
   - **Every house has a modelled inside:** hall and staircase to a landing, four rooms a floor, a fireplace, and furniture left as it was: sofas and armchairs, beds, wardrobes and dressers with drawers out, bookcases, a kitchen run, a bathroom, boxes, crooked and fallen pictures. Floors carry papers, leaves, stains and fallen plaster; walls carry leaks, peeling paint, mould and cracks; broken ceilings open onto the attic's rafters.
-  - **Open or boarded:** about a third of the houses (673) are walkable through every room, stairs included. The rest have planks nailed over their doors and are solid.
+  - **Every house is open:** walk in through the front or back door and through every room, upstairs included. (Boarding most of them shut was tried in playtest; the planks looked a mess and kept players out.)
   - **Fences that join:** each lot is fenced post to post. Pickets run across the front, with a gate at the path, and down the front yard; close boards run down the back garden and across the back. The old random fence runs are gone from the suburbs.
   - **Denser growth:** more ground cover round the player, tall grass weighted up on lawns.
   - **Forest air:** crossing into the forest, the city's fog thins and a warmer sunlit haze comes up (`AirController`); crossing back, the fog returns.
-  - Checked in Studio on a baked place (`build/release5.rbxl`, 421k parts, 117 s bake):
-    - streets, yards, two open interiors and the forest, captured in the game's light (`docs/review/0.11.2/`)
-    - ground cover simulated with the controller's own rules, because edit mode doesn't run it
-  - Not yet tested in play mode:
-    - walking the stairs and rooms on the colliders
-    - the forest air crossfade
-    - frame rate with the extra parts
+  - **Fixed in playtest:**
+    - The server didn't start: since 0.11.1, MapService switched on terrain grass, which game scripts aren't allowed to do. The place now carries the setting (Rojo project, bake script).
+    - Ground cover leaked: cells were keyed by Vector2, which never matches itself, so the same cells refilled every frame (35,000 plants and 25 fps after a minute). Now about 3,300 plants on a street, 6,000 in the forest.
+  - **Playtested in Studio** on a baked place:
+    - Walked in at the front door, down the hall, up and down the stairs, onto the landing and through both upstairs rooms, the living room and the kitchen.
+    - The picket fence blocks, the gate gap lets you through, and the side fences have colliders all along.
+    - The forest air: the fog thins over about 1.5 s, then the haze comes up.
+    - 59 fps on a suburb street and 58 in the forest, with about 18,000 parts streamed in.
+    - In-game shots of streets, yards, two interiors and the forest are in `docs/review/0.11.2/`.
+  - Not yet tested: two players, a phone, and the published place.

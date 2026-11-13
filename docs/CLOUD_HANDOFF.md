@@ -182,10 +182,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
    gap.
 3. **Listen to all 26 sounds and the district beds** and replace any that sound bad.
 4. **Test multiplayer and phone** with friends on the published place.
-5. **0.11.2 town houses:** `build/release5.rbxl` is baked with them (421k parts). Before
-   publishing it, play it: walk an open house's stairs and rooms, cross into the forest and back
-   (AirController), and read the frame rate in the suburbs. Rebuilding the kit is in
-   `assets/blender/Town_Kit.md`; its texture ids live in `scripts/studio/import_town.luau`.
+5. **0.11.2 town houses:** `build/release6_baked.rbxl` is baked with them (470k parts) and was
+   playtested in Studio: the server starts, every house walks (stairs included), fences block,
+   gates pass, the forest air crossfades, and it holds about 60 fps on a street, in a house and
+   in the forest. Publish from that file once two players and a phone have been tried.
+   Studio throttles to 15 fps when its window isn't focused, so measure frame rate with it in
+   front. Rebuilding the kit is in `assets/blender/Town_Kit.md`; its texture ids live in
+   `scripts/studio/import_town.luau`.
 
 ## 8. Where things are
 
