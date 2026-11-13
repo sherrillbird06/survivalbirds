@@ -182,14 +182,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
    gap.
 3. **Listen to all 26 sounds and the district beds** and replace any that sound bad.
 4. **Test multiplayer and phone** with friends on the published place.
-5. **0.11.2 town houses and city buildings:** `build/release8_baked.rbxl` is the latest bake (477k
-   parts: town houses with searchable furniture, and the modelled city buildings). It was
+5. **0.11.2 town houses and city buildings:** `build/release10_baked.rbxl` is the latest bake
+   (491k parts: town houses with searchable furniture, the modelled city buildings, and the
+   foggy-street dressing of ivy, graffiti, crowd barriers and skybridges). It was
    playtested in Studio: the server starts, every house walks (stairs included), fences block,
    gates pass, the forest air crossfades, and it holds about 60 fps on a street, in a house and
    in the forest. Publish from that file once two players and a phone have been tried.
    Studio throttles to 15 fps when its window isn't focused, so measure frame rate with it in
-   front. Rebuilding the kit is in `assets/blender/Town_Kit.md`; its texture ids live in
-   `scripts/studio/import_town.luau`.
+   front. Rebuilding the kits is in `assets/blender/Town_Kit.md`, `City_Buildings.md` and
+   `City_Dressing.md`; texture ids live in the matching `scripts/studio/import_*.luau`.
 
 ## 8. Where things are
 

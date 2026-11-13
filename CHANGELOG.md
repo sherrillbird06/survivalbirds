@@ -155,6 +155,11 @@
     - In their place, 1,730 lots now carry real buildings made by the benchmark street's own code. There are six brick walk-ups (stone plinths, sash windows in deep reveals, cornices, stoops, shopfronts, roof tanks) and three concrete office blocks (full-height piers, ribbon steel windows, smashed glass lobbies).
     - Each lot gets the building that fits it nearest the height it rolled.
     - The collapsed lots now lean a real building over its rubble instead of a tilted box.
+  - **Foggy streets** (`assets/blender/City_Dressing.md`): the modelled city gets:
+    - ivy climbing its walls and spilling from its cornices
+    - weathered spray-painted tags on the ground floors (TURN BACK, ASHFALL, NO SAFE ZONE, WE WERE HERE)
+    - lines of steel crowd barriers across the roads at about half the crossings, some knocked flat
+    - glazed skybridges between tall buildings facing each other across a gap
   - **Fixed in playtest:**
     - The server didn't start: since 0.11.1, MapService switched on terrain grass, which game scripts aren't allowed to do. The place now carries the setting (Rojo project, bake script).
     - Ground cover leaked: cells were keyed by Vector2, which never matches itself, so the same cells refilled every frame (35,000 plants and 25 fps after a minute). Now about 3,300 plants on a street, 6,000 in the forest.
