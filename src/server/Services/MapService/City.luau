@@ -12,6 +12,7 @@ local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local Buildings = require(script.Parent.Buildings)
+local CityDressing = require(script.Parent.CityDressing)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 local TownSection = require(script.Parent.TownSection)
@@ -177,6 +178,7 @@ local function building(
 		else nil
 	if body then
 		Dressing.building(parent, body.CFrame, body.Size, overgrowth, true)
+		CityDressing.building(parent, body)
 		if height > 120 then
 			rng:NextNumber() -- the crown's draw
 		end
@@ -533,6 +535,9 @@ end
 function City.build(parent: Instance, district: District, style: CityStyle, rng: Random): { BasePart }
 	local rect = district.rect
 	local roofs = {}
+	local modelled: { BasePart } = {} -- bodies of the modelled buildings, for the skybridges
+	local foggyStreets = Facades.STYLES[district.style] ~= nil
+		and Facades.STYLES[district.style].kind == "Panels"
 	local overgrowth = Props.OVERGROWTH[district.style] or 1
 	local half = style.road / 2
 	local xs, zs = {}, {}
@@ -562,6 +567,9 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 					if box.Size.Y <= 70 then
 						table.insert(roofs, box)
 					end
+					if box.Parent and box.Parent.Name == "CityBuilding" then
+						table.insert(modelled, box)
+					end
 				end
 			end
 			sidewalks(parent, inner)
@@ -569,6 +577,9 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 			planting(parent, inner, footprints, overgrowth)
 			furniture(parent, inner)
 			crossing(parent, xs[i], zs[j], half, style.road)
+			if foggyStreets then
+				CityDressing.barriers(parent, Vector3.new(xs[i], 0, zs[j]), style.road)
+			end
 			-- wrecks along the block's north road edge, and some barriers at the corner
 			for _ = 1, style.carsPerBlock do
 				local cx = rng:NextNumber(inner.x0, inner.x1)
@@ -607,6 +618,9 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 			local roof = pick(rng, roofs)
 			Kit.crate(parent, roof.Position.X, roof.Position.Z, 0, roof.Position.Y + roof.Size.Y / 2)
 		end
+	end
+	if #modelled > 0 then
+		CityDressing.skybridges(parent, modelled)
 	end
 	return roofs
 end
