@@ -151,6 +151,10 @@
   - **Fences that join:** each lot is fenced post to post. Pickets run across the front, with a gate at the path, and down the front yard; close boards run down the back garden and across the back. The old random fence runs are gone from the suburbs.
   - **Denser growth:** more ground cover round the player, tall grass weighted up on lawns.
   - **Forest air:** crossing into the forest, the city's fog thins and a warmer sunlit haze comes up (`AirController`); crossing back, the fog returns.
+  - **City buildings** (`assets/blender/City_Buildings.md`): Downtown, the Hospital Complex and the Contested Zone lose their boxes with flat window panels.
+    - In their place, 1,730 lots now carry real buildings made by the benchmark street's own code. There are six brick walk-ups (stone plinths, sash windows in deep reveals, cornices, stoops, shopfronts, roof tanks) and three concrete office blocks (full-height piers, ribbon steel windows, smashed glass lobbies).
+    - Each lot gets the building that fits it nearest the height it rolled.
+    - The collapsed lots now lean a real building over its rubble instead of a tilted box.
   - **Fixed in playtest:**
     - The server didn't start: since 0.11.1, MapService switched on terrain grass, which game scripts aren't allowed to do. The place now carries the setting (Rojo project, bake script).
     - Ground cover leaked: cells were keyed by Vector2, which never matches itself, so the same cells refilled every frame (35,000 plants and 25 fps after a minute). Now about 3,300 plants on a street, 6,000 in the forest.
