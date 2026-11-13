@@ -184,7 +184,7 @@ local TABLES: { [string]: LootTable } = {
 		level = 98,
 		rarityBias = 0,
 		entries = {
-			{ item = "Nothing", weight = 34 },
+			{ item = "Nothing", weight = 24 },
 			{ item = "Scrap", weight = 16, count = { min = 1, max = 3 } },
 			{ item = "Cloth", weight = 14, count = { min = 1, max = 3 } },
 			{ item = "Ammo9mm", weight = 10, count = { min = 6, max = 15 } },
@@ -200,7 +200,7 @@ local TABLES: { [string]: LootTable } = {
 		level = 100,
 		rarityBias = 0.1,
 		entries = {
-			{ item = "Nothing", weight = 30 },
+			{ item = "Nothing", weight = 22 },
 			{ item = "Cloth", weight = 26, count = { min = 1, max = 4 } },
 			{ item = "AnyGear", weight = 30 },
 			{ item = "ArmorKit", weight = 7, count = { min = 1, max = 1 } },
@@ -212,7 +212,7 @@ local TABLES: { [string]: LootTable } = {
 		level = 98,
 		rarityBias = 0,
 		entries = {
-			{ item = "Nothing", weight = 30 },
+			{ item = "Nothing", weight = 20 },
 			{ item = "Medkit", weight = 36, count = { min = 1, max = 2 } },
 			{ item = "Cloth", weight = 20, count = { min = 1, max = 2 } },
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 1 } },
