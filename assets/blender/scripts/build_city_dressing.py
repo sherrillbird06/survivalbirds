@@ -141,7 +141,8 @@ def skybridge():
         B.block(g, "PaintDark", (x + 0.3, 0, -deck - 0.6), (0.6, W, 1.2))
         x += 7.5
     for side in (-1, 1):
-        fr = B.Fr(g, (0, side * W / 2, 0), (0, side, 0), L) if side > 0 else B.Fr(g, (L, -W / 2, 0), (0, -1, 0), L)
+        # a frame's U runs Z x normal: -X on the +Y side (start at x = L), +X on the -Y side (start at 0)
+        fr = B.Fr(g, (L, W / 2, 0), (0, 1, 0), L) if side > 0 else B.Fr(g, (0, -W / 2, 0), (0, -1, 0), L)
         # concrete upstand, glazing above in steel frames
         fr.box("Concrete", 0, L, 0, 3.2, 0, 0.3)
         bay = 5.0
