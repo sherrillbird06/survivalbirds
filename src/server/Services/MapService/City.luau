@@ -11,6 +11,7 @@ local Facades = require(ReplicatedStorage.Shared.Config.Facades)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
+local Buildings = require(script.Parent.Buildings)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 local TownSection = require(script.Parent.TownSection)
@@ -143,6 +144,30 @@ local function building(
 		Dressing.facade(ruin, styleName)
 		Dressing.ruin(parent, Vector3.new(x, 0, z), math.max(side, depth) * 0.6)
 		return nil -- tilted: no roof to use
+	end
+	-- the modelled buildings where the panel kit was (Downtown, Hospital, Contested): the same
+	-- draws from `rng` as the box would make, so nothing placed after the districts moves
+	local choice = Facades.STYLES[styleName]
+	local kitName = if choice
+			and choice.kind == "Panels"
+			and Buildings.ready()
+		then Buildings.pick(side, depth, height, Random.new(math.floor(x * 31 + z * 17)))
+		else nil
+	local body = if kitName
+		then Buildings.place(parent, kitName, CFrame.new(x, 0, z) * CFrame.Angles(0, yaw + math.pi, 0))
+		else nil
+	if body then
+		Dressing.building(parent, body.CFrame, body.Size, overgrowth, true)
+		if height > 120 then
+			rng:NextNumber() -- the crown's draw
+		end
+		if height <= 70 and rng:NextNumber() < style.ladderChance then
+			Kit.ladder(parent, body)
+			if rng:NextNumber() < 0.6 then
+				Kit.sandbags(parent, x, z - body.Size.Z / 2 + 3, yaw, body.Size.Y) -- rooftop nest
+			end
+		end
+		return body
 	end
 	local box = Kit.box(parent, "Building", Vector3.new(side, height, depth), x, z, color, material, yaw)
 	box.MaterialVariant = variant
