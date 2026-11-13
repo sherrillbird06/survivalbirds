@@ -131,12 +131,31 @@ local function building(
 		return nil
 	end
 	if rng:NextNumber() < style.collapsedChance then
+		local tiltX, tiltZ = rng:NextNumber(-0.25, 0.25), rng:NextNumber(-0.25, 0.25)
+		local panels = Facades.STYLES[styleName]
+		local leaning = if panels
+				and panels.kind == "Panels"
+				and Buildings.ready()
+			then Buildings.pick(side, depth, height, Random.new(math.floor(x * 29 + z * 13)))
+			else nil
+		if leaning then
+			-- a modelled building gone over on its foundations, half sunk into its own rubble
+			local sink = height * 0.12
+			local body = Buildings.place(
+				parent,
+				leaning,
+				CFrame.new(x, -sink, z) * CFrame.Angles(tiltX * 0.6, yaw + math.pi, tiltZ * 0.6)
+			)
+			if body then
+				Dressing.ruin(parent, Vector3.new(x, 0, z), math.max(side, depth) * 0.6)
+				return nil -- tilted: no roof to use
+			end
+		end
 		local ruin = Kit.part(
 			parent,
 			"Ruin",
 			Vector3.new(side, height, depth),
-			CFrame.new(x, height * 0.35, z)
-				* CFrame.Angles(rng:NextNumber(-0.25, 0.25), yaw, rng:NextNumber(-0.25, 0.25)),
+			CFrame.new(x, height * 0.35, z) * CFrame.Angles(tiltX, yaw, tiltZ),
 			color,
 			material
 		)
