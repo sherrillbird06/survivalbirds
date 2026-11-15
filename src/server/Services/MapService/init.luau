@@ -32,8 +32,11 @@ local function applyLook()
 	Lighting.GeographicLatitude = light.latitude
 	Lighting.ShadowSoftness = light.shadowSoftness
 
-	-- Classic distance fog over a plain overcast sky: buildings really fade into grey down a
-	-- street. An Atmosphere would turn this fog off, and never gets this thick at street range.
+	Lighting.ColorShift_Top = light.colorShiftTop
+	Lighting.ExposureCompensation = light.exposure
+
+	-- Classic distance fog under the engine's sky and broken cloud: buildings fade to blue down
+	-- a street. An Atmosphere would turn this fog off, and never gets this thick at street range.
 	local air = Lighting:FindFirstChildOfClass("Atmosphere")
 	if air then
 		air:Destroy()
@@ -42,16 +45,18 @@ local function applyLook()
 	Lighting.FogStart = fog.start
 	Lighting.FogEnd = fog.finish
 	Lighting.FogColor = fog.color
-	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
-	sky.SkyboxBk = fog.skySide
-	sky.SkyboxDn = fog.skyBottom
-	sky.SkyboxFt = fog.skySide
-	sky.SkyboxLf = fog.skySide
-	sky.SkyboxRt = fog.skySide
-	sky.SkyboxUp = fog.skyTop
-	sky.CelestialBodiesShown = false
-	sky.StarCount = 0
+	local oldSky = Lighting:FindFirstChildOfClass("Sky")
+	if oldSky then
+		oldSky:Destroy()
+	end
+	local sky = Instance.new("Sky")
+	sky.StarCount = fog.stars
 	sky.Parent = Lighting
+	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = WorldLook.CLOUDS.cover
+	clouds.Density = WorldLook.CLOUDS.density
+	clouds.Color = WorldLook.CLOUDS.color
+	clouds.Parent = Workspace.Terrain
 
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "WorldGrade"

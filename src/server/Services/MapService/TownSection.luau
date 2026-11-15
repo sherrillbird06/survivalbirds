@@ -13,6 +13,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TownLayout = require(ReplicatedStorage.Shared.Config.TownLayout)
+local TownYard = require(script.Parent.TownYard)
 
 local TownSection = {}
 
@@ -185,6 +186,7 @@ function TownSection.house(parent: Instance, kind: string, frame: CFrame, rng: R
 			)
 		end
 	end
+	TownYard.dress(placed, kind, frame)
 	placed.Parent = parent
 	return placed
 end

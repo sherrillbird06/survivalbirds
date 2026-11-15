@@ -175,6 +175,10 @@
     - **Solid parts:** each building stands on its own colliders, open only at its doors, missing windows and breaches. Buildings leaning into their rubble stay sealed.
     - **Search spots:** up to three a building. Shops use the new `Shop` loot table, offices the new `Office` table.
     - Ladders now go up a side wall instead of across the stoop, and the ivy and tags keep clear of the doors.
+  - **Dusk look** (after the user's picture of a white house going under ivy):
+    - **Light and sky:** the flat grey fog wall is gone. The world is now a cold blue dusk: heavy broken cloud over a real sky, cool light, blue haze down the streets, and a stronger grade (`Config/WorldLook`).
+    - **Overgrown houses** (`MapService/TownYard`, `Config/TownYard`): every town house gets ivy up its walls (the street face first) and off its eaves, bushes grown against it, and often a dead tree and rocks in the yard. About one in sixteen has a fire burning out front, with a warm light.
+    - 52 fps on a suburb street with all of it. The baked map is now 741,000 parts (`build/release13_baked.rbxl`).
   - **Fixed in playtest:**
     - The server didn't start: since 0.11.1, MapService switched on terrain grass, which game scripts aren't allowed to do. The place now carries the setting (Rojo project, bake script).
     - Ground cover leaked: cells were keyed by Vector2, which never matches itself, so the same cells refilled every frame (35,000 plants and 25 fps after a minute). Now about 3,300 plants on a street, 6,000 in the forest.
