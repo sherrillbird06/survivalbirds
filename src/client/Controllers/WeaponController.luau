@@ -113,14 +113,14 @@ local function setEquipped(weaponId: string?)
 			ammo[def.id] = { mag = 0, reserve = 0 } -- until the server's AmmoState for this draw arrives
 		end
 	end
-	CameraController.setAimEnabled(def ~= nil, if def then def.ads.fovScale else nil)
+	CameraController.setAimEnabled(def ~= nil and not def.melee, if def then def.ads.fovScale else nil)
 	lastActivityAt = os.clock()
 	WeaponController.EquippedChanged:Fire(def)
 end
 
 local function reload()
 	local def = equipped
-	if def == nil or reloading or MovementController.getState() == "Vault" then
+	if def == nil or def.melee or reloading or MovementController.getState() == "Vault" then
 		return
 	end
 	local current = ammo[def.id]
@@ -138,9 +138,7 @@ local function canFire(def: WeaponDef): boolean
 	local state = MovementController.getState()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	return not reloading
-		and current ~= nil
-		and current.mag > 0
+	return (def.melee or (not reloading and current ~= nil and current.mag > 0))
 		and state ~= "Roll"
 		and state ~= "Vault"
 		and state ~= "Sprint"
@@ -173,7 +171,9 @@ local function fire(def: WeaponDef)
 	local endPoint = if result then result.Position else eye + direction * def.range
 
 	local current = ammo[def.id]
-	current.mag -= 1
+	if not def.melee then
+		current.mag -= 1
+	end
 	bloom = math.min(def.spread.maxBloom, bloom + def.spread.perShot)
 	local recoilScale = 1 + (def.recoil.adsMultiplier - 1) * CameraController.getAimAlpha()
 	CameraController.recoil(
@@ -192,7 +192,7 @@ local function fire(def: WeaponDef)
 	})
 	WeaponController.Fired:Fire(def, endPoint, result)
 
-	if current.mag <= 0 then
+	if not def.melee and current.mag <= 0 then
 		reload()
 	end
 end
@@ -214,7 +214,7 @@ local function step(dt: number)
 		MovementController.suppressSprint(SPRINT_BLOCK_SECONDS)
 	end
 	local loaded = ammo[def.id]
-	if triggerReset and loaded and loaded.mag <= 0 and not reloading then
+	if triggerReset and not def.melee and loaded and loaded.mag <= 0 and not reloading then
 		triggerReset = false
 		lastActivityAt = now
 		WeaponController.DryFired:Fire()

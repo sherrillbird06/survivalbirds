@@ -24,7 +24,6 @@ local ZoneService = require(script.Parent.ZoneService)
 
 local TICK = 1 -- seconds between rogue timer checks
 
-local rng = Random.new()
 local settled: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local PvpService = { priority = 40 }
@@ -185,24 +184,13 @@ local function settle(player: Player, character: Model, killer: Model?)
 	local victimSide = sideOf(player)
 	local rogue = profile.rogueStatus.active
 	local bounty = profile.rogueStatus.bounty
-	local dropped = InventoryService.strip(player, function(item, template): number
+	local dropped = InventoryService.strip(player, function(item, _template): number
 		local have = item.count or 1
-		if item.contaminated then
-			return have
-		elseif not rogue then
-			return 0
-		elseif template.maxStack then
-			return math.floor(have * PvpConfig.ROGUE.lootLoss)
-		end
-		return if rng:NextNumber() < PvpConfig.ROGUE.lootLoss then have else 0
-	end)
+		return have -- everything falls where you die; only the knife stays
+	end, true)
 	if #dropped > 0 then
 		LootService.dropPublic(dropped, root.Position)
-		InventoryService.notify(
-			player,
-			if rogue then "YOU DROPPED PART OF YOUR LOOT" else "YOU DROPPED YOUR CONTAMINATED LOOT",
-			"Warning"
-		)
+		InventoryService.notify(player, "YOU DROPPED EVERYTHING YOU CARRIED", "Warning")
 	end
 
 	local killerPlayer = if killer then Players:GetPlayerFromCharacter(killer) else nil

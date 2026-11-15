@@ -237,8 +237,10 @@ local function onLocalShot(def: Weapons.WeaponDef, endPoint: Vector3, result: Ra
 		or CameraController.getEyePosition()
 	local offset = endPoint - muzzle
 	local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.zAxis
-	muzzleFlash(muzzle, direction, if def.class == "Pistol" then 0.75 else 1)
-	tracer(muzzle, endPoint)
+	if not def.melee then
+		muzzleFlash(muzzle, direction, if def.class == "Pistol" then 0.75 else 1)
+		tracer(muzzle, endPoint)
+	end
 	if result then
 		impact(
 			result.Position,
@@ -259,8 +261,10 @@ local function onRemoteShot(shot: Types.ShotReplication)
 	end
 	local direction = offset.Unit
 	local def = Weapons.get(shot.weaponId)
-	muzzleFlash(muzzle, direction, if def and def.class == "Pistol" then 0.75 else 1)
-	tracer(muzzle, shot.endPoint)
+	if def == nil or not def.melee then
+		muzzleFlash(muzzle, direction, if def and def.class == "Pistol" then 0.75 else 1)
+		tracer(muzzle, shot.endPoint)
+	end
 
 	-- The server only relays the end point; probe it locally for the surface.
 	normalParams.FilterDescendantsInstances = { folder, Workspace.CurrentCamera :: Instance }

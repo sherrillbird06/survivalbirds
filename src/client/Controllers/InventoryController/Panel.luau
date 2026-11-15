@@ -52,7 +52,8 @@ local GRID_ROWS = 4
 local PADDING = 20
 local REFERENCE_HEIGHT = 780 -- viewport height the layout is drawn for; UIScale fits others
 
-local LOADOUT_SLOTS = { "Primary", "Sidearm", "Mask", "Chest", "Backpack", "Gloves", "Holster", "Boots" }
+local LOADOUT_SLOTS =
+	{ "Primary", "Sidearm", "Melee", "Mask", "Chest", "Backpack", "Gloves", "Holster", "Boots" }
 local STAT_ORDER = { "armor", "health", "weaponDamage", "headshotDamage", "creatureDamage", "reloadSpeed" }
 local ACTION_LABELS: { [string]: string } = {
 	Equip = "EQUIP",

@@ -2,9 +2,7 @@
 -- Pure player-vs-player rules (brief §6, Config/Pvp), kept free of services so
 -- they can be checked in isolation:
 --   anyone in a safe zone (attacker or victim): no damage
---   both inside the Contested Zone: allowed, nobody goes rogue
---   victim is rogue: allowed, hunting rogues is free
---   otherwise (open world, victim not rogue): allowed, the attacker goes rogue
+--   everywhere else: allowed, and nobody goes rogue (the whole world is PvP)
 
 export type Side = {
 	safe: boolean, -- inside a safe zone
@@ -20,13 +18,9 @@ function PvpRules.judge(attacker: Side, victim: Side): Verdict
 	if attacker.safe or victim.safe then
 		return { allowed = false, goesRogue = false }
 	end
-	if attacker.contested and victim.contested then
-		return { allowed = true, goesRogue = false }
-	end
-	if victim.rogue then
-		return { allowed = true, goesRogue = false }
-	end
-	return { allowed = true, goesRogue = true }
+	-- open PvP (owner's call, 2026-11-15): anyone can be attacked anywhere outside a safe zone,
+	-- and nobody is marked rogue for it
+	return { allowed = true, goesRogue = false }
 end
 
 -- Bounty change when `killer` kills `victim`: a rogue killing a non-rogue

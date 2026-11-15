@@ -222,6 +222,9 @@ function SoundController.init()
 	holder = part
 
 	WeaponController.Fired:Connect(function(def: Weapons.WeaponDef)
+		if def.melee then
+			return -- a blade is quiet; what it hits makes the sound
+		end
 		SoundController.play(fireSound(def))
 	end)
 	WeaponController.DryFired:Connect(function()
@@ -234,7 +237,7 @@ function SoundController.init()
 	end)
 	Net.ShotFired:onClient(function(shot: Types.ShotReplication)
 		local def = Weapons.get(shot.weaponId)
-		if def then
+		if def and not def.melee then
 			SoundController.playAt(fireSound(def), shot.origin)
 		end
 	end)

@@ -31,14 +31,11 @@ local BASE_HEALTH = 100
 local STASH_TAG = "StashStation"
 local AMMO_TAG = "AmmoStation"
 local STATION_RANGE = 14 -- studs from a station to use it
-local RESUPPLY: { [string]: number } = { Ammo556 = 240, Ammo9mm = 96 }
-local STARTER_KIT: { { item: string, rarity: string?, count: number? } } = {
-	{ item = "R4Carbine", rarity = "Standard" },
-	{ item = "P9Sidearm", rarity = "Standard" },
-	{ item = "Ammo556", count = 150 },
-	{ item = "Ammo9mm", count = 60 },
-	{ item = "ArmorKit", count = 2 },
-}
+-- a safehouse ammo box only tops you up to a magazine or so: rounds are scarce
+local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 12 }
+-- A new survivor has a knife and nothing else; guns and ammunition are found.
+local STARTER_KIT: { { item: string, rarity: string?, count: number? } } = {}
+local KNIFE = "Knife"
 
 local stats: { [Player]: Types.PlayerStats } = {}
 
@@ -304,9 +301,11 @@ end
 
 -- Removes carried, unequipped items: `share` says how many units of each to
 -- take (0 keeps it). Returns what was taken, as rolls for dropping.
+-- With `everything`, what is equipped falls too (all but the knife), not only what is carried.
 function InventoryService.strip(
 	player: Player,
-	share: (item: Item, template: Items.ItemTemplate) -> number
+	share: (item: Item, template: Items.ItemTemplate) -> number,
+	everything: boolean?
 ): { ItemRoll.Roll }
 	local profile = DataService.get(player)
 	if profile == nil then
@@ -316,7 +315,12 @@ function InventoryService.strip(
 	for index = #profile.inventory, 1, -1 do
 		local item = profile.inventory[index]
 		local template = Items.get(item.itemId)
-		if template and not isEquipped(profile, item.id) then
+		local worn = isEquipped(profile, item.id)
+		if template and worn and everything and item.itemId ~= KNIFE and template.slot then
+			equippedMap(profile)[template.slot] = nil
+			worn = false
+		end
+		if template and not worn then
 			local have = item.count or 1
 			local units = math.clamp(math.floor(share(item, template)), 0, have)
 			if units > 0 then
@@ -330,6 +334,9 @@ function InventoryService.strip(
 		end
 	end
 	if #taken > 0 then
+		if everything then
+			refreshStats(player, false)
+		end
 		sendSnapshot(player)
 	end
 	return taken
@@ -593,6 +600,30 @@ local function grantStarterKit(player: Player, profile: Types.Profile)
 	profile.grants.starterKit = true
 end
 
+-- Everyone always has a knife: given on joining and again on every respawn.
+local function ensureKnife(player: Player, profile: Types.Profile)
+	local template = Items.get(KNIFE)
+	if template == nil or template.slot == nil then
+		return
+	end
+	local function find(): Item?
+		for _, item in profile.inventory do
+			if item.itemId == KNIFE then
+				return item
+			end
+		end
+		return nil
+	end
+	local held = find()
+	if held == nil then
+		InventoryService.grant(player, { ItemRoll.equipment(template, "Standard", 100, Random.new()) }, false)
+		held = find()
+	end
+	if held and equippedMap(profile)[template.slot] == nil then
+		equippedMap(profile)[template.slot] = held.id
+	end
+end
+
 local function promptOn(
 	station: Instance,
 	actionText: string,
@@ -644,6 +675,7 @@ function InventoryService.start()
 	local function onProfile(player: Player, profile: Types.Profile)
 		refreshStats(player, true)
 		grantStarterKit(player, profile)
+		ensureKnife(player, profile)
 		refreshStats(player, true)
 		sendSnapshot(player)
 	end
@@ -658,6 +690,10 @@ function InventoryService.start()
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
 			character:WaitForChild("Humanoid")
+			local profile = DataService.get(player)
+			if profile then
+				ensureKnife(player, profile)
+			end
 			refreshStats(player, true) -- full health and armor on respawn
 			sendSnapshot(player)
 		end)

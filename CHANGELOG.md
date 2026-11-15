@@ -195,3 +195,10 @@
       - 59 fps inside a flat, 52 looking across an office lobby to the street.
       - The baked map now holds 693,000 parts (up from 491,000), most of them the buildings' invisible colliders. Streaming only sends the nearby ones to a player.
   - Not yet tested: two players, a phone, and the published place.
+- **0.12.0 Open world rules (owner's direction: a post-apocalyptic Deepwoken):**
+  - **PvP everywhere:** any player can be attacked anywhere outside a safehouse. Nobody is marked rogue for it any more.
+  - **Death costs everything carried:** all carried and equipped items fall where you die, for anyone to take. Only the knife and the stash are kept.
+  - **Start with a knife:** new characters get a Survival Knife and nothing else, and every respawn makes sure you have one. It sits in a new melee slot on key 3, needs no ammo, hits within arm's reach, and makes no gunshot.
+  - **Guns and ammo are scarce:** gun drops are cut to about a third, ammo drops to half as often and about a third the size, and a safehouse ammo box only tops you up to one magazine.
+  - **Playtested in Studio** (`build/release14_baked.rbxl`): spawned with only the knife equipped, drew it on key 3, and killed a Scavenger with it. Not yet tested: the death drop, and two players fighting.
+  - Still to do from this direction: take the quests out, parry and block for melee, the clothing redesign and the creature rebuild.

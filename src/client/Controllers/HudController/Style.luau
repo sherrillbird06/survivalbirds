@@ -12,7 +12,7 @@ Style.BOTTOM_MARGIN = 18
 Style.SLOT_SIZE = Vector2.new(78, 38)
 Style.SLOT_GAP = 4
 -- V, 1 and 2: the slots in use. Add more here when items can sit on the hotbar.
-Style.SLOT_COUNT = 3
+Style.SLOT_COUNT = 4
 Style.HOTBAR_WIDTH = Style.SLOT_COUNT * Style.SLOT_SIZE.X + (Style.SLOT_COUNT - 1) * Style.SLOT_GAP
 
 function Style.label(parent: Instance, text: string, textSize: number, bold: boolean?): TextLabel

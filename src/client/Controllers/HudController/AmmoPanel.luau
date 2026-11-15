@@ -60,7 +60,7 @@ function AmmoPanel.mount(gui: ScreenGui): ((dt: number) -> ())?
 			or current == 0
 			or CameraController.isAiming()
 			or os.clock() - WeaponController.getLastActivity() < ACTIVE_SECONDS
-		local target = if def == nil then 1 elseif active then 0 else IDLE_TRANSPARENCY
+		local target = if def == nil or def.melee then 1 elseif active then 0 else IDLE_TRANSPARENCY
 		group.GroupTransparency += (target - group.GroupTransparency) * math.min(1, dt * FADE_SPEED)
 		if def == nil then
 			return

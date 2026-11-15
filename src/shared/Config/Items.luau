@@ -130,6 +130,16 @@ local TEMPLATES: { ItemTemplate } = {
 		exoticTalent = "Ashbreaker",
 	},
 	{
+		id = "Knife",
+		displayName = "Survival Knife",
+		kind = "Weapon",
+		description = "What everyone starts with. Quiet, and it never runs dry.",
+		icon = "KNF",
+		weight = 0.4,
+		slot = "Melee",
+		weaponId = "Knife",
+	},
+	{
 		id = "Ammo556",
 		displayName = "5.56 Rounds",
 		kind = "Ammo",
@@ -271,8 +281,8 @@ local Items = {}
 Items.STATS = STATS
 Items.BRANDS = BRANDS
 Items.GEAR_SLOTS = GEAR_SLOTS
-Items.WEAPON_SLOTS = { "Primary", "Sidearm" }
-Items.HOTBAR_SLOTS = { [1] = "Primary", [2] = "Sidearm" } :: { [number]: string }
+Items.WEAPON_SLOTS = { "Primary", "Sidearm", "Melee" }
+Items.HOTBAR_SLOTS = { [1] = "Primary", [2] = "Sidearm", [3] = "Melee" } :: { [number]: string }
 Items.BASE_CARRY = 60 -- carry weight without a backpack
 Items.BACKPACK_CARRY = 25 -- extra carry weight with any backpack equipped
 Items.STASH_CAPACITY = 200 -- item entries (stacks count once)

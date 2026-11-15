@@ -20,6 +20,7 @@ export type WeaponDef = {
 	id: string,
 	displayName: string,
 	class: "Rifle" | "Pistol",
+	melee: boolean?, -- a blade: no ammo, hits only within `range` (held and drawn like a pistol)
 	caliber: string,
 	fireMode: FireMode,
 	rpm: number,
@@ -215,6 +216,58 @@ local DEFS: { WeaponDef } = {
 		sounds = { fire = "", reload = "" },
 	},
 }
+
+-- The knife every survivor starts with: a stab every half second or so, within reach of an arm.
+table.insert(DEFS, {
+	id = "Knife",
+	displayName = "Survival Knife",
+	class = "Pistol",
+	melee = true,
+	caliber = "",
+	fireMode = "Semi",
+	rpm = 105,
+	damage = 34,
+	headshotMultiplier = 1.25,
+	range = 7.5,
+	falloffStart = 100,
+	falloffEnd = 200,
+	minDamageScale = 1,
+	magSize = 0,
+	reserveMax = 0,
+	reloadTime = 0,
+	spread = { hip = 0, ads = 0, moving = 0, crouchMultiplier = 1, perShot = 0, maxBloom = 0, recovery = 10 },
+	recoil = { pitch = 0.5, yaw = 0.3, adsMultiplier = 1 },
+	ads = { fovScale = 1, sight = "Iron", eyeDistance = 1.5 },
+	grip = CFrame.new(0, -0.05, 0),
+	model = {
+		parts = {
+			part(
+				"Blade",
+				Vector3.new(0.04, 0.2, 0.95),
+				Vector3.new(0, 0.32, -0.62),
+				Color3.fromRGB(150, 152, 150),
+				Enum.Material.Metal
+			),
+			part(
+				"Guard",
+				Vector3.new(0.12, 0.34, 0.07),
+				Vector3.new(0, 0.3, -0.13),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"Grip",
+				Vector3.new(0.14, 0.2, 0.5),
+				Vector3.new(0, 0.3, 0.14),
+				Color3.fromRGB(58, 44, 34),
+				Enum.Material.Leather
+			),
+		},
+		muzzle = Vector3.new(0, 0.32, -1.1),
+		sight = Vector3.new(0, 0.5, 0),
+	},
+	sounds = { fire = "", reload = "" },
+})
 
 local byId: { [string]: WeaponDef } = {}
 for _, def in DEFS do

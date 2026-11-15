@@ -132,7 +132,7 @@ local function updateSlung(player: Player, state: CombatState)
 		local item = InventoryService.getEquipped(player, slotName)
 		local template = if item then Items.get(item.itemId) else nil
 		local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
-		local mount = if def then SLUNG[def.class] else nil
+		local mount = if def and not def.melee then SLUNG[def.class] else nil
 		local body = if mount then character:FindFirstChild(mount.part) else nil
 		if
 			def
@@ -188,7 +188,7 @@ local function equip(player: Player, slot: number)
 		updateSlung(player, state)
 		return -- holster slot, empty slot, or pressing the held slot again
 	end
-	if state.mags[item.id] == nil then
+	if state.mags[item.id] == nil and not def.melee then
 		-- first draw of this weapon: load a magazine from inventory ammo
 		state.mags[item.id] = InventoryService.consumeAmmo(player, def.caliber, def.magSize)
 	end
@@ -493,7 +493,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		return -- in flight across a weapon swap or death; nothing to correct
 	end
 	local mag = state.mags[item.id] or 0
-	if state.reloading or mag <= 0 then
+	if not def.melee and (state.reloading or mag <= 0) then
 		sendAmmo(player, state)
 		return
 	end
@@ -502,7 +502,9 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		sendAmmo(player, state)
 		return
 	end
-	state.mags[item.id] = mag - 1
+	if not def.melee then
+		state.mags[item.id] = mag - 1
+	end
 
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root == nil then
@@ -536,7 +538,9 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 			applyHit(player, state, def, shot, victim, part)
 		end
 	end
-	GlassService.shot(shot.origin, shot.endPoint)
+	if not def.melee then
+		GlassService.shot(shot.origin, shot.endPoint)
+	end
 	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
 end
 
@@ -544,7 +548,7 @@ local function onReload(player: Player, weaponId: string)
 	local state = states[player]
 	local def = state and state.equipped
 	local item = state and state.item
-	if state == nil or def == nil or item == nil or def.id ~= weaponId or state.reloading then
+	if state == nil or def == nil or item == nil or def.id ~= weaponId or state.reloading or def.melee then
 		return
 	end
 	if (state.mags[item.id] or 0) >= def.magSize or InventoryService.countAmmo(player, def.caliber) <= 0 then

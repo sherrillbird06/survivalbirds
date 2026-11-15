@@ -1,5 +1,6 @@
 --!strict
--- Loot tables per source (brief §4.3). Each roll picks one weighted entry:
+-- Loot tables per source (brief §4.3). Guns and ammunition are scarce by design (owner's call,
+-- 2026-11-15): everyone starts with a knife, a firearm is a find, and rounds come a handful at a time. Each roll picks one weighted entry:
 -- a specific item, or "AnyGear" / "AnyWeapon" for a random template of that
 -- kind. Gear score comes from the table's `level`; `rarityBias` shifts rarity
 -- odds toward the top (0 = base weights, 1 = much better).
@@ -25,9 +26,9 @@ local TABLES: { [string]: LootTable } = {
 		entries = {
 			{ item = "Nothing", weight = 25 },
 			{ item = "AnyGear", weight = 24 },
-			{ item = "AnyWeapon", weight = 6 },
-			{ item = "Ammo556", weight = 18, count = { min = 15, max = 40 } },
-			{ item = "Ammo9mm", weight = 10, count = { min = 8, max = 20 } },
+			{ item = "AnyWeapon", weight = 2 },
+			{ item = "Ammo556", weight = 9, count = { min = 4, max = 12 } },
+			{ item = "Ammo9mm", weight = 5, count = { min = 2, max = 6 } },
 			{ item = "Scrap", weight = 9, count = { min = 1, max = 3 } },
 			{ item = "Cloth", weight = 6, count = { min = 1, max = 3 } },
 			{ item = "ArmorKit", weight = 6, count = { min = 1, max = 1 } },
@@ -41,8 +42,8 @@ local TABLES: { [string]: LootTable } = {
 		entries = {
 			{ item = "Nothing", weight = 20 },
 			{ item = "AnyGear", weight = 26 },
-			{ item = "AnyWeapon", weight = 8 },
-			{ item = "Ammo556", weight = 20, count = { min = 20, max = 50 } },
+			{ item = "AnyWeapon", weight = 2 },
+			{ item = "Ammo556", weight = 10, count = { min = 6, max = 15 } },
 			{ item = "ArmorKit", weight = 14, count = { min = 1, max = 2 } },
 			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
 		},
@@ -67,9 +68,9 @@ local TABLES: { [string]: LootTable } = {
 		entries = {
 			{ item = "Nothing", weight = 15 },
 			{ item = "AnyGear", weight = 32 },
-			{ item = "AnyWeapon", weight = 12 },
-			{ item = "Ammo556", weight = 16, count = { min = 20, max = 40 } },
-			{ item = "Ammo9mm", weight = 10, count = { min = 10, max = 25 } },
+			{ item = "AnyWeapon", weight = 4 },
+			{ item = "Ammo556", weight = 8, count = { min = 6, max = 12 } },
+			{ item = "Ammo9mm", weight = 5, count = { min = 3, max = 8 } },
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 		},
 	},
@@ -137,7 +138,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Nothing", weight = 50 },
 			{ item = "Cloth", weight = 20, count = { min = 1, max = 2 } },
 			{ item = "Scrap", weight = 15, count = { min = 1, max = 2 } },
-			{ item = "Ammo9mm", weight = 10, count = { min = 5, max = 12 } },
+			{ item = "Ammo9mm", weight = 5, count = { min = 2, max = 4 } },
 			{ item = "AnyGear", weight = 5 },
 		},
 	},
@@ -160,7 +161,7 @@ local TABLES: { [string]: LootTable } = {
 		rarityBias = 1,
 		entries = {
 			{ item = "AnyGear", weight = 60 },
-			{ item = "AnyWeapon", weight = 20 },
+			{ item = "AnyWeapon", weight = 6 },
 			{ item = "Ashbreaker", weight = 2 },
 			{ item = "ArmorKit", weight = 10, count = { min = 2, max = 3 } },
 		},
@@ -172,7 +173,7 @@ local TABLES: { [string]: LootTable } = {
 		rarityBias = 0.8,
 		entries = {
 			{ item = "AnyGear", weight = 55 },
-			{ item = "AnyWeapon", weight = 25 },
+			{ item = "AnyWeapon", weight = 8 },
 			{ item = "Ashbreaker", weight = 2 },
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
@@ -187,12 +188,12 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Nothing", weight = 24 },
 			{ item = "Scrap", weight = 16, count = { min = 1, max = 3 } },
 			{ item = "Cloth", weight = 14, count = { min = 1, max = 3 } },
-			{ item = "Ammo9mm", weight = 10, count = { min = 6, max = 15 } },
-			{ item = "Ammo556", weight = 8, count = { min = 10, max = 25 } },
+			{ item = "Ammo9mm", weight = 5, count = { min = 2, max = 4 } },
+			{ item = "Ammo556", weight = 4, count = { min = 3, max = 8 } },
 			{ item = "Medkit", weight = 5, count = { min = 1, max = 1 } },
 			{ item = "ArmorKit", weight = 4, count = { min = 1, max = 1 } },
 			{ item = "AnyGear", weight = 7 },
-			{ item = "AnyWeapon", weight = 2 },
+			{ item = "AnyWeapon", weight = 1 },
 		},
 	},
 	HouseWardrobe = {
@@ -229,11 +230,11 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Scrap", weight = 14, count = { min = 1, max = 3 } },
 			{ item = "Cloth", weight = 12, count = { min = 1, max = 3 } },
 			{ item = "Medkit", weight = 12, count = { min = 1, max = 1 } },
-			{ item = "Ammo9mm", weight = 12, count = { min = 8, max = 18 } },
-			{ item = "Ammo556", weight = 10, count = { min = 10, max = 30 } },
+			{ item = "Ammo9mm", weight = 6, count = { min = 2, max = 5 } },
+			{ item = "Ammo556", weight = 5, count = { min = 3, max = 9 } },
 			{ item = "ArmorKit", weight = 6, count = { min = 1, max = 1 } },
 			{ item = "AnyGear", weight = 9 },
-			{ item = "AnyWeapon", weight = 3 },
+			{ item = "AnyWeapon", weight = 1 },
 		},
 	},
 	-- an office lobby's desks and filing cabinets: papers mostly, now and then a guard's kit
@@ -244,11 +245,11 @@ local TABLES: { [string]: LootTable } = {
 		entries = {
 			{ item = "Nothing", weight = 26 },
 			{ item = "Scrap", weight = 18, count = { min = 1, max = 3 } },
-			{ item = "Ammo9mm", weight = 14, count = { min = 8, max = 20 } },
+			{ item = "Ammo9mm", weight = 7, count = { min = 2, max = 6 } },
 			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
 			{ item = "ArmorKit", weight = 8, count = { min = 1, max = 1 } },
 			{ item = "AnyGear", weight = 12 },
-			{ item = "AnyWeapon", weight = 4 },
+			{ item = "AnyWeapon", weight = 1 },
 		},
 	},
 	Crate = {
@@ -257,9 +258,9 @@ local TABLES: { [string]: LootTable } = {
 		rarityBias = 0.5,
 		entries = {
 			{ item = "AnyGear", weight = 40 },
-			{ item = "AnyWeapon", weight = 12 },
-			{ item = "Ammo556", weight = 16, count = { min = 30, max = 60 } },
-			{ item = "Ammo9mm", weight = 10, count = { min = 12, max = 30 } },
+			{ item = "AnyWeapon", weight = 4 },
+			{ item = "Ammo556", weight = 8, count = { min = 9, max = 18 } },
+			{ item = "Ammo9mm", weight = 5, count = { min = 4, max = 9 } },
 			{ item = "ArmorKit", weight = 12, count = { min = 1, max = 2 } },
 			{ item = "Medkit", weight = 10, count = { min = 1, max = 2 } },
 		},
