@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Signal = require(ReplicatedStorage.Packages.Signal)
 
 local Shared = ReplicatedStorage.Shared
+local Game = require(Shared.Config.Game)
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
@@ -120,6 +121,9 @@ end
 
 -- Feeds one event to every active quest of a player.
 function QuestService.emit(player: Player, event: QuestEvent)
+	if not Game.QUESTS then
+		return
+	end
 	QuestService.Event:Fire(player, event)
 	local quests = book(player)
 	if quests == nil then
@@ -464,10 +468,19 @@ function QuestService.qa(player: Player, command: string, questId: string?): str
 end
 
 function QuestService.init()
-	Net.QuestAction:onServer(validateAction, onAction)
+	if Game.QUESTS then
+		Net.QuestAction:onServer(validateAction, onAction)
+	end
 end
 
 function QuestService.start()
+	if not Game.QUESTS then
+		-- no givers stand in the world: their spots in a baked map come out
+		for _, spot in CollectionService:GetTagged(QuestGivers.TAG) do
+			spot:Destroy()
+		end
+		return
+	end
 	eachTagged(QuestGivers.TAG, setupGiver)
 	eachTagged(INTERACT_TAG, setupInteract)
 	eachTagged(PICKUP_TAG, setupPickup)

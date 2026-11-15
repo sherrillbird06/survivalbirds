@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage.Packages.Signal)
 
 local Shared = ReplicatedStorage.Shared
+local Game = require(Shared.Config.Game)
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
@@ -299,6 +300,9 @@ end
 
 -- Opens a giver's dialog, or the quest log when `giverId` is nil.
 function QuestController.open(giverId: string?)
+	if not Game.QUESTS then
+		return
+	end
 	if not MenuController.canOpen() then
 		return -- main menu or customizer is up
 	end
@@ -496,6 +500,9 @@ local function updateWaypoint()
 end
 
 function QuestController.init()
+	if not Game.QUESTS then
+		return
+	end
 	Net.QuestSnapshot:onClient(function(next: Types.QuestSnapshot)
 		local previous = snapshot
 		snapshot = next
@@ -518,6 +525,9 @@ function QuestController.init()
 end
 
 function QuestController.start()
+	if not Game.QUESTS then
+		return -- no log, no markers, no waypoint
+	end
 	panel = Panel.mount(player:WaitForChild("PlayerGui"), {
 		onSelect = function(index: number)
 			selectedIndex = index

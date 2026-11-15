@@ -4,6 +4,10 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
+	-- Quests, quest givers and the weekly Manhunt board. Off (owner's call, 2026-11-15): nothing
+	-- tells you where to go; the world is there to work out with friends. The code stays, so
+	-- turning this back on brings it all back.
+	QUESTS = false,
 	VERSION = "0.11.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({

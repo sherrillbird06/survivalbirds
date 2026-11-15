@@ -17,6 +17,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Game = require(Shared.Config.Game)
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
@@ -624,6 +625,9 @@ local function onKey(key: Enum.KeyCode)
 end
 
 function ManhuntController.open()
+	if not Game.QUESTS then
+		return
+	end
 	if isOpen or not MenuController.canOpen() then
 		return
 	end
@@ -736,6 +740,9 @@ local function build()
 end
 
 function ManhuntController.init()
+	if not Game.QUESTS then
+		return
+	end
 	Net.SeasonSnapshot:onClient(function(payload: Types.SeasonSnapshot)
 		snapshot = payload
 		ManhuntController.render()
@@ -743,6 +750,9 @@ function ManhuntController.init()
 end
 
 function ManhuntController.start()
+	if not Game.QUESTS then
+		return
+	end
 	build()
 	ContextActionService:BindActionAtPriority(
 		"AG_Manhunt",

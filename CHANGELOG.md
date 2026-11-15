@@ -201,4 +201,6 @@
   - **Start with a knife:** new characters get a Survival Knife and nothing else, and every respawn makes sure you have one. It sits in a new melee slot on key 3, needs no ammo, hits within arm's reach, and makes no gunshot.
   - **Guns and ammo are scarce:** gun drops are cut to about a third, ammo drops to half as often and about a third the size, and a safehouse ammo box only tops you up to one magazine.
   - **Playtested in Studio** (`build/release14_baked.rbxl`): spawned with only the knife equipped, drew it on key 3, and killed a Scavenger with it. Not yet tested: the death drop, and two players fighting.
-  - Still to do from this direction: take the quests out, parry and block for melee, the clothing redesign and the creature rebuild.
+  - **Quests are out** (`Config/Game.QUESTS = false`): no quest givers stand in the world, and the quest log, tracker, waypoint, markers and the weekly Manhunt board are off. The camps, named enemies, extraction and the Contested Zone remain as things to find. The code is kept behind the switch.
+  - **Playtested** (`build/release15_baked.rbxl`): the server starts with no givers; dying with a pistol and scrap left only the knife, and both lay on the ground as pickups.
+  - Still to do from this direction: parry and block for melee, the clothing redesign and the creature rebuild.

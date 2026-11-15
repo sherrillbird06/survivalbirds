@@ -27,6 +27,7 @@ local MenuController = require(script.Parent.MenuController)
 local ProfileController = require(script.Parent.ProfileController)
 local InventoryController = require(script.Parent.InventoryController)
 local QuestController = require(script.Parent.QuestController)
+local Game = require(game:GetService("ReplicatedStorage").Shared.Config.Game)
 local ManhuntController = require(script.Parent.ManhuntController)
 local FlashlightController = require(script.Parent.FlashlightController)
 
@@ -216,6 +217,14 @@ local function buildGameplay(parent: Instance): Frame
 		{ label = "MAP", run = ManhuntController.open },
 		{ label = "LIGHT", run = FlashlightController.toggle },
 	}
+	if not Game.QUESTS then
+		-- no quest log or Manhunt board to open
+		for index = #entries, 1, -1 do
+			if entries[index].label == "QUESTS" or entries[index].label == "MAP" then
+				table.remove(entries, index)
+			end
+		end
+	end
 	for index, entry in entries do
 		local button =
 			makeButton(menus, entry.label, Vector2.new(50, 38), at(25 + (index - 1) * 54, 20), false)

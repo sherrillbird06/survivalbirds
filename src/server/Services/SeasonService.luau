@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local Game = require(Shared.Config.Game)
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local ItemRoll = require(Shared.Util.ItemRoll)
@@ -128,6 +129,9 @@ local function onEvent(player: Player, event: Types.QuestEvent)
 end
 
 function SeasonService.start()
+	if not Game.QUESTS then
+		return -- no Manhunt board without quests
+	end
 	QuestService.Event:Connect(onEvent)
 	DataService.ProfileLoaded:Connect(function(player: Player)
 		local profile = DataService.get(player)
