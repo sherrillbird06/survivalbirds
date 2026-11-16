@@ -267,6 +267,39 @@ local TABLES: { [string]: LootTable } = {
 	},
 }
 
+-- The fallout (owner's call, 2026-11-16): the surface is deadly but it pays. Nothing comes up
+-- empty any more, anything you search gives an extra roll, and filters turn up on people and in
+-- buildings (not in animals) so a trip out can pay for its own air.
+local SEARCHED: { [string]: boolean } =
+	{ House = true, HouseWardrobe = true, HouseMedicine = true, Shop = true, Office = true, Crate = true }
+local CREATURES: { [string]: boolean } = {
+	Apex = true,
+	Burrower = true,
+	Stalker = true,
+	Brute = true,
+	Crawler = true,
+	Ferals = true,
+	PackHunter = true,
+}
+for id, tbl in TABLES do
+	local total = 0
+	for _, entry in tbl.entries do
+		if entry.item == "Nothing" then
+			entry.weight = 0
+		end
+		total += entry.weight
+	end
+	if not CREATURES[id] then
+		table.insert(
+			tbl.entries,
+			{ item = "Filter", weight = math.max(2, total * 0.12), count = { min = 1, max = 1 } }
+		)
+	end
+	if SEARCHED[id] then
+		tbl.rolls += 1
+	end
+end
+
 local LootTables = {}
 
 function LootTables.get(id: string): LootTable?
