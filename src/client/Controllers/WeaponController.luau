@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Config.Weapons)
+local MeleeConfig = require(Shared.Config.Melee)
 local GlassConfig = require(Shared.Config.Glass)
 local InputConfig = require(Shared.Config.Input)
 local Ballistics = require(Shared.Util.Ballistics)
@@ -37,6 +38,13 @@ local ammo: { [string]: Ammo } = {}
 local reloading = false
 local reloadStartedAt = 0
 local reloadDuration = 1 -- server-sent, includes gear reload speed
+-- the melee move under way (Config/Melee): 1-4 the M1 combo, 5 the critical attack
+local swingKind: number? = nil
+local swingStartedAt = 0
+local swingDuration = 1
+local combo = 0
+local lastSwingAt = -math.huge
+local critReadyAt = 0
 local triggerHeld = false
 local triggerReset = true -- semi-auto needs the trigger released between shots
 local nextShotAt = 0
@@ -54,6 +62,8 @@ local WeaponController = {
 	DryFired = Signal.new(),
 	-- Fires (def?) when the held weapon changes.
 	EquippedChanged = Signal.new(),
+	-- Fires (def, kind) when a melee move starts: 1-4 the M1 combo, 5 the critical attack.
+	Swung = Signal.new(),
 }
 
 function WeaponController.getEquipped(): WeaponDef?
@@ -91,6 +101,19 @@ local function currentSpread(def: WeaponDef): number
 	local state = MovementController.getState()
 	local crouched = state == "Crouch" or state == "Prone" or state == "Slide"
 	return Ballistics.spread(def, CameraController.getAimAlpha(), moving, crouched, bloom)
+end
+
+-- The melee move under way and how far through it (0..1), or nil.
+function WeaponController.getSwing(): (number?, number?)
+	if swingKind == nil then
+		return nil, nil
+	end
+	local phase = (os.clock() - swingStartedAt) / swingDuration
+	if phase >= 1 then
+		swingKind = nil
+		return nil, nil
+	end
+	return swingKind, phase
 end
 
 -- Current cone half-angle in degrees (0 with nothing held), for the crosshair.
@@ -205,6 +228,47 @@ local function fire(def: WeaponDef)
 	end
 end
 
+-- An M1: the next swing of the combo (or the first, if the last was too long ago). The blade
+-- connects partway through the swing, when the hit is cast and sent.
+local function swing(def: WeaponDef, now: number)
+	combo = if now - lastSwingAt <= MeleeConfig.COMBO_WINDOW then combo % #MeleeConfig.COMBO + 1 else 1
+	lastSwingAt = now
+	local move = MeleeConfig.COMBO[combo]
+	swingKind = combo
+	swingStartedAt = now
+	swingDuration = 60 / def.rpm
+	nextShotAt = now + swingDuration + move.recovery
+	lastActivityAt = now
+	MovementController.holdAimFacing(FIRE_FACING_SECONDS)
+	WeaponController.Swung:Fire(def, combo)
+	task.delay(swingDuration * MeleeConfig.STRIKE_AT, function()
+		if equipped == def and canFire(def) then
+			fire(def)
+		end
+	end)
+end
+
+-- R with a blade out: the critical attack, wound up and then brought down (the server times
+-- the hit itself).
+local function crit()
+	local def = equipped
+	local now = os.clock()
+	if def == nil or not def.melee or now < critReadyAt or now < nextShotAt or not canFire(def) then
+		return
+	end
+	local move = MeleeConfig.CRIT
+	critReadyAt = now + move.cooldown
+	swingKind = 5
+	swingStartedAt = now
+	swingDuration = move.duration
+	nextShotAt = now + move.duration
+	combo = 0
+	lastActivityAt = now
+	MovementController.holdAimFacing(move.duration + 0.3)
+	Net.Crit:fireServer(true)
+	WeaponController.Swung:Fire(def, 5)
+end
+
 local function step(dt: number)
 	local def = equipped
 	bloom = math.max(0, bloom - (if def then def.spread.recovery else 10) * dt)
@@ -229,9 +293,13 @@ local function step(dt: number)
 		reload()
 	end
 	if now >= nextShotAt and (def.fireMode == "Auto" or triggerReset) and canFire(def) then
-		fire(def)
 		triggerReset = false
-		nextShotAt = now + 60 / def.rpm
+		if def.melee then
+			swing(def, now)
+		else
+			fire(def)
+			nextShotAt = now + 60 / def.rpm
+		end
 	end
 end
 
@@ -254,7 +322,12 @@ function WeaponController.init()
 	end)
 	InputController.on("Reload", function(pressed: boolean): boolean?
 		if pressed then
-			reload()
+			local def = equipped
+			if def and def.melee then
+				crit()
+			else
+				reload()
+			end
 		end
 		return true
 	end)

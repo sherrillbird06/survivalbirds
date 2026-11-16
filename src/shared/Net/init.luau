@@ -114,6 +114,10 @@ return table.freeze({
 	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
 	-- server -> victim: you were hit
 	DamageTaken = define("DamageTaken", {}) :: Remote<Types.DamageTaken>,
+	-- client -> server: a roll started; hand-to-hand hits pass through for a moment (GuardService)
+	Dodge = define("Dodge", { rate = 3, burst = 4 }) :: Remote<boolean>,
+	-- client -> server: start a critical attack with the blade held (Config/Melee)
+	Crit = define("Crit", { rate = 1, burst = 2 }) :: Remote<boolean>,
 	-- client -> server: guard raised (true) or lowered (false); the first moments parry
 	Guard = define("Guard", { rate = 8, burst = 12 }) :: Remote<boolean>,
 	-- server -> everyone: a hit was parried, blocked or broke a guard, for sparks and sound

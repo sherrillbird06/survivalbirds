@@ -225,7 +225,7 @@ table.insert(DEFS, {
 	melee = true,
 	caliber = "",
 	fireMode = "Semi",
-	rpm = 105,
+	rpm = 140, -- one M1 every 0.43 s (Config/Melee strings four into a combo)
 	damage = 34,
 	headshotMultiplier = 1.25,
 	range = 7.5,

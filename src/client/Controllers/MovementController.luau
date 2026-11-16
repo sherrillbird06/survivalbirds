@@ -223,6 +223,7 @@ local function tryRoll(r: Rig): boolean
 		return false
 	end
 	lastRollAt = now
+	Net.Dodge:fireServer(true) -- the roll is the dodge: hand-to-hand hits pass through for a moment
 	local Roll = MovementConfig.Roll
 	burst(
 		r,

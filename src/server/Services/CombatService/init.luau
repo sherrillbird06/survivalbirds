@@ -25,6 +25,7 @@ local Items = require(Shared.Config.Items)
 local Weapons = require(Shared.Config.Weapons)
 local CombatConfig = require(Shared.Config.Combat)
 local GlassConfig = require(Shared.Config.Glass)
+local MeleeConfig = require(Shared.Config.Melee)
 
 local HitValidation = require(script.HitValidation)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
@@ -44,6 +45,12 @@ type CombatState = {
 	reloadToken: number, -- bumped to cancel a pending reload
 	fireTokens: number,
 	fireUpdatedAt: number,
+	-- melee (Config/Melee): where the M1 combo is, and the critical attack's timers
+	combo: number,
+	lastSwingAt: number,
+	meleeScale: number, -- the swing being applied's damage share
+	critReadyAt: number,
+	critUntil: number,
 }
 
 local MAX_COORDINATE = 100_000
@@ -381,6 +388,9 @@ local function applyHit(
 		})
 	end
 	damage *= CombatService.hitScale(part, victim)
+	if def.melee then
+		damage *= state.meleeScale -- the combo's later swings hit harder
+	end
 	local killed =
 		CombatService.damage(victim, damage, player.Character, def.id, headshot, part, shot.direction)
 	if killed then
@@ -514,6 +524,21 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	end
 	if not def.melee then
 		state.mags[item.id] = mag - 1
+	else
+		-- the M1 combo, counted here rather than taken from the client: a swing soon after the
+		-- last carries it on (with slack for the network), otherwise it starts over
+		local now = os.clock()
+		if now < state.critUntil then
+			return -- mid critical attack
+		end
+		local window = MeleeConfig.COMBO_WINDOW + 0.25
+		state.combo = if now - state.lastSwingAt <= window then state.combo % #MeleeConfig.COMBO + 1 else 1
+		state.lastSwingAt = now
+		state.meleeScale = MeleeConfig.COMBO[state.combo].damage
+		-- other players see the swing (PoseController)
+		local seq = character:GetAttribute("SwingSeq")
+		character:SetAttribute("SwingKind", state.combo)
+		character:SetAttribute("SwingSeq", (if type(seq) == "number" then seq else 0) + 1)
 	end
 
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -552,6 +577,90 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		GlassService.shot(shot.origin, shot.endPoint)
 	end
 	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
+end
+
+-- The critical attack (Config/Melee): wound up for a moment where everyone can see it, then
+-- brought down on whoever is closest in front within reach. It can't be parried, only blocked,
+-- and a blocked one costs far more posture (GuardService).
+local function onCrit(player: Player)
+	local state = states[player]
+	local character, humanoid = aliveCharacter(player)
+	local def = state and state.equipped
+	local now = os.clock()
+	if state == nil or character == nil or humanoid == nil or def == nil or not def.melee then
+		return
+	end
+	if now < state.critReadyAt or GuardService.isStunned(character) or GuardService.isBlocking(character) then
+		return
+	end
+	local move = MeleeConfig.CRIT
+	state.critReadyAt = now + move.cooldown - 0.2 -- a little slack for the network
+	state.critUntil = now + move.duration
+	state.combo = 0
+	character:SetAttribute("CritAt", Workspace:GetServerTimeNow())
+	task.delay(move.windup + 0.06, function()
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if
+			root == nil
+			or humanoid.Health <= 0
+			or state.equipped ~= def
+			or GuardService.isStunned(character)
+		then
+			return
+		end
+		local facing = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		facing = if facing.Magnitude > 0.01 then facing.Unit else Vector3.zAxis
+		local best: Model?, bestDistance = nil, math.huge
+		for _, tagged in CollectionService:GetTagged(CombatConfig.COMBATANT_TAG) do
+			if tagged == character or not tagged:IsA("Model") then
+				continue
+			end
+			local model = tagged :: Model
+			local theirs = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local their = model:FindFirstChildOfClass("Humanoid")
+			if theirs == nil or their == nil or their.Health <= 0 then
+				continue
+			end
+			local offset = (theirs.Position - root.Position) * Vector3.new(1, 0, 1)
+			local distance = offset.Magnitude
+			if distance > move.reach or distance >= bestDistance then
+				continue
+			end
+			if distance > 0.5 and facing:Dot(offset.Unit) < move.cone then
+				continue
+			end
+			if not HitValidation.clearLine(root.Position, theirs.Position) then
+				continue
+			end
+			local victimPlayer = Players:GetPlayerFromCharacter(model)
+			if victimPlayer then
+				local rule = playerDamageRule
+				if not (CombatConfig.PVP_ENABLED and rule and rule(player, victimPlayer)) then
+					continue
+				end
+			end
+			best, bestDistance = model, distance
+		end
+		if best == nil then
+			return
+		end
+		local target = best
+		local targetRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart
+		local targetHumanoid = target:FindFirstChildOfClass("Humanoid") :: Humanoid
+		local damage = def.damage * move.damage
+		character:SetAttribute("CritHit", true)
+		local killed = CombatService.damage(target, damage, character, def.id, false, targetRoot, facing)
+		character:SetAttribute("CritHit", nil)
+		Net.HitConfirm:fireClient(player, {
+			position = targetRoot.Position,
+			damage = damage,
+			headshot = false,
+			killed = killed,
+			targetName = if targetHumanoid.DisplayName ~= "" then targetHumanoid.DisplayName else target.Name,
+			targetIsPlayer = Players:GetPlayerFromCharacter(target) ~= nil,
+		})
+		replicateShot(character, def.id, root.Position + Vector3.yAxis, targetRoot.Position, true)
+	end)
 end
 
 local function onReload(player: Player, weaponId: string)
@@ -628,6 +737,11 @@ local function onPlayerAdded(player: Player)
 		reloadToken = 0,
 		fireTokens = CombatConfig.FIRE_BURST,
 		fireUpdatedAt = os.clock(),
+		combo = 0,
+		lastSwingAt = -math.huge,
+		meleeScale = 1,
+		critReadyAt = 0,
+		critUntil = 0,
 	}
 	states[player] = state
 
@@ -654,6 +768,9 @@ function CombatService.init()
 		return Guard.integer(payload, 0, 9)
 	end, equip)
 	Net.Fire:onServer(validateShot, onFire)
+	Net.Crit:onServer(function(payload: unknown): boolean?
+		return if payload == true then true else nil
+	end, onCrit)
 	Net.Reload:onServer(function(payload: unknown): string?
 		return Guard.string(payload, 40)
 	end, onReload)

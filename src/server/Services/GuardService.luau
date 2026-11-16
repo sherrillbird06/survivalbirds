@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Guard = require(Shared.Config.Guard)
 local Weapons = require(Shared.Config.Weapons)
+local Melee = require(Shared.Config.Melee)
 
 type State = {
 	blocking: boolean,
@@ -25,6 +26,8 @@ type State = {
 	posture: number, -- worn, 0..POSTURE_MAX
 	wornAt: number, -- when a hit last wore it
 	stunnedUntil: number,
+	dodgeUntil: number, -- hand-to-hand hits pass through until then (the roll)
+	dodgedAt: number,
 }
 
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
@@ -45,6 +48,8 @@ local function stateOf(model: Model): State
 			posture = 0,
 			wornAt = 0,
 			stunnedUntil = 0,
+			dodgeUntil = 0,
+			dodgedAt = -math.huge,
 		}
 		states[model] = state
 	end
@@ -113,10 +118,18 @@ function GuardService.resolve(
 	weaponId: string
 ): (number, string?)
 	local state = states[victim]
-	if state == nil or not state.blocking or not GuardService.isMelee(weaponId) then
+	if state == nil or not GuardService.isMelee(weaponId) then
 		return amount, nil
 	end
 	local now = os.clock()
+	-- mid-roll: the cut passes through
+	if now < state.dodgeUntil then
+		event(victim, "Dodged")
+		return 0, "Dodged"
+	end
+	if not state.blocking then
+		return amount, nil
+	end
 	if now < state.stunnedUntil then
 		return amount, nil
 	end
@@ -129,7 +142,9 @@ function GuardService.resolve(
 			return amount, nil
 		end
 	end
-	if now <= state.parryUntil then
+	-- a critical attack can't be parried, and a guard pays heavily for blocking one
+	local crit = attacker ~= nil and attacker:GetAttribute("CritHit") == true
+	if now <= state.parryUntil and not crit then
 		state.parryUntil = 0
 		state.posture = math.max(0, state.posture - Guard.PARRY_POSTURE)
 		publish(victim, state)
@@ -140,7 +155,7 @@ function GuardService.resolve(
 		GuardService.Parried:Fire(victim, attacker)
 		return 0, "Parried"
 	end
-	state.posture += amount * Guard.POSTURE_PER_DAMAGE
+	state.posture += amount * Guard.POSTURE_PER_DAMAGE * (if crit then Melee.CRIT.posture else 1)
 	state.wornAt = now
 	if state.posture >= Guard.POSTURE_MAX then
 		state.posture = 0
@@ -165,6 +180,27 @@ local function canGuard(character: Model): boolean
 	end
 	local def = Weapons.get(tool.Name)
 	return def ~= nil and def.melee == true
+end
+
+-- The roll (MovementController): a moment where hand-to-hand hits pass through. Everyone sees
+-- the dodge's wind ring from DodgeAt.
+local function onDodge(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	local state = stateOf(character)
+	local now = os.clock()
+	if now < state.stunnedUntil or now - state.dodgedAt < Guard.DODGE_COOLDOWN then
+		return
+	end
+	state.dodgedAt = now
+	state.dodgeUntil = now + Guard.DODGE_IFRAMES
+	state.blocking = false
+	state.parryUntil = 0
+	publish(character, state)
+	character:SetAttribute("DodgeAt", Workspace:GetServerTimeNow())
 end
 
 local function onGuard(player: Player, raised: boolean)
@@ -194,6 +230,9 @@ function GuardService.init()
 	Net.Guard:onServer(function(payload: unknown): boolean?
 		return if type(payload) == "boolean" then payload else nil
 	end, onGuard)
+	Net.Dodge:onServer(function(payload: unknown): boolean?
+		return if payload == true then true else nil
+	end, onDodge)
 end
 
 function GuardService.start()

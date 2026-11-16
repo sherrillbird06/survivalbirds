@@ -27,6 +27,10 @@ return table.freeze({
 	BREAK_TAKES = 0.5,
 	BREAK_STUN = 1.4,
 
+	-- the dodge (the roll): hand-to-hand hits pass through you for this long after it starts
+	DODGE_IFRAMES = 0.32,
+	DODGE_COOLDOWN = 0.55, -- the roll's own cooldown, with a little slack for the network
+
 	-- only hits from in front (dot of facing and the way to the attacker) can be stopped
 	FRONT_DOT = 0.1,
 	-- walking speed while the guard is up, and while reeling

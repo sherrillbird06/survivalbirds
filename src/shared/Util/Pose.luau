@@ -18,6 +18,7 @@ local Spring = require(script.Parent.Spring)
 local Movement = require(script.Parent.Parent.Config.Movement)
 local WeaponHolds = require(script.Parent.Parent.Config.WeaponHolds)
 local Weapons = require(script.Parent.Parent.Config.Weapons)
+local MeleeConfig = require(script.Parent.Parent.Config.Melee)
 
 export type Input = {
 	stance: string, -- "Stand" | "Crouch" | "Prone"
@@ -27,7 +28,10 @@ export type Input = {
 	aiming: boolean?,
 	sprinting: boolean?,
 	reload: number?, -- 0..1 through a reload, nil when not reloading
-	guard: boolean?, -- forearms up in front of the face (GuardService)
+	guard: boolean?, -- the guard up (GuardService): the blade across the chest, or fists up bare-handed
+	guardAge: number?, -- seconds since it went up: the first moments are the parry, blade upright
+	swingKind: number?, -- a melee move under way: 1-4 the M1 combo, 5 the critical attack
+	swingPhase: number?, -- 0..1 through it
 }
 
 export type Poser = {
@@ -148,6 +152,34 @@ end
 
 local Pose = {}
 
+-- Where a melee move has the blade at `phase`: eased between its keys (Config/Melee).
+local function sampleMove(keys: { MeleeConfig.Key }, phase: number): (Vector3, Vector3, number, number)
+	local a, b = keys[1], keys[#keys]
+	for i = 1, #keys - 1 do
+		if phase >= keys[i].t and phase <= keys[i + 1].t then
+			a, b = keys[i], keys[i + 1]
+			break
+		end
+	end
+	local span = b.t - a.t
+	local t = if span > 0 then math.clamp((phase - a.t) / span, 0, 1) else 1
+	t = t * t * (3 - 2 * t)
+	return a.at:Lerp(b.at, t),
+		a.turn:Lerp(b.turn, t),
+		a.waist + (b.waist - a.waist) * t,
+		a.lean + (b.lean - a.lean) * t
+end
+
+local function movesFor(kind: number?): { MeleeConfig.Key }?
+	if kind == nil then
+		return nil
+	elseif kind == 5 then
+		return MeleeConfig.CRIT.keys
+	end
+	local move = MeleeConfig.COMBO[kind]
+	return if move then move.keys else nil
+end
+
 function Pose.new(rig: Model): Poser?
 	local motors: { [string]: Joint } = {}
 	local instances: { [string]: Instance } = {}
@@ -171,6 +203,7 @@ function Pose.new(rig: Model): Poser?
 	local sprinted = Spring.new(0, 9, 1)
 	local reloading = Spring.new(0, 12, 1)
 	local guarded = Spring.new(0, 22, 1)
+	local guardedNow = 0
 	local supportHand = Spring.new(1, 12, 1)
 	local recoil = Spring.new(0, 26, 0.6)
 	-- x: bent back (+) or forward (-) by the hit, y: twisted, z: leaning sideways
@@ -284,7 +317,15 @@ function Pose.new(rig: Model): Poser?
 	end
 
 	-- Puts the held weapon in its hold and both hands on it.
-	local function holdWeapon(hold: WeaponHolds.Hold, tool: Tool, look: number, a: number, reload: number?)
+	local function holdWeapon(
+		hold: WeaponHolds.Hold,
+		tool: Tool,
+		look: number,
+		a: number,
+		reload: number?,
+		melee: boolean,
+		input: Input
+	)
 		local root = rig:FindFirstChild("HumanoidRootPart")
 		local hand = rig:FindFirstChild("RightHand")
 		local gripAttachment = hand and hand:FindFirstChild("RightGripAttachment")
@@ -314,6 +355,36 @@ function Pose.new(rig: Model): Poser?
 			* CFrame.new(0, -0.5, 0)
 		local weapon = upperTorso:Inverse() * aimFrame * grip
 
+		-- a melee move: the blade follows the move's keys and the arm reaches after it; the body
+		-- twists and leans into the swing
+		local keys = if melee then movesFor(input.swingKind) else nil
+		local swingPhase = input.swingPhase
+		if keys and swingPhase then
+			local at, turn, waist, leanInto = sampleMove(keys, swingPhase)
+			local keyed = CFrame.new(at)
+				* weapon.Rotation
+				* CFrame.Angles(rad(turn.X), 0, 0)
+				* CFrame.Angles(0, rad(turn.Y), rad(turn.Z))
+			local envelope = math.clamp(swingPhase / 0.1, 0, 1) * math.clamp((1 - swingPhase) / 0.18, 0, 1)
+			weapon = weapon:Lerp(keyed, envelope)
+			set("Waist", CFrame.Angles(0, rad(waist * envelope), 0))
+			set("Root", pitchX(-leanInto * envelope))
+		end
+
+		-- the guard with a blade, as Deepwoken holds one: flat across the chest at the collarbone,
+		-- the point to the left, the other hand braced on the spine; for the parry window it snaps
+		-- upright in front of the face first
+		local g = guardedNow
+		if melee and g > 0.01 then
+			local age = input.guardAge or 1
+			local parry = math.clamp(1 - (age - 0.12) / 0.16, 0, 1)
+			local block = CFrame.new(0.1, 0.5, -1.65) * weapon.Rotation * CFrame.Angles(0, rad(88), rad(-8))
+			local upright = CFrame.new(0.45, 0.8, -1.55)
+				* weapon.Rotation
+				* CFrame.Angles(rad(80), rad(10), 0)
+			weapon = weapon:Lerp(block:Lerp(upright, parry), g)
+		end
+
 		-- right hand: holds the Handle, by way of the Tool's grip
 		local rightHand = weapon * tool.Grip * gripAttachment.CFrame:Inverse()
 		local _, wristOnHand = frames(instances.RightWrist)
@@ -322,6 +393,26 @@ function Pose.new(rig: Model): Poser?
 		local upper, lower = solveArm("Right", rightHand:PointToWorldSpace(wristOnHand.Position), rightPole)
 		if upper and lower then
 			poseArm("Right", upper, lower, rightHand.Rotation, a)
+		end
+
+		-- a blade is held in one hand: the other comes up as a loose fist, ready to guard, or braces
+		-- the blade's spine while blocking
+		if melee then
+			if g > 0.01 then
+				local brace = weapon:PointToWorldSpace(Vector3.new(0, 0.12, -0.75))
+				local bracePole =
+					upperTorso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1)))
+				local up, low = solveArm("Left", brace, bracePole)
+				if up and low then
+					poseArm("Left", up, low, nil, a * g)
+				end
+				if g > 0.99 then
+					return
+				end
+			end
+			setAbsolute("LeftShoulder", CFrame.Angles(0, rad(-28), 0) * pitchX(52), a * (1 - g))
+			setAbsolute("LeftElbow", pitchX(92), a * (1 - g))
+			return
 		end
 
 		-- left hand: on the support point, or at the magazine and the belt during a reload
@@ -403,6 +494,7 @@ function Pose.new(rig: Model): Poser?
 		sprinted.target = if input.sprinting and not input.aiming and not input.reload then 1 else 0
 		reloading.target = if input.reload then 1 else 0
 		guarded.target = if input.guard then 1 else 0
+		guardedNow = math.clamp(guarded:step(dt), 0, 1)
 		recoil.target = 0
 		if hold then
 			recoil.frequency = hold.kickRecovery
@@ -554,7 +646,7 @@ function Pose.new(rig: Model): Poser?
 		end
 
 		if hold and tool and a > 0.01 then
-			holdWeapon(hold, tool, look, a, input.reload)
+			holdWeapon(hold, tool, look, a, input.reload, def ~= nil and def.melee == true, input)
 		else
 			-- Prone reaches both arms forward.
 			set("LeftShoulder", pitchX(150 * p))
@@ -563,7 +655,8 @@ function Pose.new(rig: Model): Poser?
 
 		-- The guard: both forearms up in front of the face, crossed in a little, over whatever
 		-- the arms were doing.
-		local w = guarded:step(dt)
+		-- (with a blade, holdWeapon puts it across the chest instead)
+		local w = if def and def.melee and hold then 0 else guardedNow
 		if w > 0.01 then
 			for _, side in { "Left", "Right" } do
 				local inward = if side == "Right" then 1 else -1

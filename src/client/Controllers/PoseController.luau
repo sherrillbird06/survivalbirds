@@ -15,6 +15,7 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local CombatConfig = require(Shared.Config.Combat)
 local Pose = require(Shared.Util.Pose)
+local MeleeConfig = require(ReplicatedStorage.Shared.Config.Melee)
 local Weapons = require(Shared.Config.Weapons)
 local CameraController = require(script.Parent.CameraController)
 local MovementController = require(script.Parent.MovementController)
@@ -60,8 +61,54 @@ local function reloadPhaseOf(model: Model): number?
 	return math.min(1, (os.clock() - started) / def.reloadTime)
 end
 
+-- Another rig's melee move, from the attributes the server sets: SwingSeq/SwingKind arrive as
+-- the blade connects (so the move is drawn from that point on), CritAt when a critical attack
+-- starts.
+local seenSwing: { [Model]: { seq: number, at: number } } = setmetatable({}, { __mode = "k" }) :: any
+local function remoteSwing(model: Model): (number?, number?)
+	local critAt = model:GetAttribute("CritAt")
+	if type(critAt) == "number" then
+		local phase = (Workspace:GetServerTimeNow() - critAt) / MeleeConfig.CRIT.duration
+		if phase >= 0 and phase < 1 then
+			return 5, phase
+		end
+	end
+	local seq = model:GetAttribute("SwingSeq")
+	local kind = model:GetAttribute("SwingKind")
+	if type(seq) ~= "number" or type(kind) ~= "number" then
+		return nil, nil
+	end
+	local tool = model:FindFirstChildOfClass("Tool")
+	local def = if tool then Weapons.get(tool.Name) else nil
+	local duration = if def then 60 / def.rpm else 0.45
+	local seen = seenSwing[model]
+	local now = os.clock()
+	if seen == nil or seen.seq ~= seq then
+		seen = { seq = seq, at = now - duration * MeleeConfig.STRIKE_AT }
+		seenSwing[model] = seen
+	end
+	local phase = (now - seen.at) / duration
+	return if phase < 1 then kind else nil, if phase < 1 then phase else nil
+end
+
+-- How long another rig's guard has been up, from when this client saw it go up.
+local guardSince: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function guardAgeOf(model: Model): number?
+	if model:GetAttribute("Blocking") ~= true then
+		guardSince[model] = nil
+		return nil
+	end
+	local since = guardSince[model]
+	if since == nil then
+		since = os.clock()
+		guardSince[model] = since
+	end
+	return os.clock() - since
+end
+
 local function inputFor(model: Model): Pose.Input
 	if model == player.Character then
+		local swingKind, swingPhase = WeaponController.getSwing()
 		return {
 			stance = MovementController.getStance(),
 			pitch = CameraController.getPitch(),
@@ -71,8 +118,12 @@ local function inputFor(model: Model): Pose.Input
 			sprinting = MovementController.getState() == "Sprint",
 			reload = WeaponController.getReloadProgress(),
 			guard = GuardController.isRaised(),
+			guardAge = GuardController.raisedFor(),
+			swingKind = swingKind,
+			swingPhase = swingPhase,
 		}
 	end
+	local swingKind, swingPhase = remoteSwing(model)
 	local stance = model:GetAttribute("Stance")
 	local tool = model:FindFirstChildOfClass("Tool")
 	return {
@@ -84,6 +135,9 @@ local function inputFor(model: Model): Pose.Input
 		sprinting = isSprinting(model),
 		reload = reloadPhaseOf(model),
 		guard = model:GetAttribute("Blocking") == true,
+		guardAge = guardAgeOf(model),
+		swingKind = swingKind,
+		swingPhase = swingPhase,
 	}
 end
 
