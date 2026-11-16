@@ -34,7 +34,7 @@ local NpcFactory = {}
 local GRIM_FACES = { "Steady", "Stern", "Weary", "Sly" }
 local GRIM_EYES = { "Steady", "Sharp", "Narrow", "Tired", "Hooded", "Fierce", "Slit" }
 local GRIM_BROWS = { "Straight", "Stern", "Thick", "Furrowed", "Worried", "Thin" }
-local NOSES = { "None", "Line", "Hook", "Button", "Broad" }
+local NOSES = { "None", "None", "None", "Line", "Hook" } -- mostly none, as the reference faces are drawn
 local GRIM_MOUTHS = { "Flat", "Frown", "Scowl", "Grim", "Smirk", "Open" }
 
 local function pick<T>(rng: Random, list: { T }): T

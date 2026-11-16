@@ -175,8 +175,9 @@ function Room.build(): Room
 			poseInput = POSES[id] or POSES.Stand
 		end,
 		setFocus = function(focus: "Body" | "Face")
-			targetFocusY = if focus == "Face" then 4.9 else 3.2
-			targetDistance = if focus == "Face" then 4 else 9
+			-- the body shot frames head to hips, front on, as the reference creator does
+			targetFocusY = if focus == "Face" then 4.9 else 3.9
+			targetDistance = if focus == "Face" then 4 else 7.5
 		end,
 		rotate = function(radians: number)
 			targetYaw += radians
