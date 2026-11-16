@@ -121,6 +121,11 @@ local SLUNG: { [string]: { part: string, offset: CFrame } } = {
 		part = "RightUpperLeg",
 		offset = CFrame.new(0.62, -0.05, 0.05) * CFrame.Angles(math.rad(-90), 0, 0),
 	},
+	-- a blade rides point-down in its sheath on the left hip
+	Melee = {
+		part = "LowerTorso",
+		offset = CFrame.new(-1.08, 0.1, 0.15) * CFrame.Angles(math.rad(-80), 0, 0),
+	},
 }
 
 -- Shows every equipped weapon that isn't the one in hand on the body. Everyone sees it,
@@ -130,17 +135,27 @@ local function updateSlung(player: Player, state: CombatState)
 	if character == nil then
 		return
 	end
+	-- only rebuilt when what's worn or in hand changed (this runs on every pack change)
+	local key = if state.item then state.item.id else "-"
+	for _, slotName in Items.HOTBAR_SLOTS do
+		local item = InventoryService.getEquipped(player, slotName)
+		key ..= "|" .. (if item then item.id else "")
+	end
 	local old = character:FindFirstChild("SlungWeapons")
+	if old and old:GetAttribute("Key") == key then
+		return
+	end
 	if old then
 		old:Destroy()
 	end
 	local holder = Instance.new("Folder")
 	holder.Name = "SlungWeapons"
+	holder:SetAttribute("Key", key)
 	for _, slotName in Items.HOTBAR_SLOTS do
 		local item = InventoryService.getEquipped(player, slotName)
 		local template = if item then Items.get(item.itemId) else nil
 		local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
-		local mount = if def and not def.melee then SLUNG[def.class] else nil
+		local mount = if def then (if def.melee then SLUNG.Melee else SLUNG[def.class]) else nil
 		local body = if mount then character:FindFirstChild(mount.part) else nil
 		if
 			def
@@ -789,7 +804,11 @@ function CombatService.start()
 	InventoryService.Changed:Connect(function(player: Player)
 		local state = states[player]
 		local item = state and state.item
-		if state == nil or item == nil then
+		if state == nil then
+			return
+		end
+		if item == nil then
+			updateSlung(player, state) -- something went on or came off the back, holster or sheath
 			return
 		end
 		local slotName = Items.HOTBAR_SLOTS[state.slot]
@@ -799,6 +818,7 @@ function CombatService.start()
 			updateSlung(player, state)
 		else
 			sendAmmo(player, state)
+			updateSlung(player, state)
 		end
 	end)
 end

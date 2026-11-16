@@ -55,8 +55,10 @@ local TRADERS: { [string]: Trader } = {
 			{ item = "P9Sidearm", price = 220, rarity = "Standard" },
 			{ item = "R4Carbine", price = 650, rarity = "Standard" },
 			{ item = "R4Carbine", price = 1400, rarity = "Specialized" },
+			{ item = "K91Rifle", price = 1100, rarity = "Standard" },
 			{ item = "Ammo9mm", price = 55, count = 48 },
 			{ item = "Ammo556", price = 85, count = 60 },
+			{ item = "Ammo762", price = 70, count = 15 },
 		},
 		look = {
 			skin = 5,

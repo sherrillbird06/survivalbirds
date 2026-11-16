@@ -32,7 +32,7 @@ local STASH_TAG = "StashStation"
 local AMMO_TAG = "AmmoStation"
 local STATION_RANGE = 14 -- studs from a station to use it
 -- a safehouse ammo box only tops you up to a magazine or so: rounds are scarce
-local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 12 }
+local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 12, Ammo762 = 5 }
 -- A new survivor has a knife and nothing else; guns and ammunition are found.
 local STARTER_KIT: { { item: string, rarity: string?, count: number? } } = {}
 local KNIFE = "Knife"
@@ -662,22 +662,13 @@ local function grantStarterKit(player: Player, profile: Types.Profile)
 			)
 		end
 	end
+	-- into the pack only: you put weapons on your back, in your holster and sheath yourself
 	InventoryService.grant(player, rolls, false)
-	for _, item in profile.inventory do
-		local template = Items.get(item.itemId)
-		if
-			template
-			and template.kind == "Weapon"
-			and template.slot
-			and equippedMap(profile)[template.slot] == nil
-		then
-			equippedMap(profile)[template.slot] = item.id
-		end
-	end
 	profile.grants.starterKit = true
 end
 
--- Everyone always has a knife: given on joining and again on every respawn.
+-- Everyone always has a knife in their pack: given on joining and again on every respawn. It
+-- goes in the pack, not the sheath; sheathing it is up to you.
 local function ensureKnife(player: Player, profile: Types.Profile)
 	local template = Items.get(KNIFE)
 	if template == nil or template.slot == nil then
@@ -691,13 +682,8 @@ local function ensureKnife(player: Player, profile: Types.Profile)
 		end
 		return nil
 	end
-	local held = find()
-	if held == nil then
+	if find() == nil then
 		InventoryService.grant(player, { ItemRoll.equipment(template, "Standard", 100, Random.new()) }, false)
-		held = find()
-	end
-	if held and equippedMap(profile)[template.slot] == nil then
-		equippedMap(profile)[template.slot] = held.id
 	end
 end
 

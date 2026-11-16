@@ -93,7 +93,7 @@ local GEAR_NOUNS: { [string]: { name: string, icon: string, weight: number } } =
 	Chest = { name = "Plate Carrier", icon = "VST", weight = 4 },
 	Backpack = { name = "Pack", icon = "BAG", weight = 3 },
 	Gloves = { name = "Gloves", icon = "GLV", weight = 0.5 },
-	Holster = { name = "Holster", icon = "HLS", weight = 0.5 },
+	Holster = { name = "Belt Rig", icon = "BLT", weight = 0.5 }, -- (slot id kept for saves)
 	Boots = { name = "Boots", icon = "BTS", weight = 1.5 },
 }
 
@@ -107,6 +107,16 @@ local TEMPLATES: { ItemTemplate } = {
 		weight = 3.5,
 		slot = "Primary",
 		weaponId = "R4Carbine",
+	},
+	{
+		id = "K91Rifle",
+		displayName = "K-91 Longrifle",
+		kind = "Weapon",
+		description = "Bolt-action rifle with a 4x scope. Five rounds; one to the head is enough. Hold Shift when scoped to steady your breath.",
+		icon = "SNP",
+		weight = 4.6,
+		slot = "Primary",
+		weaponId = "K91Rifle",
 	},
 	{
 		id = "P9Sidearm",
@@ -148,6 +158,16 @@ local TEMPLATES: { ItemTemplate } = {
 		weight = 0.01,
 		maxStack = 600,
 		caliber = "5.56x45mm",
+	},
+	{
+		id = "Ammo762",
+		displayName = "7.62 Rifle Rounds",
+		kind = "Ammo",
+		description = "Full-power rounds for the K-91.",
+		icon = "762",
+		weight = 0.02,
+		maxStack = 200,
+		caliber = "7.62x54mmR",
 	},
 	{
 		id = "Ammo9mm",

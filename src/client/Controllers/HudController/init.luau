@@ -1,6 +1,11 @@
 --!strict
--- Gameplay HUD (brief §7.2): one ScreenGui assembled from small widgets. Each
+-- What's on screen while playing (brief §7.2): one ScreenGui assembled from small widgets. Each
 -- widget's mount(gui) builds its instances and may return a per-frame update.
+-- There is no HUD (owner's call, 2026-11-16): no bars, hotbar, ammo count, crosshair, tracker or
+-- hit markers. What's left is what happens to you, not a readout: messages (pickups, warnings),
+-- the red at the screen's edge when you're hurt, and the mask's rim and fog (Radiation). Your
+-- weapons are what's on your back, in your holster and in your sheath (keys 1, 2, 3; V puts away).
+-- The other widgets' modules stay in the folder, unmounted.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -10,18 +15,8 @@ type Update = (dt: number) -> ()
 type Widget = { mount: (gui: ScreenGui) -> Update? }
 
 local WIDGETS: { Widget } = {
-	require(script.Vitals),
-	require(script.Hotbar),
-	require(script.Crosshair),
-	require(script.AmmoPanel),
-	require(script.HitFeedback),
 	require(script.DamageFeedback),
 	require(script.Notices),
-	require(script.QuestTracker),
-	require(script.EventBanner),
-	require(script.PvpStatus),
-	require(script.Battery),
-	require(script.Posture),
 	require(script.Radiation),
 }
 

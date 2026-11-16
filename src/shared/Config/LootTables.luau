@@ -40,6 +40,8 @@ local TABLES: { [string]: LootTable } = {
 		level = 108,
 		rarityBias = 0.2,
 		entries = {
+			{ item = "K91Rifle", weight = 1 },
+			{ item = "Ammo762", weight = 5, count = { min = 3, max = 8 } },
 			{ item = "Nothing", weight = 20 },
 			{ item = "AnyGear", weight = 26 },
 			{ item = "AnyWeapon", weight = 2 },
@@ -162,6 +164,7 @@ local TABLES: { [string]: LootTable } = {
 		level = 110,
 		rarityBias = 1,
 		entries = {
+			{ item = "K91Rifle", weight = 3 },
 			{ item = "AnyGear", weight = 60 },
 			{ item = "AnyWeapon", weight = 6 },
 			{ item = "Ashbreaker", weight = 2 },
@@ -175,6 +178,8 @@ local TABLES: { [string]: LootTable } = {
 		level = 115,
 		rarityBias = 0.8,
 		entries = {
+			{ item = "K91Rifle", weight = 3 },
+			{ item = "Ammo762", weight = 5, count = { min = 4, max = 10 } },
 			{ item = "AnyGear", weight = 55 },
 			{ item = "AnyWeapon", weight = 8 },
 			{ item = "Ashbreaker", weight = 2 },
@@ -261,6 +266,8 @@ local TABLES: { [string]: LootTable } = {
 		level = 105,
 		rarityBias = 0.5,
 		entries = {
+			{ item = "K91Rifle", weight = 1 },
+			{ item = "Ammo762", weight = 4, count = { min = 3, max = 8 } },
 			{ item = "AnyGear", weight = 40 },
 			{ item = "AnyWeapon", weight = 4 },
 			{ item = "Ammo556", weight = 8, count = { min = 9, max = 18 } },
@@ -277,6 +284,8 @@ local TABLES: { [string]: LootTable } = {
 		level = 125,
 		rarityBias = 0.9,
 		entries = {
+			{ item = "K91Rifle", weight = 5 },
+			{ item = "Ammo762", weight = 8, count = { min = 8, max = 20 } },
 			{ item = "AnyWeapon", weight = 14 },
 			{ item = "AnyGear", weight = 28 },
 			{ item = "Ammo556", weight = 14, count = { min = 12, max = 30 } },

@@ -55,6 +55,20 @@ local REFERENCE_HEIGHT = 780 -- viewport height the layout is drawn for; UIScale
 local LOADOUT_SLOTS =
 	{ "Primary", "Sidearm", "Melee", "Mask", "Chest", "Backpack", "Gloves", "Holster", "Boots" }
 local STAT_ORDER = { "armor", "health", "weaponDamage", "headshotDamage", "creatureDamage", "reloadSpeed" }
+-- What the loadout calls each slot: weapons ride on your back, in your holster and in your sheath,
+-- and the number is the key that draws them (there's no hotbar on screen).
+local SLOT_LABELS: { [string]: string } = {
+	Primary = "1 · BACK",
+	Sidearm = "2 · HOLSTER",
+	Melee = "3 · SHEATH",
+	Holster = "BELT",
+}
+-- What putting a weapon in its slot is called.
+local EQUIP_VERBS: { [string]: string } = {
+	Primary = "SLING ON BACK",
+	Sidearm = "HOLSTER",
+	Melee = "SHEATHE",
+}
 local ACTION_LABELS: { [string]: string } = {
 	Equip = "EQUIP",
 	Unequip = "UNEQUIP",
@@ -401,7 +415,7 @@ local function loadout(container: Frame, model: ViewModel, callbacks: Callbacks)
 		accent.BackgroundTransparency = if item then 0 else 0.85
 		accent.BorderSizePixel = 0
 		accent.Parent = row
-		local slotLabel = label(row, string.upper(slot), 9, true, Theme.TEXT_DIM)
+		local slotLabel = label(row, SLOT_LABELS[slot] or string.upper(slot), 9, true, Theme.TEXT_DIM)
 		slotLabel.Position = UDim2.fromOffset(12, 3)
 		local name = label(row, if item then string.upper(itemName(item)) else "EMPTY", 12, true)
 		name.Position = UDim2.fromOffset(12, 15)
@@ -642,7 +656,13 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 			hint(footer, key, text, order, color)
 		end
 		if model.primary then
-			addHint("F", ACTION_LABELS[model.primary] or string.upper(model.primary))
+			local selectedTemplate = if model.selected then Items.get(model.selected.itemId) else nil
+			local verb = if model.primary == "Equip"
+					and selectedTemplate
+					and selectedTemplate.slot
+				then EQUIP_VERBS[selectedTemplate.slot]
+				else nil
+			addHint("F", verb or ACTION_LABELS[model.primary] or string.upper(model.primary))
 		end
 		if model.canStore then
 			addHint("G", "STORE")

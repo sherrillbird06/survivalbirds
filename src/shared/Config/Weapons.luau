@@ -5,7 +5,7 @@
 -- `model` is greybox geometry for the Blender pass to replace (see Util/WeaponModel).
 
 export type FireMode = "Auto" | "Semi"
-export type SightKind = "RedDot" | "Iron"
+export type SightKind = "RedDot" | "Iron" | "Scope" -- a scope fills the screen (HudController/Scope)
 
 export type ModelPart = {
 	name: string,
@@ -65,6 +65,8 @@ local GUNMETAL = Color3.fromRGB(72, 75, 80)
 local POLYMER = Color3.fromRGB(46, 48, 50)
 local TAN = Color3.fromRGB(128, 112, 84)
 local LENS = Color3.fromRGB(150, 40, 36)
+local WOOD = Color3.fromRGB(98, 62, 38)
+local GLASS = Color3.fromRGB(40, 60, 70)
 
 local function part(
 	name: string,
@@ -216,6 +218,156 @@ local DEFS: { WeaponDef } = {
 		sounds = { fire = "", reload = "" },
 	},
 }
+
+-- The bolt-action long rifle (the forest-sniping and container-yard clips, Deadfall's scoped Mosin):
+-- five rounds, a bolt to work between shots, wild from the hip and dead on through its 4x scope,
+-- which sways with your breath until you hold it (HudController/Scope). A head shot kills.
+table.insert(DEFS, {
+	id = "K91Rifle",
+	displayName = "K-91 Longrifle",
+	class = "Rifle",
+	caliber = "7.62x54mmR",
+	fireMode = "Semi",
+	rpm = 46, -- one round every 1.3 s: the bolt
+	damage = 72,
+	headshotMultiplier = 2.2,
+	range = 900,
+	falloffStart = 350,
+	falloffEnd = 900,
+	minDamageScale = 0.8,
+	magSize = 5,
+	reserveMax = 40,
+	reloadTime = 3.6,
+	spread = {
+		hip = 4.5,
+		ads = 0.02,
+		moving = 3,
+		crouchMultiplier = 0.6,
+		perShot = 0,
+		maxBloom = 0,
+		recovery = 10,
+	},
+	recoil = { pitch = 3.4, yaw = 0.7, adsMultiplier = 0.55 },
+	ads = { fovScale = 0.2, sight = "Scope", eyeDistance = 1.0 },
+	grip = CFrame.new(0, -0.1, 0.05),
+	model = {
+		parts = {
+			part("Stock", Vector3.new(0.24, 0.42, 1.5), Vector3.new(0, 0.26, 0.85), WOOD, Enum.Material.Wood),
+			part("Butt", Vector3.new(0.26, 0.6, 0.2), Vector3.new(0, 0.18, 1.6), POLYMER),
+			part("Wrist", Vector3.new(0.2, 0.3, 0.5), Vector3.new(0, 0.2, 0.05), WOOD, Enum.Material.Wood),
+			part(
+				"Forestock",
+				Vector3.new(0.24, 0.26, 1.7),
+				Vector3.new(0, 0.32, -1.25),
+				WOOD,
+				Enum.Material.Wood
+			),
+			part(
+				"Receiver",
+				Vector3.new(0.22, 0.24, 0.9),
+				Vector3.new(0, 0.42, -0.25),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"Barrel",
+				Vector3.new(0.09, 0.09, 1.5),
+				Vector3.new(0, 0.44, -2.4),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"Crown",
+				Vector3.new(0.12, 0.12, 0.12),
+				Vector3.new(0, 0.44, -3.2),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"BoltHandle",
+				Vector3.new(0.34, 0.06, 0.06),
+				Vector3.new(0.2, 0.42, 0.05),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"BoltKnob",
+				Vector3.new(0.1, 0.1, 0.1),
+				Vector3.new(0.38, 0.38, 0.05),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"Magwell",
+				Vector3.new(0.16, 0.16, 0.5),
+				Vector3.new(0, 0.22, -0.4),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part("TriggerGuard", Vector3.new(0.05, 0.05, 0.3), Vector3.new(0, 0.05, -0.05), GUNMETAL),
+			-- the scope: a long tube on two rings, a wide objective bell in front, the eyepiece behind
+			part(
+				"ScopeTube",
+				Vector3.new(0.14, 0.14, 1.1),
+				Vector3.new(0, 0.66, -0.3),
+				POLYMER,
+				Enum.Material.Metal
+			),
+			part(
+				"Objective",
+				Vector3.new(0.24, 0.24, 0.34),
+				Vector3.new(0, 0.66, -0.98),
+				POLYMER,
+				Enum.Material.Metal
+			),
+			part(
+				"ObjectiveLens",
+				Vector3.new(0.2, 0.2, 0.02),
+				Vector3.new(0, 0.66, -1.16),
+				GLASS,
+				Enum.Material.Glass
+			),
+			part(
+				"Eyepiece",
+				Vector3.new(0.2, 0.2, 0.26),
+				Vector3.new(0, 0.66, 0.36),
+				POLYMER,
+				Enum.Material.Metal
+			),
+			part(
+				"Turret",
+				Vector3.new(0.1, 0.12, 0.1),
+				Vector3.new(0, 0.78, -0.3),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"RingFront",
+				Vector3.new(0.18, 0.2, 0.08),
+				Vector3.new(0, 0.55, -0.6),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"RingRear",
+				Vector3.new(0.18, 0.2, 0.08),
+				Vector3.new(0, 0.55, 0.05),
+				GUNMETAL,
+				Enum.Material.Metal
+			),
+			part(
+				"Sling",
+				Vector3.new(0.04, 0.08, 1.6),
+				Vector3.new(-0.13, 0.12, -0.1),
+				Color3.fromRGB(70, 60, 44),
+				Enum.Material.Fabric
+			),
+		},
+		muzzle = Vector3.new(0, 0.44, -3.3),
+		sight = Vector3.new(0, 0.66, 0.5),
+	},
+	sounds = { fire = "", reload = "" },
+})
 
 -- The knife every survivor starts with: a stab every half second or so, within reach of an arm.
 table.insert(DEFS, {
