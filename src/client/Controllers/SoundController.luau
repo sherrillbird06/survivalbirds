@@ -296,11 +296,12 @@ local function stepMask()
 	local moving = if root and root:IsA("BasePart")
 		then Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
 		else 0
-	local strain = (if moving > 14 then 0.18 else 0)
-		+ (if seconds < 30 then 0.25 else 0)
-		+ (if seconds <= 0 then 0.2 else 0)
-	breath.PlaybackSpeed += ((1 + strain) - breath.PlaybackSpeed) * 0.05
-	breath.Volume = Audio.MASK_BREATH.volume * (1 + strain * 0.8)
+	-- the pace sets the breath: slow and even standing still, quicker walking, heavy and fast
+	-- running; a spent filter makes it labour on top of that
+	local pace = if moving > 14 then 0.42 elseif moving > 2 then 0.1 else -0.08
+	local strain = pace + (if seconds < 30 then 0.2 else 0) + (if seconds <= 0 then 0.2 else 0)
+	breath.PlaybackSpeed += ((1 + strain) - breath.PlaybackSpeed) * 0.04
+	breath.Volume = Audio.MASK_BREATH.volume * (1 + math.max(0, strain) * 1.1)
 end
 
 function SoundController.init()

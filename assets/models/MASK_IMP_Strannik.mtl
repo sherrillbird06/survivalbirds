@@ -1,0 +1,61 @@
+# Exported by three-d-stage
+newmtl balaclava_wool
+Kd 0.0137 0.0130 0.0116
+Ks 0.2000 0.2000 0.2000
+Ns 0
+d 1.0000
+
+newmtl dark_steel
+Kd 0.0467 0.0452 0.0395
+Ks 0.2000 0.2000 0.2000
+Ns 80
+d 1.0000
+
+newmtl weathered_steel
+Kd 0.2542 0.2384 0.2016
+Ks 0.2000 0.2000 0.2000
+Ns 100
+d 1.0000
+
+newmtl lens_glass
+Kd 0.3467 0.4452 0.4179
+Ks 0.2000 0.2000 0.2000
+Ns 176
+d 0.2800
+
+newmtl mask_rubber
+Kd 0.0232 0.0232 0.0203
+Ks 0.2000 0.2000 0.2000
+Ns 60
+d 1.0000
+
+newmtl strap_rubber
+Kd 0.0197 0.0197 0.0172
+Ks 0.2000 0.2000 0.2000
+Ns 20
+d 1.0000
+
+newmtl scarf_cotton
+Kd 0.0284 0.0252 0.0203
+Ks 0.2000 0.2000 0.2000
+Ns 4
+d 1.0000
+
+newmtl hood_canvas
+Kd 0.0612 0.0482 0.0307
+Ks 0.2000 0.2000 0.2000
+Ns 6
+d 1.0000
+
+newmtl stencil_paint
+Kd 0.5089 0.4621 0.3325
+Ks 0.2000 0.2000 0.2000
+Ns 30
+d 1.0000
+
+newmtl repair_tape
+Kd 0.1022 0.0908 0.0612
+Ks 0.2000 0.2000 0.2000
+Ns 10
+d 1.0000
+

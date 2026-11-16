@@ -1,0 +1,43 @@
+# Exported by three-d-stage
+newmtl hood_canvas
+Kd 0.0844 0.0648 0.0395
+Ks 0.2000 0.2000 0.2000
+Ns 6
+d 1.0000
+
+newmtl stencil_paint
+Kd 0.5089 0.4621 0.3325
+Ks 0.2000 0.2000 0.2000
+Ns 30
+d 1.0000
+
+newmtl repair_tape
+Kd 0.1022 0.0908 0.0612
+Ks 0.2000 0.2000 0.2000
+Ns 10
+d 1.0000
+
+newmtl dark_steel
+Kd 0.0467 0.0452 0.0395
+Ks 0.2000 0.2000 0.2000
+Ns 80
+d 1.0000
+
+newmtl weathered_steel
+Kd 0.1559 0.1329 0.1022
+Ks 0.2000 0.2000 0.2000
+Ns 100
+d 1.0000
+
+newmtl filter_olive_paint
+Kd 0.1022 0.0931 0.0395
+Ks 0.2000 0.2000 0.2000
+Ns 24
+d 1.0000
+
+newmtl mask_rubber
+Kd 0.0423 0.0382 0.0319
+Ks 0.2000 0.2000 0.2000
+Ns 16
+d 1.0000
+

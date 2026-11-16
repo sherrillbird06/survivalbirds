@@ -15,6 +15,7 @@ local Guard = require(Shared.Util.Guard)
 local Look = require(Shared.Util.Look)
 local CatalogHair = require(Shared.Util.CatalogHair)
 local AppearanceConfig = require(Shared.Config.Appearance)
+local Items = require(Shared.Config.Items)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 
@@ -25,8 +26,14 @@ local RIG_PARTS =
 local AppearanceService = { priority = 15 }
 
 -- the gas mask drawn on anyone wearing one (Config/Radiation), unless their look has its own
-local MASK_LOOK = "GasMaskBlack"
-local masked: { [Player]: boolean } = {}
+-- Which of the owner's gas mask models (src/shared/Models, MaskController) each brand's mask is.
+local MASK_MODELS: { [string]: string } = {
+	Lantern = "Mask_GM41_Shakhta",
+	Ridgeback = "Mask_PV9_Panorama",
+	Kessler = "Mask_GM41S_Bokovoy",
+}
+local MASK_FALLBACK = "Mask_GM41_Shakhta"
+local masked: { [Player]: string | boolean } = {} -- the mask item worn, or false
 
 local function savedLook(player: Player): AppearanceConfig.Appearance
 	local profile = DataService.get(player)
@@ -41,15 +48,20 @@ local function dress(player: Player, character: Model)
 	end
 	if player.Character == character then
 		local look = savedLook(player)
-		-- the fallout: whoever has a mask in the Mask slot wears it, whatever their saved look
-		if InventoryService.getEquipped(player, "Mask") then
-			if look.gasMask == "None" then
-				look.gasMask = MASK_LOOK
-			end
+		-- the fallout: whoever has a mask in the Mask slot wears it, whatever their saved look: the
+		-- owner's mask model for its brand, put on by every client (MaskController)
+		local mask = InventoryService.getEquipped(player, "Mask")
+		local template = mask and Items.get(mask.itemId)
+		if mask then
+			look.gasMask = "None"
 			look.faceCover = "None"
 		end
-		masked[player] = InventoryService.getEquipped(player, "Mask") ~= nil
+		masked[player] = if mask then mask.id else false
 		Look.apply(character, look)
+		character:SetAttribute(
+			"MaskModel",
+			if template then MASK_MODELS[template.brand or ""] or MASK_FALLBACK else nil
+		)
 	end
 end
 
@@ -145,7 +157,8 @@ function AppearanceService.start()
 	-- putting a mask on or taking it off redresses the character
 	InventoryService.Changed:Connect(function(player: Player)
 		local character = player.Character
-		local now = InventoryService.getEquipped(player, "Mask") ~= nil
+		local mask = InventoryService.getEquipped(player, "Mask")
+		local now = if mask then mask.id else false
 		if character and masked[player] ~= nil and masked[player] ~= now then
 			task.spawn(dress, player, character)
 		end

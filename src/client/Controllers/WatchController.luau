@@ -14,8 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Radiation = require(ReplicatedStorage.Shared.Config.Radiation)
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
+local MeshKit = require(ReplicatedStorage.Shared.Util.MeshKit)
+local Models = ReplicatedStorage.Shared.Models
 local InputController = require(script.Parent.InputController)
 local CameraController = require(script.Parent.CameraController)
 
@@ -25,24 +26,24 @@ local GREEN = Color3.fromRGB(80, 235, 110)
 local AMBER = Color3.fromRGB(255, 168, 40)
 local RED = Color3.fromRGB(255, 50, 40)
 local CLICKS_PER_SECOND = { [0] = 0, [1] = 1.4, [2] = 4, [3] = 9, [4] = 16 } :: { [number]: number }
-local DIAL_SWEEP = 300 -- degrees the needle travels over one whole filter
+local NEEDLE_SWEEP = 200 -- degrees across the printed zones, safe (left) to danger (right)
+-- the RDW-7 model: studs per metre, the centre of the wrist its strap wraps, the dial's width
+local WATCH_SCALE = 17
+local WRIST_CENTRE = Vector3.new(0, 0.0365, -0.035)
+local DIAL_SIZE = 0.04 * 17
 local PIXELS_PER_STUD = 520
 
 type Watch = {
 	character: Model,
-	case: Part,
-	gauge: Part,
+	case: Part, -- invisible disc over the model's dial: the live needle and readout are drawn on it
+	model: Model?,
 	led: Part,
 	light: PointLight,
 	faceGui: SurfaceGui,
-	gaugeGui: SurfaceGui,
 	needle: Frame,
 	digits: TextLabel,
-	spares: TextLabel,
 	lamp: Frame,
-	geigerNeedle: Frame,
 	click: Sound,
-	nextClick: number,
 	swing: number,
 }
 
@@ -118,24 +119,6 @@ local function hand(parent: GuiObject, length: number, width: number, color: Col
 	return pivot, bar
 end
 
-local function ticks(
-	parent: GuiObject,
-	count: number,
-	from: number,
-	sweep: number,
-	radius: number,
-	color: Color3
-)
-	for i = 0, count do
-		local major = i % 2 == 0
-		local pivot = hand(parent, radius, if major then 4 else 2, Color3.new())
-		local bar = pivot:FindFirstChildOfClass("Frame") :: Frame
-		bar.BackgroundColor3 = color
-		bar.Size = UDim2.new(1, 0, 0, if major then 20 else 11)
-		pivot.Rotation = from + sweep * i / count
-	end
-end
-
 local function build(character: Model): Watch?
 	local arm = character:WaitForChild("LeftLowerArm", 10)
 	if arm == nil or not arm:IsA("BasePart") or character.Parent == nil then
@@ -144,26 +127,36 @@ local function build(character: Model): Watch?
 	local size = arm.Size
 	local folder = Instance.new("Folder")
 	folder.Name = "AG_Watch"
+	local wristY = -size.Y / 2 + 0.3
 
-	-- the strap round the wrist, and the watch on the outside of it (the arm's -x)
-	local wristY = -size.Y / 2 + 0.26
-	local strap = part(
-		"Strap",
-		Vector3.new(size.X + 0.05, 0.26, size.Z + 0.05),
-		Color3.fromRGB(44, 33, 25),
-		Enum.Material.Fabric
-	)
-	weld(strap, arm, CFrame.new(0, wristY, 0))
-	strap.Parent = folder
-	-- the case's +x (its round face) looks out of the arm's -x, its +y (12 o'clock) along the arm's +z
+	-- The RDW-7 (the owner's model, src/shared/Models/RadiationWatch): its strap wraps the source's
+	-- x axis, its dial looks along +z with 12 o'clock at +y. On the forearm: the source's x runs
+	-- along the arm (-y), the dial looks out of the arm's -x, 12 o'clock toward the arm's +z.
+	local data = require(Models.RadiationWatch) :: any
+	local onArm = CFrame.fromMatrix(Vector3.zero, -Vector3.yAxis, Vector3.zAxis, -Vector3.xAxis)
+	local model = MeshKit.build(data, WATCH_SCALE)
+	if model and model.PrimaryPart then
+		local wristCentre = WRIST_CENTRE * WATCH_SCALE
+		model:PivotTo(arm.CFrame * CFrame.new(0, wristY, 0) * onArm * CFrame.new(-wristCentre))
+		local weldOn = Instance.new("WeldConstraint")
+		weldOn.Part0 = arm
+		weldOn.Part1 = model.PrimaryPart
+		weldOn.Parent = model.PrimaryPart
+		model.Name = "RDW7"
+		model.Parent = folder
+	end
+	-- the live face: a clear disc just over the printed dial (centre `data.anchor`)
 	local facing = CFrame.fromMatrix(Vector3.zero, -Vector3.xAxis, Vector3.zAxis, Vector3.yAxis)
-	local case = part("Case", Vector3.new(0.16, 0.52, 0.52), Color3.fromRGB(62, 63, 58), Enum.Material.Metal)
-	case.Shape = Enum.PartType.Cylinder
-	weld(case, arm, CFrame.new(-size.X / 2 - 0.16, wristY, 0) * facing)
+	local dialCentre = ((data.anchor or WRIST_CENTRE) - WRIST_CENTRE) * WATCH_SCALE
+	local dialOnArm = onArm * CFrame.new(dialCentre + Vector3.new(0, 0, 0.012))
+	local case =
+		part("Case", Vector3.new(0.02, DIAL_SIZE, DIAL_SIZE), Color3.new(), Enum.Material.SmoothPlastic)
+	case.Transparency = 1
+	weld(case, arm, CFrame.new(0, wristY, 0) * CFrame.new(dialOnArm.Position) * facing)
 	case.Parent = folder
-	local led = part("Lamp", Vector3.new(0.06, 0.06, 0.06), GREEN, Enum.Material.Neon)
+	local led = part("Lamp", Vector3.new(0.05, 0.05, 0.05), GREEN, Enum.Material.Neon)
 	led.Shape = Enum.PartType.Ball
-	weld(led, case, CFrame.new(0.05, 0.2, -0.2))
+	weld(led, case, CFrame.new(0.02, DIAL_SIZE * 0.36, -DIAL_SIZE * 0.36))
 	led.Parent = folder
 	local light = Instance.new("PointLight")
 	light.Range = 2.5
@@ -171,107 +164,37 @@ local function build(character: Model): Watch?
 	light.Shadows = false
 	light.Parent = led
 
-	-- the Geiger counter, further up toward the elbow
-	local gauge =
-		part("Geiger", Vector3.new(0.12, 0.36, 0.4), Color3.fromRGB(74, 66, 42), Enum.Material.Metal)
-	weld(gauge, arm, CFrame.new(-size.X / 2 - 0.12, size.Y / 2 - 0.22, 0) * facing)
-	gauge.Parent = folder
-
-	-- the dial
 	local faceGui = gui("Face", case)
+	faceGui.LightInfluence = 0.15
 	local dial = Instance.new("Frame")
 	dial.Size = UDim2.fromScale(1, 1)
-	dial.BackgroundColor3 = Color3.fromRGB(14, 16, 15)
-	dial.BorderSizePixel = 0
-	round(dial)
-	local bezel = Instance.new("UIStroke")
-	bezel.Thickness = 14
-	bezel.Color = Color3.fromRGB(120, 116, 102)
-	bezel.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	bezel.Parent = dial
+	dial.BackgroundTransparency = 1
 	dial.Parent = faceGui
-	ticks(dial, 10, -DIAL_SWEEP / 2, DIAL_SWEEP, 118, Color3.fromRGB(215, 210, 190))
-	local needle = hand(dial, 98, 6, Color3.fromRGB(255, 120, 40))
-	local cap = Instance.new("Frame")
-	cap.AnchorPoint = Vector2.new(0.5, 0.5)
-	cap.Position = UDim2.fromScale(0.5, 0.5)
-	cap.Size = UDim2.fromOffset(26, 26)
-	cap.BackgroundColor3 = Color3.fromRGB(150, 144, 126)
-	round(cap)
-	cap.Parent = dial
+	-- the needle sweeps the printed zones: green at the left, through amber, to red at the right
+	local needle = hand(dial, DIAL_SIZE * PIXELS_PER_STUD * 0.36, 4, Color3.fromRGB(226, 214, 176))
+	-- the readout window: filter time left
 	local digits = Instance.new("TextLabel")
-	digits.AnchorPoint = Vector2.new(0.5, 0)
-	digits.Position = UDim2.fromScale(0.5, 0.6)
-	digits.Size = UDim2.fromOffset(112, 38)
-	digits.BackgroundColor3 = Color3.fromRGB(26, 16, 8)
-	digits.BorderSizePixel = 0
+	digits.AnchorPoint = Vector2.new(0.5, 0.5)
+	digits.Position = UDim2.fromScale(0.5, 0.36)
+	digits.Size = UDim2.fromScale(0.3, 0.1)
+	digits.BackgroundTransparency = 1
 	digits.Font = Enum.Font.Code
-	digits.TextSize = 32
+	digits.TextScaled = true
 	digits.TextColor3 = AMBER
 	digits.Text = "0:00"
 	digits.Parent = dial
-	local spares = Instance.new("TextLabel")
-	spares.AnchorPoint = Vector2.new(0.5, 0)
-	spares.Position = UDim2.fromScale(0.5, 0.79)
-	spares.Size = UDim2.fromOffset(120, 26)
-	spares.BackgroundTransparency = 1
-	spares.Font = Enum.Font.Code
-	spares.TextSize = 20
-	spares.TextColor3 = Color3.fromRGB(190, 184, 160)
-	spares.Text = ""
-	spares.Parent = dial
+	-- the glow round the crystal, in the air's colour
 	local lamp = Instance.new("Frame")
 	lamp.AnchorPoint = Vector2.new(0.5, 0.5)
-	lamp.Position = UDim2.fromScale(0.5, 0.27)
-	lamp.Size = UDim2.fromOffset(30, 30)
-	lamp.BorderSizePixel = 0
+	lamp.Position = UDim2.fromScale(0.5, 0.5)
+	lamp.Size = UDim2.fromScale(0.96, 0.96)
+	lamp.BackgroundTransparency = 1
 	round(lamp)
 	local halo = Instance.new("UIStroke")
-	halo.Thickness = 6
-	halo.Transparency = 0.45
+	halo.Thickness = 5
+	halo.Transparency = 0.35
 	halo.Parent = lamp
 	lamp.Parent = dial
-
-	-- the Geiger gauge: an arc from green to red and a needle
-	local gaugeGui = gui("Gauge", gauge)
-	local plate = Instance.new("Frame")
-	plate.Size = UDim2.fromScale(1, 1)
-	plate.BackgroundColor3 = Color3.fromRGB(176, 166, 132)
-	plate.BorderSizePixel = 0
-	local plateStroke = Instance.new("UIStroke")
-	plateStroke.Thickness = 14
-	plateStroke.Color = Color3.fromRGB(46, 42, 28)
-	plateStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	plateStroke.Parent = plate
-	plate.Parent = gaugeGui
-	local arc = Instance.new("Frame")
-	arc.AnchorPoint = Vector2.new(0.5, 0.5)
-	arc.Position = UDim2.fromScale(0.5, 0.78)
-	arc.Size = UDim2.fromOffset(0, 0)
-	arc.BackgroundTransparency = 1
-	arc.Parent = plate
-	local segments = 9
-	for i = 0, segments do
-		local share = i / segments
-		local color = if share < 0.4
-			then GREEN:Lerp(Color3.fromRGB(230, 220, 60), share / 0.4)
-			else Color3.fromRGB(230, 220, 60):Lerp(RED, (share - 0.4) / 0.6)
-		local pivot = hand(arc, 122, 18, color)
-		local bar = pivot:FindFirstChildOfClass("Frame") :: Frame
-		bar.Size = UDim2.new(1, 0, 0, 20)
-		pivot.Rotation = -60 + 120 * share
-	end
-	local geigerNeedle = hand(arc, 112, 5, Color3.fromRGB(20, 20, 20))
-	local mark = Instance.new("TextLabel")
-	mark.AnchorPoint = Vector2.new(0.5, 1)
-	mark.Position = UDim2.fromScale(0.5, 0.95)
-	mark.Size = UDim2.fromOffset(120, 30)
-	mark.BackgroundTransparency = 1
-	mark.Font = Enum.Font.Code
-	mark.TextSize = 22
-	mark.TextColor3 = Color3.fromRGB(60, 54, 36)
-	mark.Text = "RAD"
-	mark.Parent = plate
 
 	local click = Instance.new("Sound")
 	click.Name = "Geiger"
@@ -280,24 +203,20 @@ local function build(character: Model): Watch?
 	click.Volume = Audio.GEIGER.volume * (if character == player.Character then 1 else 0.7)
 	click.RollOffMaxDistance = 28
 	click.RollOffMinDistance = 4
-	click.Parent = gauge
+	click.Parent = case
 
 	folder.Parent = character
 	return {
 		character = character,
 		case = case,
-		gauge = gauge,
+		model = model,
 		led = led,
 		light = light,
 		faceGui = faceGui,
-		gaugeGui = gaugeGui,
 		needle = needle,
 		digits = digits,
-		spares = spares,
 		lamp = lamp,
-		geigerNeedle = geigerNeedle,
 		click = click,
-		nextClick = 0,
 		swing = 0,
 	}
 end
@@ -338,18 +257,12 @@ local function update(watch: Watch, dt: number, now: number, near: boolean)
 	-- the faces only need drawing up close
 	local hidden = watch.case.LocalTransparencyModifier > 0.5
 	watch.faceGui.Enabled = near and not hidden
-	watch.gaugeGui.Enabled = near and not hidden
 	if not near or hidden then
 		return
 	end
-	watch.needle.Rotation = -DIAL_SWEEP / 2
-		+ DIAL_SWEEP * math.clamp(seconds / Radiation.FILTER_SECONDS, 0, 1)
 	local s = math.max(0, math.floor(seconds))
 	watch.digits.Text = string.format("%d:%02d", s // 60, s % 60)
 	watch.digits.TextColor3 = if seconds <= 30 and math.floor(now * 2) % 2 == 0 then RED else AMBER
-	watch.spares.Text = `+{numberOf(character, "Filters")}`
-	watch.lamp.BackgroundColor3 = color
-	watch.lamp.BackgroundTransparency = if blink then 0.75 else 0
 	local halo = watch.lamp:FindFirstChildOfClass("UIStroke")
 	if halo then
 		halo.Color = color
@@ -358,7 +271,7 @@ local function update(watch: Watch, dt: number, now: number, near: boolean)
 	local target = math.clamp(level / 4, 0, 1)
 	watch.swing += (target - watch.swing) * math.min(1, dt * 4)
 	local jitter = if level > 0 then (math.noise(now * 7, level) * 0.08 * (0.5 + target)) else 0
-	watch.geigerNeedle.Rotation = -60 + 120 * math.clamp(watch.swing + jitter, 0, 1)
+	watch.needle.Rotation = -NEEDLE_SWEEP / 2 + NEEDLE_SWEEP * math.clamp(watch.swing + jitter, 0, 1)
 end
 
 local function track(character: Model)
@@ -388,7 +301,7 @@ local function readingView(): CFrame?
 		return nil
 	end
 	local face = watch.case.CFrame
-	local centre = face.Position:Lerp(watch.gauge.Position, 0.3)
+	local centre = face.Position
 	return CFrame.lookAt(centre + face.XVector * 1.6, centre, face.YVector)
 end
 
