@@ -31,19 +31,25 @@ function MovementService.init()
 	end)
 
 	Net.AimState:onServer(function(payload: unknown): Types.AimState?
-		local raw = Guard.table(payload, 3)
+		local raw = Guard.table(payload, 4)
 		local pitch = raw and Guard.number(raw.pitch, -MAX_PITCH, MAX_PITCH)
 		local lean = raw and Guard.number(raw.lean, -1, 1)
 		if pitch == nil or lean == nil then
 			return nil
 		end
-		return { pitch = pitch, lean = lean, aiming = raw ~= nil and raw.aiming == true }
+		return {
+			pitch = pitch,
+			lean = lean,
+			aiming = raw ~= nil and raw.aiming == true,
+			watch = raw ~= nil and raw.watch == true,
+		}
 	end, function(player: Player, aim: Types.AimState)
 		local character = player.Character
 		if character then
 			character:SetAttribute("AimPitch", round(aim.pitch))
 			character:SetAttribute("Lean", round(aim.lean))
 			character:SetAttribute("Aiming", aim.aiming)
+			character:SetAttribute("CheckingWatch", aim.watch)
 		end
 	end)
 end

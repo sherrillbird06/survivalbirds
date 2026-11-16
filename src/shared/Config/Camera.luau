@@ -2,6 +2,11 @@
 -- Over-the-shoulder camera tuning (brief §3.1). Distances are in studs, angles in radians.
 
 return table.freeze({
+	-- First person, as Metro is (tried 2026-11-16, off by the owner's call for now): the camera sits at
+	-- the eyes, your own head is hidden and the rest of the body stays, so you see your arms, the
+	-- watch on your wrist and what's in your hands. The shoulder offset below is unused while on.
+	FIRST_PERSON = false,
+	EYE_FORWARD = 0.35, -- the eye sits this far ahead of the head's centre, clear of the collar
 	FOCUS_HEIGHT = 1.6, -- eye height above HumanoidRootPart when standing
 	SHOULDER_OFFSET = Vector3.new(2.5, 1.1, 6.6), -- x = shoulder side, z = distance behind
 	COLLISION_RADIUS = 0.45,

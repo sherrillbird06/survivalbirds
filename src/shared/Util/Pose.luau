@@ -32,6 +32,7 @@ export type Input = {
 	guardAge: number?, -- seconds since it went up: the first moments are the parry, blade upright
 	swingKind: number?, -- a melee move under way: 1-4 the M1 combo, 5 the critical attack
 	swingPhase: number?, -- 0..1 through it
+	watch: boolean?, -- the left wrist raised to read the watch on it (WatchController)
 }
 
 export type Poser = {
@@ -68,6 +69,20 @@ type Joint = { Transform: CFrame }
 type Leg = { thigh: number, shin: number, depth: number, half: number }
 
 local MAX_PITCH = math.rad(70)
+-- Reading the watch on the left wrist (WatchController), keyed like a hand animation, in the upper
+-- torso's space (x right, y up, -z forward): `upper` is where the upper arm points, `fore` the
+-- forearm. The arm swings forward, the forearm sweeps up and across the chest a touch too far and
+-- settles; the wrist is turned all the way through so the watch's face looks at the eyes. Lowering
+-- plays it back faster.
+type WatchKey = { t: number, upper: Vector3, fore: Vector3 }
+local WATCH_KEYS: { WatchKey } = {
+	{ t = 0, upper = Vector3.new(0.05, -0.95, -0.3), fore = Vector3.new(0.1, -0.5, -0.86) },
+	{ t = 0.16, upper = Vector3.new(0.22, -0.62, -0.75), fore = Vector3.new(0.42, 0.2, -0.88) },
+	{ t = 0.3, upper = Vector3.new(0.38, -0.32, -0.87), fore = Vector3.new(0.86, 0.5, -0.28) },
+	{ t = 0.44, upper = Vector3.new(0.35, -0.35, -0.87), fore = Vector3.new(0.8, 0.45, -0.4) },
+}
+local WATCH_HOLD = 0.44 -- seconds to get it up; then it's held there, breathing
+local WATCH_LOWER_RATE = 1.7 -- lowering runs this many times faster
 local FLINCH_DEGREES = 34
 local GAIT = Movement.GAIT
 local rad = math.rad
@@ -264,6 +279,44 @@ function Pose.new(rig: Model): Poser?
 		}
 	end
 	local rightLeg, leftLeg = measureLeg("Right"), measureLeg("Left")
+
+	-- The left arm's measurements for reading the watch, from the rig's own joints: where the shoulder
+	-- is, the two bone lengths, the joint frames, and roughly where the eyes are.
+	type WatchRig = {
+		shoulder: Vector3,
+		eye: Vector3,
+		upperLength: number,
+		lowerLength: number,
+		s0: CFrame,
+		s1: CFrame,
+		e0: CFrame,
+		e1: CFrame,
+	}
+	local watchRig: WatchRig? = nil
+	do
+		local shoulderJoint, elbowJoint = instances["LeftShoulder"], instances["LeftElbow"]
+		local wristJoint, neckJoint = instances["LeftWrist"], instances["Neck"]
+		if shoulderJoint and elbowJoint and wristJoint and neckJoint then
+			local s0, s1 = frames(shoulderJoint)
+			local e0, e1 = frames(elbowJoint)
+			local w0 = frames(wristJoint)
+			local n0 = frames(neckJoint)
+			local head = rig:FindFirstChild("Head")
+			local headHeight = if head and head:IsA("BasePart") then head.Size.Y else 1.2
+			watchRig = {
+				shoulder = s0.Position,
+				eye = n0.Position + Vector3.new(0, headHeight * 0.55, -0.25),
+				upperLength = (e0.Position - s1.Position).Magnitude,
+				lowerLength = (w0.Position - e1.Position).Magnitude,
+				s0 = s0.Rotation,
+				s1 = s1.Rotation,
+				e0 = e0.Rotation,
+				e1 = e1.Rotation,
+			}
+		end
+	end
+	local watchPhase = 0 -- seconds into the raise, 0 = down
+	local watchClock = 0
 
 	-- Two-bone reach, in the upper torso's space. Returns the upper and lower arm rotations.
 	local function solveArm(side: string, wrist: Vector3, pole: Vector3): (CFrame?, CFrame?)
@@ -495,6 +548,10 @@ function Pose.new(rig: Model): Poser?
 		reloading.target = if input.reload then 1 else 0
 		guarded.target = if input.guard then 1 else 0
 		guardedNow = math.clamp(guarded:step(dt), 0, 1)
+		watchPhase = if input.watch
+			then math.min(WATCH_HOLD, watchPhase + dt)
+			else math.max(0, watchPhase - dt * WATCH_LOWER_RATE)
+		watchClock += dt
 		recoil.target = 0
 		if hold then
 			recoil.frequency = hold.kickRecovery
@@ -663,6 +720,41 @@ function Pose.new(rig: Model): Poser?
 				setAbsolute(side .. "Shoulder", CFrame.Angles(0, rad(26 * inward), 0) * pitchX(78), w)
 				setAbsolute(side .. "Elbow", pitchX(96), w)
 			end
+		end
+
+		-- Reading the watch: the left forearm comes up level across the chest, the face of the watch
+		-- on the outside of the wrist turned up toward the eyes, over whatever the arm was doing.
+		if watchPhase > 0 and watchRig then
+			local r = watchRig
+			local key1, key2 = WATCH_KEYS[1], WATCH_KEYS[#WATCH_KEYS]
+			for i = 1, #WATCH_KEYS - 1 do
+				if watchPhase <= WATCH_KEYS[i + 1].t then
+					key1, key2 = WATCH_KEYS[i], WATCH_KEYS[i + 1]
+					break
+				end
+			end
+			local span = key2.t - key1.t
+			local along = if span > 0 then math.clamp((watchPhase - key1.t) / span, 0, 1) else 1
+			along = along * along * (3 - 2 * along)
+			local upperDir = key1.upper:Lerp(key2.upper, along).Unit
+			local foreDir = key1.fore:Lerp(key2.fore, along).Unit
+			-- held up, it rises and falls a little with the breath
+			local held = math.clamp((watchPhase - 0.3) / 0.14, 0, 1)
+			local breath = math.sin(watchClock * 1.8) * 0.025 * held
+			foreDir = (foreDir + Vector3.new(0, breath, breath * 0.6)).Unit
+			-- the wrist turns so the face looks at the eyes, wherever the arm is on its way
+			local wrist = r.shoulder + upperDir * r.upperLength + foreDir * r.lowerLength
+			local face = r.eye - wrist
+			face -= foreDir * face:Dot(foreDir)
+			local upper = axisFrame(-upperDir, Vector3.xAxis)
+			local lower = axisFrame(-foreDir, -face)
+			local blendIn = math.clamp(watchPhase / 0.12, 0, 1)
+			blendIn = blendIn * blendIn * (3 - 2 * blendIn)
+			setAbsolute("LeftShoulder", r.s0:Inverse() * upper * r.s1, blendIn)
+			setAbsolute("LeftElbow", r.e0:Inverse() * upper:Inverse() * lower * r.e1, blendIn)
+			setAbsolute("LeftWrist", pitchX(-14), blendIn) -- the hand cocked back off the face
+			-- the head dips and turns to look at it
+			set("Neck", CFrame.Angles(rad(-18 * held), rad(14 * held), 0))
 		end
 	end
 

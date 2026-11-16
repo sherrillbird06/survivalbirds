@@ -17,6 +17,7 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local MovementConfig = require(Shared.Config.Movement)
 local GuardConfig = require(Shared.Config.Guard)
+local CameraConfig = require(Shared.Config.Camera)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -421,7 +422,11 @@ local function update(dt: number)
 
 	-- Strafe (face the camera) while aiming, leaning, guarding or just after firing; otherwise
 	-- turn toward movement.
-	local strafe = aiming or guarding or CameraController.isLeaning() or now < aimFacingUntil
+	local strafe = CameraConfig.FIRST_PERSON
+		or aiming
+		or guarding
+		or CameraController.isLeaning()
+		or now < aimFacingUntil
 	humanoid.AutoRotate = not strafe
 	r.facing.Enabled = strafe
 	if strafe then

@@ -242,6 +242,7 @@ export type AimState = {
 	pitch: number,
 	lean: number,
 	aiming: boolean,
+	watch: boolean, -- reading the watch on the left wrist
 }
 
 -- This player was hit: for the screen edge, the direction arc and the camera jolt.

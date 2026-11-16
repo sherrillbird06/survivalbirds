@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Radiation = require(Shared.Config.Radiation)
 local Items = require(Shared.Config.Items)
+local Map = require(Shared.Config.Map)
 local ItemRoll = require(Shared.Util.ItemRoll)
 
 local DataService = require(script.Parent.DataService)
@@ -22,6 +23,17 @@ local ZoneService = require(script.Parent.ZoneService)
 local doses: { [Player]: number } = {}
 
 local RadiationService = { priority = 60 }
+
+-- How hot the air is where the player stands (Config/Radiation LEVEL_SCALE).
+local function levelAt(player: Player, root: BasePart): number
+	for zoneId, level in Radiation.HOT_ZONES do
+		if ZoneService.isIn(player, zoneId) then
+			return level
+		end
+	end
+	local district = Map.districtAt(root.Position.X, root.Position.Z)
+	return if district then math.clamp(district.tier, 1, 3) else 1
+end
 
 local function inCleanAir(player: Player): boolean
 	for _, zoneId in Radiation.CLEAN_ZONES do
@@ -81,6 +93,9 @@ local function step(player: Player)
 	end
 	local dose = doses[player] or 0
 	local clean = inCleanAir(player)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local level = if clean or root == nil then 0 else levelAt(player, root)
+	local scale = Radiation.LEVEL_SCALE[level] or 1
 	local masked = InventoryService.getEquipped(player, "Mask") ~= nil
 	local spares = InventoryService.countItem(player, Radiation.FILTER_ITEM)
 	local protected = false
@@ -97,9 +112,9 @@ local function step(player: Player)
 		end
 		protected = masked and profile.filterSeconds > 0
 		if protected then
-			profile.filterSeconds = math.max(0, profile.filterSeconds - 1)
+			profile.filterSeconds = math.max(0, profile.filterSeconds - scale)
 			dose = math.max(0, dose - Radiation.DECAY_PROTECTED)
-			if profile.filterSeconds == 30 then
+			if profile.filterSeconds <= 30 and profile.filterSeconds + scale > 30 then
 				InventoryService.notify(
 					player,
 					if spares > 0 then "FILTER RUNNING OUT" else "LAST FILTER RUNNING OUT",
@@ -107,7 +122,7 @@ local function step(player: Player)
 				)
 			end
 		else
-			dose = math.min(Radiation.MAX_DOSE, dose + Radiation.DOSE_PER_SECOND)
+			dose = math.min(Radiation.MAX_DOSE, dose + Radiation.DOSE_PER_SECOND * scale)
 		end
 	end
 	doses[player] = dose
@@ -120,6 +135,7 @@ local function step(player: Player)
 	character:SetAttribute("Filters", spares)
 	character:SetAttribute("Masked", masked)
 	character:SetAttribute("CleanAir", clean)
+	character:SetAttribute("RadLevel", level)
 end
 
 function RadiationService.start()

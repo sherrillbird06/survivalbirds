@@ -24,6 +24,12 @@ return table.freeze({
 	-- places with clean air (zone ids): the Undercroft (and its stand-in on the dev range)
 	CLEAN_ZONES = table.freeze({ "Undercroft" }),
 
+	-- How hot the air is where you stand, 0..4: 0 clean (the Undercroft), then the district's tier
+	-- (1 the outskirts, 2 the city, 3 the worst of it), 4 inside the military bunker. Hotter air
+	-- burns a filter faster and doses an open face faster; the Geiger counter and the watch read it.
+	LEVEL_SCALE = table.freeze({ [0] = 0, [1] = 1, [2] = 1.6, [3] = 2.5, [4] = 4 }) :: { [number]: number },
+	HOT_ZONES = table.freeze({ Bunker = 4 }) :: { [string]: number },
+
 	-- every respawn: if you have no mask, a worn one; if you have no filters, one
 	RESPAWN_MASK = "Gear_Lantern_Mask",
 	RESPAWN_FILTERS = 1,

@@ -38,6 +38,9 @@ local eyePosition = Vector3.zero
 local recoilTarget = Vector3.zero -- x = pitch, y = yaw (radians), decays back to zero
 local menuOpen = false -- free cursor, no look input
 local overridden = false -- another controller (customizer, main menu) drives the camera
+-- a close look at something on the body (the watch on the wrist): where to look from, eased in and out
+local inspectTarget: (() -> CFrame?)? = nil
+local inspectLast: CFrame? = nil
 
 local function newSpring(initial: number, tuning: { frequency: number, damping: number })
 	return Spring.new(initial, tuning.frequency, tuning.damping)
@@ -48,6 +51,7 @@ local aim = newSpring(0, CameraConfig.AIM_SPRING)
 local lean = newSpring(0, CameraConfig.LEAN_SPRING)
 local height = newSpring(0, CameraConfig.HEIGHT_SPRING)
 local fov = newSpring(ProfileController.settings().fieldOfView, CameraConfig.FOV_SPRING)
+local inspect = Spring.new(0, 9, 1)
 local recoil =
 	Spring.vector(Vector3.zero, CameraConfig.RECOIL_SPRING.frequency, CameraConfig.RECOIL_SPRING.damping)
 
@@ -127,6 +131,12 @@ function CameraController.setOverride(active: boolean)
 	end
 end
 
+-- Eases the view in to a close look from the CFrame `target` gives each frame (nil eases back out).
+-- The body keeps moving and turning under it.
+function CameraController.setInspect(target: (() -> CFrame?)?)
+	inspectTarget = target
+end
+
 -- While a menu is open the cursor is free and mouse movement doesn't turn the camera.
 function CameraController.setMenuOpen(open: boolean)
 	menuOpen = open
@@ -151,6 +161,52 @@ end
 -- radians at sensitivity 1; applied on the next frame.
 function CameraController.addLook(radians: Vector2)
 	pendingLook += radians
+end
+
+-- In first person your own head, and everything worn on it, is hidden from you.
+local headParts: { BasePart } = {}
+local headScanAt = 0
+local function hideHead(character: Model, now: number)
+	if now - headScanAt > 0.25 then
+		headScanAt = now
+		table.clear(headParts)
+		local head = character:FindFirstChild("Head")
+		if head == nil or not head:IsA("BasePart") then
+			return
+		end
+		local onHead: { [Instance]: boolean } = { [head] = true }
+		for _, descendant in character:GetDescendants() do
+			if descendant:IsA("JointInstance") or descendant:IsA("WeldConstraint") then
+				local joint = descendant :: any
+				local a, b = joint.Part0, joint.Part1
+				if a == head and b then
+					onHead[b] = true
+				elseif b == head and a then
+					onHead[a] = true
+				end
+			end
+		end
+		for _, descendant in character:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				local holder = descendant:FindFirstAncestorWhichIsA("Accessory") or descendant.Parent
+				local worn = onHead[descendant] or descendant:IsDescendantOf(head)
+				if not worn and holder and holder ~= character then
+					for _, sibling in holder:GetDescendants() do
+						if onHead[sibling] then
+							worn = true
+							break
+						end
+					end
+				end
+				if worn then
+					table.insert(headParts, descendant)
+				end
+			end
+		end
+	end
+	for _, part in headParts do
+		part.LocalTransparencyModifier = 1
+	end
 end
 
 local function setCharacterHidden(character: Model, hidden: boolean)
@@ -263,11 +319,14 @@ local function update(dt: number)
 	local viewPitch = pitch + recoil.position.X
 	local rotation = CFrame.fromEulerAnglesYXZ(viewPitch, yaw + recoil.position.Y, 0)
 	local eye = root.Position + Vector3.yAxis * (CameraConfig.FOCUS_HEIGHT + height.position)
+	if CameraConfig.FIRST_PERSON then
+		eye += CFrame.Angles(0, yaw, 0).LookVector * CameraConfig.EYE_FORWARD
+	end
 	-- Peek sideways from the eye first, so leaning never pushes the view through a wall.
 	local pivot = sweep(eye, eye + rotation.RightVector * lean.position * CameraConfig.LEAN_OFFSET)
 	eyePosition = pivot
 
-	local thirdPerson = 1 - aim.position
+	local thirdPerson = if CameraConfig.FIRST_PERSON then 0 else 1 - aim.position
 	local offset = CameraConfig.SHOULDER_OFFSET
 	local localOffset = Vector3.new(offset.X * shoulder.position, offset.Y, offset.Z) * thirdPerson
 	local position = sweep(pivot, pivot + rotation:VectorToWorldSpace(localOffset))
@@ -279,9 +338,22 @@ local function update(dt: number)
 	camera.Focus = CFrame.new(eye)
 	camera.FieldOfView = fov.position
 
+	local wanted = if inspectTarget and not dead then inspectTarget() else nil
+	inspectLast = wanted or inspectLast
+	inspect.target = if wanted then 1 else 0
+	local closeLook = math.clamp(inspect:step(dt), 0, 1)
+	if closeLook > 0.001 and inspectLast then
+		local t = closeLook * closeLook * (3 - 2 * closeLook)
+		camera.CFrame = camera.CFrame:Lerp(inspectLast, t)
+		camera.FieldOfView = fov.position + (60 - fov.position) * t
+	end
+
 	local shouldHide = aim.position > CameraController.FIRST_PERSON_THRESHOLD
 	if shouldHide ~= characterHidden then
 		setCharacterHidden(character, shouldHide)
+	end
+	if CameraConfig.FIRST_PERSON and not shouldHide then
+		hideHead(character, os.clock())
 	end
 end
 

@@ -21,6 +21,7 @@ local CameraController = require(script.Parent.CameraController)
 local MovementController = require(script.Parent.MovementController)
 local WeaponController = require(script.Parent.WeaponController)
 local GuardController = require(script.Parent.GuardController)
+local WatchController = require(script.Parent.WatchController)
 
 local POSE_DISTANCE = 300 -- rigs farther than this from the camera are left unposed
 local SEND_INTERVAL = 0.1
@@ -32,7 +33,7 @@ local SPRINT_SPEED = 15
 local player = Players.LocalPlayer
 local posers: { [Model]: Pose.Poser } = {}
 local reloadStarted: { [Model]: number? } = setmetatable({}, { __mode = "k" }) :: any
-local lastSent = { pitch = math.huge, lean = math.huge, aiming = false, at = 0 }
+local lastSent = { pitch = math.huge, lean = math.huge, aiming = false, watch = false, at = 0 }
 
 local PoseController = { priority = 80 }
 
@@ -121,6 +122,7 @@ local function inputFor(model: Model): Pose.Input
 			guardAge = GuardController.raisedFor(),
 			swingKind = swingKind,
 			swingPhase = swingPhase,
+			watch = WatchController.isRaised(),
 		}
 	end
 	local swingKind, swingPhase = remoteSwing(model)
@@ -138,6 +140,7 @@ local function inputFor(model: Model): Pose.Input
 		guardAge = guardAgeOf(model),
 		swingKind = swingKind,
 		swingPhase = swingPhase,
+		watch = model:GetAttribute("CheckingWatch") == true,
 	}
 end
 
@@ -181,6 +184,7 @@ local function sendAim()
 	local now = os.clock()
 	local pitch, lean = CameraController.getPitch(), CameraController.getLean()
 	local aiming = CameraController.isAiming()
+	local watch = WatchController.isRaised()
 	if now - lastSent.at < SEND_INTERVAL then
 		return
 	end
@@ -188,14 +192,17 @@ local function sendAim()
 		math.abs(pitch - lastSent.pitch) < SEND_THRESHOLD
 		and math.abs(lean - lastSent.lean) < SEND_THRESHOLD
 		and aiming == lastSent.aiming
+		and watch == lastSent.watch
 	then
 		return
 	end
-	lastSent.pitch, lastSent.lean, lastSent.aiming, lastSent.at = pitch, lean, aiming, now
+	lastSent.pitch, lastSent.lean, lastSent.aiming, lastSent.watch, lastSent.at =
+		pitch, lean, aiming, watch, now
 	Net.AimState:fireServer({
 		pitch = math.clamp(pitch, -1.4, 1.4),
 		lean = math.clamp(lean, -1, 1),
 		aiming = aiming,
+		watch = watch,
 	})
 end
 

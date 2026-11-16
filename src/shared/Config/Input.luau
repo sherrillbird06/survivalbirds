@@ -16,6 +16,7 @@ export type Action =
 	| "Fire"
 	| "Reload"
 	| "Block"
+	| "Watch"
 	| "Hotbar"
 
 export type Input = Enum.KeyCode | Enum.UserInputType
@@ -43,6 +44,8 @@ local BINDINGS: { [Action]: Binding } = {
 	Reload = { keys = keys(Enum.KeyCode.R, Enum.KeyCode.ButtonY) },
 	-- tap to parry, hold to block (GuardController); F falls through to a pickup prompt in reach
 	Block = { keys = keys(Enum.KeyCode.F, Enum.KeyCode.ButtonL1), passThrough = true },
+	-- hold to raise your wrist and read the watch: filter time, the air (WatchController)
+	Watch = { keys = keys(Enum.KeyCode.T, Enum.KeyCode.DPadLeft) },
 	-- V = holster (melee in a later milestone), 1-9 = hotbar slots; see HOTBAR_SLOTS.
 	Hotbar = {
 		keys = keys(
