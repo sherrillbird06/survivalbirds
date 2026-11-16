@@ -124,6 +124,8 @@ return table.freeze({
 	TraderAction = define("TraderAction", { rate = 6, burst = 10 }) :: Remote<Types.TraderAction>,
 	-- client -> server: a roll started; hand-to-hand hits pass through for a moment (GuardService)
 	Dodge = define("Dodge", { rate = 3, burst = 4 }) :: Remote<boolean>,
+	-- a hand-keyed action started (Config/Actions), so everyone sees it
+	Act = define("Act", { rate = 4, burst = 6 }) :: Remote<string>,
 	-- client -> server: start a critical attack with the blade held (Config/Melee)
 	Crit = define("Crit", { rate = 1, burst = 2 }) :: Remote<boolean>,
 	-- client -> server: guard raised (true) or lowered (false); the first moments parry

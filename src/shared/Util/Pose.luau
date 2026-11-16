@@ -19,6 +19,7 @@ local Movement = require(script.Parent.Parent.Config.Movement)
 local WeaponHolds = require(script.Parent.Parent.Config.WeaponHolds)
 local Weapons = require(script.Parent.Parent.Config.Weapons)
 local MeleeConfig = require(script.Parent.Parent.Config.Melee)
+local Actions = require(script.Parent.Parent.Config.Actions)
 
 export type Input = {
 	stance: string, -- "Stand" | "Crouch" | "Prone"
@@ -33,6 +34,7 @@ export type Input = {
 	swingKind: number?, -- a melee move under way: 1-4 the M1 combo, 5 the critical attack
 	swingPhase: number?, -- 0..1 through it
 	watch: boolean?, -- the left wrist raised to read the watch on it (WatchController)
+	action: { id: string, t: number }?, -- a hand-keyed action under way (Config/Actions), t seconds in
 }
 
 export type Poser = {
@@ -755,6 +757,40 @@ function Pose.new(rig: Model): Poser?
 			setAbsolute("LeftWrist", pitchX(-14), blendIn) -- the hand cocked back off the face
 			-- the head dips and turns to look at it
 			set("Neck", CFrame.Angles(rad(-18 * held), rad(14 * held), 0))
+		end
+
+		-- A hand-keyed action (Config/Actions): its arms are taken over, solved to the keyed hand
+		-- positions, and the waist and head turned as keyed, blended in and out at its ends.
+		local acting = input.action
+		local clip = if acting then Actions.get(acting.id) else nil
+		if acting and clip and acting.t >= 0 and acting.t <= clip.duration then
+			local t = acting.t
+			local weight = math.clamp(math.min(t / clip.blendIn, (clip.duration - t) / clip.blendOut), 0, 1)
+			weight = weight * weight * (3 - 2 * weight)
+			local sample = Actions.sample(clip, t)
+			for _, side in clip.arms do
+				local target = if side == "Left" then sample.left else sample.right
+				local pole = if side == "Left" then sample.leftPole else sample.rightPole
+				if target then
+					local bend = if pole and pole.Magnitude > 1e-3
+						then pole.Unit
+						else Vector3.new(if side == "Left" then -1 else 1, -1, 0).Unit
+					local upper, lower = solveArm(side, target, bend)
+					if upper and lower then
+						poseArm(side, upper, lower, nil, weight)
+					end
+				end
+			end
+			local waist, neck = sample.waist, sample.neck
+			if waist then
+				set(
+					"Waist",
+					CFrame.Angles(rad(waist.X * weight), rad(waist.Y * weight), rad(waist.Z * weight))
+				)
+			end
+			if neck then
+				set("Neck", CFrame.Angles(rad(neck.X * weight), rad(neck.Y * weight), rad(neck.Z * weight)))
+			end
 		end
 	end
 

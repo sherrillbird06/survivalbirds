@@ -6,10 +6,12 @@
 -- Speed and teleport sanity checks land with the PvP layer (M8).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Types = require(ReplicatedStorage.Shared.Types)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Guard = require(ReplicatedStorage.Shared.Util.Guard)
+local Actions = require(ReplicatedStorage.Shared.Config.Actions)
 
 local STANCES: { Types.Stance } = { "Stand", "Crouch", "Prone" }
 local MAX_PITCH = 1.4
@@ -27,6 +29,17 @@ function MovementService.init()
 		local character = player.Character
 		if character then
 			character:SetAttribute("Stance", stance)
+		end
+	end)
+
+	-- A hand-keyed action (Config/Actions) shown to everyone: which, and when it started.
+	Net.Act:onServer(function(payload: unknown): string?
+		return if Actions.get(payload) then payload :: string else nil
+	end, function(player: Player, id: string)
+		local character = player.Character
+		if character then
+			character:SetAttribute("ActId", id)
+			character:SetAttribute("ActAt", Workspace:GetServerTimeNow())
 		end
 	end)
 

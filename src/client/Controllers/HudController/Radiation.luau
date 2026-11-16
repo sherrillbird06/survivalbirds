@@ -2,13 +2,16 @@
 -- The fallout on screen, Metro-style (Config/Radiation, RadiationService): no meters. You read the
 -- filter on your watch (HudController/Watch); the screen itself only tells you what the mask does.
 --   mask on, outside   the rubber rim of the mask round the edge of your view, and your breath
---                      fogging the glass, more and more as the filter runs out
+--                      fogging the glass, more and more as the filter runs out, and grime
+--                      building up on it until you wipe it (B)
 --   no mask / spent    the edges pulse red, quicker as the air gets hotter
 --   the dose           as it climbs the world goes a sick green and loses its colour
 -- Down in the clean air of the Undercroft there's nothing at all.
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+
+local ActionController = require(script.Parent.Parent.ActionController)
 
 local player = Players.LocalPlayer
 
@@ -115,7 +118,9 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local spent = 1 - math.clamp(seconds / 60, 0, 1) -- the last minute fogs it up
 		breath += dt * (1.6 + spent * 1.4 + share * 1.5)
 		local exhale = math.max(0, math.sin(breath)) ^ 2
-		fog.BackgroundTransparency = 1 - masked * (0.04 + exhale * (0.1 + spent * 0.32))
+		-- grime on the glass builds up over a trip outside until you wipe it (B, ActionController)
+		local dirt = ActionController.grime() * 0.38
+		fog.BackgroundTransparency = 1 - masked * (0.04 + dirt + exhale * (0.1 + spent * 0.32))
 
 		-- danger: red at the edges, quicker the hotter it is
 		pulse += dt * (2.5 + level * 1.4)

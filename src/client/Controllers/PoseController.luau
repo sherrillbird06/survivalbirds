@@ -22,6 +22,7 @@ local MovementController = require(script.Parent.MovementController)
 local WeaponController = require(script.Parent.WeaponController)
 local GuardController = require(script.Parent.GuardController)
 local WatchController = require(script.Parent.WatchController)
+local ActionController = require(script.Parent.ActionController)
 
 local POSE_DISTANCE = 300 -- rigs farther than this from the camera are left unposed
 local SEND_INTERVAL = 0.1
@@ -107,6 +108,16 @@ local function guardAgeOf(model: Model): number?
 	return os.clock() - since
 end
 
+-- Another rig's hand-keyed action, from when the server says it started.
+local function remoteAction(model: Model): { id: string, t: number }?
+	local id = model:GetAttribute("ActId")
+	local at = model:GetAttribute("ActAt")
+	if type(id) ~= "string" or type(at) ~= "number" then
+		return nil
+	end
+	return { id = id, t = Workspace:GetServerTimeNow() - at }
+end
+
 local function inputFor(model: Model): Pose.Input
 	if model == player.Character then
 		local swingKind, swingPhase = WeaponController.getSwing()
@@ -123,6 +134,7 @@ local function inputFor(model: Model): Pose.Input
 			swingKind = swingKind,
 			swingPhase = swingPhase,
 			watch = WatchController.isRaised(),
+			action = ActionController.current(),
 		}
 	end
 	local swingKind, swingPhase = remoteSwing(model)
@@ -141,6 +153,7 @@ local function inputFor(model: Model): Pose.Input
 		swingKind = swingKind,
 		swingPhase = swingPhase,
 		watch = model:GetAttribute("CheckingWatch") == true,
+		action = remoteAction(model),
 	}
 end
 

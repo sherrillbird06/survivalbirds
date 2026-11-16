@@ -17,6 +17,7 @@ export type Action =
 	| "Reload"
 	| "Block"
 	| "Watch"
+	| "WipeMask"
 	| "Hotbar"
 
 export type Input = Enum.KeyCode | Enum.UserInputType
@@ -46,6 +47,8 @@ local BINDINGS: { [Action]: Binding } = {
 	Block = { keys = keys(Enum.KeyCode.F, Enum.KeyCode.ButtonL1), passThrough = true },
 	-- hold to raise your wrist and read the watch: filter time, the air (WatchController)
 	Watch = { keys = keys(Enum.KeyCode.T, Enum.KeyCode.DPadLeft) },
+	-- wipe the mask's glass with your hand (ActionController)
+	WipeMask = { keys = keys(Enum.KeyCode.B, Enum.KeyCode.DPadDown) },
 	-- V = holster (melee in a later milestone), 1-9 = hotbar slots; see HOTBAR_SLOTS.
 	Hotbar = {
 		keys = keys(
