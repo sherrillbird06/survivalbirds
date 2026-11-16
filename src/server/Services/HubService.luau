@@ -1,0 +1,597 @@
+--!strict
+-- Builds the Undercroft (Config/Hub) at server start: an old metro station hall dug out of the
+-- ground under the Haven safehouse, turned into a market. Concrete vaults on columns, a sunken
+-- track bed with a dead train car, platform stalls of planks and tin with traders behind their
+-- counters, townsfolk with jobs, the stash and the wardrobe, barrel fires and hanging bulbs.
+-- It's the spawn, a safe zone with clean air (zone "Undercroft"), and it's reached by a hatch at
+-- Haven and left by the stairwell at its east end.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local Hub = require(Shared.Config.Hub)
+local Map = require(Shared.Config.Map)
+
+local HubService = { priority = 30 }
+
+local CONCRETE = Color3.fromRGB(104, 102, 96)
+local CONCRETE_DARK = Color3.fromRGB(70, 68, 64)
+local TILE = Color3.fromRGB(150, 140, 120)
+local WOOD = Color3.fromRGB(104, 80, 58)
+local WOOD_DARK = Color3.fromRGB(70, 52, 38)
+local TIN = Color3.fromRGB(120, 112, 100)
+local RUST = Color3.fromRGB(116, 70, 48)
+local STEEL = Color3.fromRGB(78, 82, 86)
+local CLOTH = Color3.fromRGB(120, 104, 78)
+local WARM = Color3.fromRGB(255, 196, 130)
+local FIRE = Color3.fromRGB(255, 150, 70)
+
+local folder: Folder
+local origin: CFrame
+
+local function box(
+	name: string,
+	size: Vector3,
+	at: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	yaw: number?
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = origin * CFrame.new(at) * CFrame.Angles(0, yaw or 0, 0)
+	part.Color = color
+	part.Material = material
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = folder
+	return part
+end
+
+local function light(at: Vector3, color: Color3, range: number, brightness: number, bulb: boolean)
+	local holder = box("Lamp", Vector3.new(0.6, 0.6, 0.6), at, color, Enum.Material.Neon)
+	holder.CanCollide = false
+	holder.CastShadow = false
+	if not bulb then
+		holder.Transparency = 1
+	end
+	local glow = Instance.new("PointLight")
+	glow.Color = color
+	glow.Range = range
+	glow.Brightness = brightness
+	glow.Shadows = true
+	glow.Parent = holder
+	return holder
+end
+
+-- A bulb on a wire from the ceiling.
+local function hangingBulb(at: Vector3)
+	local wire = box(
+		"Wire",
+		Vector3.new(0.08, Hub.HEIGHT - at.Y, 0.08),
+		at + Vector3.new(0, (Hub.HEIGHT - at.Y) / 2, 0),
+		STEEL,
+		Enum.Material.Metal
+	)
+	wire.CanCollide = false
+	light(at, WARM, 22, 1.4, true)
+end
+
+-- An oil drum with a fire in it.
+local function barrelFire(at: Vector3)
+	local drum = Instance.new("Part")
+	drum.Name = "FireBarrel"
+	drum.Shape = Enum.PartType.Cylinder
+	drum.Anchored = true
+	drum.Size = Vector3.new(3, 2.2, 2.2)
+	drum.CFrame = origin * CFrame.new(at + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	drum.Color = RUST
+	drum.Material = Enum.Material.CorrodedMetal
+	drum.Parent = folder
+	local flame =
+		box("Flame", Vector3.new(1.6, 0.4, 1.6), at + Vector3.new(0, 3.1, 0), FIRE, Enum.Material.Neon)
+	flame.CanCollide = false
+	flame.Transparency = 0.6
+	local fire = Instance.new("Fire")
+	fire.Size = 4
+	fire.Heat = 7
+	fire.Color = FIRE
+	fire.SecondaryColor = Color3.fromRGB(120, 40, 20)
+	fire.Parent = flame
+	local glow = Instance.new("PointLight")
+	glow.Color = FIRE
+	glow.Range = 26
+	glow.Brightness = 2
+	glow.Shadows = true
+	glow.Parent = flame
+end
+
+local function crate(at: Vector3, yaw: number, size: number?)
+	local s = size or 3
+	box(
+		"Crate",
+		Vector3.new(s, s * 0.8, s),
+		at + Vector3.new(0, s * 0.4, 0),
+		WOOD,
+		Enum.Material.WoodPlanks,
+		yaw
+	)
+end
+
+local function sandbags(at: Vector3, length: number, yaw: number)
+	for row = 0, 2 do
+		box(
+			"Sandbags",
+			Vector3.new(length - row * 1.2, 1.1, 2.2),
+			at + Vector3.new(0, 0.55 + row * 1.05, 0),
+			CLOTH,
+			Enum.Material.Fabric,
+			yaw
+		)
+	end
+end
+
+-- A stall of planks and tin against the north wall: back wall, posts, a counter at the front,
+-- a slanted roof, a lamp; `id` names the trader (or job giver) who stands inside.
+local function stall(x: number, label: string)
+	local z = Hub.WIDTH / 2 - 4
+	box(
+		"StallBack",
+		Vector3.new(16, 11, 0.6),
+		Vector3.new(x, 5.5, z + 3.2),
+		WOOD_DARK,
+		Enum.Material.WoodPlanks
+	)
+	for _, side in { -1, 1 } do
+		box(
+			"StallSide",
+			Vector3.new(0.6, 10, 7),
+			Vector3.new(x + side * 8, 5, z),
+			WOOD,
+			Enum.Material.WoodPlanks
+		)
+		box(
+			"StallPost",
+			Vector3.new(0.8, 10, 0.8),
+			Vector3.new(x + side * 7.6, 5, z - 3.4),
+			WOOD_DARK,
+			Enum.Material.Wood
+		)
+	end
+	box("Counter", Vector3.new(14, 3.4, 1.6), Vector3.new(x, 1.7, z - 2.6), WOOD, Enum.Material.WoodPlanks)
+	box(
+		"CounterTop",
+		Vector3.new(14.4, 0.3, 2.2),
+		Vector3.new(x, 3.55, z - 2.6),
+		TIN,
+		Enum.Material.CorrodedMetal
+	)
+	local roof = box(
+		"StallRoof",
+		Vector3.new(17.5, 0.3, 9),
+		Vector3.new(x, 10.4, z - 0.4),
+		TIN,
+		Enum.Material.CorrodedMetal
+	)
+	roof.CFrame *= CFrame.Angles(math.rad(-10), 0, 0)
+	-- a hand-painted sign over the counter
+	local sign = box(
+		"StallSign",
+		Vector3.new(8, 1.6, 0.3),
+		Vector3.new(x, 8.6, z - 3.6),
+		WOOD_DARK,
+		Enum.Material.Wood
+	)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 1
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Text = label
+	text.TextScaled = true
+	text.Font = Enum.Font.SpecialElite
+	text.TextColor3 = Color3.fromRGB(230, 214, 180)
+	text.Parent = gui
+	gui.Parent = sign
+	-- the sign faces the platform (-Z): turn it round
+	sign.CFrame *= CFrame.Angles(0, math.pi, 0)
+	-- shelves of stock behind the counter
+	for row = 0, 1 do
+		box(
+			"Shelf",
+			Vector3.new(12, 0.3, 1.6),
+			Vector3.new(x, 4.5 + row * 2.6, z + 2.2),
+			WOOD,
+			Enum.Material.WoodPlanks
+		)
+		for k = -2, 2 do
+			box(
+				"Stock",
+				Vector3.new(1.2, 1.4, 1),
+				Vector3.new(x + k * 2.3, 5.4 + row * 2.6, z + 2.2),
+				if (k + row) % 2 == 0 then Color3.fromRGB(86, 96, 70) else Color3.fromRGB(140, 120, 80),
+				Enum.Material.Plastic
+			)
+		end
+	end
+	light(Vector3.new(x, 8.8, z), WARM, 18, 1.6, true)
+end
+
+local function zone(zoneId: string, size: Vector3, at: Vector3)
+	local part = box(`Zone_{zoneId}`, size, at, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+	part.Transparency = 1
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part:SetAttribute("ZoneId", zoneId)
+	CollectionService:AddTag(part, "Zone")
+end
+
+local function prompt(part: BasePart, action: string, object: string, triggered: (Player) -> ())
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = object
+	p.KeyboardKeyCode = Enum.KeyCode.F
+	p.GamepadKeyCode = Enum.KeyCode.DPadUp
+	p.HoldDuration = 0.6
+	p.MaxActivationDistance = 9
+	p.RequiresLineOfSight = false
+	p.Parent = part
+	p.Triggered:Connect(triggered)
+end
+
+local function moveTo(player: Player, target: CFrame)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return
+	end
+	pcall(function()
+		player:RequestStreamAroundAsync(target.Position, 5)
+	end)
+	character:PivotTo(target + Vector3.new(0, 3, 0))
+end
+
+local function surfacePoint(): CFrame
+	local haven = Map.SITES.Haven.position + Hub.SURFACE_HATCH
+	local hit = Workspace:Raycast(haven + Vector3.new(0, 300, 0), Vector3.new(0, -600, 0))
+	local y = if hit then hit.Position.Y else haven.Y
+	return CFrame.new(haven.X, y, haven.Z)
+end
+
+local function build()
+	folder = Instance.new("Folder")
+	folder.Name = "Undercroft"
+	origin = CFrame.new(Hub.ORIGIN)
+	local L, W, H = Hub.LENGTH, Hub.WIDTH, Hub.HEIGHT
+	local bed, depth = Hub.BED_WIDTH, Hub.BED_DEPTH
+
+	-- dig it out of the ground first
+	Workspace.Terrain:FillBlock(
+		origin * CFrame.new(0, H / 2, 0),
+		Vector3.new(L + 40, H + 20, W + 40),
+		Enum.Material.Air
+	)
+
+	-- the shell: floor slabs (platforms), the track bed, walls, the vault
+	local platformWidth = (W - bed) / 2
+	for _, side in { -1, 1 } do
+		local z = side * (bed / 2 + platformWidth / 2)
+		box("Platform", Vector3.new(L, 2, platformWidth), Vector3.new(0, -1, z), TILE, Enum.Material.Slate)
+		box(
+			"PlatformEdge",
+			Vector3.new(L, depth, 1),
+			Vector3.new(0, -depth / 2, side * (bed / 2 + 0.5)),
+			CONCRETE_DARK,
+			Enum.Material.Concrete
+		)
+		box(
+			"EdgeStripe",
+			Vector3.new(L, 0.08, 1.2),
+			Vector3.new(0, 0.04, side * (bed / 2 + 0.6)),
+			Color3.fromRGB(170, 150, 70),
+			Enum.Material.SmoothPlastic
+		)
+		box(
+			"Wall",
+			Vector3.new(L, H + depth, 2),
+			Vector3.new(0, (H - depth) / 2, side * (W / 2 + 1)),
+			CONCRETE,
+			Enum.Material.Concrete
+		)
+		-- a tiled band along the wall, the station's old livery
+		box(
+			"WallBand",
+			Vector3.new(L, 3, 0.3),
+			Vector3.new(0, 5, side * (W / 2 - 0.1)),
+			Color3.fromRGB(140, 128, 92),
+			Enum.Material.Slate
+		)
+	end
+	box(
+		"TrackBed",
+		Vector3.new(L, 2, bed),
+		Vector3.new(0, -depth - 1, 0),
+		CONCRETE_DARK,
+		Enum.Material.Ground
+	)
+	box("Ceiling", Vector3.new(L, 2, W + 4), Vector3.new(0, H + 1, 0), CONCRETE_DARK, Enum.Material.Concrete)
+	-- vault ribs across the ceiling, on the columns
+	for x = -L / 2 + 10, L / 2 - 10, 16 do
+		box("Rib", Vector3.new(2.4, 2.4, W), Vector3.new(x, H - 1.2, 0), CONCRETE, Enum.Material.Concrete)
+		for _, side in { -1, 1 } do
+			box(
+				"Column",
+				Vector3.new(2.6, H, 2.6),
+				Vector3.new(x, H / 2, side * (bed / 2 + 2.6)),
+				CONCRETE,
+				Enum.Material.Concrete
+			)
+		end
+	end
+	-- the ends: the west tunnel mouth barricaded, the east end the stairwell up
+	box(
+		"WestWall",
+		Vector3.new(2, H + depth, W + 4),
+		Vector3.new(-L / 2 - 1, (H - depth) / 2, 0),
+		CONCRETE,
+		Enum.Material.Concrete
+	)
+	box(
+		"EastWall",
+		Vector3.new(2, H + depth, W + 4),
+		Vector3.new(L / 2 + 1, (H - depth) / 2, 0),
+		CONCRETE,
+		Enum.Material.Concrete
+	)
+	box(
+		"TunnelMouth",
+		Vector3.new(0.4, 14, bed + 2),
+		Vector3.new(-L / 2 + 0.2, 5, 0),
+		Color3.fromRGB(10, 10, 10),
+		Enum.Material.SmoothPlastic
+	)
+	sandbags(Vector3.new(-L / 2 + 6, -depth, 0), bed - 2, math.pi / 2)
+	box(
+		"SheetMetal",
+		Vector3.new(0.4, 8, bed - 2),
+		Vector3.new(-L / 2 + 4, -depth + 7, 0),
+		RUST,
+		Enum.Material.CorrodedMetal
+	)
+
+	-- rails and sleepers down the bed
+	for _, side in { -1, 1 } do
+		box(
+			"Rail",
+			Vector3.new(L, 0.4, 0.3),
+			Vector3.new(0, -depth + 0.2, side * 2.4),
+			STEEL,
+			Enum.Material.Metal
+		)
+	end
+	for x = -L / 2 + 2, L / 2 - 2, 3 do
+		box(
+			"Sleeper",
+			Vector3.new(0.9, 0.25, 6.4),
+			Vector3.new(x, -depth + 0.02, 0),
+			WOOD_DARK,
+			Enum.Material.Wood
+		)
+	end
+	-- a dead train car on the track, its doors open to the platforms
+	local carX = -20
+	box(
+		"CarFloor",
+		Vector3.new(44, 1, 9.6),
+		Vector3.new(carX, -depth + 1.5, 0),
+		STEEL,
+		Enum.Material.DiamondPlate
+	)
+	box(
+		"CarRoof",
+		Vector3.new(44, 0.6, 10),
+		Vector3.new(carX, -depth + 11.3, 0),
+		RUST,
+		Enum.Material.CorrodedMetal
+	)
+	for _, side in { -1, 1 } do
+		for k = -2, 2 do
+			box(
+				"CarPanel",
+				Vector3.new(6, 9.6, 0.4),
+				Vector3.new(carX + k * 8.6, -depth + 6.6, side * 4.8),
+				RUST,
+				Enum.Material.CorrodedMetal
+			)
+			box(
+				"CarWindow",
+				Vector3.new(4.6, 2.4, 0.2),
+				Vector3.new(carX + k * 8.6, -depth + 8.4, side * 5.02),
+				Color3.fromRGB(30, 34, 36),
+				Enum.Material.Glass
+			)
+		end
+	end
+	for _, side in { -1, 1 } do
+		box(
+			"CarEnd",
+			Vector3.new(0.4, 9.6, 9.6),
+			Vector3.new(carX + side * 22, -depth + 6.6, 0),
+			RUST,
+			Enum.Material.CorrodedMetal
+		)
+	end
+	light(Vector3.new(carX, -depth + 9.5, 0), Color3.fromRGB(255, 170, 110), 16, 1, true)
+
+	-- the market stalls along the north platform: the three traders, and a tinker's bench
+	local signs = { Supplier = "SUPPLIES", Gunsmith = "GUNSMITH", Fence = "WE BUY" }
+	for _, spot in Hub.TRADERS do
+		stall(spot.at.X, signs[spot.id] or spot.id)
+		local pad = box(
+			`Trader_{spot.id}`,
+			Vector3.new(3, 0.2, 3),
+			spot.at + Vector3.new(0, 0.1, 2),
+			CONCRETE,
+			Enum.Material.Concrete
+		)
+		pad.Transparency = 1
+		pad.CanCollide = false
+		pad.CFrame = CFrame.lookAt(pad.Position, pad.Position + spot.facing)
+		pad:SetAttribute("TraderId", spot.id)
+		CollectionService:AddTag(pad, "TraderStation")
+	end
+	stall(54, "REPAIRS")
+
+	-- townsfolk with jobs
+	for _, spot in Hub.GIVERS do
+		local pad = box(
+			`Giver_{spot.id}`,
+			Vector3.new(3, 0.2, 3),
+			spot.at + Vector3.new(0, 0.1, 0),
+			CONCRETE,
+			Enum.Material.Concrete
+		)
+		pad.Transparency = 1
+		pad.CanCollide = false
+		pad.CFrame = CFrame.lookAt(pad.Position, pad.Position + spot.facing)
+		pad:SetAttribute("GiverId", spot.id)
+		CollectionService:AddTag(pad, "QuestGiver")
+	end
+
+	-- the south platform: lockers, the wardrobe, a fire with crates round it, bedrolls
+	local south = -W / 2 + 3
+	for k = 0, 3 do
+		local locker = box(
+			"StashLocker",
+			Vector3.new(2.4, 7, 2.4),
+			Vector3.new(-6 + k * 2.6, 3.5, south),
+			STEEL,
+			Enum.Material.DiamondPlate
+		)
+		CollectionService:AddTag(locker, "StashStation")
+	end
+	local wardrobe =
+		box("Wardrobe", Vector3.new(5, 8, 2.4), Vector3.new(10, 4, south), WOOD, Enum.Material.WoodPlanks)
+	CollectionService:AddTag(wardrobe, "WardrobeStation")
+	barrelFire(Vector3.new(-22, 0, -16))
+	for _, a in { 0, 1.6, 3.3, 4.9 } do
+		crate(Vector3.new(-22 + math.cos(a) * 5, 0, -16 + math.sin(a) * 5), a, 2)
+	end
+	barrelFire(Vector3.new(34, 0, -14))
+	barrelFire(Vector3.new(-70, 0, 16))
+	for k = 0, 4 do
+		box(
+			"Bedroll",
+			Vector3.new(6, 0.5, 2.6),
+			Vector3.new(-62 + k * 7, 0.25, south + 2),
+			Color3.fromRGB(86, 90, 64),
+			Enum.Material.Fabric
+		)
+	end
+	for _, at in
+		{ Vector3.new(26, 0, -24), Vector3.new(30, 0, -23), Vector3.new(80, 0, 22), Vector3.new(-84, 0, -22) }
+	do
+		crate(at, (at.X % 7) / 7, 3)
+	end
+	-- a tarp tent at the west end
+	local tent = box(
+		"Tent",
+		Vector3.new(10, 0.3, 12),
+		Vector3.new(-82, 6, 18),
+		Color3.fromRGB(96, 104, 76),
+		Enum.Material.Fabric
+	)
+	tent.CFrame *= CFrame.Angles(0, 0, math.rad(18))
+
+	-- light: bulbs on wires down both platforms
+	for x = -L / 2 + 14, L / 2 - 14, 18 do
+		hangingBulb(Vector3.new(x, H - 8, 14))
+		hangingBulb(Vector3.new(x + 9, H - 8, -14))
+	end
+
+	-- the stairwell up: a flight climbing into the dark at the east end
+	for step = 0, 11 do
+		box(
+			"Stair",
+			Vector3.new(2, 1, 14),
+			Vector3.new(L / 2 - 14 + step * 1.0, 0.5 + step * 0.9, -W / 2 + 9),
+			CONCRETE,
+			Enum.Material.Concrete
+		)
+	end
+	local exit = box(
+		"StairwellExit",
+		Vector3.new(4, 8, 14),
+		Vector3.new(L / 2 - 1.5, 15, -W / 2 + 9),
+		Color3.fromRGB(12, 12, 12),
+		Enum.Material.SmoothPlastic
+	)
+	exit.CanCollide = false
+	local upLight =
+		light(Vector3.new(L / 2 - 4, 16, -W / 2 + 9), Color3.fromRGB(190, 210, 255), 14, 0.8, false)
+	upLight.Name = "DaylightFromAbove"
+	prompt(exit, "Climb to the surface", "Stairwell", function(player: Player)
+		moveTo(player, surfacePoint())
+	end)
+
+	-- spawn, clean air, no fighting
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "UndercroftSpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(8, 0.4, 8)
+	spawn.CFrame = origin * CFrame.new(Hub.SPAWN + Vector3.new(0, 0.2, 0))
+	spawn.Neutral = true
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.Duration = 0
+	spawn.Parent = folder
+	zone("Undercroft", Vector3.new(L + 4, H + depth + 6, W + 4), Vector3.new(0, (H - depth) / 2, 0))
+
+	folder.Parent = Workspace
+
+	-- the way down, at Haven
+	local hatchAt = surfacePoint()
+	local hatch = Instance.new("Part")
+	hatch.Name = "UndercroftHatch"
+	hatch.Anchored = true
+	hatch.Size = Vector3.new(6, 0.6, 6)
+	hatch.CFrame = hatchAt + Vector3.new(0, 0.3, 0)
+	hatch.Color = STEEL
+	hatch.Material = Enum.Material.DiamondPlate
+	hatch.Parent = folder
+	local frame = Instance.new("Part")
+	frame.Name = "HatchFrame"
+	frame.Anchored = true
+	frame.Size = Vector3.new(7.4, 0.4, 7.4)
+	frame.CFrame = hatchAt + Vector3.new(0, 0.1, 0)
+	frame.Color = RUST
+	frame.Material = Enum.Material.CorrodedMetal
+	frame.Parent = folder
+	prompt(hatch, "Go down", "The Undercroft", function(player: Player)
+		moveTo(player, origin * CFrame.new(Hub.SPAWN))
+	end)
+
+	-- the old surface spawn is retired: everyone comes up from below
+	for _, instance in Workspace:GetDescendants() do
+		if instance:IsA("SpawnLocation") and instance ~= spawn then
+			instance.Enabled = false
+		end
+	end
+end
+
+function HubService.start()
+	if Map.WORLD ~= "Greybox" then
+		return -- the dev range has its own stand-in
+	end
+	build()
+end
+
+return HubService

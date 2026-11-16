@@ -163,6 +163,7 @@ export type Profile = {
 	rogueStatus: RogueStatus,
 	settings: Settings,
 	grants: { [string]: boolean }, -- one-time grants already given (starter kit, event rewards)
+	filterSeconds: number, -- clean air left in the filter in the mask (Config/Radiation)
 }
 
 -- The slice of the profile replicated to the owning client.
@@ -247,6 +248,15 @@ export type AimState = {
 export type DamageTaken = {
 	power: number, -- 0..1
 	from: Vector3?, -- where it came from
+}
+
+-- Buying from or selling to an Undercroft trader (Config/Traders).
+export type TraderAction = {
+	traderId: string,
+	action: "Buy" | "Sell",
+	index: number?, -- the offer bought (Buy)
+	itemId: string?, -- the item instance sold (Sell)
+	count: number?, -- how many of a stack sold
 }
 
 -- A hit met a guard: "Parried", "Blocked" or "Broken", at the defender's guard.

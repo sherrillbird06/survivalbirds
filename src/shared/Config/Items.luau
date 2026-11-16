@@ -232,6 +232,15 @@ local TEMPLATES: { ItemTemplate } = {
 		maxStack = 5,
 	},
 	{
+		id = "Filter",
+		displayName = "Mask Filter",
+		kind = "Consumable",
+		description = "A canister for your gas mask. Five minutes of clean air outside; the next one goes in by itself.",
+		icon = "FLT",
+		weight = 0.3,
+		maxStack = 10,
+	},
+	{
 		id = "ArmorKit",
 		displayName = "Armor Kit",
 		kind = "Consumable",

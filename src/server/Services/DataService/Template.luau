@@ -35,6 +35,7 @@ local template: Types.Profile = {
 	rogueStatus = { active = false, bounty = 0, expiresAt = 0 },
 	settings = table.clone(SettingsConfig.DEFAULTS),
 	grants = {},
+	filterSeconds = 0,
 }
 
 return template

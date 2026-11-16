@@ -22,6 +22,7 @@ local WIDGETS: { Widget } = {
 	require(script.PvpStatus),
 	require(script.Battery),
 	require(script.Posture),
+	require(script.Radiation),
 }
 
 local player = Players.LocalPlayer

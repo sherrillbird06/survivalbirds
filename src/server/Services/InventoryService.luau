@@ -366,6 +366,57 @@ function InventoryService.extract(player: Player): number
 end
 
 -- Units of one item template carried (stacks summed).
+-- Re-sends the pack and recomputes stats after an outside change to the profile.
+function InventoryService.refresh(player: Player)
+	refreshStats(player, false)
+	sendSnapshot(player)
+end
+
+-- Puts an item from the pack in its slot (RadiationService puts a mask on a fresh character).
+function InventoryService.equip(player: Player, itemId: string)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	local item = findIn(profile.inventory, itemId)
+	local template = item and Items.get(item.itemId)
+	if item == nil or template == nil or template.slot == nil or item.contaminated then
+		return
+	end
+	equippedMap(profile)[template.slot] = item.id
+	refreshStats(player, false)
+	sendSnapshot(player)
+end
+
+-- Takes `count` (all of it if not a stack) of one item instance out of the pack (sold to a
+-- trader, handed over in a trade). Returns how many went.
+function InventoryService.removeInstance(player: Player, instanceId: string, count: number): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	local item, index = findIn(profile.inventory, instanceId)
+	if item == nil or index == nil then
+		return 0
+	end
+	local have = item.count or 1
+	local taken = math.clamp(count, 1, have)
+	if item.count and taken < have then
+		item.count = have - taken
+	else
+		table.remove(profile.inventory, index)
+		local equipped = equippedMap(profile)
+		for slot, held in equipped do
+			if held == instanceId then
+				equipped[slot] = nil
+			end
+		end
+	end
+	refreshStats(player, false)
+	sendSnapshot(player)
+	return taken
+end
+
 function InventoryService.countItem(player: Player, itemId: string): number
 	local profile = DataService.get(player)
 	local total = 0

@@ -16,12 +16,17 @@ local Look = require(Shared.Util.Look)
 local CatalogHair = require(Shared.Util.CatalogHair)
 local AppearanceConfig = require(Shared.Config.Appearance)
 local DataService = require(script.Parent.DataService)
+local InventoryService = require(script.Parent.InventoryService)
 
 local WARDROBE_TAG = "WardrobeStation"
 local RIG_PARTS =
 	{ "Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg" }
 
 local AppearanceService = { priority = 15 }
+
+-- the gas mask drawn on anyone wearing one (Config/Radiation), unless their look has its own
+local MASK_LOOK = "GasMaskBlack"
+local masked: { [Player]: boolean } = {}
 
 local function savedLook(player: Player): AppearanceConfig.Appearance
 	local profile = DataService.get(player)
@@ -35,7 +40,16 @@ local function dress(player: Player, character: Model)
 		end
 	end
 	if player.Character == character then
-		Look.apply(character, savedLook(player))
+		local look = savedLook(player)
+		-- the fallout: whoever has a mask in the Mask slot wears it, whatever their saved look
+		if InventoryService.getEquipped(player, "Mask") then
+			if look.gasMask == "None" then
+				look.gasMask = MASK_LOOK
+			end
+			look.faceCover = "None"
+		end
+		masked[player] = InventoryService.getEquipped(player, "Mask") ~= nil
+		Look.apply(character, look)
 	end
 end
 
@@ -128,6 +142,17 @@ function AppearanceService.start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
+	-- putting a mask on or taking it off redresses the character
+	InventoryService.Changed:Connect(function(player: Player)
+		local character = player.Character
+		local now = InventoryService.getEquipped(player, "Mask") ~= nil
+		if character and masked[player] ~= nil and masked[player] ~= now then
+			task.spawn(dress, player, character)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		masked[player] = nil
+	end)
 	CollectionService:GetInstanceAddedSignal(WARDROBE_TAG):Connect(setupWardrobe)
 	for _, instance in CollectionService:GetTagged(WARDROBE_TAG) do
 		setupWardrobe(instance)

@@ -114,6 +114,10 @@ return table.freeze({
 	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
 	-- server -> victim: you were hit
 	DamageTaken = define("DamageTaken", {}) :: Remote<Types.DamageTaken>,
+	-- server -> player: open this trader's shop (Config/Traders)
+	OpenTrader = define("OpenTrader", {}) :: Remote<string>,
+	-- client -> server: buy or sell at a trader's counter
+	TraderAction = define("TraderAction", { rate = 6, burst = 10 }) :: Remote<Types.TraderAction>,
 	-- client -> server: a roll started; hand-to-hand hits pass through for a moment (GuardService)
 	Dodge = define("Dodge", { rate = 3, burst = 4 }) :: Remote<boolean>,
 	-- client -> server: start a critical attack with the blade held (Config/Melee)

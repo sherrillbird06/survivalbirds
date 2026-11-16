@@ -6,7 +6,7 @@
 -- until it is extracted by helicopter. Studs and seconds.
 
 return table.freeze({
-	SAFE_ZONES = { "Safehouse", "Clinic" }, -- zone ids (Services/MapService/Sites)
+	SAFE_ZONES = { "Safehouse", "Clinic", "Undercroft" }, -- zone ids (Services/MapService/Sites)
 	CONTESTED_ZONE = "Contested", -- district id; also its zone id
 
 	ROGUE = {

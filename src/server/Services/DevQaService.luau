@@ -202,6 +202,29 @@ local function invoke(command: string, ...: any): any
 	elseif command == "activity" then
 		local started = ActivityService.begin(tostring(args[1]), player)
 		return `{started} {ActivityService.state(tostring(args[1]))}`
+	elseif command == "items" then
+		-- every pack item with its full id, and what's equipped (for trader and trade tests)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return "no profile"
+		end
+		local lines = {}
+		for _, item in profile.inventory do
+			table.insert(lines, `{item.id} {item.itemId} x{item.count or 1}`)
+		end
+		for slot, id in profile.characters[1].equipped do
+			table.insert(lines, `equipped {slot}={id}`)
+		end
+		table.insert(lines, `scrip {profile.currency.scrip}`)
+		return table.concat(lines, "\n")
+	elseif command == "unequip" then
+		local profile = DataService.get(player)
+		if profile == nil then
+			return "no profile"
+		end
+		profile.characters[1].equipped[tostring(args[1])] = nil
+		InventoryService.refresh(player)
+		return "ok"
 	elseif command == "hurt" then
 		local character = player.Character
 		if character == nil then

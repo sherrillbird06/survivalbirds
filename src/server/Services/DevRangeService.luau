@@ -127,6 +127,14 @@ end
 local function buildQuestSites(range: Model)
 	-- Safehouse: Quartermaster at its south end, out of the stash prompt's range.
 	zone(range, "Safehouse", Vector3.new(-38, 6, 32), Vector3.new(30, 12, 44))
+	-- the safehouse stands in for the Undercroft here: clean air (Config/Radiation)
+	zone(range, "Undercroft", Vector3.new(-38, 6, 32), Vector3.new(30, 12, 44))
+	-- the Undercroft's traders, for testing (Config/Traders)
+	for i, traderId in { "Supplier", "Gunsmith", "Fence" } do
+		local spot = pad(range, `Trader_{traderId}`, Vector3.new(-50, 0, 18 + i * 8), Vector3.xAxis)
+		spot:SetAttribute("TraderId", traderId)
+		CollectionService:AddTag(spot, "TraderStation")
+	end
 	local quartermaster = pad(range, "Giver_Quartermaster", Vector3.new(-36, 0, 12), Vector3.xAxis)
 	quartermaster:SetAttribute("GiverId", "Quartermaster")
 	CollectionService:AddTag(quartermaster, "QuestGiver")
