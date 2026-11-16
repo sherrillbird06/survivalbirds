@@ -140,6 +140,9 @@ local GEAR_TINT: { [string]: string } = {
 
 -- Modelled pieces that came out too big for the blocky hand: shrunk about the part they sit on.
 local GEAR_SCALE: { [string]: number } = { Gloves = 0.8, Fingerless = 0.84 }
+-- the painted face layers: drawn this much bigger than the head's front, centred this far down it
+local FACE_SCALE = 1.15
+local FACE_CENTRE = 0.48
 local CLOTH = "AG_Cloth"
 local CLOTH_SHADE = 0.62
 
@@ -519,10 +522,15 @@ local function drawFace(
 		local brows = AppearanceConfig.find(parts.brows, appearance.brows) or parts.brows[1]
 		local nose = AppearanceConfig.find(parts.noses, appearance.nose)
 		local mouth = AppearanceConfig.find(parts.mouths, appearance.mouth) or parts.mouths[1]
+		-- the painting is drawn for a flat square; on the blocky head the features read small
+		-- and low under a bare forehead, so they're drawn a size up with the eyes lifted to
+		-- just above the middle, as Deepwoken's faces sit
 		local function layer(image: string, tint: Color3, zIndex: number)
 			local label = Instance.new("ImageLabel")
 			label.BackgroundTransparency = 1
-			label.Size = UDim2.fromScale(1, 1)
+			label.AnchorPoint = Vector2.new(0.5, 0.5)
+			label.Position = UDim2.fromScale(0.5, FACE_CENTRE)
+			label.Size = UDim2.fromScale(FACE_SCALE, FACE_SCALE)
 			label.Image = image
 			label.ImageColor3 = tint
 			label.ZIndex = zIndex

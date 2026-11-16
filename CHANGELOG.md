@@ -209,4 +209,5 @@
     - Modelled cloth no longer washes out: tans and khakis read as tan and khaki, not white. The modelled leather gloves are cut down to the hand's size. The dressing room light is a touch brighter.
     - Shots: `docs/review/0.11.2/17_outfits.jpg`, `18_faction_layers.jpg`. Checked in Studio's dressing room and on a lineup of NPCs (`build/release17_baked.rbxl`).
   - **Head gear, glasses and masks:** hats are rebuilt round the blocky head (straight sides close to the head, a rounded crown, brims at the brow) instead of perched on top. All 33 head pieces now carry their own painted texture, baked in Blender (`assets/blender/scripts/bake_headgear.py`): shadow under brims and in creases, lighter worn edges, and each material's grain (cloth weave, leather, scratched metal, rubber). Style colours still tint them. Shot: `docs/review/0.11.2/19_head_gear.jpg`, checked on dressed rigs in Studio.
-  - Still to do from this direction: parry and block for melee, character faces, and the creature rebuild.
+  - **Faces:** the painted features are drawn a size up with the eyes lifted to just above the middle of the head, so faces read under hair and hats instead of sitting small and low under a bare forehead. Glasses still sit on the eyes. Shot: `docs/review/0.11.2/20_faces.jpg`.
+  - Still to do from this direction: parry and block for melee, and the creature rebuild.
