@@ -25,8 +25,8 @@ import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-OUT = 512
-SS = 4  # drawn this many times bigger, then scaled down smooth
+OUT = 1024
+SS = 3  # drawn this many times bigger, then scaled down smooth
 S = OUT * SS
 
 INK = (18, 14, 14)
@@ -194,7 +194,7 @@ class Eye:
 def draw_whites(eyes):
     img = layer()
     for eye in eyes:
-        fill(img, (240, 236, 226), eye.opening())
+        fill(img, (252, 250, 245), eye.opening())
     return img
 
 
@@ -208,14 +208,16 @@ def draw_iris(eyes):
         disc = layer()
         d = ImageDraw.Draw(disc)
         d.ellipse([px(cx - r), px(cy - r), px(cx + r), px(cy + r)], fill=(225, 225, 225, 255))
-        band = [(x, y + eye.spec["height"] * 0.3) for x, y in eye.upper]
+        band = [(x, y + eye.spec["height"] * 0.22) for x, y in eye.upper]
         shadow = shape_mask(eye.upper + band[::-1])
-        fill(disc, (165, 165, 165), ImageChops.multiply(shadow, disc.getchannel("A")))
+        fill(disc, (150, 150, 150), ImageChops.multiply(shadow, disc.getchannel("A")))
         if eye.spec.get("slit"):
             pw, ph = r * 0.16, r * 0.75
         else:
             pw = ph = r * eye.spec.get("pupil", 0.3)
-        d.ellipse([px(cx - pw), px(cy - ph), px(cx + pw), px(cy + ph)], fill=(70, 70, 70, 255))
+        ring = max(1, int(px(r * 0.1)))
+        d.ellipse([px(cx - r), px(cy - r), px(cx + r), px(cy + r)], outline=(40, 40, 40, 255), width=ring)
+        d.ellipse([px(cx - pw), px(cy - ph), px(cx + pw), px(cy + ph)], fill=(30, 30, 30, 255))
         disc.putalpha(ImageChops.multiply(disc.getchannel("A"), eye.opening()))
         img.alpha_composite(disc)
     return img
@@ -246,8 +248,9 @@ def draw_lines(eyes, spec, ink):
         ImageDraw.Draw(band).polygon(scaled(path + top[::-1]), fill=255)
         fill(img, INK, band)
         # a lash wedge under the outer corner, thinning back along the lower lid
-        lower = part(eye.lower, eye.spec.get("lash_from", 0.55), 1.0)
-        ink.stroke(img, lower, taper(0.003, eye.spec.get("lash", 0.02), 0.5, 0.02), passes=1, rough=0.0)
+        # the whole lower lid outlined, thin at the inner corner, thickening to meet the lid band
+        lower = part(eye.lower, 0.06, 1.0)
+        ink.stroke(img, lower, taper(0.004, eye.spec.get("lash", 0.016), 0.3, 0.02), passes=1, rough=0.0)
         # a short hook at the inner corner
         xi, yi = eye.inner
         ink.stroke(img, bezier((xi + d * 0.01, yi - 0.012), (xi + d * 0.002, yi - 0.004), (xi - d * 0.002, yi + 0.002), (xi - d * 0.002, yi + 0.01), 10), taper(0.007, 0.003, 0.3, 0.5), rough=0.0)
@@ -412,13 +415,13 @@ MOUTHS = ("Flat", "Frown", "Smile", "Smirk", "Grin", "Scowl", "Open", "Grim")
 
 
 def eye_spec(spec):
-    out = dict(y=EYE_Y, spacing=EYE_SPACING, width=EYE_W, height=EYE_H, tail=0.034, lid=0.2, weight=0.05, iris=0.78, crease=False)
+    out = dict(y=EYE_Y, spacing=EYE_SPACING, width=EYE_W, height=EYE_H, tail=0.03, lid=0.08, weight=0.04, iris=0.74, pupil=0.36, crease=False)
     out.update(spec)
     return out
 
 
 def draw_brow_part(spec, ink):
-    b = dict(inner=0.055, outer=0.3, y=BROW_Y, thick=0.046)
+    b = dict(inner=0.06, outer=0.3, y=BROW_Y, thick=0.038)
     b.update(spec)
     img = draw_brows({"brow": b}, ink)
     if b.get("furrow"):

@@ -74,7 +74,8 @@ local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
 local TATTOO_INK = Color3.fromRGB(36, 48, 58)
 local CLOTH_PIXELS = 64 -- canvas pixels per stud
-local DETAIL_PIXELS = 160 -- faces and emblems
+local DETAIL_PIXELS = 160 -- emblems
+local FACE_PIXELS = 520 -- the face: sharp enough that the ink lines stay crisp up close
 local CLOTH_DISTANCE = 80
 local FACE_DISTANCE = 150
 local SHADE_LAYER = 50
@@ -142,11 +143,44 @@ local GEAR_TINT: { [string]: string } = {
 local GEAR_SCALE: { [string]: number } = { Gloves = 0.8, Fingerless = 0.84 }
 -- the painted face layers: drawn this much bigger than the head's front, centred this far down
 -- it. The eyes and brows sit a little lower than the mouth's layers, so a fringe doesn't hide them
-local FACE_SCALE = 1.15
-local FACE_CENTRE = 0.48
+local FACE_SCALE = 1.32
+local FACE_CENTRE = 0.44
 local EYES_CENTRE = 0.53
+-- catalog hair sits this much higher than the avatar system puts it, so a fringe ends at the brows
+local HAIR_LIFT = 0.12
 local CLOTH = "AG_Cloth"
 local CLOTH_SHADE = 0.62
+
+-- Collars, shoulder pads and straps on the upper body rose up to the mouth and buried the head
+-- in the coat: anything that would reach higher than just above the shoulders is squashed down
+-- from its bottom edge so the whole face stays clear, the way Deepwoken's heads sit on top.
+local CHIN_ROOM = 0.08
+local function keepBelowChin(part: BasePart, torso: BasePart)
+	local relative = torso.CFrame:ToObjectSpace(part.CFrame)
+	if math.abs(relative.UpVector.Y) < 0.9 then
+		return -- tilted pieces would shear; leave them
+	end
+	local half = part.Size / 2
+	local top, bottom = -math.huge, math.huge
+	for _, x in { -1, 1 } do
+		for _, y in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				local corner = relative * Vector3.new(x * half.X, y * half.Y, z * half.Z)
+				top = math.max(top, corner.Y)
+				bottom = math.min(bottom, corner.Y)
+			end
+		end
+	end
+	local limit = torso.Size.Y / 2 + CHIN_ROOM
+	if top <= limit or top - bottom < 1e-3 then
+		return
+	end
+	local squash = math.max((limit - bottom) / (top - bottom), 0.55)
+	part.Size = Vector3.new(part.Size.X, part.Size.Y * squash, part.Size.Z)
+	local height = (top - bottom) * squash
+	part.CFrame = torso.CFrame
+		* (relative.Rotation + Vector3.new(relative.Position.X, bottom + height / 2, relative.Position.Z))
+end
 
 local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gear, style: Style): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -165,6 +199,9 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 				part.CFrame = attach.CFrame * (child.CFrame.Rotation + child.CFrame.Position * scale)
 			else
 				part.CFrame = attach.CFrame * child.CFrame
+			end
+			if attach.Name == "UpperTorso" then
+				keepBelowChin(part, attach)
 			end
 			part.Anchored = false
 			part.CanCollide = false
@@ -512,6 +549,8 @@ local function drawFace(
 )
 	local face = AppearanceConfig.find(AppearanceConfig.FACES, appearance.face) or AppearanceConfig.FACES[1]
 	local gui = c.gui
+	-- the ink stays crisp and dark in shade instead of fading into the skin
+	gui.LightInfluence = 0.55
 	local aspect = c.size.X / c.size.Y
 	if eyeBand then
 		box(gui, 0.5, face.eyeY, 0.82, 0.22, context.skin, 1)
@@ -686,6 +725,8 @@ local function wearCatalogHair(rig: Model, style: Style, colorIndex: number, col
 		accessory:Destroy()
 		return false
 	end
+	-- the avatar system re-seats hair by its attachment, so the lift goes on the attachment
+	mount.CFrame *= CFrame.new(0, -HAIR_LIFT, 0)
 	handle.CFrame = target.WorldCFrame * mount.CFrame:Inverse()
 	handle.CanCollide = false
 	handle.CanQuery = false
@@ -896,8 +937,12 @@ function Look.apply(rig: Model, raw: unknown)
 				child:Destroy() -- the drawn face replaces any decal face
 			end
 		end
+		-- the stock head carries Roblox's default face in its texture: it showed through faintly
+		if head:IsA("MeshPart") and head.TextureID ~= "" then
+			head.TextureID = ""
+		end
 		drawFace(
-			canvas(canvases, head, Enum.NormalId.Front, DETAIL_PIXELS, FACE_DISTANCE),
+			canvas(canvases, head, Enum.NormalId.Front, FACE_PIXELS, FACE_DISTANCE),
 			appearance,
 			context,
 			eyeBand,
