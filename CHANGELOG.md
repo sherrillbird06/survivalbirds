@@ -203,4 +203,9 @@
   - **Playtested in Studio** (`build/release14_baked.rbxl`): spawned with only the knife equipped, drew it on key 3, and killed a Scavenger with it. Not yet tested: the death drop, and two players fighting.
   - **Quests are out** (`Config/Game.QUESTS = false`): no quest givers stand in the world, and the quest log, tracker, waypoint, markers and the weekly Manhunt board are off. The camps, named enemies, extraction and the Contested Zone remain as things to find. The code is kept behind the switch.
   - **Playtested** (`build/release15_baked.rbxl`): the server starts with no givers; dying with a pistol and scrap left only the knife, and both lay on the ground as pickups.
-  - Still to do from this direction: parry and block for melee, the clothing redesign and the creature rebuild.
+  - **Outfits, Deepwoken-style** (`Config/Appearance` presets, `Config/Factions` layers):
+    - Eight one-click looks built in layers, a modelled coat over a painted shirt with something at the neck, a hat, a face, pads, a belt and a pack: Drifter, Wasteland scout, Winter ranger, Black tactical, Night courier, Marshal, Mechanic, Hazmat. Switching looks clears every piece of the last one.
+    - NPCs wear the layers too: scavengers in dusters, long coats and parkas with scarves and goggles; militia in helmets, rigs and pads; cultists hooded under capes and bone masks; raiders in black trenches and balaclavas.
+    - Modelled cloth no longer washes out: tans and khakis read as tan and khaki, not white. The modelled leather gloves are cut down to the hand's size. The dressing room light is a touch brighter.
+    - Shots: `docs/review/0.11.2/17_outfits.jpg`, `18_faction_layers.jpg`. Checked in Studio's dressing room and on a lineup of NPCs (`build/release17_baked.rbxl`).
+  - Still to do from this direction: parry and block for melee, new clothing pieces (more coats and gear), and the creature rebuild.

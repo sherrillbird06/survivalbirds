@@ -21,6 +21,9 @@ export type Faction = {
 	-- Config/Wardrobe ids (prefixes) members may wear instead of the outfit's own jacket and
 	-- pants, about half the time, so a crowd of them isn't all in uniform.
 	wardrobe: { shirts: { string }, pants: { string } }?,
+	-- Modelled layers over the outfit (Config.Appearance gear ids by slot): each slot is worn
+	-- `chance` of the time, one of `ids`. This is what gives a faction its silhouette.
+	layers: { [string]: { chance: number, ids: { string } } }?,
 	emblem: string,
 	accent1: number, -- Config.Appearance ACCENTS indices
 	accent2: number,
@@ -114,6 +117,41 @@ local FACTIONS: { [string]: Faction } = {
 				holster = "Thigh",
 			},
 		},
+		layers = {
+			coat = {
+				chance = 0.45,
+				ids = { "DusterTan", "DusterBrown", "LongcoatBrown", "LongcoatOlive", "ParkaOlive" },
+			},
+			neck = {
+				chance = 0.5,
+				ids = { "ScarfRed", "ScarfGrey", "NeckWrapSand", "NeckWrapRust", "ScarfMustard" },
+			},
+			headwear = {
+				chance = 0.6,
+				ids = {
+					"BeanieRust",
+					"BeanieCharcoal",
+					"BoonieKhaki",
+					"BallCapTan",
+					"HoodUpBrown",
+					"WesternBrown",
+					"KnitBandMustard",
+				},
+			},
+			faceCover = {
+				chance = 0.35,
+				ids = { "BandanaRed", "BandanaTan", "ClothWrapBeige", "DustMaskGrey", "GaiterTan" },
+			},
+			eyewear = {
+				chance = 0.3,
+				ids = { "GogglesBlack", "JarGogglesRag", "SunglassesRound", "WeldingBrass" },
+			},
+			armor = { chance = 0.3, ids = { "PadsTan", "BandolierLeather" } },
+			belt = { chance = 0.5, ids = { "KitField", "BeltOlive", "LanternBrass" } },
+			backpack = { chance = 0.6, ids = { "SatchelCanvas", "PathfinderCanvas", "RucksackCoyote" } },
+			boots = { chance = 0.8, ids = { "WorkBootsBrown", "TallBootsBrown", "FurBootsBrown" } },
+			gloves = { chance = 0.5, ids = { "FingerlessOlive", "LeatherGlovesBrown" } },
+		},
 		emblem = "Fang",
 		accent1 = 1,
 		accent2 = 8,
@@ -164,6 +202,17 @@ local FACTIONS: { [string]: Faction } = {
 				faceCover = "None",
 			},
 		},
+		layers = {
+			coat = { chance = 0.2, ids = { "ParkaOlive", "TrenchKhaki" } },
+			neck = { chance = 0.3, ids = { "NeckWrapSand", "ScarfOlive" } },
+			headwear = { chance = 1, ids = { "HelmetOlive", "HelmetOlive", "PatrolCapOlive", "BoonieOlive" } },
+			faceCover = { chance = 0.3, ids = { "GaiterOlive", "KnitBalaclavaOlive" } },
+			eyewear = { chance = 0.4, ids = { "ShootersTan", "GogglesBlack", "AviatorsGold" } },
+			armor = { chance = 0.7, ids = { "PadsOlive" } },
+			belt = { chance = 0.8, ids = { "BeltOlive", "KitField" } },
+			chestRig = { chance = 1, ids = { "CarrierOlive", "RigOlive", "CarrierCoyote" } },
+			boots = { chance = 1, ids = { "CombatBootsBlack", "CombatBootsDesert" } },
+		},
 		emblem = "Chevron",
 		accent1 = 4,
 		accent2 = 7,
@@ -195,6 +244,17 @@ local FACTIONS: { [string]: Faction } = {
 				gloves = "Work",
 				backpack = "Satchel",
 			},
+		},
+		layers = {
+			coat = { chance = 0.35, ids = { "LongcoatBlack", "LongcoatCharcoal" } },
+			neck = { chance = 0.7, ids = { "CapeBlack", "CapeDrab", "FurMantleDark" } },
+			headwear = { chance = 0.8, ids = { "HoodUpBlack", "HoodUpBrown", "HoodUpCharcoal" } },
+			faceCover = {
+				chance = 1,
+				ids = { "BoneMaskBone", "BoneMaskCharred", "BoneMaskBone", "ScrapMaskRusted" },
+			},
+			belt = { chance = 0.6, ids = { "LanternBrass" } },
+			boots = { chance = 0.8, ids = { "TallBootsBlack", "WorkBootsBlack" } },
 		},
 		emblem = "Ember",
 		accent1 = 2,
@@ -248,6 +308,29 @@ local FACTIONS: { [string]: Faction } = {
 				gasMask = "Respirator",
 			},
 		},
+		layers = {
+			coat = { chance = 0.4, ids = { "TrenchBlack", "LongcoatBlack", "TrenchSlate" } },
+			neck = { chance = 0.3, ids = { "NeckWrapCharcoal", "CapeBlack" } },
+			headwear = {
+				chance = 0.8,
+				ids = { "HelmetBlack", "BeanieCharcoal", "BallCapBlack", "HoodUpBlack" },
+			},
+			faceCover = {
+				chance = 0.9,
+				ids = {
+					"KnitBalaclavaBlack",
+					"HockeyMaskBlack",
+					"GaiterBlack",
+					"RespiratorBlack",
+					"ScrapMaskSteel",
+				},
+			},
+			eyewear = { chance = 0.5, ids = { "ShootersBlack", "GogglesBlack" } },
+			armor = { chance = 0.7, ids = { "PadsBlack" } },
+			belt = { chance = 0.7, ids = { "BeltBlack" } },
+			chestRig = { chance = 0.9, ids = { "CarrierBlack", "RigBlack" } },
+			boots = { chance = 1, ids = { "CombatBootsBlack", "TallBootsBlack" } },
+		},
 		emblem = "Crossbars",
 		accent1 = 2,
 		accent2 = 8,
@@ -294,6 +377,11 @@ local FACTIONS: { [string]: Faction } = {
 				eyeColor = 8,
 				backpack = "None",
 			},
+		},
+		layers = {
+			neck = { chance = 0.2, ids = { "NeckWrapRust" } },
+			headwear = { chance = 0.15, ids = { "HoodUpBrown" } },
+			faceCover = { chance = 0.15, ids = { "ClothWrapRed" } },
 		},
 		emblem = "Bars",
 		accent1 = 8,

@@ -110,9 +110,9 @@ function Room.build(): Room
 		Color3.fromRGB(40, 38, 44),
 		Enum.Material.Concrete
 	)
-	light(set, Vector3.new(7, 11, 11), Vector3.new(0, 3, 0), 2.4, Color3.fromRGB(255, 236, 214), 50) -- key
-	light(set, Vector3.new(-8, 8, 9), Vector3.new(0, 3, 0), 0.9, Color3.fromRGB(190, 210, 255), 70) -- fill
-	light(set, Vector3.new(0, 12, -12), Vector3.new(0, 4, 0), 2, Color3.fromRGB(255, 160, 90), 60) -- rim
+	light(set, Vector3.new(7, 11, 11), Vector3.new(0, 3, 0), 2.8, Color3.fromRGB(255, 236, 214), 50) -- key
+	light(set, Vector3.new(-8, 8, 9), Vector3.new(0, 3, 0), 1.1, Color3.fromRGB(190, 210, 255), 70) -- fill
+	light(set, Vector3.new(0, 12, -12), Vector3.new(0, 4, 0), 2.2, Color3.fromRGB(255, 160, 90), 60) -- rim
 	set.Parent = Workspace
 
 	local template = ReplicatedStorage:WaitForChild("AG_Rigs"):WaitForChild("Preview") :: Model

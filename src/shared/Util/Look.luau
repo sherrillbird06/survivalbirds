@@ -130,7 +130,6 @@ end
 -- Matte finishes (MaterialVariants in default.project.json): flat for skin and hard pieces,
 -- a soft weave for cloth. Both take the part's colour and never catch a highlight.
 local MATTE = "AG_Matte"
-local CLOTH = "AG_Cloth"
 
 local GEAR_TINT: { [string]: string } = {
 	Cloth = "primary",
@@ -138,6 +137,11 @@ local GEAR_TINT: { [string]: string } = {
 	Trim = "secondary",
 	Fur = "tertiary",
 }
+
+-- Modelled pieces that came out too big for the blocky hand: shrunk about the part they sit on.
+local GEAR_SCALE: { [string]: number } = { Gloves = 0.8, Fingerless = 0.84 }
+local CLOTH = "AG_Cloth"
+local CLOTH_SHADE = 0.62
 
 local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gear, style: Style): boolean
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -150,7 +154,13 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 	for _, child in source:GetChildren() do
 		if child:IsA("BasePart") then
 			local part = child:Clone()
-			part.CFrame = attach.CFrame * child.CFrame
+			local scale = GEAR_SCALE[gear.asset] or 1
+			if scale ~= 1 then
+				part.Size *= scale
+				part.CFrame = attach.CFrame * (child.CFrame.Rotation + child.CFrame.Position * scale)
+			else
+				part.CFrame = attach.CFrame * child.CFrame
+			end
 			part.Anchored = false
 			part.CanCollide = false
 			part.CanQuery = false
@@ -168,6 +178,14 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 			if tint and part.Name ~= "Fur" then
 				part.Material = Enum.Material.SmoothPlastic
 				part.MaterialVariant = if part.Name == "Plastic" then MATTE else CLOTH
+				if part.Name ~= "Plastic" then
+					-- the cloth surface lifts colours a long way: without this, tans and khakis read white
+					part.Color = Color3.new(
+						part.Color.R * CLOTH_SHADE,
+						part.Color.G * CLOTH_SHADE,
+						part.Color.B * CLOTH_SHADE
+					)
+				end
 			end
 			local weld = Instance.new("WeldConstraint")
 			weld.Part0 = attach

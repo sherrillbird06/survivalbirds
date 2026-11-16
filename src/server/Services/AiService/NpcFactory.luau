@@ -86,6 +86,13 @@ local function rollLook(faction: Factions.Faction, rng: Random): { [string]: str
 			look.pants = pants
 		end
 	end
+	-- the modelled layers on top: coats, scarves, hats, masks, pads (Config/Factions `layers`)
+	local layers: { [string]: { chance: number, ids: { string } } } = faction.layers or {}
+	for slot, layer in layers do
+		if rng:NextNumber() < layer.chance then
+			look[slot] = pick(rng, layer.ids)
+		end
+	end
 	return look
 end
 
