@@ -29,6 +29,7 @@ local GlassConfig = require(Shared.Config.Glass)
 local HitValidation = require(script.HitValidation)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
 local GlassService = require(script.Parent.GlassService)
+local GuardService = require(script.Parent.GuardService)
 local InventoryService = require(script.Parent.InventoryService)
 
 type WeaponDef = Weapons.WeaponDef
@@ -242,6 +243,12 @@ function CombatService.damage(
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 or victim:FindFirstChildOfClass("ForceField") then
 		return false -- dead, or spawn-protected (TakeDamage would ignore it, so armor must too)
+	end
+	-- a raised guard turns hand-to-hand hits aside (parry), cuts them down, or breaks
+	local outcome
+	amount, outcome = GuardService.resolve(victim, attacker, amount, weaponId)
+	if outcome == "Parried" then
+		return false
 	end
 	-- gear armor (players) soaks damage before health
 	local armor = victim:GetAttribute("Armor")
@@ -491,6 +498,9 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	local item = state and state.item
 	if state == nil or character == nil or def == nil or item == nil or def.id ~= shot.weaponId then
 		return -- in flight across a weapon swap or death; nothing to correct
+	end
+	if GuardService.isStunned(character) or (def.melee and GuardService.isBlocking(character)) then
+		return -- reeling from a parry or a broken guard, or swinging behind a raised guard
 	end
 	local mag = state.mags[item.id] or 0
 	if not def.melee and (state.reloading or mag <= 0) then

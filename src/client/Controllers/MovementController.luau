@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local MovementConfig = require(Shared.Config.Movement)
+local GuardConfig = require(Shared.Config.Guard)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -404,10 +405,22 @@ local function update(dt: number)
 	end
 
 	local speed = MovementConfig.SPEED[state]
-	humanoid.WalkSpeed = if aiming then speed * MovementConfig.AIM_SPEED_MULTIPLIER else speed
+	speed = if aiming then speed * MovementConfig.AIM_SPEED_MULTIPLIER else speed
+	-- a raised guard walks; a parried or broken guard staggers (GuardService)
+	local body = humanoid.Parent
+	local guarding = body ~= nil and body:GetAttribute("Blocking") == true
+	local stunnedUntil = if body then body:GetAttribute("StunnedUntil") else nil
+	if guarding then
+		speed = math.min(speed, GuardConfig.BLOCK_SPEED)
+	end
+	if type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil then
+		speed = math.min(speed, GuardConfig.STUN_SPEED)
+	end
+	humanoid.WalkSpeed = speed
 
-	-- Strafe (face the camera) while aiming, leaning or just after firing; otherwise turn toward movement.
-	local strafe = aiming or CameraController.isLeaning() or now < aimFacingUntil
+	-- Strafe (face the camera) while aiming, leaning, guarding or just after firing; otherwise
+	-- turn toward movement.
+	local strafe = aiming or guarding or CameraController.isLeaning() or now < aimFacingUntil
 	humanoid.AutoRotate = not strafe
 	r.facing.Enabled = strafe
 	if strafe then

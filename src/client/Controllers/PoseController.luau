@@ -19,6 +19,7 @@ local Weapons = require(Shared.Config.Weapons)
 local CameraController = require(script.Parent.CameraController)
 local MovementController = require(script.Parent.MovementController)
 local WeaponController = require(script.Parent.WeaponController)
+local GuardController = require(script.Parent.GuardController)
 
 local POSE_DISTANCE = 300 -- rigs farther than this from the camera are left unposed
 local SEND_INTERVAL = 0.1
@@ -69,6 +70,7 @@ local function inputFor(model: Model): Pose.Input
 			aiming = CameraController.isAiming(),
 			sprinting = MovementController.getState() == "Sprint",
 			reload = WeaponController.getReloadProgress(),
+			guard = GuardController.isRaised(),
 		}
 	end
 	local stance = model:GetAttribute("Stance")
@@ -81,6 +83,7 @@ local function inputFor(model: Model): Pose.Input
 		aiming = model:GetAttribute("Aiming") == true,
 		sprinting = isSprinting(model),
 		reload = reloadPhaseOf(model),
+		guard = model:GetAttribute("Blocking") == true,
 	}
 end
 

@@ -140,9 +140,11 @@ local GEAR_TINT: { [string]: string } = {
 
 -- Modelled pieces that came out too big for the blocky hand: shrunk about the part they sit on.
 local GEAR_SCALE: { [string]: number } = { Gloves = 0.8, Fingerless = 0.84 }
--- the painted face layers: drawn this much bigger than the head's front, centred this far down it
+-- the painted face layers: drawn this much bigger than the head's front, centred this far down
+-- it. The eyes and brows sit a little lower than the mouth's layers, so a fringe doesn't hide them
 local FACE_SCALE = 1.15
 local FACE_CENTRE = 0.48
+local EYES_CENTRE = 0.53
 local CLOTH = "AG_Cloth"
 local CLOTH_SHADE = 0.62
 
@@ -525,22 +527,22 @@ local function drawFace(
 		-- the painting is drawn for a flat square; on the blocky head the features read small
 		-- and low under a bare forehead, so they're drawn a size up with the eyes lifted to
 		-- just above the middle, as Deepwoken's faces sit
-		local function layer(image: string, tint: Color3, zIndex: number)
+		local function layer(image: string, tint: Color3, zIndex: number, upper: boolean?)
 			local label = Instance.new("ImageLabel")
 			label.BackgroundTransparency = 1
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
-			label.Position = UDim2.fromScale(0.5, FACE_CENTRE)
+			label.Position = UDim2.fromScale(0.5, if upper then EYES_CENTRE else FACE_CENTRE)
 			label.Size = UDim2.fromScale(FACE_SCALE, FACE_SCALE)
 			label.Image = image
 			label.ImageColor3 = tint
 			label.ZIndex = zIndex
 			label.Parent = gui
 		end
-		layer(eyes.whites, WHITE, 3)
-		layer(eyes.iris, context.eye, 4)
-		layer(eyes.lines, WHITE, 5)
+		layer(eyes.whites, WHITE, 3, true)
+		layer(eyes.iris, context.eye, 4, true)
+		layer(eyes.lines, WHITE, 5, true)
 		if brows and brows.image then
-			layer(brows.image, context.hair, 6)
+			layer(brows.image, context.hair, 6, true)
 		end
 		if nose and nose.image then
 			layer(nose.image, WHITE, 5)
@@ -552,11 +554,11 @@ local function drawFace(
 		end
 		local marks = part(parts.marks, "marks")
 		if marks then
-			layer(marks.image :: string, WHITE, 1)
+			layer(marks.image :: string, WHITE, 1, true)
 		end
 		local brow = part(parts.pierceBrow, "pierceBrow")
 		if brow then
-			layer(brow.image :: string, WHITE, 8)
+			layer(brow.image :: string, WHITE, 8, true)
 		end
 		if not covered then
 			if mouth and mouth.image then

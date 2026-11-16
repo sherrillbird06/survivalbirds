@@ -210,6 +210,39 @@ local function invoke(command: string, ...: any): any
 		CombatService.damage(character, tonumber(args[1]) or 10, nil, "QA", false)
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		return `armor={character:GetAttribute("Armor")} health={humanoid and humanoid.Health}`
+	elseif command == "strike" then
+		-- a hit from a stand-in attacker `args[3]` studs in front of (or behind, if negative) the
+		-- player, with weapon id args[2]: for testing the guard (GuardService)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if character == nil or root == nil then
+			return "no character"
+		end
+		local attacker = Instance.new("Model")
+		attacker.Name = "QA_Striker"
+		local body = Instance.new("Part")
+		body.Name = "HumanoidRootPart"
+		body.Anchored = true
+		body.CanCollide = false
+		body.Transparency = 1
+		body.CFrame = root.CFrame * CFrame.new(0, 0, -(tonumber(args[3]) or 4))
+		body.Parent = attacker
+		attacker.Parent = workspace
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local before = humanoid and humanoid.Health or 0
+		CombatService.damage(
+			character,
+			tonumber(args[1]) or 20,
+			attacker,
+			tostring(args[2] or "Machete"),
+			false
+		)
+		local after = humanoid and humanoid.Health or 0
+		local reeling = attacker:GetAttribute("StunnedUntil") ~= nil
+		attacker:Destroy()
+		return `took={before - after} posture={character:GetAttribute("Posture")} blocking={character:GetAttribute(
+			"Blocking"
+		)} attackerReels={reeling} meReels={character:GetAttribute("StunnedUntil") ~= nil}`
 	elseif command == "teleport" then
 		local character = player.Character
 		if character and typeof(args[1]) == "Vector3" then

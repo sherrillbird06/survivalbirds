@@ -15,6 +15,7 @@ export type Action =
 	| "SwapShoulder"
 	| "Fire"
 	| "Reload"
+	| "Block"
 	| "Hotbar"
 
 export type Input = Enum.KeyCode | Enum.UserInputType
@@ -40,6 +41,8 @@ local BINDINGS: { [Action]: Binding } = {
 	SwapShoulder = { keys = keys(Enum.KeyCode.X, Enum.KeyCode.ButtonR3) },
 	Fire = { keys = keys(Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2) },
 	Reload = { keys = keys(Enum.KeyCode.R, Enum.KeyCode.ButtonY) },
+	-- tap to parry, hold to block (GuardController); F falls through to a pickup prompt in reach
+	Block = { keys = keys(Enum.KeyCode.F, Enum.KeyCode.ButtonL1), passThrough = true },
 	-- V = holster (melee in a later milestone), 1-9 = hotbar slots; see HOTBAR_SLOTS.
 	Hotbar = {
 		keys = keys(

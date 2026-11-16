@@ -138,6 +138,14 @@ local function canFire(def: WeaponDef): boolean
 	local state = MovementController.getState()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	-- reeling from a parry or a broken guard: nothing; behind a raised guard: no swings
+	local stunnedUntil = if character then character:GetAttribute("StunnedUntil") else nil
+	if type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil then
+		return false
+	end
+	if def.melee and character and character:GetAttribute("Blocking") == true then
+		return false
+	end
 	return (def.melee or (not reloading and current ~= nil and current.mag > 0))
 		and state ~= "Roll"
 		and state ~= "Vault"

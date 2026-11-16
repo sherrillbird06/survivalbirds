@@ -114,6 +114,10 @@ return table.freeze({
 	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
 	-- server -> victim: you were hit
 	DamageTaken = define("DamageTaken", {}) :: Remote<Types.DamageTaken>,
+	-- client -> server: guard raised (true) or lowered (false); the first moments parry
+	Guard = define("Guard", { rate = 8, burst = 12 }) :: Remote<boolean>,
+	-- server -> everyone: a hit was parried, blocked or broke a guard, for sparks and sound
+	GuardEvent = define("GuardEvent", {}) :: Remote<Types.GuardEvent>,
 	-- server -> nearby players: someone else's shot, for tracers
 	ShotFired = define("ShotFired", { unreliable = true }) :: Remote<Types.ShotReplication>,
 

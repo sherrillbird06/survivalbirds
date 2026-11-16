@@ -249,6 +249,13 @@ export type DamageTaken = {
 	from: Vector3?, -- where it came from
 }
 
+-- A hit met a guard: "Parried", "Blocked" or "Broken", at the defender's guard.
+export type GuardEvent = {
+	model: Model,
+	kind: string,
+	position: Vector3,
+}
+
 -- Another combatant's shot (player or NPC), for tracers and impacts.
 export type ShotReplication = {
 	shooter: Model,

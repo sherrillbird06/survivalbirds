@@ -547,7 +547,7 @@ end
 local function tryStrike(agent: Agent, now: number, target: Model)
 	local melee = agent.config.melee
 	local targetRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if melee == nil or targetRoot == nil or now < agent.meleeReadyAt then
+	if melee == nil or targetRoot == nil or now < agent.meleeReadyAt or now < agent.staggerUntil then
 		return
 	end
 	if (targetRoot.Position - agent.root.Position).Magnitude > melee.reach then

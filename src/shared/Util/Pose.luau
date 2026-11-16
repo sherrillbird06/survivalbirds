@@ -27,6 +27,7 @@ export type Input = {
 	aiming: boolean?,
 	sprinting: boolean?,
 	reload: number?, -- 0..1 through a reload, nil when not reloading
+	guard: boolean?, -- forearms up in front of the face (GuardService)
 }
 
 export type Poser = {
@@ -169,6 +170,7 @@ function Pose.new(rig: Model): Poser?
 	local aimed = Spring.new(0, 16, 1)
 	local sprinted = Spring.new(0, 9, 1)
 	local reloading = Spring.new(0, 12, 1)
+	local guarded = Spring.new(0, 22, 1)
 	local supportHand = Spring.new(1, 12, 1)
 	local recoil = Spring.new(0, 26, 0.6)
 	-- x: bent back (+) or forward (-) by the hit, y: twisted, z: leaning sideways
@@ -400,6 +402,7 @@ function Pose.new(rig: Model): Poser?
 		aimed.target = if input.aiming then 1 else 0
 		sprinted.target = if input.sprinting and not input.aiming and not input.reload then 1 else 0
 		reloading.target = if input.reload then 1 else 0
+		guarded.target = if input.guard then 1 else 0
 		recoil.target = 0
 		if hold then
 			recoil.frequency = hold.kickRecovery
@@ -556,6 +559,17 @@ function Pose.new(rig: Model): Poser?
 			-- Prone reaches both arms forward.
 			set("LeftShoulder", pitchX(150 * p))
 			set("RightShoulder", pitchX(150 * p))
+		end
+
+		-- The guard: both forearms up in front of the face, crossed in a little, over whatever
+		-- the arms were doing.
+		local w = guarded:step(dt)
+		if w > 0.01 then
+			for _, side in { "Left", "Right" } do
+				local inward = if side == "Right" then 1 else -1
+				setAbsolute(side .. "Shoulder", CFrame.Angles(0, rad(26 * inward), 0) * pitchX(78), w)
+				setAbsolute(side .. "Elbow", pitchX(96), w)
+			end
 		end
 	end
 

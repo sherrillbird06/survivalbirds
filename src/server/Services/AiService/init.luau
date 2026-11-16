@@ -17,9 +17,11 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local AiRoles = require(Shared.Config.AiRoles)
 local CombatConfig = require(Shared.Config.Combat)
+local GuardConfig = require(Shared.Config.Guard)
 local Factions = require(Shared.Config.Factions)
 local Weapons = require(Shared.Config.Weapons)
 local CombatService = require(script.Parent.CombatService)
+local GuardService = require(script.Parent.GuardService)
 
 local Agent = require(script.Agent)
 local AgentTypes = require(script.AgentTypes)
@@ -249,6 +251,13 @@ function AiService.start()
 			Perception.hit(agent, attacker, now)
 			local power = victim:GetAttribute("HitPower")
 			Agent.stagger(agent, now, if type(power) == "number" then power else 0.2)
+		end
+	end)
+	-- a parried cut leaves the NPC reeling: no swings, no shots until it recovers
+	GuardService.Parried:Connect(function(_defender: Model, attacker: Model?)
+		local agent = if attacker then agents[attacker] else nil
+		if agent then
+			agent.staggerUntil = math.max(agent.staggerUntil, os.clock() + GuardConfig.PARRY_STUN)
 		end
 	end)
 	CombatService.ShotHeard:Connect(function(shooter: Model, origin: Vector3, endPoint: Vector3)
