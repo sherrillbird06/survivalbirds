@@ -172,10 +172,17 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 				elseif tint == "secondary" then style.secondary
 				elseif tint == "tertiary" then style.tertiary
 				else nil
-			if colour then
+			-- painted pieces (assets/blender/scripts/bake_headgear.py) carry their shading in a
+			-- texture: the style's colour tints that instead of the plain part
+			local painted = part:FindFirstChildOfClass("SurfaceAppearance")
+			if painted and painted:GetAttribute("Painted") then
+				if colour then
+					painted.Color = colour
+				end
+			elseif colour then
 				part.Color = colour
 			end
-			if tint and part.Name ~= "Fur" then
+			if tint and part.Name ~= "Fur" and not (painted and painted:GetAttribute("Painted")) then
 				part.Material = Enum.Material.SmoothPlastic
 				part.MaterialVariant = if part.Name == "Plastic" then MATTE else CLOTH
 				if part.Name ~= "Plastic" then

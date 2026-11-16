@@ -36,6 +36,43 @@ local PLAIN = {
 	Light = { M.Neon, rgb(255, 236, 180), 0 },
 }
 
+-- the head gear's painted textures (assets/textures/headgear/<Asset>.png), uploaded: asset -> id
+local PAINTED: { [string]: string } = {
+	Aviators = "130442704777456",
+	Balaclava = "108100120724351",
+	BallCap = "138568532173232",
+	Beanie = "98874139917929",
+	BoneMask = "103035122892954",
+	Boonie = "89722013243100",
+	ClothWrap = "108698460236542",
+	DustMask = "106132921252169",
+	Eyeglasses = "87741202447653",
+	Eyepatch = "106032781410628",
+	Fedora = "87004276400783",
+	Gaiter = "109679438293720",
+	GasMask = "112441782639028",
+	Goggles = "88099869872783",
+	HardHat = "95701100787516",
+	Headband = "129023646323096",
+	Helmet = "80440361285367",
+	HockeyMask = "127171269802547",
+	Hood = "80068503630539",
+	JarGoggles = "130880957279164",
+	KnitBand = "102561606553471",
+	KnitMask = "124273400609216",
+	OutlawMask = "96254035148032",
+	PatrolCap = "138075427242135",
+	RectGlasses = "78505003028709",
+	Respirator = "95426263100238",
+	RoundGoggles = "94670240846374",
+	SafetyGoggles = "94029154318489",
+	ScrapMask = "123746388707960",
+	Sunglasses = "78487151923175",
+	TacticalGlasses = "98109230173221",
+	WeldingMask = "93879279589195",
+	WesternHat = "123888309017702",
+}
+
 local kit = workspace.Wear_Kit
 local marker = kit:FindFirstChild("Origin_Marker", true) :: BasePart
 local origin = marker.Position
@@ -77,7 +114,19 @@ for _, part in kit:GetDescendants() do
 		part.CollisionFidelity = Enum.CollisionFidelity.Box
 		part.DoubleSided = true
 		local look = LOOKS[piece]
-		if look then
+		local painted = PAINTED[asset]
+		if painted and not (piece == "Lens" or piece == "Clear" or piece == "Light") then
+			-- the head gear's own painted texture (bake_headgear.py), tinted: by Util/Look per style
+			-- for the plain pieces, here for the fixed ones
+			part.Material = M.Plastic
+			part.Color = Color3.new(1, 1, 1)
+			part.Transparency = 0
+			local surface = Instance.new("SurfaceAppearance")
+			surface.ColorMap = id(painted)
+			surface.Color = if look then look[2] else (PLAIN[piece] or PLAIN.Cloth)[2]
+			surface:SetAttribute("Painted", true)
+			surface.Parent = part
+		elseif look then
 			part.Material = M.Plastic
 			part.Color = Color3.new(1, 1, 1)
 			local maps = look[1]

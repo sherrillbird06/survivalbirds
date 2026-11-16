@@ -314,132 +314,150 @@ def brim(key, r0, r1, z, droop_front=0.0, curl_sides=0.0, droop_all=0.0, thick=0
     return [fn(i / 56, 1.0) for i in range(57)]
 
 
+HEAD_R = 0.58  # the classic head: a cylinder this wide, rounding off above z 0.42 to its top at 0.59
+
+
+def hat_crown(key, z_bottom, z_wall, dome, margin=0.045, oval=1.0, pinch=0.0, crease=0.0, flat=0.6, thick=0.045):
+    """A hat's crown fitted to the blocky head, as Deepwoken fits them: straight sides close round
+    the head up to `z_wall`, then rounding over by `dome` (`flat` < 1 keeps the top square-ish).
+    `pinch` nips the front in, `crease` presses a dent down the top."""
+    R = HEAD_R + margin
+
+    def fn(u, v):
+        x, y = se(angle(u), 2)
+        if v <= 0.45:
+            t = 0.0
+            z = z_bottom + (z_wall - z_bottom) * v / 0.45
+            r = R
+        else:
+            t = (v - 0.45) / 0.55
+            z = z_wall + dome * math.sin(t * math.pi / 2)
+            r = R * math.cos(t * math.pi / 2) ** flat + 0.002
+        r *= 1 - pinch * max(0.0, -y) * t * t
+        z -= crease * (1 - abs(x)) ** 2 * t ** 4
+        return (x * r, y * r * oval, z)
+
+    sheet(key, fn, 56, 14, thick, closed_u=True)
+
+
 def beanie():
     a = "Beanie"
     mount(a, "Head")
-    lathe(f"{a}_Cloth", [(0.0, 0.84)] + list(reversed(crown_profile(0.2, 0.62, 0.665, 0.0)))[1:] + [(0.62, 0.2)])
-    # a deep folded cuff, ribbed
-    loft(f"{a}_Cloth", lambda v: (0.42 - 0.26 * v, 0.7, 0.7, 2), thick=0.07, nv=2)
-    for k in range(40):
-        t = angle(k / 40)
-        box(f"{a}_Cloth", (0.03, 0.03, 0.25), (math.cos(t) * 0.705, math.sin(t) * 0.705, 0.29), (0, 0, t + math.pi / 2), bevel=0.006)
-    rim(f"{a}_Cloth", 0.42, 0.7, 0.7, r=0.03)
+    hat_crown(f"{a}_Cloth", 0.2, 0.46, 0.2, margin=0.05, flat=0.45, thick=0.05)
+    # a folded cuff round the brow, ribbed
+    loft(f"{a}_Cloth", lambda v: (0.4 - 0.2 * v, HEAD_R + 0.085, HEAD_R + 0.085, 2), thick=0.05, nv=2)
+    for k in range(44):
+        t = angle(k / 44)
+        r = HEAD_R + 0.1
+        box(f"{a}_Cloth", (0.026, 0.024, 0.19), (math.cos(t) * r, math.sin(t) * r, 0.3), (0, 0, t + math.pi / 2), bevel=0.005)
+    rim(f"{a}_Cloth", 0.4, HEAD_R + 0.095, HEAD_R + 0.095, r=0.022)
 
 
 def fedora():
     a = "Fedora"
     mount(a, "Head")
-    # a pinched, creased crown, oval front to back
-    def crown(u, v):
-        x, y = se(angle(u), 2)
-        pinch = 1 - 0.14 * max(0, -y) * v ** 2
-        r = (0.64 - 0.09 * v ** 2) * pinch
-        z = 0.3 + 0.5 * v - 0.08 * max(0, -y) * v ** 3 - 0.09 * (1 - abs(y)) * v ** 6
-        return (x * r, y * r * 1.08, z)
-    sheet(f"{a}_Cloth", crown, 40, 10, 0.04, closed_u=True)
-    lathe(f"{a}_Cloth", [(0.001, 0.7), (0.5, 0.74), (0.52, 0.76)], scale=(1, 1.08, 1))
-    band(f"{a}_Trim", 0.44, 0.3, 0.665, 0.715, 2, 0.03)
-    edge = brim(f"{a}_Cloth", 0.62, 1.12, 0.32, droop_front=0.09, curl_sides=0.05, oval=1.04)
-    tube(f"{a}_Trim", edge, 0.022, 8)
-    box(f"{a}_Trim", (0.06, 0.03, 0.2), (0.6, -0.24, 0.42), (0.3, 0, -0.4))
+    hat_crown(f"{a}_Cloth", 0.28, 0.5, 0.2, margin=0.05, oval=1.06, pinch=0.16, crease=0.07, flat=0.35)
+    band(f"{a}_Trim", 0.4, 0.29, HEAD_R + 0.06, (HEAD_R + 0.06) * 1.06, 2, 0.026)
+    edge = brim(f"{a}_Cloth", HEAD_R + 0.04, 1.0, 0.3, droop_front=0.08, curl_sides=0.06, oval=1.05, thick=0.035)
+    tube(f"{a}_Trim", edge, 0.018, 8)
+    box(f"{a}_Trim", (0.05, 0.025, 0.16), (0.58, -0.22, 0.36), (0.3, 0, -0.4), bevel=0.004)
 
 
 def western():
     a = "WesternHat"
     mount(a, "Head")
-    def crown(u, v):
-        x, y = se(angle(u), 2)
-        r = 0.62 - 0.07 * v ** 2
-        z = 0.3 + 0.6 * v - 0.12 * (1 - abs(x)) ** 2 * v ** 5 - 0.06 * max(0, -y) * v ** 3
-        return (x * r, y * r * 1.1, z)
-    sheet(f"{a}_Cloth", crown, 40, 10, 0.04, closed_u=True)
-    lathe(f"{a}_Cloth", [(0.001, 0.76), (0.5, 0.82), (0.55, 0.86)], scale=(1, 1.1, 1))
-    band(f"{a}_Leather", 0.43, 0.3, 0.645, 0.71, 2, 0.03)
-    cyl(f"{a}_Brass", 0.06, 0.06, 0.02, (0.0, -0.715, 0.365), (math.pi / 2, 0, 0), 14)
-    edge = brim(f"{a}_Cloth", 0.62, 1.28, 0.32, droop_front=0.07, curl_sides=0.36, oval=1.0)
-    tube(f"{a}_Leather", edge, 0.02, 8)
+    hat_crown(f"{a}_Cloth", 0.28, 0.54, 0.2, margin=0.05, oval=1.08, pinch=0.1, crease=0.1, flat=0.3)
+    band(f"{a}_Leather", 0.4, 0.29, HEAD_R + 0.06, (HEAD_R + 0.06) * 1.08, 2, 0.026)
+    cyl(f"{a}_Brass", 0.05, 0.05, 0.02, (0.0, -(HEAD_R + 0.07) * 1.08, 0.345), (math.pi / 2, 0, 0), 14)
+    edge = brim(f"{a}_Cloth", HEAD_R + 0.04, 1.12, 0.3, droop_front=0.06, curl_sides=0.3, oval=1.0, thick=0.035)
+    tube(f"{a}_Leather", edge, 0.017, 8)
 
 
 def tophat():
     a = "TopHat"
     mount(a, "Head")
-    lathe(f"{a}_Cloth", [(0.001, 1.12), (0.64, 1.12), (0.65, 1.1), (0.6, 0.62), (0.62, 0.3), (0.58, 0.3)])
-    band(f"{a}_Trim", 0.5, 0.3, 0.63, 0.63, 2, 0.03)
-    buckle(f"{a}_Brass", (0, -0.665, 0.4), (0, -1), 0.2, 0.16)
-    edge = brim(f"{a}_Cloth", 0.6, 0.98, 0.31, droop_front=0.04, curl_sides=0.2)
-    tube(f"{a}_Trim", edge, 0.018, 8)
+    R = HEAD_R + 0.05
+    lathe(f"{a}_Cloth", [(0.001, 1.02), (R + 0.02, 1.02), (R + 0.03, 1.0), (R - 0.02, 0.62), (R, 0.3), (R - 0.04, 0.3)])
+    band(f"{a}_Trim", 0.44, 0.3, R + 0.01, R + 0.01, 2, 0.026)
+    buckle(f"{a}_Brass", (0, -(R + 0.035), 0.37), (0, -1), 0.17, 0.13)
+    edge = brim(f"{a}_Cloth", R - 0.01, 0.92, 0.3, droop_front=0.04, curl_sides=0.2, thick=0.035)
+    tube(f"{a}_Trim", edge, 0.016, 8)
 
 
 def boonie():
     a = "Boonie"
     mount(a, "Head")
-    lathe(f"{a}_Cloth", [(0.001, 0.78)] + list(reversed(crown_profile(0.28, 0.48, 0.665, 0.42)))[1:])
-    band(f"{a}_Trim", 0.42, 0.3, 0.68, 0.68, 2, 0.03)
+    hat_crown(f"{a}_Cloth", 0.27, 0.5, 0.13, margin=0.055, flat=0.25)
+    band(f"{a}_Trim", 0.4, 0.29, HEAD_R + 0.065, HEAD_R + 0.065, 2, 0.026)
     for k in range(8):
         t = angle(k / 8 + 0.03)
-        box(f"{a}_Trim", (0.05, 0.035, 0.16), (math.cos(t) * 0.7, math.sin(t) * 0.7, 0.36), (0, 0, t + math.pi / 2), bevel=0.005)
-    edge = brim(f"{a}_Cloth", 0.64, 1.02, 0.31, droop_all=0.16, thick=0.04)
+        r = HEAD_R + 0.08
+        box(f"{a}_Trim", (0.045, 0.03, 0.13), (math.cos(t) * r, math.sin(t) * r, 0.345), (0, 0, t + math.pi / 2), bevel=0.004)
+    edge = brim(f"{a}_Cloth", HEAD_R + 0.04, 0.95, 0.29, droop_all=0.15, thick=0.035)
     for k in range(3):
-        rim(f"{a}_Trim", 0.3 - k * 0.045, 0.72 + k * 0.1, 0.72 + k * 0.1, r=0.008)
-    tube(f"{a}_Strap", [(0.66, 0.0, 0.3), (0.6, -0.2, -0.3), (0.0, -0.45, -0.62), (-0.6, -0.2, -0.3), (-0.66, 0.0, 0.3)], 0.014, 6)
+        rim(f"{a}_Trim", 0.28 - k * 0.04, 0.7 + k * 0.08, 0.7 + k * 0.08, r=0.007)
+    tube(f"{a}_Strap", [(0.62, 0.0, 0.29), (0.6, -0.2, -0.3), (0.0, -0.45, -0.62), (-0.6, -0.2, -0.3), (-0.62, 0.0, 0.29)], 0.013, 6)
 
 
 def patrol_cap():
     a = "PatrolCap"
     mount(a, "Head")
-    loft(f"{a}_Trim", lambda v: (0.5 - 0.22 * v, 0.655, 0.655, 2), thick=0.04, nv=2)
-    # the top: wider than the band, flat, tipped forward
-    lathe(f"{a}_Cloth", [(0.001, 0.62), (0.78, 0.6), (0.8, 0.56), (0.74, 0.52), (0.62, 0.5)], scale=(1, 1.06, 1))
-    sheet(f"{a}_Leather", lambda u, v: (math.cos(math.pi * (0.15 + 0.7 * u)) * (0.66 + 0.3 * v), -math.sin(math.pi * (0.15 + 0.7 * u)) * (0.66 + 0.3 * v), 0.3 - 0.12 * v), 24, 4, 0.03)
-    tube(f"{a}_Brass", [(-0.4, -0.55, 0.32), (0.0, -0.69, 0.32), (0.4, -0.55, 0.32)], 0.014, 6)
-    box(f"{a}_Brass", (0.18, 0.03, 0.14), (0, -0.67, 0.42), bevel=0.008)
+    loft(f"{a}_Trim", lambda v: (0.44 - 0.2 * v, HEAD_R + 0.05, HEAD_R + 0.05, 2), thick=0.04, nv=2)
+    # a stiff crown, flat on top and a little wider than the band, tipped forward
+    lathe(f"{a}_Cloth", [(0.001, 0.62), (0.7, 0.6), (0.71, 0.565), (0.66, 0.5), (HEAD_R + 0.05, 0.44)], scale=(1, 1.05, 1))
+    sheet(f"{a}_Leather", lambda u, v: (math.cos(math.pi * (0.15 + 0.7 * u)) * (HEAD_R + 0.04 + 0.28 * v), -math.sin(math.pi * (0.15 + 0.7 * u)) * (HEAD_R + 0.04 + 0.28 * v), 0.26 - 0.1 * v), 24, 4, 0.03)
+    tube(f"{a}_Brass", [(-0.38, -0.5, 0.29), (0.0, -0.64, 0.29), (0.38, -0.5, 0.29)], 0.012, 6)
+    box(f"{a}_Brass", (0.15, 0.025, 0.12), (0, -(HEAD_R + 0.065), 0.36), bevel=0.006)
 
 
 def ball_cap():
     a = "BallCap"
     mount(a, "Head")
-    lathe(f"{a}_Cloth", [(0.001, 0.86)] + list(reversed(crown_profile(0.26, 0.6, 0.665, 0.0)))[1:])
-    sheet(f"{a}_Trim", lambda u, v: ((u - 0.5) * 1.02 * (1 - v * 0.2), -0.55 - v * 0.5, 0.3 - v * 0.04 - ((u - 0.5) ** 2) * 0.24), 18, 6, 0.04)
-    ball(f"{a}_Cloth", 0.05, (0, 0, 0.86), (1, 1, 0.6))
+    hat_crown(f"{a}_Cloth", 0.24, 0.42, 0.22, margin=0.045, flat=0.5)
+    sheet(f"{a}_Trim", lambda u, v: ((u - 0.5) * 0.98 * (1 - v * 0.2), -(HEAD_R + 0.02) - v * 0.46, 0.26 - v * 0.04 - ((u - 0.5) ** 2) * 0.22), 18, 6, 0.035)
+    ball(f"{a}_Cloth", 0.045, (0, 0, 0.66), (1, 1, 0.55))
     for k in range(6):
         t = angle(k / 6 + 1 / 12)
-        tube(f"{a}_Trim", [(math.cos(t) * 0.03, math.sin(t) * 0.03, 0.86), (math.cos(t) * 0.42, math.sin(t) * 0.42, 0.76), (math.cos(t) * 0.66, math.sin(t) * 0.66, 0.3)], 0.008, 5)
-    box(f"{a}_Metal", (0.12, 0.03, 0.05), (0, 0.67, 0.32), bevel=0.005)
+        tube(f"{a}_Trim", [(math.cos(t) * 0.03, math.sin(t) * 0.03, 0.665), (math.cos(t) * 0.42, math.sin(t) * 0.42, 0.6), (math.cos(t) * (HEAD_R + 0.05), math.sin(t) * (HEAD_R + 0.05), 0.42), (math.cos(t) * (HEAD_R + 0.05), math.sin(t) * (HEAD_R + 0.05), 0.25)], 0.007, 5)
+    box(f"{a}_Metal", (0.1, 0.025, 0.045), (0, HEAD_R + 0.06, 0.28), bevel=0.004)
 
 
 def hard_hat():
     a = "HardHat"
     mount(a, "Head")
-    lathe(f"{a}_Plastic", [(0.001, 0.88)] + list(reversed(crown_profile(0.28, 0.6, 0.69, 0.0)))[1:])
-    tube(f"{a}_Plastic", [(0, 0.68, 0.36), (0, 0.42, 0.78), (0, 0.0, 0.92), (0, -0.42, 0.8), (0, -0.68, 0.4)], 0.05, 10)
-    edge = brim(f"{a}_Plastic", 0.68, 0.86, 0.29, droop_front=-0.05, thick=0.04)
+    hat_crown(f"{a}_Plastic", 0.26, 0.44, 0.3, margin=0.09, flat=0.7, thick=0.05)
+    tube(f"{a}_Plastic", [(0, 0.66, 0.36), (0, 0.42, 0.68), (0, 0.0, 0.75), (0, -0.42, 0.68), (0, -0.66, 0.38)], 0.045, 10)
+    brim(f"{a}_Plastic", HEAD_R + 0.08, HEAD_R + 0.24, 0.27, droop_front=-0.04, thick=0.035)
     # the miner's lamp
-    rounded(f"{a}_Metal", (0.24, 0.16, 0.2), (0, -0.74, 0.5), roundness=0.3)
-    cyl(f"{a}_Light", 0.075, 0.075, 0.02, (0, -0.82, 0.5), (math.pi / 2, 0, 0), 16)
-    lathe(f"{a}_Brass", [(0.09, -0.01), (0.1, 0.0), (0.1, 0.03), (0.085, 0.03)], 16, loc=(0, -0.81, 0.5), scale=(1, 1, 1))
+    rounded(f"{a}_Metal", (0.22, 0.14, 0.18), (0, -(HEAD_R + 0.15), 0.46), roundness=0.3)
+    cyl(f"{a}_Light", 0.07, 0.07, 0.02, (0, -(HEAD_R + 0.23), 0.46), (math.pi / 2, 0, 0), 16)
+    lathe(f"{a}_Brass", [(0.085, -0.01), (0.095, 0.0), (0.095, 0.03), (0.08, 0.03)], 16, loc=(0, -(HEAD_R + 0.22), 0.46), scale=(1, 1, 1))
 
 
 def helmet():
     a = "Helmet"
     mount(a, "Head")
+    R = HEAD_R + 0.08
+
     def shell(u, v):
         x, y = se(angle(u), 2)
         front = max(0, -y)
-        low = 0.24 - 0.26 * (1 - front) + 0.04 * front
-        z = low + (0.88 - low) * math.sin(v * math.pi / 2)
-        r = 0.73 * math.cos(v * math.pi / 2) ** 0.7 + 0.001
-        return (x * r, y * r * 1.05, z)
-    sheet(f"{a}_Cloth", shell, 44, 12, 0.06, closed_u=True)
-    band(f"{a}_Trim", 0.52, 0.4, 0.745, 0.78, 2, 0.025)
+        low = 0.2 - 0.24 * (1 - front) + 0.06 * front
+        z = low + (0.76 - low) * math.sin(v * math.pi / 2)
+        r = R * math.cos(v * math.pi / 2) ** 0.55 + 0.001
+        return (x * r, y * r * 1.04, z)
+
+    sheet(f"{a}_Cloth", shell, 48, 14, 0.05, closed_u=True)
+    band(f"{a}_Trim", 0.46, 0.36, R + 0.01, (R + 0.01) * 1.04, 2, 0.022)
     for side in (-1, 1):
-        strap(f"{a}_Strap", [(side * 0.62, 0.0, 0.1), (side * 0.62, -0.08, -0.3), (side * 0.3, -0.38, -0.56), (0, -0.44, -0.62)], 0.07, 0.02)
-        rounded(f"{a}_Metal", (0.08, 0.14, 0.1), (side * 0.74, 0.05, 0.3), roundness=0.3)
-    rounded(f"{a}_Trim", (0.24, 0.12, 0.14), (0, -0.66, 0.6), roundness=0.3)
+        strap(f"{a}_Strap", [(side * 0.6, 0.0, 0.08), (side * 0.6, -0.08, -0.3), (side * 0.3, -0.38, -0.56), (0, -0.44, -0.62)], 0.065, 0.02)
+        rounded(f"{a}_Metal", (0.07, 0.12, 0.09), (side * (R + 0.01), 0.05, 0.26), roundness=0.3)
+    rounded(f"{a}_Trim", (0.2, 0.1, 0.12), (0, -(R - 0.03) * 1.04, 0.56), roundness=0.3)
     # goggles strapped round the shell
-    band(f"{a}_Strap", 0.47, 0.4, 0.765, 0.8, 2, 0.02)
+    band(f"{a}_Strap", 0.42, 0.36, R + 0.02, (R + 0.02) * 1.04, 2, 0.018)
     for side in (-1, 1):
-        cyl(f"{a}_Rubber", 0.12, 0.11, 0.08, (side * 0.17, -0.78, 0.48), (math.pi / 2 - 0.3, 0, 0), 16)
-        cyl(f"{a}_Lens", 0.09, 0.09, 0.02, (side * 0.17, -0.82, 0.49), (math.pi / 2 - 0.3, 0, 0), 16)
+        cyl(f"{a}_Rubber", 0.1, 0.095, 0.07, (side * 0.15, -(R + 0.03) * 1.04, 0.43), (math.pi / 2 - 0.3, 0, 0), 16)
+        cyl(f"{a}_Lens", 0.078, 0.078, 0.02, (side * 0.15, -(R + 0.07) * 1.04, 0.44), (math.pi / 2 - 0.3, 0, 0), 16)
 
 
 def hood(name, mantle_drop=0.0, peak=0.0):
