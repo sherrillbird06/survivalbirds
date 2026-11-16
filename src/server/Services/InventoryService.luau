@@ -366,6 +366,32 @@ function InventoryService.extract(player: Player): number
 end
 
 -- Units of one item template carried (stacks summed).
+-- A copy of one item instance as it would be handed to someone else (a trade): the same rolls.
+function InventoryService.describe(player: Player, instanceId: string, count: number): ItemRoll.Roll?
+	local profile = DataService.get(player)
+	local item = if profile then findIn(profile.inventory, instanceId) else nil
+	if item == nil then
+		return nil
+	end
+	local have = item.count or 1
+	return toRoll(item, if item.count then math.clamp(count, 1, have) else nil)
+end
+
+-- Weight free in the pack.
+function InventoryService.freeWeight(player: Player): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	return maxWeight(player) - GearStats.weight(profile.inventory)
+end
+
+-- Whether an item instance is in one of the slots (worn, or in hand).
+function InventoryService.isWorn(player: Player, instanceId: string): boolean
+	local profile = DataService.get(player)
+	return profile ~= nil and isEquipped(profile, instanceId)
+end
+
 -- Re-sends the pack and recomputes stats after an outside change to the profile.
 function InventoryService.refresh(player: Player)
 	refreshStats(player, false)

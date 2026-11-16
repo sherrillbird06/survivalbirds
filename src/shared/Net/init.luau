@@ -114,6 +114,10 @@ return table.freeze({
 	HitConfirm = define("HitConfirm", {}) :: Remote<Types.HitConfirm>,
 	-- server -> victim: you were hit
 	DamageTaken = define("DamageTaken", {}) :: Remote<Types.DamageTaken>,
+	-- client -> server: ask to trade, accept, put things on the table, ready up (TradeService)
+	TradeAction = define("TradeAction", { rate = 10, burst = 16 }) :: Remote<Types.TradeAction>,
+	-- server -> player: a trade request, the table as it stands, or the end of a trade
+	TradeEvent = define("TradeEvent", {}) :: Remote<Types.TradeEvent>,
 	-- server -> player: open this trader's shop (Config/Traders)
 	OpenTrader = define("OpenTrader", {}) :: Remote<string>,
 	-- client -> server: buy or sell at a trader's counter

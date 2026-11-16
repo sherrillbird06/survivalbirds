@@ -250,6 +250,27 @@ export type DamageTaken = {
 	from: Vector3?, -- where it came from
 }
 
+-- Player-to-player trading in the Undercroft (TradeService).
+export type TradeAction = {
+	action: "Request" | "Accept" | "Decline" | "Cancel" | "Ready" | "Offer" | "Remove" | "Scrip",
+	target: number?, -- Request: the other player's UserId
+	itemId: string?, -- Offer / Remove: an item instance in your pack
+	count: number?, -- Offer: how many of a stack; Scrip: the amount
+	ready: boolean?,
+}
+export type TradeLine = { id: string, name: string, rarity: string, level: number, count: number }
+export type TradeEvent = {
+	kind: string, -- "Request" | "State" | "Done" | "Cancelled"
+	partner: string?,
+	reason: string?,
+	mine: { TradeLine }?,
+	theirs: { TradeLine }?,
+	myScrip: number?,
+	theirScrip: number?,
+	myReady: boolean?,
+	theirReady: boolean?,
+}
+
 -- Buying from or selling to an Undercroft trader (Config/Traders).
 export type TraderAction = {
 	traderId: string,
