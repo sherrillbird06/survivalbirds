@@ -26,7 +26,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 OUT = 1024
-SS = 3  # drawn this many times bigger, then scaled down smooth
+SS = 2  # drawn this many times bigger, then scaled down smooth
 S = OUT * SS
 
 INK = (18, 14, 14)
@@ -255,8 +255,12 @@ def draw_lines(eyes, spec, ink):
         xi, yi = eye.inner
         ink.stroke(img, bezier((xi + d * 0.01, yi - 0.012), (xi + d * 0.002, yi - 0.004), (xi - d * 0.002, yi + 0.002), (xi - d * 0.002, yi + 0.01), 10), taper(0.007, 0.003, 0.3, 0.5), rough=0.0)
         if eye.spec.get("crease"):
-            fold = [(x, y - h * 0.55 - weight) for x, y in part(eye.upper, 0.3, 0.85)]
-            ink.stroke(img, fold, taper(0.003, 0.005, 0.3, 0.3), passes=1, rough=0.0)
+            # the eyelid's crease: a soft brown line following the lid, a little above it
+            fold = [(x, y - h * 0.42 - weight) for x, y in part(eye.upper, 0.2, 0.9)]
+            crease = layer()
+            ink.stroke(crease, fold, taper(0.004, 0.007, 0.3, 0.3), color=(70, 44, 36), passes=1, rough=0.0)
+            crease.putalpha(crease.getchannel("A").point(lambda v: v * 55 // 100))
+            img.alpha_composite(crease)
         if spec.get("bags"):
             bag = [(x, y + h * 0.45) for x, y in part(eye.lower, 0.25, 0.8)]
             ink.stroke(img, bag, taper(0.004, 0.004, 0.3, 0.3), passes=1, rough=0.0)
@@ -346,7 +350,7 @@ def draw_mouth_part(kind, ink):
     img = layer()
     y, w = MOUTH_Y, MOUTH_W
     x0, x1 = 0.5 - w / 2, 0.5 + w / 2
-    pen = taper(0.012, 0.012, 0.08, 0.08)
+    pen = taper(0.009, 0.009, 0.12, 0.12)
     clean = dict(passes=1, rough=0.0)
     if kind in ("Grin", "Open", "Grim"):
         depth = {"Grin": 0.055, "Open": 0.07, "Grim": 0.04}[kind]
@@ -371,12 +375,17 @@ def draw_mouth_part(kind, ink):
             cx_ = a0 if side < 0 else a1
             ink.stroke(img, [(cx_ + side * 0.002, y + rise), (cx_ + side * 0.012, y + rise - 0.01)], taper(0.009, 0.004, 0.2, 0.5), **clean)
         return img
-    corner = {"Flat": 0.0, "Frown": 0.02, "Smile": -0.02, "Smirk": 0.0, "Scowl": 0.026}[kind]
+    corner = {"Flat": 0.0, "Frown": 0.008, "Smile": -0.012, "Smirk": 0.0, "Scowl": 0.014}[kind]
     if kind == "Smirk":
         line = bezier((x0 + 0.03, y + 0.004), (0.48, y + 0.008), (0.58, y + 0.004), (x1, y - 0.018), 40)
     else:
         line = bezier((x0 + 0.02, y + corner), (0.44, y - corner * 0.4), (0.56, y - corner * 0.4), (x1 - 0.02, y + corner), 40)
     ink.stroke(img, line, pen, **clean)
+    # the shadow of the lower lip, a short faint line under the middle
+    lip = layer()
+    ink.stroke(lip, bezier((0.485, y + 0.026), (0.495, y + 0.03), (0.505, y + 0.03), (0.515, y + 0.026), 12), taper(0.006, 0.006, 0.3, 0.3), **clean)
+    lip.putalpha(lip.getchannel("A").point(lambda v: v * 45 // 100))
+    img.alpha_composite(lip)
     if kind == "Scowl":
         ink.stroke(img, bezier((0.46, y + 0.038), (0.48, y + 0.034), (0.52, y + 0.034), (0.54, y + 0.038), 12), taper(0.006, 0.006, 0.3, 0.3), **clean)
     return img
@@ -384,44 +393,45 @@ def draw_mouth_part(kind, ink):
 
 # Proportions after the reference: big almond eyes under heavy lids, thick brows close
 # above them, a wide mouth. Kept where they were so beards, scars and glasses still line up.
-EYE_Y, EYE_SPACING, EYE_W, EYE_H = 0.445, 0.36, 0.23, 0.095
-BROW_Y = 0.335
+EYE_Y, EYE_SPACING, EYE_W, EYE_H = 0.445, 0.33, 0.17, 0.088
+BROW_Y = 0.362
 NOSE_Y = 0.6
-MOUTH_Y, MOUTH_W = 0.74, 0.3
+MOUTH_Y, MOUTH_W = 0.745, 0.13
 
 EYES = {
+    # after Deepwoken's faces: small realistic eyes, a fine dark upper lid, a crease above
     "Steady": dict(),
-    "Sharp": dict(tilt=0.026, peak=0.64, lid=0.14, height=0.08, weight=0.054, tail=0.046, flick=0.018),
-    "Narrow": dict(lid=0.36, height=0.085, weight=0.052),
-    "Round": dict(height=0.105, lid=0.08, iris=0.66, peak=0.45, lower=0.6, weight=0.04, tail=0.022),
-    "Tired": dict(tilt=-0.014, lid=0.38, peak=0.32, weight=0.046, bags=True),
-    "Hooded": dict(lid=0.3, weight=0.064, crease=True),
-    "Wide": dict(height=0.11, lid=0.04, iris=0.62, lower=0.62, weight=0.04, width=0.24),
-    "Slit": dict(tilt=0.022, lid=0.16, peak=0.66, gaze=0.06, slit=True, tail=0.05, height=0.08),
-    "Fierce": dict(tilt=0.04, lid=0.18, peak=0.72, weight=0.064, height=0.08, tail=0.056, flick=0.024),
+    "Sharp": dict(tilt=0.012, peak=0.62, lid=0.1, height=0.078, weight=0.02, tail=0.016),
+    "Narrow": dict(lid=0.26, height=0.08, weight=0.02),
+    "Round": dict(height=0.1, lid=0.0, iris=0.56, peak=0.45, lower=0.6, weight=0.015),
+    "Tired": dict(tilt=-0.01, lid=0.3, peak=0.32, weight=0.018, bags=True),
+    "Hooded": dict(lid=0.22, weight=0.022),
+    "Wide": dict(height=0.1, lid=0.0, iris=0.55, lower=0.62, weight=0.015, width=0.18),
+    "Slit": dict(tilt=0.014, lid=0.12, peak=0.66, gaze=0.05, slit=True, tail=0.016, height=0.078),
+    "Fierce": dict(tilt=0.022, lid=0.14, peak=0.7, weight=0.024, height=0.078, tail=0.02, flick=0.008),
 }
 
 BROWS = {
-    "Straight": dict(slope=0.004, arch=0.012),
-    "Stern": dict(slope=0.032, arch=0.004, thick=0.05, knit=True),
-    "Arched": dict(slope=-0.004, arch=0.036, thick=0.042),
-    "Worried": dict(slope=-0.028, arch=0.01, thick=0.04, hook=False),
-    "Thick": dict(slope=0.012, arch=0.016, thick=0.064),
-    "Thin": dict(slope=0.004, arch=0.014, thick=0.026),
-    "Furrowed": dict(slope=0.034, thick=0.052, knit=True, furrow=True),
+    "Straight": dict(slope=0.002, arch=0.006, hook=False),
+    "Stern": dict(slope=0.024, arch=0.004, thick=0.03, knit=True, hook=False),
+    "Arched": dict(slope=-0.004, arch=0.026, thick=0.024, hook=False),
+    "Worried": dict(slope=-0.022, arch=0.008, thick=0.024, hook=False),
+    "Thick": dict(slope=0.01, arch=0.012, thick=0.038, hook=False),
+    "Thin": dict(slope=0.004, arch=0.012, thick=0.016, hook=False),
+    "Furrowed": dict(slope=0.026, thick=0.03, knit=True, furrow=True, hook=False),
 }
 NOSES = ("Line", "Hook", "Button", "Broad")
 MOUTHS = ("Flat", "Frown", "Smile", "Smirk", "Grin", "Scowl", "Open", "Grim")
 
 
 def eye_spec(spec):
-    out = dict(y=EYE_Y, spacing=EYE_SPACING, width=EYE_W, height=EYE_H, tail=0.03, lid=0.08, weight=0.04, iris=0.74, pupil=0.36, crease=False)
+    out = dict(y=EYE_Y, spacing=EYE_SPACING, width=EYE_W, height=EYE_H, tail=0.01, flick=0.003, lid=0.24, weight=0.019, iris=0.62, pupil=0.4, lash=0.007, crease=True)
     out.update(spec)
     return out
 
 
 def draw_brow_part(spec, ink):
-    b = dict(inner=0.06, outer=0.3, y=BROW_Y, thick=0.038)
+    b = dict(inner=0.06, outer=0.26, y=BROW_Y, thick=0.032)
     b.update(spec)
     img = draw_brows({"brow": b}, ink)
     if b.get("furrow"):

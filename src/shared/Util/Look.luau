@@ -143,8 +143,12 @@ local GEAR_TINT: { [string]: string } = {
 local GEAR_SCALE: { [string]: number } = { Gloves = 0.8, Fingerless = 0.84 }
 -- the painted face layers: drawn this much bigger than the head's front, centred this far down
 -- it. The eyes and brows sit a little lower than the mouth's layers, so a fringe doesn't hide them
-local FACE_SCALE = 1.32
-local FACE_CENTRE = 0.44
+-- The face is a flat plane on the front of the head, and the head rounds away toward its sides:
+-- anything drawn out there hangs in the air. At this size the features stay inside the flat part.
+local FACE_SCALE = 1.12
+local FACE_CENTRE = 0.49
+-- the eyes and brows a size bigger than the mouth, as Deepwoken's faces are drawn
+local EYES_SCALE = 1.2
 local EYES_CENTRE = 0.53
 -- catalog hair sits this much higher than the avatar system puts it, so a fringe ends at the brows
 local HAIR_LIFT = 0.12
@@ -571,7 +575,8 @@ local function drawFace(
 			label.BackgroundTransparency = 1
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromScale(0.5, if upper then EYES_CENTRE else FACE_CENTRE)
-			label.Size = UDim2.fromScale(FACE_SCALE, FACE_SCALE)
+			local scale = if upper then EYES_SCALE else FACE_SCALE
+			label.Size = UDim2.fromScale(scale, scale)
 			label.Image = image
 			label.ImageColor3 = tint
 			label.ZIndex = zIndex
@@ -581,7 +586,8 @@ local function drawFace(
 		layer(eyes.iris, context.eye, 4, true)
 		layer(eyes.lines, WHITE, 5, true)
 		if brows and brows.image then
-			layer(brows.image, context.hair, 6, true)
+			-- brows stay dark whatever the hair: light hair only lightens them a little
+			layer(brows.image, context.hair:Lerp(Color3.fromRGB(28, 22, 20), 0.65), 6, true)
 		end
 		if nose and nose.image then
 			layer(nose.image, WHITE, 5)
