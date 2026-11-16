@@ -1,8 +1,12 @@
 --!strict
 -- Plays Config/Audio on game events, so nothing is timed by guesswork: shots when a shot
--- happens, reload clicks at set points through the reload, a death when a Humanoid dies,
--- a step per stride walked on what's underfoot. Being hit makes no sound of its own.
+-- happens (and the bolt worked after a bolt-action one), a weapon's reload laid over its reload
+-- time, a swing with a blade, a death when a Humanoid dies, a step per stride walked on what's
+-- underfoot, a growl when a creature winds up. Being hit makes no sound of its own.
 -- World sounds come from a pool of positioned emitters, your own from the camera.
+-- Wearing the mask outside, you hear yourself breathe in it and the world comes through muffled
+-- (Audio.MASK_*), as in Metro: everything here plays through the "World" sound group, whose
+-- equalizer cuts the highs while the mask is in use; the breath is in a group of its own.
 
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -33,12 +37,23 @@ local SURFACE_SOUND: { [string]: string } = {
 	Wood = "Hit_Wood",
 	Dirt = "Hit_Dirt",
 }
--- Reload clicks, by how far through the reload they land.
-local RELOAD_STEPS = {
-	{ at = 0.16, name = "Mag_Out" },
-	{ at = 0.68, name = "Mag_In" },
-	{ at = 0.88, name = "Bolt_Rack" },
+-- How a reload sounds. A whole recording, started `offset` seconds in and played at `speed`, so
+-- its mag-out, mag-in and bolt land through the weapon's reload time; or steps at set points
+-- (0..1) through it. Keyed by weapon id, then by class.
+type ReloadPlan = { clip: string?, offset: number?, speed: number?, steps: { { at: number, name: string } }? }
+local RELOADS: { [string]: ReloadPlan } = {
+	K91Rifle = {
+		steps = {
+			{ at = 0.02, name = "Bolt_Open" },
+			{ at = 0.22, name = "Bolt_Insert" },
+			{ at = 0.5, name = "Bolt_Insert" },
+			{ at = 0.86, name = "Bolt_Close" },
+		},
+	},
+	Rifle = { clip = "Rifle_Reload", offset = 0.4, speed = 1.1 },
+	Pistol = { clip = "Pistol_Reload", offset = 0, speed = 1 },
 }
+local BOLT_DELAY = 0.35 -- after a bolt-action shot, the bolt is worked
 local SOFT_FLOORS: { [Enum.Material]: boolean } = {
 	[Enum.Material.Grass] = true,
 	[Enum.Material.LeafyGrass] = true,
@@ -58,6 +73,10 @@ local localSounds: { [string]: Sound } = {}
 local walkers: { [Model]: Walker } = setmetatable({}, { __mode = "k" }) :: any
 local tracked: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local reloadStep = 1
+local reloadClip: string? = nil
+local worldGroup: SoundGroup
+local muffle: EqualizerSoundEffect
+local breath: Sound
 
 local SoundController = { priority = 40 }
 
@@ -87,6 +106,7 @@ function SoundController.play(name: string)
 	else
 		sound = Instance.new("Sound")
 		sound.Name = name
+		sound.SoundGroup = worldGroup
 		sound.Parent = SoundService
 		localSounds[name] = sound
 	end
@@ -121,7 +141,25 @@ function SoundController.impact(position: Vector3, surface: string)
 end
 
 local function fireSound(def: Weapons.WeaponDef): string
+	if def.id == "K91Rifle" then
+		return "Longrifle_Fire"
+	end
 	return if def.class == "Pistol" then "Pistol_Fire" else "Rifle_Fire"
+end
+
+-- A shot, and for a bolt-action, the bolt worked a moment after.
+local function shotSounds(def: Weapons.WeaponDef, at: Vector3?)
+	local function play(name: string)
+		if at then
+			SoundController.playAt(name, at)
+		else
+			SoundController.play(name)
+		end
+	end
+	play(fireSound(def))
+	if def.id == "K91Rifle" then
+		task.delay(BOLT_DELAY, play, "Bolt_Cycle")
+	end
 end
 
 local function track(instance: Instance)
@@ -136,6 +174,15 @@ local function track(instance: Instance)
 	end
 	task.spawn(function()
 		local humanoid = model:FindFirstChildOfClass("Humanoid") or model:WaitForChild("Humanoid", 5)
+		-- a creature growls as it winds up to strike (Agent / CreatureService set TellAt)
+		if model:GetAttribute("Creature") ~= nil then
+			model:GetAttributeChangedSignal("TellAt"):Connect(function()
+				local at = position()
+				if at and rng:NextNumber() < 0.7 then
+					SoundController.playAt("Growl", at)
+				end
+			end)
+		end
 		if humanoid and humanoid:IsA("Humanoid") then
 			humanoid.Died:Once(function()
 				local at = position()
@@ -189,18 +236,94 @@ end
 
 local function stepReload()
 	local progress = WeaponController.getReloadProgress()
-	if progress == nil then
+	local def = WeaponController.getEquipped()
+	if progress == nil or def == nil then
+		local clip = reloadClip and localSounds[reloadClip]
+		if clip and clip.IsPlaying and progress == nil and def == nil then
+			clip:Stop() -- put away mid-reload
+		end
+		reloadClip = nil
 		reloadStep = 1
 		return
 	end
-	local step = RELOAD_STEPS[reloadStep]
+	local plan = RELOADS[def.id] or RELOADS[def.class]
+	if plan == nil then
+		return
+	end
+	if reloadStep == 1 and reloadClip == nil and plan.clip then
+		reloadClip = plan.clip
+		SoundController.play(plan.clip)
+		local sound = localSounds[plan.clip]
+		if sound then
+			sound.TimePosition = plan.offset or 0
+			sound.PlaybackSpeed = plan.speed or 1
+		end
+	end
+	local steps = plan.steps
+	local step = steps and steps[reloadStep]
 	if step and progress >= step.at then
 		reloadStep += 1
 		SoundController.play(step.name)
 	end
 end
 
+-- The mask in use (worn, outside clean air): breathing, faster when running or the filter is
+-- nearly spent, and the world muffled.
+local function stepMask()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character == nil or humanoid == nil then
+		muffle.Enabled = false
+		breath:Stop()
+		return
+	end
+	local inUse = humanoid.Health > 0
+		and character:GetAttribute("Masked") == true
+		and character:GetAttribute("CleanAir") ~= true
+	muffle.Enabled = inUse
+	if not inUse then
+		if breath.IsPlaying then
+			breath:Stop()
+		end
+		return
+	end
+	if not breath.IsPlaying then
+		breath:Play()
+	end
+	local left = character:GetAttribute("FilterLeft")
+	local seconds = if type(left) == "number" then left else 0
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local moving = if root and root:IsA("BasePart")
+		then Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+		else 0
+	local strain = (if moving > 14 then 0.18 else 0)
+		+ (if seconds < 30 then 0.25 else 0)
+		+ (if seconds <= 0 then 0.2 else 0)
+	breath.PlaybackSpeed += ((1 + strain) - breath.PlaybackSpeed) * 0.05
+	breath.Volume = Audio.MASK_BREATH.volume * (1 + strain * 0.8)
+end
+
 function SoundController.init()
+	worldGroup = Instance.new("SoundGroup")
+	worldGroup.Name = "World"
+	worldGroup.Parent = SoundService
+	muffle = Instance.new("EqualizerSoundEffect")
+	muffle.HighGain = Audio.MASK_MUFFLE.high
+	muffle.MidGain = Audio.MASK_MUFFLE.mid
+	muffle.LowGain = Audio.MASK_MUFFLE.low
+	muffle.Enabled = false
+	muffle.Parent = worldGroup
+	local maskGroup = Instance.new("SoundGroup")
+	maskGroup.Name = "Mask"
+	maskGroup.Parent = SoundService
+	breath = Instance.new("Sound")
+	breath.Name = "MaskBreath"
+	breath.SoundId = Audio.MASK_BREATH.id
+	breath.Volume = Audio.MASK_BREATH.volume
+	breath.Looped = true
+	breath.SoundGroup = maskGroup
+	breath.Parent = SoundService
+
 	local part = Instance.new("Part")
 	part.Name = "AG_Sounds"
 	part.Anchored = true
@@ -216,6 +339,7 @@ function SoundController.init()
 		local sound = Instance.new("Sound")
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		sound.RollOffMinDistance = 8
+		sound.SoundGroup = worldGroup
 		sound.Parent = attachment
 		emitters[index] = { attachment = attachment, sound = sound }
 	end
@@ -223,9 +347,10 @@ function SoundController.init()
 
 	WeaponController.Fired:Connect(function(def: Weapons.WeaponDef)
 		if def.melee then
-			return -- a blade is quiet; what it hits makes the sound
+			SoundController.play("Swing") -- the blade cuts the air; what it hits makes the rest
+			return
 		end
-		SoundController.play(fireSound(def))
+		shotSounds(def, nil)
 	end)
 	WeaponController.DryFired:Connect(function()
 		SoundController.play("Dry_Click")
@@ -238,7 +363,7 @@ function SoundController.init()
 	Net.ShotFired:onClient(function(shot: Types.ShotReplication)
 		local def = Weapons.get(shot.weaponId)
 		if def and not def.melee then
-			SoundController.playAt(fireSound(def), shot.origin)
+			shotSounds(def, shot.origin)
 		end
 	end)
 	Net.HitConfirm:onClient(function()
@@ -258,6 +383,7 @@ local function startBeds()
 			sound.SoundId = bed.id
 			sound.Volume = 0
 			sound.Looped = true
+			sound.SoundGroup = worldGroup
 			sound.Parent = SoundService
 			byId[bed.id] = sound
 			table.insert(sounds, sound)
@@ -300,6 +426,7 @@ function SoundController.start()
 	ambience.SoundId = Audio.AMBIENCE.id
 	ambience.Volume = Audio.AMBIENCE.volume
 	ambience.Looped = true
+	ambience.SoundGroup = worldGroup
 	ambience.Parent = SoundService
 	ambience:Play()
 	startBeds()
@@ -312,6 +439,7 @@ function SoundController.start()
 	local last = 0
 	RunService.Heartbeat:Connect(function()
 		stepReload()
+		stepMask()
 		local now = os.clock()
 		if now - last > 0.08 then
 			last = now

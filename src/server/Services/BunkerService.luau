@@ -42,6 +42,7 @@ local lamp: Part
 local lampLight: PointLight
 local enterPrompt: ProximityPrompt
 local klaxon: Sound
+local grind: Sound -- the leaves rolling on their tracks
 local lockers: { BasePart } = {}
 local openUntil = 0
 local stockedAt = -math.huge
@@ -150,6 +151,8 @@ local function setDoor(open: boolean)
 	enterPrompt.Enabled = open
 	setLamp(open)
 	klaxon:Play()
+	grind.PlaybackSpeed = if open then 0.85 else 1
+	grind:Play()
 end
 
 local function buildOutside(at: CFrame)
@@ -322,6 +325,13 @@ local function buildOutside(at: CFrame)
 	klaxon.PlaybackSpeed = 0.55
 	klaxon.RollOffMaxDistance = 260
 	klaxon.Parent = reader
+	grind = Instance.new("Sound")
+	grind.Name = "DoorGrind"
+	grind.SoundId = "rbxassetid://122316613819334" -- a heavy gate on its rollers (Config/Audio STORE)
+	grind.Volume = 1.2
+	grind.RollOffMaxDistance = 220
+	grind.RollOffMinDistance = 10
+	grind.Parent = leaves[1].part
 
 	prompt(reader, "Swipe keycard", Bunker.NAME, 1, function(player: Player)
 		BunkerService.swipe(player)

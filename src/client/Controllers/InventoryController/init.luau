@@ -18,6 +18,7 @@ local Net = require(Shared.Net)
 local Items = require(Shared.Config.Items)
 local InputConfig = require(Shared.Config.Input)
 local MenuController = require(script.Parent.MenuController)
+local SoundController = require(script.Parent.SoundController)
 local Panel = require(script.Panel)
 
 type Item = Types.ItemInstance
@@ -256,6 +257,7 @@ function InventoryController.open(stash: boolean)
 		return
 	end
 	isOpen = true
+	SoundController.play("Pack_Open") -- the bag comes off your back and opens
 	tabIndex = if stash then 4 else math.min(tabIndex, #tabs())
 	selectedId = nil
 	MenuController.open(MENU, MENU_KEYS, onMenuKey, function()

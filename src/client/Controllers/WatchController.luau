@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Radiation = require(ReplicatedStorage.Shared.Config.Radiation)
+local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local InputController = require(script.Parent.InputController)
 local CameraController = require(script.Parent.CameraController)
 
@@ -274,8 +275,9 @@ local function build(character: Model): Watch?
 
 	local click = Instance.new("Sound")
 	click.Name = "Geiger"
-	click.SoundId = "rbxasset://sounds/clickfast.wav"
-	click.Volume = if character == player.Character then 0.5 else 0.35
+	click.SoundId = Audio.GEIGER.id
+	click.Looped = true
+	click.Volume = Audio.GEIGER.volume * (if character == player.Character then 1 else 0.7)
 	click.RollOffMaxDistance = 28
 	click.RollOffMinDistance = 4
 	click.Parent = gauge
@@ -321,14 +323,16 @@ local function update(watch: Watch, dt: number, now: number, near: boolean)
 	watch.light.Color = color
 	watch.light.Enabled = not blink
 
-	-- the Geiger counter ticks for everyone within earshot
+	-- the Geiger counter crackles for everyone within earshot: a loop of clicks, run faster the
+	-- hotter the air (level 1 slow and sparse .. level 4 a near-continuous rattle)
 	local rate = CLICKS_PER_SECOND[level] or 0
-	if rate > 0 and now >= watch.nextClick then
-		watch.click.PlaybackSpeed = 0.9 + math.random() * 0.35
-		watch.click:Play()
-		watch.nextClick = now + (-math.log(1 - math.random() * 0.98) / rate)
-	elseif rate == 0 then
-		watch.nextClick = now
+	if rate > 0 then
+		watch.click.PlaybackSpeed = 0.55 + rate / 10
+		if not watch.click.IsPlaying then
+			watch.click:Play()
+		end
+	elseif watch.click.IsPlaying then
+		watch.click:Stop()
 	end
 
 	-- the faces only need drawing up close
