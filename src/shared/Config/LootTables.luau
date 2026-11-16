@@ -46,6 +46,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Ammo556", weight = 10, count = { min = 6, max = 15 } },
 			{ item = "ArmorKit", weight = 14, count = { min = 1, max = 2 } },
 			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
+			{ item = "BunkerKeycard", weight = 1, count = { min = 1, max = 1 } },
 		},
 	},
 	Cultists = {
@@ -83,6 +84,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "AnyGear", weight = 50 },
 			{ item = "MutantGland", weight = 15, count = { min = 2, max = 4 } },
 			{ item = "Ashbreaker", weight = 5 },
+			{ item = "BunkerKeycard", weight = 9, count = { min = 1, max = 1 } },
 		},
 	},
 	Burrower = {
@@ -164,6 +166,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "AnyWeapon", weight = 6 },
 			{ item = "Ashbreaker", weight = 2 },
 			{ item = "ArmorKit", weight = 10, count = { min = 2, max = 3 } },
+			{ item = "BunkerKeycard", weight = 7, count = { min = 1, max = 1 } },
 		},
 	},
 	-- extra roll on every kill and crate inside the Contested Zone (brief §6: the best loot)
@@ -177,6 +180,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Ashbreaker", weight = 2 },
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
+			{ item = "BunkerKeycard", weight = 3, count = { min = 1, max = 1 } },
 		},
 	},
 	-- what's left in a house (TownSection's search spots): mostly scraps, sometimes something good
@@ -263,6 +267,24 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Ammo9mm", weight = 5, count = { min = 4, max = 9 } },
 			{ item = "ArmorKit", weight = 12, count = { min = 1, max = 2 } },
 			{ item = "Medkit", weight = 10, count = { min = 1, max = 2 } },
+			{ item = "BunkerKeycard", weight = 1.5, count = { min = 1, max = 1 } },
+		},
+	},
+	-- Vault 7's lockers (BunkerService): the best guns and the most ammo on the map, behind a
+	-- keycard and level-4 air
+	Bunker = {
+		rolls = 3,
+		level = 125,
+		rarityBias = 0.9,
+		entries = {
+			{ item = "AnyWeapon", weight = 14 },
+			{ item = "AnyGear", weight = 28 },
+			{ item = "Ammo556", weight = 14, count = { min = 12, max = 30 } },
+			{ item = "Ammo9mm", weight = 10, count = { min = 8, max = 18 } },
+			{ item = "Medkit", weight = 10, count = { min = 1, max = 2 } },
+			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
+			{ item = "Filter", weight = 10, count = { min = 1, max = 3 } },
+			{ item = "BunkerKeycard", weight = 1, count = { min = 1, max = 1 } },
 		},
 	},
 }

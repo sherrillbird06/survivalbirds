@@ -101,6 +101,7 @@ local MATERIAL_PRICE: { [string]: number } = {
 	GloamGland = 30,
 	HarrowTalon = 140,
 	Filter = 15,
+	BunkerKeycard = 260,
 	Medkit = 12,
 	ArmorKit = 18,
 }

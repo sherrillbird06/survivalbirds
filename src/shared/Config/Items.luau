@@ -232,6 +232,15 @@ local TEMPLATES: { ItemTemplate } = {
 		maxStack = 5,
 	},
 	{
+		id = "BunkerKeycard",
+		displayName = "Vault Keycard",
+		kind = "Material",
+		description = "A pre-war military pass, still coded. Swiped at Vault 7's blast door it opens the door for a little while, for anyone near enough to get in.",
+		icon = "KEY",
+		weight = 0.1,
+		maxStack = 3,
+	},
+	{
 		id = "Filter",
 		displayName = "Mask Filter",
 		kind = "Consumable",

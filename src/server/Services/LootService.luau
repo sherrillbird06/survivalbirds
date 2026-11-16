@@ -205,6 +205,11 @@ function LootService.search(crate: BasePart, player: Player)
 	end
 end
 
+-- A container fills again: everyone can search it once more (BunkerService, when a card opens Vault 7).
+function LootService.restock(crate: Instance)
+	searched[crate] = nil
+end
+
 local function setupCrate(instance: Instance)
 	if not instance:IsA("BasePart") then
 		return
