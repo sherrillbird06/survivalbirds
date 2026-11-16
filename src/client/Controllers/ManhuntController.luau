@@ -625,7 +625,7 @@ local function onKey(key: Enum.KeyCode)
 end
 
 function ManhuntController.open()
-	if not Game.QUESTS then
+	if not Game.SEASON then
 		return
 	end
 	if isOpen or not MenuController.canOpen() then
@@ -740,7 +740,7 @@ local function build()
 end
 
 function ManhuntController.init()
-	if not Game.QUESTS then
+	if not Game.SEASON then
 		return
 	end
 	Net.SeasonSnapshot:onClient(function(payload: Types.SeasonSnapshot)
@@ -750,7 +750,7 @@ function ManhuntController.init()
 end
 
 function ManhuntController.start()
-	if not Game.QUESTS then
+	if not Game.SEASON then
 		return
 	end
 	build()

@@ -59,6 +59,95 @@ export type Quest = {
 }
 
 local LIST: { Quest } = {
+	-- The Undercroft's small jobs (Config/QuestGivers ACTIVE): fetch this, bring that, thin those
+	-- out. All repeatable, all paid in scrip and supplies.
+	-- Wick, the tinker
+	{
+		id = "ScrapRun",
+		giver = "Tinker",
+		title = "Scrap Run",
+		summary = "Wick keeps the station's generators, lamps and fans going on whatever metal anyone drags down. He needs more.",
+		objectives = {
+			{ type = "Deliver", text = "Bring Wick scrap", item = "Scrap", count = 10, to = "Tinker" },
+		},
+		rewards = { xp = 120, scrip = 60, items = { { item = "Filter", count = 1 } } },
+		repeatable = true,
+	},
+	{
+		id = "RagsAndWebbing",
+		giver = "Tinker",
+		title = "Rags and Webbing",
+		summary = "Filters need packing and straps need mending. Bring Wick cloth from up top.",
+		objectives = {
+			{ type = "Deliver", text = "Bring Wick cloth", item = "Cloth", count = 8, to = "Tinker" },
+		},
+		rewards = { xp = 100, scrip = 45 },
+		repeatable = true,
+	},
+	{
+		id = "ShellPlating",
+		giver = "Tinker",
+		title = "Shell Plating",
+		summary = "A Shellback's carapace stops a round better than steel. Wick wants plates for the hatch door.",
+		objectives = {
+			{
+				type = "Deliver",
+				text = "Bring Wick chitin plates",
+				item = "ChitinPlate",
+				count = 2,
+				to = "Tinker",
+			},
+		},
+		rewards = { xp = 300, scrip = 180, items = { { item = "ArmorKit", count = 1 } } },
+		repeatable = true,
+	},
+	-- Sister Oyelaran, the medic
+	{
+		id = "GlandsForTheStill",
+		giver = "Medic",
+		title = "Glands for the Still",
+		summary = "The sister boils something out of mutant glands that keeps the sickness off. Bring her three.",
+		objectives = {
+			{ type = "Deliver", text = "Bring mutant glands", item = "MutantGland", count = 3, to = "Medic" },
+		},
+		rewards = { xp = 220, scrip = 110, items = { { item = "Medkit", count = 2 } } },
+		repeatable = true,
+	},
+	{
+		id = "SpareFilters",
+		giver = "Medic",
+		title = "Spare Filters",
+		summary = "The children's masks are running dry. Find filters up top and bring two back. She'll pay over the trader's rate.",
+		objectives = {
+			{ type = "Deliver", text = "Bring filters", item = "Filter", count = 2, to = "Medic" },
+		},
+		rewards = { xp = 150, scrip = 70 }, -- under the trader's price for two: worth it for filters you found
+		repeatable = true,
+	},
+	-- Garrick Hale, the warden
+	{
+		id = "ClearTheHatch",
+		giver = "Warden",
+		title = "Clear the Hatch",
+		summary = "Ashjaws have been nosing round the Haven hatch at night. Hale wants five of them gone.",
+		objectives = {
+			{ type = "Kill", text = "Kill Ashjaws", count = 5, filter = { creature = "PackHunter" } },
+		},
+		rewards = { xp = 260, scrip = 120, items = { { item = "Ammo556", count = 30 } } },
+		repeatable = true,
+	},
+	{
+		id = "ScavengerTrouble",
+		giver = "Warden",
+		title = "Scavenger Trouble",
+		summary = "Scavenger crews keep jumping our people on the way back down. Teach four of them not to.",
+		objectives = {
+			{ type = "Kill", text = "Kill Scavengers", count = 4, filter = { faction = "Scavengers" } },
+		},
+		rewards = { xp = 300, scrip = 150, items = { { item = "Ammo9mm", count = 24 } } },
+		repeatable = true,
+	},
+
 	-- Quartermaster Mara Voss (safehouse)
 	{
 		id = "PestControl",

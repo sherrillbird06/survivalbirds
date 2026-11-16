@@ -4,10 +4,12 @@
 
 return table.freeze({
 	TITLE = "AFTERGROWTH",
-	-- Quests, quest givers and the weekly Manhunt board. Off (owner's call, 2026-11-15): nothing
-	-- tells you where to go; the world is there to work out with friends. The code stays, so
-	-- turning this back on brings it all back.
-	QUESTS = false,
+	-- Quests and quest givers. Back on (owner's call, 2026-11-16) for small jobs only: the
+	-- Undercroft's townsfolk (Config/QuestGivers ACTIVE) want things fetched and pests thinned.
+	-- The old surface storyline's givers stay out of the world.
+	QUESTS = true,
+	-- The weekly Manhunt board. Off: the only jobs are the Undercroft's fetch-and-carry work.
+	SEASON = false,
 	VERSION = "0.11.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({

@@ -443,6 +443,10 @@ local function setupGiver(instance: Instance)
 	if not instance:IsA("BasePart") or giver == nil then
 		return
 	end
+	if not QuestGivers.ACTIVE[giver.id] then
+		instance:Destroy() -- the old surface storyline: its givers stay out of the world
+		return
+	end
 	local spawned = Givers.build(instance, giver, function(player: Player)
 		onTalk(player, giver.id)
 	end)

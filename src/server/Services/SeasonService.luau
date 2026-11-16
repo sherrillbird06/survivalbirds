@@ -129,8 +129,8 @@ local function onEvent(player: Player, event: Types.QuestEvent)
 end
 
 function SeasonService.start()
-	if not Game.QUESTS then
-		return -- no Manhunt board without quests
+	if not Game.SEASON then
+		return -- the Manhunt board is off
 	end
 	QuestService.Event:Connect(onEvent)
 	DataService.ProfileLoaded:Connect(function(player: Player)
