@@ -95,4 +95,16 @@ return table.freeze({
 		} :: { Key },
 	}),
 	REST_AT = REST_AT,
+
+	-- Enemy tells, Deepwoken's colour code: before an NPC or creature strikes, a flash at its
+	-- weapon. Green: it can be parried or blocked. Red: a heavy blow that goes through any
+	-- guard, so get out of the way (the roll's i-frames take it). MeleeController draws them.
+	TELLS = table.freeze({
+		windup = 0.45, -- seconds from the green flash to the blade landing
+		heavyWindup = 0.7, -- and from the red one
+		heavyChance = 0.25, -- of a human NPC's swings
+		heavyDamage = 1.8, -- times its usual cut
+		parryColor = Color3.fromRGB(110, 255, 140),
+		dodgeColor = Color3.fromRGB(255, 70, 60),
+	}),
 })

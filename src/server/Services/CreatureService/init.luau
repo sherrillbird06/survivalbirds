@@ -167,6 +167,9 @@ local function startLunge(pack: Pack, hunter: Hunter, targetRoot: BasePart, now:
 	end
 	hunter.state = "Lunge"
 	hunter.stateUntil = now + def.lungeTime
+	-- a bite can be parried or blocked: the green tell
+	hunter.model:SetAttribute("TellKind", "Parry")
+	hunter.model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
 	hunter.bit = false
 	Navigator.stop(hunter.mover)
 	hunter.root.CFrame = CFrame.lookAlong(hunter.root.Position, direction)
@@ -284,6 +287,9 @@ local function bully(
 		Navigator.stop(hunter.mover)
 		hunter.state = "Slam"
 		hunter.stateUntil = now + slam.windup
+		-- a slam goes through any guard: the red tell, dodge it
+		hunter.model:SetAttribute("TellKind", "Dodge")
+		hunter.model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
 		action(hunter, "AttackSlam")
 		return true
 	end
@@ -313,7 +319,9 @@ local function landSlam(pack: Pack, hunter: Hunter)
 			and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(model))
 			and (root.Position - center).Magnitude <= slam.radius
 		then
+			hunter.model:SetAttribute("Unblockable", true)
 			CombatService.damage(model, slam.damage, hunter.model, `{pack.def.id}Slam`, false)
+			hunter.model:SetAttribute("Unblockable", nil)
 		end
 	end
 end

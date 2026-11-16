@@ -14,6 +14,7 @@ local Debris = game:GetService("Debris")
 local Shared = ReplicatedStorage.Shared
 local CombatConfig = require(Shared.Config.Combat)
 local Weapons = require(Shared.Config.Weapons)
+local MeleeConfig = require(Shared.Config.Melee)
 local WeaponController = require(script.Parent.WeaponController)
 local SoundController = require(script.Parent.SoundController)
 
@@ -80,8 +81,12 @@ local function bladeOf(tool: Tool): Blade?
 	return { tool = tool, tip = tip, trail = trail, last = nil }
 end
 
-local function glint(model: Model)
+local function glint(model: Model, color: Color3?)
+	local tint = color or GLINT
+	-- a person flashes at the hand (the blade); a creature at the head (the jaws)
 	local hand = model:FindFirstChild("RightHand")
+		or model:FindFirstChild("Head")
+		or model:FindFirstChild("HumanoidRootPart")
 	if hand == nil or not hand:IsA("BasePart") then
 		return
 	end
@@ -99,7 +104,7 @@ local function glint(model: Model)
 	star.Position = UDim2.fromScale(0.5, 0.5)
 	star.Size = UDim2.fromScale(1, 1)
 	star.Image = "rbxasset://textures/particles/sparkles_main.dds"
-	star.ImageColor3 = GLINT
+	star.ImageColor3 = tint
 	star.Parent = gui
 	gui.Parent = hand
 	local grow =
@@ -117,7 +122,7 @@ local function glint(model: Model)
 	grow:Play()
 	fade:Play()
 	local light = Instance.new("PointLight")
-	light.Color = GLINT
+	light.Color = tint
 	light.Range = 10
 	light.Brightness = 3
 	light.Parent = hand
@@ -131,6 +136,16 @@ local function watch(instance: Instance)
 		return
 	end
 	local model = instance :: Model
+	-- an enemy's tell before it strikes (Config/Melee TELLS): green parry, red dodge
+	model:GetAttributeChangedSignal("TellAt"):Connect(function()
+		local kind = model:GetAttribute("TellKind")
+		if model:GetAttribute("TellAt") ~= nil then
+			glint(
+				model,
+				if kind == "Dodge" then MeleeConfig.TELLS.dodgeColor else MeleeConfig.TELLS.parryColor
+			)
+		end
+	end)
 	model:GetAttributeChangedSignal("CritAt"):Connect(function()
 		if model:GetAttribute("CritAt") ~= nil then
 			glint(model)

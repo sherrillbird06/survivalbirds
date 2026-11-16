@@ -12,6 +12,7 @@
 -- throwable lob it at targets that went to ground, now and then.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local AiRoles = require(Shared.Config.AiRoles)
@@ -19,6 +20,7 @@ local CombatConfig = require(Shared.Config.Combat)
 local Ballistics = require(Shared.Util.Ballistics)
 local ThrowablesConfig = require(Shared.Config.Throwables)
 local CombatService = require(script.Parent.Parent.CombatService)
+local MeleeConfig = require(ReplicatedStorage.Shared.Config.Melee)
 local AgentTypes = require(script.Parent.AgentTypes)
 local Cover = require(script.Parent.Cover)
 local Navigator = require(script.Parent.Navigator)
@@ -553,13 +555,35 @@ local function tryStrike(agent: Agent, now: number, target: Model)
 	if (targetRoot.Position - agent.root.Position).Magnitude > melee.reach then
 		return
 	end
-	agent.meleeReadyAt = now + melee.cooldown
-	NpcAnimator.swing(agent.humanoid)
+	-- the tell first (Config/Melee TELLS): green, a cut you can parry; now and then red, a heavy
+	-- blow that goes through a guard and has to be dodged
+	local tells = MeleeConfig.TELLS
+	local heavy = agent.rng:NextNumber() < tells.heavyChance
+	local windup = if heavy then tells.heavyWindup else tells.windup
+	agent.meleeReadyAt = now + melee.cooldown + windup
+	agent.model:SetAttribute("TellKind", if heavy then "Dodge" else "Parry")
+	agent.model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
 	local allowed = canDamage(agent)
-	task.delay(STRIKE_DELAY, function()
+	task.delay(math.max(0, windup - STRIKE_DELAY), function()
+		if agent.humanoid.Health > 0 and os.clock() >= agent.staggerUntil then
+			NpcAnimator.swing(agent.humanoid)
+		end
+	end)
+	task.delay(windup, function()
 		local inReach = (targetRoot.Position - agent.root.Position).Magnitude <= melee.reach + 1.5
+		if os.clock() < agent.staggerUntil then
+			return -- knocked off balance during the windup
+		end
 		if agent.humanoid.Health > 0 and target.Parent and inReach and allowed(target) then
-			CombatService.damage(target, melee.damage, agent.model, "Machete", false)
+			agent.model:SetAttribute("Unblockable", if heavy then true else nil)
+			CombatService.damage(
+				target,
+				melee.damage * (if heavy then tells.heavyDamage else 1),
+				agent.model,
+				"Machete",
+				false
+			)
+			agent.model:SetAttribute("Unblockable", nil)
 		end
 	end)
 end

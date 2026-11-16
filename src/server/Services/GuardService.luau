@@ -130,6 +130,10 @@ function GuardService.resolve(
 	if not state.blocking then
 		return amount, nil
 	end
+	-- a heavy blow (the red tell) goes straight through a guard
+	if attacker and attacker:GetAttribute("Unblockable") == true then
+		return amount, nil
+	end
 	if now < state.stunnedUntil then
 		return amount, nil
 	end
