@@ -968,7 +968,7 @@ def write_manifest(path, asset, meshes, attachments, texture_paths, tris, notes)
     data = {
         "asset": asset,
         "units": "studs",
-        "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. The files themselves face +Z like every kit in this repo; turn them 180 degrees about Y.",
+        "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
         "meshes": {},
         "attachments": {k: roblox_vec(Vector(v)) for k, v in attachments.items()},
         "textures": {k: os.path.basename(v) for k, v in texture_paths.items()},
@@ -1052,8 +1052,9 @@ def render(path, cam, res=(1600, 900), samples=96):
     scene.cycles.use_denoising = True
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = path
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 90
+    scene.render.filepath = os.path.splitext(path)[0] + ".jpg"
     bpy.ops.render.render(write_still=True)
 
 
@@ -1184,7 +1185,7 @@ def finish(name, root, stage, col, mats, objs, groups, attachments, shots, flat,
     paths = bake_maps(meshes, list(mats.values()), name, tex, out_tex)
     final = textured_material(f"{name}_Mat", paths)
     assign_single(meshes, final)
-    att_objs = [marker(k, v, col) for k, v in attachments.items()]
+    att_objs = [marker(f"{name}_{k}", v, col) for k, v in attachments.items()]
     shoot(out_preview, name, "final", shots, 128)
     export(meshes + att_objs, os.path.join(out_export, f"{name}.fbx"), os.path.join(out_export, f"{name}.glb"))
     write_manifest(os.path.join(out_export, f"{name}.json"), name, meshes, attachments, paths, tris, notes)

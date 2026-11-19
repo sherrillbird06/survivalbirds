@@ -1,0 +1,51 @@
+{
+  "asset": "Knife",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "Knife_Body": {
+      "center": [
+        -0.0,
+        -0.0087,
+        -0.4038
+      ],
+      "size": [
+        0.1496,
+        0.3375,
+        1.5276
+      ]
+    }
+  },
+  "attachments": {
+    "Grip": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "Tip": [
+      -0.0,
+      -0.005,
+      -1.17
+    ],
+    "BladeBase": [
+      -0.0,
+      0.0,
+      -0.32
+    ],
+    "Pommel": [
+      -0.0,
+      0.0,
+      0.36
+    ]
+  },
+  "textures": {
+    "Color": "Knife_Color.png",
+    "Roughness": "Knife_Roughness.png",
+    "Metalness": "Knife_Metalness.png",
+    "Normal": "Knife_Normal.png"
+  },
+  "triangles": {
+    "Knife_Body": 1464
+  },
+  "notes": "One mesh; Grip is the origin, the blade points -Z with the edge down."
+}
