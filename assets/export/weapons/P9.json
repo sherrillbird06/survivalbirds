@@ -1,0 +1,100 @@
+{
+  "asset": "P9",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. The files themselves face +Z like every kit in this repo; turn them 180 degrees about Y.",
+  "meshes": {
+    "P9_Body": {
+      "center": [
+        -0.0,
+        -0.0107,
+        -0.2645
+      ],
+      "size": [
+        0.2,
+        0.503,
+        0.933
+      ]
+    },
+    "P9_Slide": {
+      "center": [
+        -0.0,
+        0.2967,
+        -0.3515
+      ],
+      "size": [
+        0.132,
+        0.1462,
+        0.8406
+      ]
+    },
+    "P9_Magazine": {
+      "center": [
+        -0.0,
+        -0.0258,
+        0.0017
+      ],
+      "size": [
+        0.15,
+        0.4296,
+        0.3118
+      ]
+    },
+    "P9_Hammer": {
+      "center": [
+        -0.0,
+        0.3047,
+        0.081
+      ],
+      "size": [
+        0.06,
+        0.1106,
+        0.0761
+      ]
+    }
+  },
+  "attachments": {
+    "Grip": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "Muzzle": [
+      -0.0,
+      0.2752,
+      -0.774
+    ],
+    "Sight": [
+      -0.0,
+      0.3655,
+      0.0086
+    ],
+    "Eject": [
+      0.07,
+      0.3096,
+      -0.3268
+    ],
+    "MagWell": [
+      -0.0,
+      -0.215,
+      0.0172
+    ],
+    "Lanyard": [
+      -0.0,
+      -0.2322,
+      0.172
+    ]
+  },
+  "textures": {
+    "Color": "P9_Color.png",
+    "Roughness": "P9_Roughness.png",
+    "Metalness": "P9_Metalness.png",
+    "Normal": "P9_Normal.png"
+  },
+  "triangles": {
+    "P9_Body": 2484,
+    "P9_Slide": 1142,
+    "P9_Magazine": 252,
+    "P9_Hammer": 160
+  },
+  "notes": "Body/Slide/Magazine/Hammer share one texture set; Grip is the origin."
+}

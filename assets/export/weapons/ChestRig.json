@@ -1,0 +1,41 @@
+{
+  "asset": "ChestRig",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "ChestRig_Body": {
+      "center": [
+        -0.0,
+        0.1681,
+        -0.1568
+      ],
+      "size": [
+        2.306,
+        1.5999,
+        1.6676
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "BodyFront": [
+      -0.0,
+      0.0,
+      -0.5
+    ]
+  },
+  "textures": {
+    "Color": "ChestRig_Color.png",
+    "Roughness": "ChestRig_Roughness.png",
+    "Metalness": "ChestRig_Metalness.png",
+    "Normal": "ChestRig_Normal.png"
+  },
+  "triangles": {
+    "ChestRig_Body": 6948
+  },
+  "notes": "UpperTorso space: weld at the UpperTorso centre with no offset (Mount), or use BodyFront."
+}
