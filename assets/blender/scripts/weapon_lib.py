@@ -281,6 +281,93 @@ def tri_count(objs):
     return total
 
 
+def ribbon(points, width, thick, side=(1.0, 0.0, 0.0), closed=False, twist=None):
+    """A flat strap along a 3D path (webbing, belts, bands). `side` is the direction the strap's
+    width lies along (a vector, or a function of the point index returning one); the thickness
+    is across both. Carries a StrapUV attribute (x = studs along, y = 0..1 across) for the weave
+    and stitching in recipe_canvas."""
+    bm = bmesh.new()
+    layer = bm.verts.layers.float_vector.new("StrapUV")
+    pts = [Vector(p) for p in points]
+    n = len(pts)
+    along = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        along.append(along[-1] + (b - a).length)
+    rows = []
+    for i, p in enumerate(pts):
+        if closed:
+            a, b = pts[(i - 1) % n], pts[(i + 1) % n]
+        else:
+            a, b = pts[max(i - 1, 0)], pts[min(i + 1, n - 1)]
+        t = (b - a).normalized()
+        sd = Vector(side(i) if callable(side) else side)
+        sd = (sd - t * sd.dot(t)).normalized()
+        nrm = t.cross(sd).normalized()
+        ring = []
+        for k, (ws, ts) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+            v = bm.verts.new(p + sd * ws * width / 2 + nrm * ts * thick / 2)
+            v[layer] = (along[i], 0.0 if ws < 0 else 1.0, 0.0)
+            ring.append(v)
+        rows.append(ring)
+    pairs = list(zip(rows, rows[1:])) + ([(rows[-1], rows[0])] if closed else [])
+    for r0, r1 in pairs:
+        for k in range(4):
+            j = (k + 1) % 4
+            bm.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    if not closed:
+        bm.faces.new(rows[0][::-1])
+        bm.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def rect_frame(w, h, bar, thick, center, rot=(0, 0, 0), cross=True):
+    """A buckle: a rectangular frame (w wide, h tall, bars `bar` thick, `thick` deep) in the
+    plane of X and Z before `rot`, with an optional centre bar."""
+    parts = [
+        box((w, thick, bar), (0, 0, h / 2 - bar / 2)),
+        box((w, thick, bar), (0, 0, -h / 2 + bar / 2)),
+        box((bar, thick, h), (w / 2 - bar / 2, 0, 0)),
+        box((bar, thick, h), (-w / 2 + bar / 2, 0, 0)),
+    ]
+    if cross:
+        parts.append(box((bar * 0.8, thick, h), (0, 0, 0)))
+    bm = merge(*parts)
+    bmesh.ops.transform(bm, matrix=matrix(center, rot), verts=bm.verts)
+    return bm
+
+
+def pillow_box(lo, hi, cuts=6, bulge=(0.04, 0.04, 0.04), taper_top=None, wrinkle=0.0, seed=0.0):
+    """A stuffed fabric box between corners lo and hi: every face bows outward, most in its middle
+    (bulge per axis: how far the X, Y and Z facing faces bow). taper_top=(axis_index, k) narrows
+    that axis toward the top. A little noise wrinkles it."""
+    from mathutils import noise as mnoise
+    lo, hi = Vector(lo), Vector(hi)
+    c, h = (lo + hi) / 2, (hi - lo) / 2
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=2.0)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=cuts, use_grid_fill=True)
+    for v in bm.verts:
+        q = v.co.copy()  # -1..1 box
+        d = Vector((0, 0, 0))
+        for ax in range(3):
+            if abs(abs(q[ax]) - 1) < 1e-4:
+                others = [o for o in range(3) if o != ax]
+                f = (1 - q[others[0]] ** 2) * (1 - q[others[1]] ** 2)
+                d[ax] += (1 if q[ax] > 0 else -1) * bulge[ax] * f
+        p = Vector((c.x + q.x * h.x, c.y + q.y * h.y, c.z + q.z * h.z)) + d
+        if taper_top:
+            ax, k = taper_top
+            t = (q.z + 1) / 2
+            p[ax] = c[ax] + (p[ax] - c[ax]) * (1 - (1 - k) * t)
+        if wrinkle > 0:
+            n = mnoise.noise(Vector((p.x * 7 + seed, p.y * 7, p.z * 5)))
+            p += Vector(q).normalized() * n * wrinkle
+        v.co = p
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
 def strap(u0, v0, u1, v1, xc, width=0.1, thick=0.012, sag=0.42, seg=40):
     """A canvas strap hanging between two side loops: a catenary-ish curve in the side plane, flat
     face to the side, with a StrapUV attribute (x = studs along, y = 0..1 across) for the weave."""
@@ -725,13 +812,120 @@ def recipe_canvas(nb, base="#5d5c3d", dark="#3c3b27"):
     dash = nb.maprange(nb.math("SINE", nb.math("MULTIPLY", along, 2 * math.pi * 28)), -0.2, 0.3)
     stitch = nb.math("MULTIPLY", row, dash)
     col = nb.mix(nb.maprange(nb.noise(obj, 5, 4), 0.3, 0.75), srgb(dark), srgb(base))
-    col = nb.mix(nb.math("MULTIPLY", weave, 0.35), col, srgb("#5c5c40"))
+    col = nb.mix(nb.math("MULTIPLY", weave, 0.2), col, srgb("#5c5c40"))
     col = nb.mix(nb.math("MULTIPLY", stitch, 0.55), col, srgb("#45432d"))
     dirt = nb.maprange(nb.math("MULTIPLY", nb.noise(obj, 6, 4), nb.math("ADD", cavity, 0.6)), 0.45, 0.8)
     col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, srgb("#2a241b"))
     r = nb.maprange(weave, 0.0, 1.0, 0.82, 0.95)
-    height = nb.math("ADD", nb.math("MULTIPLY", weave, 0.6), nb.math("MULTIPLY", stitch, 0.8))
+    height = nb.math("ADD", nb.math("MULTIPLY", weave, 0.35), nb.math("MULTIPLY", stitch, 0.8))
     return Surface(col, r, 0.0, height, 0.0025)
+
+
+def _triplanar_weave(nb, obj, freq):
+    """A plain weave on any face, blended by which way the surface faces."""
+    geo = nb.node("ShaderNodeNewGeometry")
+    nsep = nb.node("ShaderNodeSeparateXYZ", {"Vector": nb.out(geo, "Normal")})
+    psep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+    x, y, z = nb.out(psep, "X"), nb.out(psep, "Y"), nb.out(psep, "Z")
+    f = 2 * math.pi * freq
+
+    def plane(a, b):
+        return nb.math("MULTIPLY", nb.math("SINE", nb.math("MULTIPLY", a, f)),
+                       nb.math("SINE", nb.math("MULTIPLY", b, f)))
+
+    total = None
+    weights = []
+    for comp, pa in (("X", (y, z)), ("Y", (x, z)), ("Z", (x, y))):
+        w = nb.math("POWER", nb.math("ABSOLUTE", nb.out(nsep, comp)), 4.0)
+        weights.append(w)
+        term = nb.math("MULTIPLY", plane(*pa), w)
+        total = term if total is None else nb.math("ADD", total, term)
+    wsum = nb.math("ADD", nb.math("ADD", weights[0], weights[1]), weights[2])
+    weave = nb.math("DIVIDE", total, nb.math("MAXIMUM", wsum, 0.001))
+    return nb.maprange(weave, -1.0, 1.0, 0.0, 1.0), nb.out(nsep, "Z")
+
+
+def recipe_fabric(nb, base="#56563a", dark="#3d3d28", bleach="#77735a", mud="#3b3024", weave=85.0, bottom=-0.8,
+                  mud_amt=0.6):
+    """Heavy canvas for packs and pouches: a plain weave on every face, faded paler where the sun
+    hits the top, mud and grime working up from the bottom, scuffed and fuzzy on the edges, dark
+    in the creases, the odd stain."""
+    obj, ao, edge, convex, cavity = _common(nb)
+    wv, nz = _triplanar_weave(nb, obj, weave)
+    col = nb.mix(nb.maprange(nb.noise(obj, 2.5, 4, 0.6), 0.3, 0.75), srgb(dark), srgb(base))
+    col = nb.mix(nb.math("MULTIPLY", wv, 0.06), col, srgb("#6a6a4a"))
+    # slubs: thicker, lighter threads running both ways through the cloth
+    slub = nb.math("MAXIMUM", nb.maprange(nb.noise(nb.scale_vec(obj, (1, 1, 30)), 6, 3), 0.6, 0.72),
+                   nb.maprange(nb.noise(nb.scale_vec(obj, (30, 1, 1)), 6, 3), 0.6, 0.72))
+    col = nb.mix(nb.math("MULTIPLY", slub, 0.14), col, srgb("#706e52"))
+    sun = nb.math("MULTIPLY", nb.maprange(nz, 0.3, 0.9), nb.maprange(nb.noise(obj, 3, 3), 0.3, 0.7, 0.4, 0.8))
+    col = nb.mix(sun, col, srgb(bleach))
+    sep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+    low = nb.maprange(nb.out(sep, "Z"), bottom + 0.45, bottom)
+    mudm = nb.math("MULTIPLY", low, nb.maprange(nb.noise(obj, 5, 5, 0.65), 0.35, 0.65))
+    col = nb.mix(nb.math("MULTIPLY", mudm, mud_amt), col, srgb(mud))
+    rub = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(nb.noise(obj, 20, 4), 0.5, 1.4)), 0.35, 0.7)
+    col = nb.mix(nb.math("MULTIPLY", rub, 0.5), col, srgb("#8a876c"))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(nb.noise(obj, 8, 3), 0.5, 1.4)), 0.25, 0.75)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.7), col, srgb("#22201a"))
+    stain = nb.math("MULTIPLY", nb.maprange(nb.noise(obj, 1.8, 3, 0.5), 0.62, 0.7), 0.35)
+    col = nb.mix(stain, col, srgb("#2e2a20"))
+    r = nb.maprange(wv, 0.0, 1.0, 0.86, 0.96)
+    r = nb.mixf(nb.math("MULTIPLY", mudm, 0.5), r, 0.75)
+    # creases: thin ridges where the stuffed cloth folds, mostly running across the pack
+    cn = nb.noise(nb.scale_vec(obj, (3.0, 3.0, 1.2)), 3, 3, 0.55)
+    crease = nb.maprange(nb.math("ABSOLUTE", nb.math("SUBTRACT", cn, 0.5)), 0.035, 0.0)
+    crease = nb.math("MULTIPLY", crease, nb.maprange(nb.noise(obj, 2, 2), 0.4, 0.65))
+    col = nb.mix(nb.math("MULTIPLY", crease, 0.35), col, srgb("#2c2c1f"))
+    height = nb.math("ADD", nb.math("MULTIPLY", wv, 0.18), nb.math("MULTIPLY", nb.noise(obj, 30, 3), 0.3))
+    height = nb.math("ADD", height, nb.math("MULTIPLY", slub, 0.25))
+    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", crease, 1.6))
+    return Surface(col, r, 0.0, height, 0.0025)
+
+
+def recipe_leather(nb, base="#4a2e1a", dark="#2a170c", light="#7a5232"):
+    """Oiled leather: mottled brown, fine creases, darker burnished edges that rub through lighter
+    in places, dull where dirty."""
+    obj, ao, edge, convex, cavity = _common(nb)
+    col = nb.mix(nb.maprange(nb.noise(obj, 6, 5, 0.6), 0.3, 0.75), srgb(dark), srgb(base))
+    crease = nb.maprange(nb.noise(nb.scale_vec(obj, (30, 30, 8)), 4, 4, 0.6), 0.48, 0.52)
+    crease = nb.math("SUBTRACT", 1.0, nb.math("ABSOLUTE", nb.math("SUBTRACT", nb.math("MULTIPLY", crease, 2), 1)))
+    col = nb.mix(nb.math("MULTIPLY", crease, 0.35), col, srgb(dark))
+    rub = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(nb.noise(obj, 25, 4), 0.4, 1.5)), 0.45, 0.7)
+    col = nb.mix(nb.math("MULTIPLY", rub, 0.6), col, srgb(light))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.noise(obj, 9, 3)), 0.25, 0.65)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, srgb("#1a120c"))
+    r = nb.maprange(nb.noise(obj, 5, 3), 0.3, 0.7, 0.5, 0.7)
+    r = nb.mixf(rub, r, 0.42)
+    r = nb.mixf(dirt, r, 0.85)
+    height = nb.math("SUBTRACT", nb.math("MULTIPLY", nb.noise(obj, 90, 2), 0.25), nb.math("MULTIPLY", crease, 0.6))
+    return Surface(col, r, 0.0, height, 0.002)
+
+
+def recipe_wool(nb, base="#6b6257", dark="#4a433b", stripe="#5a2620", axis_center=(0.0, 0.0), stripes=(0.55, 0.62)):
+    """A rolled army blanket: fuzzy felted wool, a dark stripe near each end, and on the end faces
+    the spiral of the roll (the roll runs along X through axis_center = (y, z))."""
+    obj, ao, edge, convex, cavity = _common(nb)
+    sep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+    x, y, z = nb.out(sep, "X"), nb.out(sep, "Y"), nb.out(sep, "Z")
+    dy = nb.math("SUBTRACT", y, axis_center[0])
+    dz = nb.math("SUBTRACT", z, axis_center[1])
+    rad = nb.math("SQRT", nb.math("ADD", nb.math("MULTIPLY", dy, dy), nb.math("MULTIPLY", dz, dz)))
+    ang = nb.math("DIVIDE", nb.math("ARCTAN2", dz, dy), 2 * math.pi)
+    spiral = nb.math("FRACT", nb.math("ADD", nb.math("MULTIPLY", rad, 38.0), ang))
+    spiral_line = nb.maprange(nb.math("MINIMUM", spiral, nb.math("SUBTRACT", 1.0, spiral)), 0.12, 0.0)
+    col = nb.mix(nb.maprange(nb.noise(obj, 9, 6, 0.7), 0.3, 0.75), srgb(dark), srgb(base))
+    ax = nb.math("ABSOLUTE", x)
+    band = nb.math("MULTIPLY", nb.maprange(ax, stripes[0] - 0.01, stripes[0] + 0.01),
+                   nb.maprange(ax, stripes[1] + 0.01, stripes[1] - 0.01))
+    col = nb.mix(nb.math("MULTIPLY", band, 0.85), col, srgb(stripe))
+    col = nb.mix(nb.math("MULTIPLY", spiral_line, 0.6), col, srgb("#2a2520"))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.noise(obj, 7, 3)), 0.25, 0.65)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, srgb("#2a241e"))
+    fuzz = nb.noise(obj, 160, 3, 0.7)
+    r = nb.maprange(fuzz, 0.3, 0.7, 0.9, 1.0)
+    height = nb.math("SUBTRACT", nb.math("MULTIPLY", fuzz, 0.4), nb.math("MULTIPLY", spiral_line, 0.8))
+    return Surface(col, r, 0.0, height, 0.002)
 
 
 RECIPES = {
@@ -742,6 +936,9 @@ RECIPES = {
     "Paint": recipe_paint,
     "Canvas": recipe_canvas,
     "Tape": recipe_tape,
+    "Fabric": recipe_fabric,
+    "Leather": recipe_leather,
+    "Wool": recipe_wool,
 }
 
 
@@ -1179,7 +1376,7 @@ def finish(name, root, stage, col, mats, objs, groups, attachments, shots, flat,
     if stage == "mat":
         # quick look: low-res masks, procedural materials rendered directly, two shots
         bake_masks(meshes, 512)
-        shoot(out_preview, name, "mat", [s for s in shots if s[0] in ("side", "close", "34")], 40)
+        shoot(out_preview, name, "mat", [s for s in shots if s[0] in ("side", "close", "34", "back34")], 40)
         return meshes
     bake_masks(meshes, tex)
     paths = bake_maps(meshes, list(mats.values()), name, tex, out_tex)
@@ -1199,5 +1396,50 @@ def _rename(obj, nm):
     return obj
 
 
-FLAT = {"Tape": "#3b3a2e", "Steel": "#2a2c30", "Parkerized": "#3a3b3e", "Wood": "#7a3a18", "Bakelite": "#5a2012", "Paint": "#1c1d20",
+FLAT = {"Fabric": "#56563a", "Leather": "#4a2e1a", "Wool": "#6b6257", "Tape": "#3b3a2e", "Steel": "#2a2c30", "Parkerized": "#3a3b3e", "Wood": "#7a3a18", "Bakelite": "#5a2012", "Paint": "#1c1d20",
         "Canvas": "#4d4d33"}
+
+
+def r15_fit_rig(collection, clothed=0.12):
+    """The blocky R15 rig for fitting gear, posed at rest, in UpperTorso space (origin = the
+    chest's centre, facing -Y), with clothing bulk added on the torso and arms. Returns objects."""
+    skin = bpy.data.materials.new("_Skin")
+    skin.use_nodes = True
+    skin.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = srgb("#c8a882")
+    cloth = bpy.data.materials.new("_Cloth")
+    cloth.use_nodes = True
+    cloth.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = srgb("#3f4a52")
+    pants = bpy.data.materials.new("_Pants")
+    pants.use_nodes = True
+    pants.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = srgb("#4a4236")
+    c2 = 2 * clothed
+    spec = [
+        # name, size (x, depth, up), centre (x, y, z) in UpperTorso space, material
+        ("Head", (1.2, 1.2, 1.2), (0, 0, 1.4), skin),
+        ("UpperTorso", (2.0 + c2, 1.0 + c2, 1.6 + clothed), (0, 0, clothed / 2), cloth),
+        ("LowerTorso", (2.0 + c2, 1.0 + c2, 0.4), (0, 0, -1.0), pants),
+        ("LeftUpperArm", (1.0 + c2, 1.0 + c2, 1.17), (1.5, 0, 0.3), cloth),
+        ("RightUpperArm", (1.0 + c2, 1.0 + c2, 1.17), (-1.5, 0, 0.3), cloth),
+        ("LeftLowerArm", (1.0 + c2, 1.0 + c2, 1.05), (1.5, 0, -0.81), cloth),
+        ("RightLowerArm", (1.0 + c2, 1.0 + c2, 1.05), (-1.5, 0, -0.81), cloth),
+        ("LeftHand", (1.0, 1.0, 0.3), (1.5, 0, -1.48), skin),
+        ("RightHand", (1.0, 1.0, 0.3), (-1.5, 0, -1.48), skin),
+        ("LeftUpperLeg", (1.0, 1.0, 1.22), (0.5, 0, -1.81), pants),
+        ("RightUpperLeg", (1.0, 1.0, 1.22), (-0.5, 0, -1.81), pants),
+        ("LeftLowerLeg", (1.0, 1.0, 1.19), (0.5, 0, -3.0), pants),
+        ("RightLowerLeg", (1.0, 1.0, 1.19), (-0.5, 0, -3.0), pants),
+    ]
+    objs = []
+    for name, size, centre, mat in spec:
+        bm = box(size, centre)
+        mesh = bpy.data.meshes.new(name)
+        bm.to_mesh(mesh)
+        bm.free()
+        o = bpy.data.objects.new(name, mesh)
+        o.data.materials.append(mat)
+        mod = o.modifiers.new("Bevel", "BEVEL")
+        mod.width = 0.04 if name != "Head" else 0.12
+        mod.segments = 3
+        collection.objects.link(o)
+        objs.append(o)
+    return objs

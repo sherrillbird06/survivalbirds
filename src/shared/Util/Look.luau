@@ -204,7 +204,9 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 			else
 				part.CFrame = attach.CFrame * child.CFrame
 			end
-			if attach.Name == "UpperTorso" then
+			-- pieces modelled on the R15 rig itself (the weapons kit's packs: shoulder straps pass
+			-- beside the head, above the chin line) are already fitted; squashing them sinks the straps
+			if attach.Name == "UpperTorso" and not child:GetAttribute("FitsR15") then
 				keepBelowChin(part, attach)
 			end
 			part.Anchored = false
