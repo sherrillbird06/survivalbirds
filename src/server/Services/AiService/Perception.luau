@@ -1,19 +1,24 @@
 --!strict
 -- What an NPC knows: sight (range, view cone and line of sight to the target's
--- stance-adjusted body; crouched and prone targets are spotted from closer),
+-- stance-adjusted body; crouched and prone targets are spotted from closer), building up
+-- awareness over time rather than at once, and footsteps (Config/Stealth),
 -- hearing (gunshots in range, and near misses that reveal the shooter's
 -- direction), being hit, and squadmates sharing what they see.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ballistics = require(ReplicatedStorage.Shared.Util.Ballistics)
+local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
+local Stealth = require(ReplicatedStorage.Shared.Config.Stealth)
 local CombatService = require(script.Parent.Parent.CombatService)
 local AgentTypes = require(script.Parent.AgentTypes)
 local Hostility = require(script.Parent.Parent.Parent.Util.Hostility)
 
 type Agent = AgentTypes.Agent
 
-local FEEL_RADIUS = 10 -- always notices targets this close, view cone or not
+-- always notices targets this close, view cone or not; someone creeping up crouched or prone
+-- can get much closer behind it (a knife's reach)
+local FEEL_RADIUS: { [string]: number } = { Stand = 10, Crouch = 4, Prone = 2 }
 local NEAR_MISS = 4 -- a round passing this close counts as being shot at
 local SUPPRESS_SECONDS = 1.4
 local ALERT_SECONDS = 12
@@ -22,6 +27,8 @@ local STANCE_HEIGHT: { [string]: number } = { Stand = 1.1, Crouch = 0.1, Prone =
 local STICKINESS = 10 -- studs of preference for the current target, so targets don't flicker
 local ATTACKER_PRIORITY = 40 -- studs of preference for whoever hit us recently
 local ATTACKER_MEMORY = 6
+local MAX_WATCHED = 6 -- the nearest few bodies are weighed each think
+local MEMORY = 10 -- a body it's fighting stays known this long unseen (Agent MEMORY_SECONDS)
 
 local Perception = {}
 
@@ -64,7 +71,7 @@ function Perception.canSee(agent: Agent, target: Model): boolean
 	if distance > agent.config.sightRange * STANCE_SIGHT[stanceOf(target)] then
 		return false
 	end
-	if distance > FEEL_RADIUS then
+	if distance > FEEL_RADIUS[stanceOf(target)] then
 		local cone = math.cos(math.rad(agent.config.fieldOfView / 2))
 		if agent.root.CFrame.LookVector:Dot(offset.Unit) < cone then
 			return false
@@ -121,12 +128,88 @@ function Perception.update(agent: Agent, now: number, candidates: { Model })
 	table.sort(ranked, function(a, b)
 		return a.score < b.score
 	end)
+	-- Awareness builds up (Config/Stealth): a body is a target once the agent is sure of it.
+	-- Whoever it's already fighting stays known while it remembers them.
+	local elapsed = math.max(0, now - agent.perceivedAt)
+	local dt = math.min(elapsed, 1)
+	agent.perceivedAt = now
+	-- it wasn't thinking (nobody near): what it knew has faded over all that time
+	if elapsed > dt then
+		for model, level in agent.awareness do
+			local left = level - Stealth.DECAY * (elapsed - dt)
+			if left > 0 then
+				agent.awareness[model] = left
+			else
+				agent.awareness[model] = nil
+			end
+		end
+	end
+	local cfg = agent.config
+	local night = WorldClock.isNight()
+	local eyes = if night then cfg.nightEyes / Stealth.NIGHT else 1 -- sightGain applies NIGHT itself
+	local awareness = agent.awareness
 	local visibleTarget: Model? = nil
-	for _, entry in ranked do
-		if Perception.canSee(agent, entry.model) then
-			visibleTarget = entry.model
+	local touched: { [Model]: boolean } = {}
+	local loudest = 0
+	local glimpse: Vector3? = nil
+	for index, entry in ranked do
+		if index > MAX_WATCHED then
 			break
 		end
+		local model = entry.model
+		touched[model] = true
+		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+		local distance = (root.Position - agent.root.Position).Magnitude
+		local level = awareness[model] or 0
+		if model == agent.target and now - agent.lastSeenAt < MEMORY then
+			level = 1
+		end
+		local visible = Perception.canSee(agent, model)
+		local body = Stealth.read(model)
+		if visible then
+			level += Stealth.sightGain(body, distance, cfg.sightRange, cfg.sight * eyes, night) * dt
+		end
+		local heard = Stealth.noiseGain(body, distance, cfg.hearing)
+		if heard > 0 and level < Stealth.HEARD_CAP then
+			level = math.min(Stealth.HEARD_CAP, level + heard * dt)
+		end
+		if not visible and heard <= 0 then
+			level -= Stealth.DECAY * dt
+		end
+		level = math.clamp(level, 0, 1)
+		if level > 0 then
+			awareness[model] = level
+		else
+			awareness[model] = nil
+		end
+		if visible and level >= 1 and visibleTarget == nil then
+			visibleTarget = model
+		elseif level >= Stealth.SUSPICIOUS and level > loudest and (visible or heard > 0) then
+			loudest = level
+			glimpse = root.Position
+		end
+	end
+	for model, level in awareness do
+		if not touched[model] then
+			local left = level - Stealth.DECAY * dt
+			if left > 0 and model.Parent then
+				awareness[model] = left
+			else
+				awareness[model] = nil
+			end
+		end
+	end
+	-- not sure yet: turn toward it and come to look (Agent's Alert state)
+	if visibleTarget == nil and glimpse and (agent.target == nil or not agent.targetVisible) then
+		agent.investigate = glimpse
+		agent.alertUntil = now + Stealth.INVESTIGATE_SECONDS
+		agent.cautious = true
+	end
+	local most = if visibleTarget then 1 else loudest
+	local shown = math.floor(most * 10) / 10 -- 1 only once it is sure
+	if shown ~= agent.awareSent then
+		agent.awareSent = shown
+		agent.model:SetAttribute("Aware", if shown > 0 then shown else nil)
 	end
 
 	if visibleTarget then
@@ -157,6 +240,7 @@ function Perception.hear(agent: Agent, shooter: Model, origin: Vector3, endPoint
 		and Ballistics.distanceFromRay(origin, direction.Unit, agent.head.Position) < NEAR_MISS
 		and (agent.head.Position - origin).Magnitude <= direction.Magnitude + NEAR_MISS
 	if nearMiss then
+		agent.awareness[shooter] = 1
 		agent.suppressedUntil = now + SUPPRESS_SECONDS
 		if agent.target == nil or not agent.targetVisible then
 			agent.target = shooter
@@ -167,6 +251,7 @@ function Perception.hear(agent: Agent, shooter: Model, origin: Vector3, endPoint
 	elseif agent.target == nil and (origin - agent.root.Position).Magnitude <= agent.config.hearingRange then
 		agent.investigate = origin
 		agent.alertUntil = now + ALERT_SECONDS
+		agent.cautious = false
 	end
 end
 
@@ -180,6 +265,7 @@ function Perception.hit(agent: Agent, attacker: Model?, now: number)
 		and Hostility.hostile(agent.faction, Hostility.sideOf(attacker))
 	then
 		agent.lastAttacker = attacker
+		agent.awareness[attacker] = 1
 		local point = Perception.aimPoint(attacker)
 		if point and (agent.target == nil or not agent.targetVisible) then
 			agent.target = attacker

@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 local Creatures = require(ReplicatedStorage.Shared.Config.Creatures)
 local FlashlightConfig = require(ReplicatedStorage.Shared.Config.Flashlight)
 local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
+local Stealth = require(ReplicatedStorage.Shared.Config.Stealth)
 local CombatService = require(script.Parent.CombatService)
 local Navigator = require(script.Parent.AiService.Navigator)
 local CreatureFactory = require(script.CreatureFactory)
@@ -65,6 +66,13 @@ export type Pack = {
 	rng: Random,
 	nextThinkAt: number,
 	onWiped: (() -> ())?,
+	-- awareness of each body seen or heard, 0..1 (Config/Stealth); full = the hunt is on
+	awareness: { [Model]: number },
+	perceivedAt: number,
+	-- half-noticed: the pack drifts toward it to look
+	glimpse: Vector3?,
+	glimpseUntil: number,
+	awareSent: number,
 }
 
 export type PackSpec = {
@@ -498,21 +506,102 @@ local function think(pack: Pack, now: number, candidates: { Model })
 		pack.target = nil
 	end
 
-	-- Prey is any human the pack can see (players and faction NPCs alike): the nearest one to
-	-- any member wins, with some stickiness so the pack commits to a kill.
+	-- Prey is any human the pack has noticed (players and faction NPCs alike): awareness of
+	-- each builds up as members see or hear it (Config/Stealth; creatures can hunt by ear
+	-- alone), and of those it's sure of, the nearest to any member wins, with some stickiness
+	-- so the pack commits to a kill.
+	local elapsed = math.max(0, now - pack.perceivedAt)
+	local dt = math.min(elapsed, 2.5)
+	pack.perceivedAt = now
+	if elapsed > dt then
+		for model, level in pack.awareness do
+			local left = level - Stealth.DECAY * (elapsed - dt)
+			if left > 0 then
+				pack.awareness[model] = left
+			else
+				pack.awareness[model] = nil
+			end
+		end
+	end
+	local sight, hearing = def.sight or 1, def.hearing or 1
 	local best: Model? = nil
 	local bestScore = math.huge
 	local spotter: Hunter? = nil
+	local touched: { [Model]: boolean } = {}
+	local loudest = 0
 	for _, candidate in candidates do
 		local root = rootOf(candidate)
 		if root and Hostility.hostile(Hostility.CREATURES, Hostility.sideOf(candidate)) then
+			local level = pack.awareness[candidate] or 0
+			if candidate == pack.target and now - pack.lastSeenAt < MEMORY_SECONDS then
+				level = 1
+			end
+			local seenBy: Hunter? = nil
+			local nearest = math.huge
+			local nearestSeen = math.huge
 			for _, hunter in pack.members do
-				local score = (root.Position - hunter.root.Position).Magnitude
-					- (if candidate == pack.target then STICKINESS else 0)
-				if score < bestScore and hunter.state ~= "Buried" and canSee(def, hunter, candidate) then
-					best, bestScore, spotter = candidate, score, hunter
+				if hunter.state ~= "Buried" then
+					local distance = (root.Position - hunter.root.Position).Magnitude
+					nearest = math.min(nearest, distance)
+					if
+						distance < nearestSeen
+						and distance <= def.sightRange * 1.5
+						and canSee(def, hunter, candidate)
+					then
+						seenBy, nearestSeen = hunter, distance
+					end
 				end
 			end
+			if nearest <= def.sightRange * 1.5 then
+				touched[candidate] = true
+				local body = Stealth.read(candidate)
+				local range = def.sightRange * (if WorldClock.isNight() then def.nightSight else 1)
+				local heard = Stealth.noiseGain(body, nearest, hearing)
+				if seenBy then
+					-- they own the dark: no night penalty for creatures
+					level += Stealth.sightGain(body, nearestSeen, range, sight, false) * dt
+				end
+				level += heard * dt
+				if seenBy == nil and heard <= 0 then
+					level -= Stealth.DECAY * dt
+				end
+				level = math.clamp(level, 0, 1)
+				if level > 0 then
+					pack.awareness[candidate] = level
+				else
+					pack.awareness[candidate] = nil
+				end
+				if level >= 1 then
+					local score = nearest - (if candidate == pack.target then STICKINESS else 0)
+					if score < bestScore then
+						best, bestScore = candidate, score
+						spotter = seenBy or pack.members[1]
+					end
+				elseif level >= Stealth.SUSPICIOUS and level > loudest then
+					loudest = level
+					pack.glimpse = root.Position
+					pack.glimpseUntil = now + Stealth.INVESTIGATE_SECONDS
+				end
+			end
+		end
+	end
+	for model, level in pack.awareness do
+		if not touched[model] then
+			local left = level - Stealth.DECAY * dt
+			if left > 0 and model.Parent then
+				pack.awareness[model] = left
+			else
+				pack.awareness[model] = nil
+			end
+		end
+	end
+	-- how sure the pack is of anything, on its members (QA reads it; 1 = hunting)
+	local most = if best then 1 else loudest
+	local shown = math.floor(most * 10) / 10
+	if shown ~= pack.awareSent then
+		pack.awareSent = shown
+		for _, hunter in pack.members do
+			hunter.model:SetAttribute("Aware", if shown > 0 then shown else nil)
 		end
 	end
 	if best and spotter then
@@ -528,9 +617,20 @@ local function think(pack: Pack, now: number, candidates: { Model })
 	local target = pack.target
 	local targetRoot = target and rootOf(target)
 	if targetRoot == nil then
+		-- something half-noticed: they stop wandering and nose toward it
+		local glimpse = if now < pack.glimpseUntil then pack.glimpse else nil
 		for _, hunter in pack.members do
 			if not burrowThink(pack, hunter, now, candidates) then
-				wander(pack, hunter, now)
+				if glimpse and hunter.state ~= "Buried" then
+					hunter.state = "Wander"
+					hunter.wanderAt = now + 2
+					hunter.humanoid.WalkSpeed = pack.def.walkSpeed
+					if (glimpse - hunter.root.Position).Magnitude > 8 then
+						Navigator.moveTo(hunter.mover, glimpse)
+					end
+				else
+					wander(pack, hunter, now)
+				end
 			end
 		end
 		return
@@ -703,6 +803,11 @@ function CreatureService.spawnPack(spec: PackSpec): Pack?
 		rng = rng,
 		nextThinkAt = 0,
 		onWiped = spec.onWiped,
+		awareness = {},
+		perceivedAt = 0,
+		glimpse = nil,
+		glimpseUntil = 0,
+		awareSent = 0,
 	}
 	local size = spec.size or rng:NextInteger(def.packSize.min, def.packSize.max)
 	for i = 1, size do

@@ -156,6 +156,7 @@ local FACTIONS: { [string]: Faction } = {
 		accent1 = 1,
 		accent2 = 8,
 		-- Scavengers rush and flank in groups: quick to react, loose aim, few hold back.
+		-- ordinary eyes and ears: easy enough to slip past in the dark
 		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15 },
 		hostileTo = {},
 		lootTable = "Scavenger",
@@ -217,9 +218,12 @@ local FACTIONS: { [string]: Faction } = {
 		accent1 = 4,
 		accent2 = 7,
 		-- Militia hold their ground and pin targets down; grenades flush them out.
+		-- disciplined sentries: sharp eyes, wide watch, harder to sneak by in daylight
 		ai = {
 			behavior = "Defensive",
 			guardRadius = 60,
+			sight = 1.3,
+			fieldOfView = 150,
 			reactionTime = 0.5,
 			accuracy = 0.6,
 			retreatAt = 0.2,
@@ -265,6 +269,10 @@ local FACTIONS: { [string]: Faction } = {
 			sightRange = 60,
 			hearingRange = 90,
 			fieldOfView = 200,
+			-- lurkers in the dark: poor eyes, keen ears (move slowly near them)
+			sight = 0.8,
+			hearing = 1.7,
+			nightEyes = 0.8,
 			reactionTime = 0.35,
 			accuracy = 0.4,
 			retreatAt = 0,
@@ -339,6 +347,9 @@ local FACTIONS: { [string]: Faction } = {
 			behavior = "Aggressive",
 			reactionTime = 0.4,
 			aimSpeed = 320,
+			-- night hunters: the dark hardly hides you from them
+			sight = 1.1,
+			nightEyes = 0.9,
 			accuracy = 0.65,
 			damageScale = 0.42,
 			retreatAt = 0.1,
@@ -386,7 +397,8 @@ local FACTIONS: { [string]: Faction } = {
 		emblem = "Bars",
 		accent1 = 8,
 		accent2 = 8,
-		ai = { accuracy = 0 },
+		-- half blind, all ears
+		ai = { accuracy = 0, sight = 0.55, hearing = 1.6 },
 		hostileTo = { "Scavengers", "Militia", "Cultists", "Raiders" },
 		lootTable = "Ferals",
 	},

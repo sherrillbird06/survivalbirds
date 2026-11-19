@@ -73,6 +73,8 @@ export type CreatureDef = {
 	howlRadius: number, -- other groups this close join the hunt when one calls (0 = no call)
 	wanderRadius: number,
 	nightSight: number, -- sight range multiplier at night (brief §5.4: they own the dark)
+	sight: number?, -- how fast it notices what it sees (Config/Stealth; default 1)
+	hearing: number?, -- how far its ears carry (default 1); creatures can hunt by sound alone
 	-- clips (Shared/Animations/<id>)
 	attackClip: string,
 	callClip: string?,
@@ -89,6 +91,7 @@ export type CreatureDef = {
 
 local PACK_HUNTER: CreatureDef = {
 	id = "PackHunter",
+	hearing = 1.3, -- pack hunters hear you coming
 	displayName = "Ashjaw",
 	asset = "PackHunter",
 	brain = "Pack",
@@ -124,6 +127,7 @@ local PACK_HUNTER: CreatureDef = {
 -- Lanky stalker: interiors and metro tunnels; never fights fair.
 local STALKER: CreatureDef = {
 	id = "Stalker",
+	sight = 1.25, -- it watches
 	displayName = "Longshank",
 	asset = "Stalker",
 	brain = "Stalker",
@@ -158,6 +162,8 @@ local STALKER: CreatureDef = {
 -- Armored crustacean brute: flooded streets and shorelines. Shoot the back.
 local BRUTE: CreatureDef = {
 	id = "Brute",
+	sight = 0.6, -- dull and slow to notice: it can be crept past
+	hearing = 0.7,
 	displayName = "Shellback",
 	asset = "Brute",
 	brain = "Brute",
@@ -208,6 +214,8 @@ local BRUTE: CreatureDef = {
 -- Spider-like crawler: dark interiors only. Light drives it back and leaves it exposed.
 local CRAWLER: CreatureDef = {
 	id = "Crawler",
+	sight = 0.5, -- nearly blind, all ears
+	hearing = 1.6,
 	displayName = "Gloamcrawler",
 	asset = "Crawler",
 	brain = "Pack",

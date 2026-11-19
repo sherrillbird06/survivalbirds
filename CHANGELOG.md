@@ -306,3 +306,26 @@
   - A weapon with no clips set keeps the procedural pose.
   - **Playtested in Studio:** a temporary keyframed clip raised the right arm with an R-4 drawn. The hand went overhead, the gun stayed in it (hand-to-gun gap 0.22 before, during and after), and the normal hold came back when the clip stopped.
   - **Not tried:** real uploaded clips through ClipController (none exist yet).
+- **Phase 5, part 1: stealth and detection (Config/Stealth):**
+  - **Gradual spotting:** NPCs and creatures no longer spot you the instant you're in view. Their awareness of you builds up with distance, stance, movement, darkness and your flashlight, and they only fight once it's full.
+  - **Suspicious first:** when an NPC half-notices you, it stops, turns toward you, raises its weapon and walks up slowly to look. A creature pack stops wandering and noses toward you.
+  - **Footsteps make noise:** sprinting is loud, walking less so. A crouched walk is nearly silent and lying prone is silent. People can only half-notice you by sound and come to look; creatures can hunt by ear alone. Within arm's reach you're always noticed, unless you're crouched or prone behind them.
+  - **Different senses per faction:** Militia have sharp eyes and a wide watch. Cultists see poorly but hear well, and the dark hides you less from them. Raiders are night hunters. Ferals are half blind but all ears. Scavengers are average.
+  - **Different senses per creature:** Ashjaws hear well. Stalkers watch closely. Shellbacks are dull and can be crept past. Gloamcrawlers are nearly blind but hear everything.
+  - **Forgetting:** awareness now fades over the whole time an NPC or pack wasn't thinking, so coming back later doesn't get you spotted at once.
+  - **Studio-only QA readout:** an `AiDebug` attribute shows each NPC's state.
+  - **Measured in Studio** against a Scavenger, alone and in the open. Before this change, every case was spotted at once anywhere within its 160-stud sight range.
+
+    | Case | Suspicious | Spotted |
+    |---|---|---|
+    | Standing still, 20 studs, day | 0.2 s | 1.0 s |
+    | Standing still, 60 studs, day | 0.6 s | 1.9 s |
+    | Standing still, 110 studs, day | 2.0 s | 5.2 s |
+    | Crouched, 40 studs, day | 0.9 s | 3.2 s |
+    | Prone, 30 studs, day | 2.0 s | 6.3 s |
+    | Standing still, 60 studs, night | 1.6 s | 4.3 s |
+    | Sprinting behind it, 18 studs | 1.1 s (heard; it turned round) | when it could see past a container |
+    | Crouch-walking 5 studs behind it, 8 s | never | never |
+
+    Each spot led to combat on the player. An Ashjaw pack spotted a player standing still in view at 60 studs in 2.4 s (formula: 2.9 s).
+  - **Not tried in play:** creatures hunting by sound, the faction and creature sense differences, and the flashlight penalty.

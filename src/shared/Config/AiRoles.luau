@@ -30,6 +30,11 @@ export type AiConfig = {
 	sightRange: number,
 	fieldOfView: number, -- degrees, full cone
 	hearingRange: number,
+	-- senses (Config/Stealth): how fast it notices what it sees, what it hears, and how much
+	-- the dark hides a body from it
+	sight: number,
+	hearing: number,
+	nightEyes: number,
 	preferredRange: number, -- distance the NPC tries to fight from
 	guardRadius: number, -- Guard/Defensive: how far from home it will go
 	retreatAt: number, -- health fraction that triggers a retreat (0 = never)
@@ -55,6 +60,9 @@ local DEFAULTS: AiConfig = {
 	sightRange = 160,
 	fieldOfView = 130,
 	hearingRange = 220,
+	sight = 1,
+	hearing = 1,
+	nightEyes = 0.45,
 	preferredRange = 45,
 	guardRadius = 30,
 	retreatAt = 0.25,

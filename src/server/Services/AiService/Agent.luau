@@ -12,6 +12,7 @@
 -- throwable lob it at targets that went to ground, now and then.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -50,6 +51,7 @@ local HIDING_BEFORE_THROW = 1.5 -- target out of sight this long draws a throw
 local THROW_CHANCE = 0.12 -- otherwise, chance per decision while in range
 local THROW_RETHINK = 2
 local STRIKE_DELAY = 0.25 -- the blade lands mid-swing
+local STUDIO = RunService:IsStudio()
 
 local Agent = {}
 
@@ -425,6 +427,17 @@ local function alertThink(agent: Agent, now: number)
 		return
 	end
 	face(agent, spot - agent.root.Position)
+	-- something half-seen or heard: walk up to it slowly, weapon raised (Passive just watches)
+	if agent.cautious then
+		if
+			agent.config.behavior ~= "Passive"
+			and not Navigator.isMoving(agent.mover)
+			and (spot - agent.root.Position).Magnitude > 6
+		then
+			moveTo(agent, leash(agent, spot), WALK_SPEED * 0.6)
+		end
+		return
+	end
 	if agent.config.behavior == "Aggressive" then
 		if not Navigator.isMoving(agent.mover) and (spot - agent.root.Position).Magnitude > 8 then
 			moveTo(agent, spot, RUN_SPEED * 0.7)
@@ -438,8 +451,22 @@ local function alertThink(agent: Agent, now: number)
 end
 
 -- Brain tick. `candidates` are all living combatants; Perception keeps the hostile ones.
+-- Studio only: what the brain is doing, readable from the command bar (QA).
+local function debugState(agent: Agent, now: number)
+	local target = agent.target
+	local text = `{agent.state}/{agent.phase} target={if target then target.Name else "-"} seen={math.floor(
+		now - agent.lastSeenAt
+	)}s ago investigate={if agent.investigate and now < agent.alertUntil then "yes" else "no"}`
+	if agent.model:GetAttribute("AiDebug") ~= text then
+		agent.model:SetAttribute("AiDebug", text)
+	end
+end
+
 function Agent.think(agent: Agent, now: number, candidates: { Model })
 	Perception.update(agent, now, candidates)
+	if STUDIO then
+		debugState(agent, now)
+	end
 	local cfg = agent.config
 	local threatened = agent.target ~= nil
 		and agent.lastKnown ~= nil
@@ -606,7 +633,9 @@ function Agent.step(agent: Agent, dt: number, now: number)
 	local target = agent.target
 	local lastKnown = agent.lastKnown
 	local exposed = agent.phase == "Peeking" or agent.phase == "Exposed"
-	local aiming = fighting and exposed and agent.targetVisible
+	-- weapon up in a fight, and while looking into something it half-saw: the tell to back off
+	local aiming = (fighting and exposed and agent.targetVisible)
+		or (agent.state == "Alert" and agent.investigate ~= nil)
 	if aiming ~= agent.aimingSent then
 		agent.aimingSent = aiming
 		agent.model:SetAttribute("Aiming", aiming)

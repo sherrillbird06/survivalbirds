@@ -45,6 +45,10 @@ export type Agent = {
 	lastSeenAt: number,
 	spottedAt: number, -- start of the current stretch of visibility (reaction time)
 	investigate: Vector3?,
+	cautious: boolean, -- investigating something half-seen or heard, not gunfire: walk up to it, weapon raised
+	awareness: { [Model]: number }, -- 0..1 per body it has seen or heard (Config/Stealth)
+	perceivedAt: number,
+	awareSent: number, -- the Aware attribute last written
 	alertUntil: number,
 	lastHitAt: number,
 	staggerUntil: number, -- hit hard: can't fire or run until then
