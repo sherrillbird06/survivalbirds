@@ -212,18 +212,20 @@ local DEFS: { WeaponDef } = {
 		reserveMax = 72,
 		reloadTime = 2.0, -- matches its reload recording (Config/Audio Pistol_Reload)
 		-- the close-quarters tool: the steadiest from the hip and on the move, a sharp kick that
-		-- settles fast, so paced shots land and mashed ones don't
+		-- settles fast, so paced shots land and mashed ones scatter. tools/recoil_sim.py, chest
+		-- target: paced 100% (hip at 12 studs, aimed at 25 and 50); mashed 65% from the hip at 12,
+		-- 39% aimed at 25 (it was 48% / 29%). Range is handled by damage falloff (25-70 studs).
 		spread = {
 			hip = 1.0,
 			ads = 0.32,
 			moving = 0.7,
 			crouchMultiplier = 0.85,
-			perShot = 0.7,
-			maxBloom = 2.4,
+			perShot = 0.55,
+			maxBloom = 2.0,
 			recovery = 8,
 		},
 		recoil = {
-			pitch = 1.7,
+			pitch = 1.3,
 			yaw = 0.45,
 			adsMultiplier = 0.75,
 			climb = 0.05,
@@ -274,7 +276,9 @@ table.insert(DEFS, {
 	magSize = 5,
 	reserveMax = 40,
 	reloadTime = 3.6,
-	-- dead on when you're still and aimed; on the move or from the hip it's a guess
+	-- dead on when you're still and aimed; on the move or from the hip it's a guess.
+	-- tools/recoil_sim.py, chest target: re-aimed shots 100% at 100 and 200 studs; firing again
+	-- the moment the bolt closes without re-aiming 20% (the kick stays in the aim); hip at 20, 38%.
 	spread = {
 		hip = 4.5,
 		ads = 0.02,

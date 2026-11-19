@@ -257,4 +257,9 @@
       | Full mag, pulling down half the climb | 18% | 68% |
 
       Smaller per-shot kick, more of it springing back, gentler climb, a bit more sideways drift, less bloom. *Simulated; not yet re-checked in play.*
+    - **P9 and K-91 through the simulator.**
+      - P9 paced shots: 100% (hip at 12 studs; aimed at 25 and 50). Its range is limited by damage falloff, not spread.
+      - P9 mashed: 65% from the hip at 12 studs, 39% aimed at 25. It was 48% / 29%. Kick dropped from 1.7° to 1.3°, with less bloom per shot.
+      - K-91, unchanged: re-aimed shots 100% at 100 and 200 studs. Firing again the moment the bolt closes, without re-aiming, 20%: the kick stays in your aim. From the hip at 20 studs, 38%.
+      - Paced fire in the simulator now re-aims between shots, as players do.
   - Still to do: a two-player test of trading, and baking a release place so the Undercroft and Vault 7 sit in the real map (Vault 7's spot in the Contested Zone is unchecked against the buildings there).
