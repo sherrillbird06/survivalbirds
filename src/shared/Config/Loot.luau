@@ -19,11 +19,15 @@ local Loot = {}
 
 -- How good a district's finds are, by its tier (Config/Map): chance a container is empty, extra
 -- gear score, extra rarity bias.
+-- `extraRoll`: chance a container that isn't empty holds a second find (Phase 6 balance: a
+-- search in tier 2 should pay well over tier 1, since it burns 1.6x the filters).
 Loot.TIERS = table.freeze({
-	[1] = { emptyChance = 0.4, level = 0, bias = 0 },
-	[2] = { emptyChance = 0.3, level = 5, bias = 0.15 },
-	[3] = { emptyChance = 0.18, level = 10, bias = 0.35 },
-}) :: { [number]: { emptyChance: number, level: number, bias: number } }
+	[1] = { emptyChance = 0.4, level = 0, bias = 0, extraRoll = 0 },
+	-- tier 2 burns 1.6x the filters of tier 1, so it has to pay clearly more (Phase 6 measure:
+	-- it paid the same as tier 1)
+	[2] = { emptyChance = 0.2, level = 5, bias = 0.3, extraRoll = 0.35 },
+	[3] = { emptyChance = 0.18, level = 10, bias = 0.35, extraRoll = 0.4 },
+}) :: { [number]: { emptyChance: number, level: number, bias: number, extraRoll: number } }
 
 local DISTRICTS: { [string]: District } = {
 	Hospital = { swap = { Crate = "Medical", Office = "Medical", Shop = "Medical" } },

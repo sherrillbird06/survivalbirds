@@ -365,7 +365,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Medkit", weight = 10, count = { min = 1, max = 2 } },
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 			{ item = "Filter", weight = 10, count = { min = 1, max = 3 } },
-			{ item = "BunkerKeycard", weight = 1, count = { min = 1, max = 1 } },
+			-- no keycard in here: a vault that hands out the card to open it again is a farm
 		},
 	},
 }

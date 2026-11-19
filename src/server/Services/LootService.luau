@@ -198,7 +198,14 @@ local function containerRoll(crate: BasePart): ({ ItemRoll.Roll }, string)
 		return {}, pool
 	end
 	local rolls = ItemRoll.loot(pool, rng, tier.level, tier.bias)
-	if contested(crate.Position) then
+	-- the Contested Zone has its own extra roll below; the vault its own table
+	local walled = contested(crate.Position)
+	if pool ~= "Bunker" and not walled and rng:NextNumber() < tier.extraRoll then
+		for _, roll in ItemRoll.loot(pool, rng, tier.level, tier.bias) do
+			table.insert(rolls, roll)
+		end
+	end
+	if walled then
 		for _, roll in ItemRoll.loot(CONTESTED_TABLE, rng) do
 			table.insert(rolls, roll)
 		end

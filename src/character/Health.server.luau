@@ -1,0 +1,2 @@
+-- Replaces Roblox's default Health script (which heals 1% a second, everywhere): recovery is
+-- RecoveryService's job (Config/Recovery). Left empty on purpose.

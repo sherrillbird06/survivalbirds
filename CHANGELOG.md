@@ -364,3 +364,18 @@
     - Rejoining at the saved place: Studio can't save and reload a profile.
     - The new jobs end to end.
     - Two players racing for a dropped pack.
+- **Phase 6, part 2: economy balance, Vault 7, recovery:**
+  - **Measured the economy:** simulated 2,000 searches of each container type in every district against the real loot tables and trader prices.
+    - **Before:** tier-2 districts paid about the same per search as tier 1 (≈20 scrip sold) while burning 1.6× the filters.
+    - **The fix:** tier 2 now comes up empty less often (30% → 20%) and rolls better gear. Non-contested tier-2 and tier-3 containers also have a 35% / 40% chance of a second find.
+    - **After:** average sell value per search is 17 / 36 / 73 for tiers 1 / 2 / 3, against filter costs of 1 : 1.6 : 2.5. At about 1.5 searches a minute that's roughly 25 / 54 / 110 scrip a minute against 11 / 18 / 28 in filters.
+    - **Unchanged:** the Contested Zone, about 145 a search with its own extra roll. It's always PvP, and its gear has to be flown out.
+  - **Vault 7:** an opening is worth about 1,400 scrip across its 8 lockers. The lockers no longer hold keycards (it was 1 opening in 5), so the vault can't feed itself into a farm.
+  - **Healing:** Roblox's default regeneration (1% a second, anywhere) is replaced:
+    - A safe zone heals you to full at 3 a second.
+    - On the surface, after 8 s unhurt, light wounds close at 0.4 a second, but only up to half your health. Beyond that takes a medkit.
+  - **Playtested in Studio:**
+    - **Surface:** hurt to 25, health stayed at 25 for 8 s, then rose to 29.8 by 20 s (the old regeneration would have reached 45).
+    - **Safehouse:** 31.8 → 61.8 in 10 s, full by 25 s.
+    - **Loot numbers:** from the simulation in Studio, using the game's own loot code.
+  - **Not tried in play:** the second find showing up in real searches (only simulated), and Vault 7 on the release map.
