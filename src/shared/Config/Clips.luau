@@ -30,14 +30,23 @@ Clips.FADE_OUT = 0.18
 Clips.FIRE_FADE = 0.04
 Clips.PRIORITY = Enum.AnimationPriority.Action2
 
+-- The AK and P9 clips are built by assets/blender/scripts/build_weapon_clips.py: keyed against this
+-- rig with Util/Pose's own arm solver, so they start and end on its hold. They key the arms and the
+-- gun's moving parts (Magazine, Bolt, Slide, Hammer on Motor6Ds from the Handle, reached through
+-- the Motor6D grip from WeaponModel.motorGrip); the torso, aim and legs stay with the pose layer.
 local WEAPONS: { [string]: Set } = {
 	R4Carbine = {
-		-- Reload = "rbxassetid://",
-		-- Clear = "rbxassetid://",
-		-- Fire = "rbxassetid://",
-		-- FireAim = "rbxassetid://",
+		Reload = "rbxassetid://103434911412599",
+		Clear = "rbxassetid://126297015515753",
+		Fire = "rbxassetid://90815244401796",
+		FireAim = "rbxassetid://128744072524273",
 	},
-	P9Sidearm = {},
+	P9Sidearm = {
+		Reload = "rbxassetid://133212892717487",
+		Clear = "rbxassetid://105296097087790",
+		Fire = "rbxassetid://83840297934316",
+		FireAim = "rbxassetid://116771979764881",
+	},
 	K91Rifle = {},
 }
 Clips.WEAPONS = table.freeze(WEAPONS)

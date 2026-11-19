@@ -133,3 +133,24 @@ next Rojo build picks them up. They were built from these uploads:
 | ChestRig | 92965080435578 |
 
 The texture ids are in `TEXTURES` in `scripts/studio/setup_weapons.luau`.
+
+## Animations (Config/Clips)
+
+The AK (R4Carbine) and P9 each have Reload, Clear (jam), Fire and FireAim clips, uploaded to the
+owner's account and set in `src/shared/Config/Clips.luau`.
+
+- `assets/blender/scripts/build_weapon_clips.py` keys them. `preview` renders contact sheets to
+  `assets/blender/previews/clips/`. `export` writes `assets/animations/<clip>.json`.
+- `anim_lib.py` ports the game's R15 joints and Util/Pose's arm solver. The port matches the
+  game's own hold poses within 0.0002, so every clip starts and ends on exactly the hold the
+  pose layer draws. `clip_holds.py` holds those poses and re-checks the port.
+- A clip keys the arms and the gun's moving parts: Magazine, Bolt, Slide and Hammer, on Motor6Ds
+  from the Handle. The torso, the shoulder turn, aiming and the legs stay with Util/Pose, so
+  walking still works mid-reload.
+- `WeaponModel.motorGrip` swaps the Tool's grip weld for a Motor6D. Animations can't drive a weld or
+  reach past one, and without the swap the magazine, bolt and slide would never move.
+- The clips carry markers for sound sync: MagOut, MagIn, Slap, BoltBack, BoltRelease, Tap,
+  SlideBack and SlideRelease.
+- To rebuild: export the JSON, build each KeyframeSequence in Studio and serialize it to
+  `assets/animations/<clip>.rbxm`, upload that as an Animation (Open Cloud Assets API), and put
+  the id in Config/Clips.
