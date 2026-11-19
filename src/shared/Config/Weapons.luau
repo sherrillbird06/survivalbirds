@@ -112,27 +112,29 @@ local DEFS: { WeaponDef } = {
 		magSize = 30,
 		reserveMax = 240,
 		reloadTime = 2.3,
-		-- a workhorse at medium range: tap or burst it and it's accurate; hold the trigger and it
-		-- climbs and wanders off the target
+		-- a workhorse at medium range: taps and 5-round bursts land; a held trigger climbs and
+		-- wanders off unless you pull it down. Tuned with tools/recoil_sim.py on a chest-sized
+		-- target at 30 studs: taps 100%, bursts 100%, a full magazine 29% left alone and 68%
+		-- pulling down half the climb (it was 13% / 18%).
 		spread = {
 			hip = 2.6,
 			ads = 0.22,
 			moving = 2.6,
 			crouchMultiplier = 0.7,
-			perShot = 0.16,
-			maxBloom = 2.2,
+			perShot = 0.1,
+			maxBloom = 1.4,
 			recovery = 6,
 		},
 		recoil = {
-			pitch = 0.75,
+			pitch = 0.4,
 			yaw = 0.2,
 			adsMultiplier = 0.7,
-			climb = 0.16,
-			climbMax = 2.6,
-			drift = 0.32,
+			climb = 0.06,
+			climbMax = 2.4,
+			drift = 0.25,
 			firstShot = 0.5,
 			reset = 0.28,
-			keep = 0.62,
+			keep = 0.45,
 		},
 		ads = { fovScale = 0.8, sight = "RedDot", eyeDistance = 1.15 },
 		grip = CFrame.new(0, -0.1, 0.05),

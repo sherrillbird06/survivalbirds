@@ -248,4 +248,13 @@
     - **Injury without a health bar:** a heartbeat from two-thirds health that speeds up as you weaken, colour draining and darkening, and a short blur on each hit.
     - **Server lag compensation:** targets are checked where the shooter saw them, so hit tolerance dropped from 3 to 1.5 studs.
     - **Measured:** a 1.25 s R-4 spray at 30 studs climbed 7.3° and drifted 2.3°. *Not yet tested against moving targets, other players or at different ranges.*
+    - **R-4 retuned** after that test showed sprays landing only ~1 in 13. A simulator (`tools/recoil_sim.py`) mirrors the game's recoil, recovery spring, spread and bloom. Results on a chest-sized target at 30 studs:
+      | Fire | Before | After |
+      |---|---|---|
+      | Taps | 97% | 100% |
+      | 5-round bursts | 80% | 100% |
+      | Full mag, left alone | 13% | 29% |
+      | Full mag, pulling down half the climb | 18% | 68% |
+
+      Smaller per-shot kick, more of it springing back, gentler climb, a bit more sideways drift, less bloom. *Simulated; not yet re-checked in play.*
   - Still to do: a two-player test of trading, and baking a release place so the Undercroft and Vault 7 sit in the real map (Vault 7's spot in the Contested Zone is unchecked against the buildings there).
