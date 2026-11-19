@@ -396,3 +396,18 @@
     - Vault 7 with two players. The card reader's prompt can't be pressed from a script while the main menu is open on a test client, so new QA commands `swipe` and `enter` do the same thing for the next session.
     - Disconnecting mid-trade.
   - **New QA:** `@PlayerName` runs any QA command as that player.
+- **Phase 7, part 2: the rest of the two-player tests, plus the checks left over from Phases 4 and 6:**
+  - **Trading, with two clients:**
+    - With Player2 readied for 3 medkits, Player1 used one. The table dropped to 2 on both screens and Player2's "ready" was cancelled, so the old exploit is closed for shrinking stacks too.
+    - The trade then completed exactly. Player2 got electronics ×3, 5.56 ×30 and medkit ×2, and scrip moved 150 → 50 and 150 → 250. Player1 kept nothing that changed hands, and nothing was duplicated.
+    - Player1 leaving mid-trade cancelled it for Player2 ("Player1 left"), with nothing moved.
+  - **Vault 7, with two clients:**
+    - Swiping without a card is refused. With a card the door opens, the swiper sees "VAULT 7 IS OPEN · 25S" and the other player "SOMEONE OPENED VAULT 7".
+    - Both players went in and read radiation level 4, with filters burning 4.0 seconds a second.
+    - Both went for the same locker: the first got it, the second got "EMPTY · SOMEONE GOT HERE FIRST".
+    - The door refuses entry after 25 s.
+  - **Gun oil:** it took a rifle from 0.3 to 0.75 condition and was used up.
+  - **Strip and Service** at the workbench: "GUNS SERVICED · RUNNING CLEAN", the rifle back to new, 2 chemicals and 1 scrap taken.
+  - **New jobs:** Radio Valves, Heirlooms, Reagents and Into the Zone each went from accept to turn-in, and the rewards added up exactly (scrip 50 → 650, XP, a filter, 30 rounds, a medkit, and a level-up). Deliveries and kills were fed as events because the givers stand only in the full map's Undercroft.
+  - **The crafting menu (K):** it opens and lists every recipe with what you have against what it needs. Bench recipes are greyed out and marked (BENCH). MAKE works, and the list updates as materials are spent.
+  - **Still to test:** rejoining at a saved surface spot (Studio can't save or reload a profile), and anything needing the release map bake.
