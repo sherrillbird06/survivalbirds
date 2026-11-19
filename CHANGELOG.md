@@ -263,5 +263,10 @@
       - K-91, unchanged: re-aimed shots 100% at 100 and 200 studs. Firing again the moment the bolt closes, without re-aiming, 20%: the kick stays in your aim. From the hip at 20 studs, 38%.
       - Paced fire in the simulator now re-aims between shots, as players do.
     - **Loaded rounds stay in the gun:** a magazine's rounds are now stored on the weapon item itself, not in the server's memory for your session. They're saved, and they drop with the gun when you die or hand it over in a trade, so whoever picks it up gets them. Before, rounds already loaded vanished on death, on leaving, or when someone else took the gun. Checked in play: drawing the R-4 loaded 30 of 60 rounds; holstering and drawing again took nothing more.
+    - **Melee, hit registration and reach:**
+      - **Wider hit check:** a knife swing used to hit only what sat under the crosshair, along a thin line, so it whiffed on enemies plainly in front of you in third person. When that line misses, it now sweeps a ball along the way you face and takes whoever it meets.
+      - **Reach measured by the server:** the knife's reach is now measured from where the server has you, and only in front of you. Before, it accepted a claimed hit up to 12.5 studs from a start point that could itself be 7 studs off, so a cheater could stab from about 19 studs.
+      - **Checked in play:** a dummy just off the crosshair 4 studs ahead took both swings (77.7 damage); one 15 studs away took none; a forged swing claiming an 18-stud hit was refused.
+      - Timing, parry window (0.22 s, no mashing), dodge invulnerability (0.32 s) and guard break reviewed and unchanged. *Not tested against another player.*
     - Reload audit, no change needed: a partial reload tops the magazine up with nothing lost; switching weapons, dying or leaving cancels a reload; an empty gun clicks and reloads on its own; the last round now clicks too. Selling a gun to a trader still loses what's in it.
   - Still to do: a two-player test of trading, and baking a release place so the Undercroft and Vault 7 sit in the real map (Vault 7's spot in the Contested Zone is unchecked against the buildings there).

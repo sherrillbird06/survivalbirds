@@ -579,6 +579,21 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	local hitCharacter = false
 	local part = shot.hitPart
 	local victim = if part then HitValidation.findCombatant(part) else nil
+	-- a blade only reaches so far, and only in front of you: measured from where the server has
+	-- you, not where the client says the swing began
+	if def.melee and part and victim then
+		local victimRoot = victim:FindFirstChild("HumanoidRootPart")
+		local at = if victimRoot and victimRoot:IsA("BasePart") then victimRoot.Position else part.Position
+		local offset = at - root.Position
+		local reach = def.range + 2.5 + root.AssemblyLinearVelocity.Magnitude * 0.15
+		local flat = Vector3.new(offset.X, 0, offset.Z)
+		local facing = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+		local inFront = flat.Magnitude < 2.5 or (facing.Magnitude > 1e-3 and flat.Unit:Dot(facing.Unit) > 0.1)
+		if offset.Magnitude > reach or not inFront then
+			reject(player, "blade out of reach")
+			victim = nil
+		end
+	end
 	if part and victim and victim ~= character then
 		hitCharacter = true
 		local seenAt = Rewind.partAt(victim, part, os.clock() - Rewind.delayFor(player))

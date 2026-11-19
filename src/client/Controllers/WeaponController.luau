@@ -255,6 +255,19 @@ local function fire(def: WeaponDef)
 	-- The real shot leaves the eye (which the server can check) with spread applied.
 	local direction = Ballistics.cone(aimDirection, currentSpread(def), rng)
 	local result = Workspace:Raycast(eye, direction * def.range, shotParams)
+	-- A blade cuts through a space, not along a line: if the line under the crosshair misses,
+	-- sweep a fat ball along the way you face and take whoever it meets
+	if def.melee and (result == nil or result.Instance:FindFirstAncestorOfClass("Model") == nil) then
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local facing = if root and root:IsA("BasePart") then root.CFrame.LookVector else look
+		local flat = Vector3.new(facing.X, 0, facing.Z)
+		local sweepDir = if flat.Magnitude > 1e-3 then flat.Unit else look
+		local swept = Workspace:Spherecast(eye - Vector3.yAxis * 0.6, 1.3, sweepDir * def.range, shotParams)
+		if swept then
+			result = swept
+			direction = sweepDir
+		end
+	end
 	local endPoint = if result then result.Position else eye + direction * def.range
 
 	local current = ammo[def.id]
