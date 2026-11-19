@@ -52,6 +52,10 @@ local THROW_CHANCE = 0.12 -- otherwise, chance per decision while in range
 local THROW_RETHINK = 2
 local STRIKE_DELAY = 0.25 -- the blade lands mid-swing
 local STUDIO = RunService:IsStudio()
+local SEARCH_SECONDS = 16 -- how long it hunts around for someone it lost
+local FLEE_HEADINGS = { 0, 35, -35, 70, -70, 110, -110 }
+local FLEE_DISTANCE = 45 -- how far a broken, fleeing NPC runs when there's no cover
+local SEARCH_SWEEP = 14 -- studs around the last sighting it checks
 
 local Agent = {}
 
@@ -224,6 +228,28 @@ local function findCover(agent: Agent, threatEye: Vector3, retreat: boolean): Co
 	})
 end
 
+local fleeParams = RaycastParams.new()
+fleeParams.FilterType = Enum.RaycastFilterType.Exclude
+fleeParams.RespectCanCollide = true
+
+-- Somewhere to run to, roughly away from the threat: the most open of a few headings, as far
+-- as the way is clear (up to FLEE_DISTANCE), so the path isn't into a wall.
+local function fleeGoal(agent: Agent, away: Vector3): Vector3?
+	fleeParams.FilterDescendantsInstances = { agent.model }
+	local origin = agent.root.Position
+	local best: Vector3? = nil
+	local bestReach = 8 -- not worth running less than this
+	for _, angle in FLEE_HEADINGS do
+		local direction = CFrame.Angles(0, math.rad(angle), 0):VectorToWorldSpace(away)
+		local hit = Workspace:Raycast(origin, direction * FLEE_DISTANCE, fleeParams)
+		local reach = if hit then (hit.Position - origin).Magnitude - 3 else FLEE_DISTANCE
+		if reach > bestReach + 4 then -- prefer straighter-away headings unless clearly more open
+			best, bestReach = origin + direction * reach, reach
+		end
+	end
+	return best
+end
+
 -- Fighting in the open: close to preferred range, then strafe.
 local function exposedThink(agent: Agent)
 	agent.phase = "Exposed"
@@ -323,8 +349,32 @@ local function combatThink(agent: Agent, now: number, retreating: boolean)
 			return
 		end
 		agent.peeksLeft = PEEKS_BEFORE_REPOSITION
+		-- the best cover is the one it's already behind (say, on switching to a retreat): settle
+		-- in rather than standing frozen between phases
+		if point and point == cover and agent.phase == "None" then
+			arriveAtCover(agent, now)
+			return
+		end
 		if point == nil and (cover == nil or not Cover.protects(cover, threatEye)) then
 			releaseCover(agent)
+			-- nowhere to hide and the squad has broken: just run
+			local fleeing = retreating
+				and agent.config.breakFlee
+				and agent.squad ~= nil
+				and agent.squad.broken
+			if fleeing then
+				local away = flat(agent.root.Position - threatEye)
+				-- a move already under way (to cover, say) may be stuck: running takes over from it
+				if away and (agent.phase ~= "Fleeing" or not Navigator.isMoving(agent.mover)) then
+					-- not leashed: a broken guard abandons its post
+					local goal = fleeGoal(agent, away)
+					if goal then
+						agent.phase = "Fleeing"
+						moveTo(agent, goal, RUN_SPEED)
+					end
+				end
+				return
+			end
 			exposedThink(agent)
 		end
 	end
@@ -338,7 +388,7 @@ local function enterCombat(agent: Agent)
 	agent.coverCheckAt = 0
 end
 
-local function leaveCombat(agent: Agent)
+local function leaveCombat(agent: Agent, now: number)
 	agent.state = "Idle"
 	agent.phase = "None"
 	agent.target = nil
@@ -346,6 +396,15 @@ local function leaveCombat(agent: Agent)
 	releaseCover(agent)
 	Navigator.stop(agent.mover)
 	setStance(agent, "Stand")
+	-- lost them: go and look where they were last seen, sweeping the area, before giving up
+	-- (a broken squad doesn't come looking)
+	local broken = agent.squad ~= nil and agent.squad.broken
+	if agent.lastKnown and agent.config.behavior ~= "Passive" and not broken then
+		agent.investigate = agent.lastKnown
+		agent.alertUntil = now + SEARCH_SECONDS
+		agent.cautious = true
+		agent.searching = true
+	end
 end
 
 -- Medic: patch up the most hurt nearby squadmate.
@@ -427,14 +486,17 @@ local function alertThink(agent: Agent, now: number)
 		return
 	end
 	face(agent, spot - agent.root.Position)
-	-- something half-seen or heard: walk up to it slowly, weapon raised (Passive just watches)
+	-- something half-seen or heard: walk up to it slowly, weapon raised (Passive just watches);
+	-- searching for someone it lost, it sweeps from one spot nearby to the next
 	if agent.cautious then
-		if
-			agent.config.behavior ~= "Passive"
-			and not Navigator.isMoving(agent.mover)
-			and (spot - agent.root.Position).Magnitude > 6
-		then
-			moveTo(agent, leash(agent, spot), WALK_SPEED * 0.6)
+		if agent.config.behavior ~= "Passive" and not Navigator.isMoving(agent.mover) then
+			if (spot - agent.root.Position).Magnitude > 6 then
+				moveTo(agent, leash(agent, spot), WALK_SPEED * (if agent.searching then 0.8 else 0.6))
+			elseif agent.searching then
+				local angle = agent.rng:NextNumber(0, math.pi * 2)
+				local radius = agent.rng:NextNumber(SEARCH_SWEEP * 0.5, SEARCH_SWEEP)
+				agent.investigate = spot + Vector3.new(math.cos(angle), 0, math.sin(angle)) * radius
+			end
 		end
 		return
 	end
@@ -474,19 +536,23 @@ function Agent.think(agent: Agent, now: number, candidates: { Model })
 
 	if not threatened then
 		if agent.state == "Combat" or agent.state == "Retreat" then
-			leaveCombat(agent)
+			leaveCombat(agent, now)
 		end
 		if agent.investigate and now < agent.alertUntil then
 			alertThink(agent, now)
 		else
 			agent.investigate = nil
+			agent.searching = false
 			idleThink(agent, now)
 		end
 		return
 	end
+	agent.searching = false
 
 	local health = agent.humanoid.Health / agent.humanoid.MaxHealth
-	local wantsRetreat = (cfg.behavior == "Passive" and now - agent.lastHitAt < 20)
+	local broken = agent.squad ~= nil and agent.squad.broken
+	local wantsRetreat = broken
+		or (cfg.behavior == "Passive" and now - agent.lastHitAt < 20)
 		or (cfg.retreatAt > 0 and health <= cfg.retreatAt)
 	if wantsRetreat then
 		if agent.state ~= "Retreat" then
@@ -630,6 +696,8 @@ function Agent.step(agent: Agent, dt: number, now: number)
 	end
 
 	local fighting = agent.state == "Combat" or agent.state == "Retreat"
+	-- a broken squad that flees keeps its head down: no peeks, no shots
+	local fled = agent.config.breakFlee and agent.squad ~= nil and agent.squad.broken
 	local target = agent.target
 	local lastKnown = agent.lastKnown
 	local exposed = agent.phase == "Peeking" or agent.phase == "Exposed"
@@ -664,7 +732,7 @@ function Agent.step(agent: Agent, dt: number, now: number)
 
 	if agent.phase == "Hidden" then
 		local ready = now >= agent.phaseUntil and now >= agent.suppressedUntil and not agent.reloading
-		if ready and agent.config.behavior ~= "Passive" then
+		if ready and agent.config.behavior ~= "Passive" and not fled then
 			startPeek(agent, now)
 		end
 	elseif agent.phase == "Peeking" then
@@ -674,7 +742,7 @@ function Agent.step(agent: Agent, dt: number, now: number)
 		end
 	end
 
-	if exposed and target and agent.targetVisible and agent.config.behavior ~= "Passive" then
+	if exposed and target and agent.targetVisible and agent.config.behavior ~= "Passive" and not fled then
 		if agent.config.melee then
 			tryStrike(agent, now, target)
 		else

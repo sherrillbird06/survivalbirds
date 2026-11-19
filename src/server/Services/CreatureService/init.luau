@@ -32,7 +32,7 @@ local CreatureFactory = require(script.CreatureFactory)
 local Hostility = require(script.Parent.Parent.Util.Hostility)
 
 type Def = Creatures.CreatureDef
-type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee" | "Slam" | "Shy" | "Buried"
+type HunterState = "Wander" | "Circle" | "Lunge" | "Recover" | "Flee" | "Slam" | "Shy" | "Buried" | "Dazed"
 
 type Hunter = {
 	model: Model,
@@ -86,6 +86,10 @@ local THINK_INTERVAL = 0.2
 local IDLE_THINK_INTERVAL = 2
 local WAKE_RANGE = 400 -- packs with no player this close think rarely
 local MEMORY_SECONDS = 8
+local CHARGE_OVERRUN = 14 -- studs a brute's charge carries on past where the prey stood
+local CHARGE_MAX_TIME = 1.6
+local LUNGE_ACCELERATION = 900 -- studs/s² a lunge's push can give the body
+local CRASH_REACH = 1.6 -- studs ahead of a charging brute that count as running into a wall
 local HEARING_RANGE = 150
 local CHASE_FACTOR = 2.5 -- beyond circleRadius * this, path straight to the target
 local FLEE_DISTANCE = 45
@@ -173,15 +177,28 @@ local function startLunge(pack: Pack, hunter: Hunter, targetRoot: BasePart, now:
 	if direction == nil or attachment == nil then
 		return
 	end
+	-- a brute's charge doesn't stop where the prey stood: it runs on past, into whatever's behind
+	local duration = def.lungeTime
+	if def.brain == "Brute" then
+		local distance = (targetRoot.Position - hunter.root.Position).Magnitude
+		duration = math.min(CHARGE_MAX_TIME, (distance + CHARGE_OVERRUN) / def.lungeSpeed)
+	end
 	hunter.state = "Lunge"
-	hunter.stateUntil = now + def.lungeTime
+	hunter.stateUntil = now + duration
 	-- a bite can be parried or blocked: the green tell
 	hunter.model:SetAttribute("TellKind", "Parry")
 	hunter.model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
 	hunter.bit = false
 	Navigator.stop(hunter.mover)
 	hunter.root.CFrame = CFrame.lookAlong(hunter.root.Position, direction)
-	hunter.humanoid.Jump = true
+	if def.brain == "Brute" then
+		-- a heavy body stays on the ground: its own legs drive the charge (a walking Humanoid
+		-- otherwise brakes the push down to its walk speed)
+		hunter.humanoid.WalkSpeed = def.lungeSpeed
+		hunter.humanoid:Move(direction)
+	else
+		hunter.humanoid.Jump = true
+	end
 
 	local velocity = Instance.new("LinearVelocity")
 	velocity.Attachment0 = attachment
@@ -190,9 +207,10 @@ local function startLunge(pack: Pack, hunter: Hunter, targetRoot: BasePart, now:
 	velocity.PrimaryTangentAxis = Vector3.xAxis
 	velocity.SecondaryTangentAxis = Vector3.zAxis
 	velocity.PlaneVelocity = Vector2.new(direction.X, direction.Z) * def.lungeSpeed
-	velocity.MaxForce = 40000
+	-- enough to carry a heavy body (a Shellback) at full charge speed, not just a light one
+	velocity.MaxForce = math.max(40000, hunter.root.AssemblyMass * LUNGE_ACCELERATION)
 	velocity.Parent = hunter.root
-	task.delay(def.lungeTime, function()
+	task.delay(duration, function()
 		velocity:Destroy()
 	end)
 	action(hunter, def.attackClip)
@@ -662,6 +680,7 @@ local function think(pack: Pack, now: number, candidates: { Model })
 		elseif
 			hunter.state == "Lunge"
 			or hunter.state == "Slam"
+			or hunter.state == "Dazed"
 			or (hunter.state == "Recover" and now < hunter.stateUntil)
 		then
 			continue
@@ -701,6 +720,38 @@ local function think(pack: Pack, now: number, candidates: { Model })
 	end
 end
 
+-- Ends a lunge's push early.
+local function stopLunge(hunter: Hunter)
+	for _, child in hunter.root:GetChildren() do
+		if child:IsA("LinearVelocity") then
+			child:Destroy()
+		end
+	end
+end
+
+local crashParams = RaycastParams.new()
+crashParams.FilterType = Enum.RaycastFilterType.Exclude
+crashParams.RespectCanCollide = true
+
+-- A charging brute about to hit something solid (a wall, a car, a container), not a body.
+local function crashed(hunter: Hunter): boolean
+	crashParams.FilterDescendantsInstances =
+		{ hunter.model, folder, Workspace:FindFirstChild("NPCs") :: Instance }
+	local ahead = hunter.root.CFrame.LookVector * (hunter.root.Size.Z / 2 + CRASH_REACH)
+	local hit = Workspace:Raycast(hunter.root.Position, Vector3.new(ahead.X, 0, ahead.Z), crashParams)
+	if hit == nil or not hit.Instance.Anchored then
+		return false
+	end
+	local model = hit.Instance:FindFirstAncestorOfClass("Model")
+	if model and model:FindFirstChildOfClass("Humanoid") then
+		return false
+	end
+	if RunService:IsStudio() then
+		hunter.model:SetAttribute("DazedBy", `{hit.Instance:GetFullName()} at {hit.Position}`) -- QA
+	end
+	return true
+end
+
 -- Per-frame: bite contact during lunges, then recovery.
 local function step(pack: Pack, now: number)
 	local def = pack.def
@@ -710,7 +761,26 @@ local function step(pack: Pack, now: number)
 		if hunter.root.Parent == nil and hunter.humanoid.Health > 0 then
 			hunter.humanoid.Health = 0 -- fell out of the world; let the normal death path clean up
 		end
-		if hunter.state == "Lunge" then
+		if hunter.state == "Lunge" and def.brain == "Brute" and crashed(hunter) then
+			-- a charge that ends in a wall leaves it dazed, its back open (Config/Creatures DAZE)
+			hunter.state = "Dazed"
+			hunter.stateUntil = now + Creatures.DAZE_SECONDS
+			hunter.nextLungeAt = now + Creatures.DAZE_SECONDS + def.lungeCooldown.min
+			stopLunge(hunter)
+			Navigator.stop(hunter.mover)
+			hunter.humanoid:Move(Vector3.zero)
+			hunter.humanoid.WalkSpeed = def.walkSpeed
+			hunter.model:SetAttribute("DamageTaken", Creatures.DAZE_DAMAGE)
+			hunter.model:SetAttribute("Dazed", true)
+			action(hunter, "HitReact")
+		elseif hunter.state == "Dazed" then
+			if now >= hunter.stateUntil then
+				hunter.state = "Recover"
+				hunter.stateUntil = now + def.recoverTime
+				hunter.model:SetAttribute("DamageTaken", nil)
+				hunter.model:SetAttribute("Dazed", nil)
+			end
+		elseif hunter.state == "Lunge" then
 			-- Reach is horizontal from the head; the height window spans the body from root to
 			-- head (a tall stalker strikes down) and covers a target crouching or standing tall.
 			local reach = targetRoot and targetRoot.Position - hunter.head.Position
@@ -731,6 +801,10 @@ local function step(pack: Pack, now: number)
 				hunter.state = "Recover"
 				hunter.stateUntil = now + def.recoverTime
 				hunter.nextLungeAt = now + pack.rng:NextNumber(def.lungeCooldown.min, def.lungeCooldown.max)
+				if def.brain == "Brute" then
+					hunter.humanoid:Move(Vector3.zero)
+					hunter.humanoid.WalkSpeed = def.walkSpeed
+				end
 				if def.brain == "Stalker" then
 					-- melt back into the dark on the other side
 					hunter.flankSign = -hunter.flankSign
@@ -900,6 +974,12 @@ function CreatureService.start()
 			if hunter.model == victim then
 				hunter.lastHitAt = os.clock()
 				if hunter.state ~= "Lunge" and hunter.humanoid.Health > 0 then
+					action(hunter, "HitReact")
+				elseif pack.def.brain == "Stalker" and hunter.state == "Lunge" and not hunter.bit then
+					-- shot mid-lunge: it breaks off, no bite, and melts back into the dark
+					hunter.bit = true
+					hunter.stateUntil = os.clock()
+					stopLunge(hunter)
 					action(hunter, "HitReact")
 				end
 			end

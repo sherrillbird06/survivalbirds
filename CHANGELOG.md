@@ -329,3 +329,20 @@
 
     Each spot led to combat on the player. An Ashjaw pack spotted a player standing still in view at 60 studs in 2.4 s (formula: 2.9 s).
   - **Not tried in play:** creatures hunting by sound, the faction and creature sense differences, and the flashlight penalty.
+- **Phase 5, part 2: faction tactics, creature counterplay, world activity:**
+  - **Searching:** an NPC that loses you goes to where it last saw you and sweeps the area for about 16 s before giving up. Squads that have broken don't come looking.
+  - **Morale, by faction:**
+    - Scavengers lose their nerve when half the squad is down. The rest hide and stop shooting, or run if there's no cover.
+    - Militia fall back to cover in order once 60% are down, still shooting.
+    - Raiders, Cultists and Ferals never break.
+  - **Shellback:** health is down from 900 to 600. Its charge now actually reaches its full speed (the walking Humanoid used to brake it to about 6 studs/s) and carries on past where you stood. If it runs into something solid (a wall, a car, a container), it is dazed for 3 s and takes 1.5× damage on top of its weak spots: bait the charge, sidestep, then shoot its back.
+  - **Longshank:** a hit mid-lunge cuts it short with no bite, and it backs off.
+  - **Quiet areas:** each time a map spawn could fill, it may stay empty for 8–15 minutes instead: 45% of the time in tier 1 districts, 30% in tier 2, 10% in tier 3. Dangerous places stay reliably dangerous.
+  - **Fixed:** an NPC that switched to retreating while already behind its best cover froze in place without hiding or peeking.
+  - **New Studio QA commands:** `creature` and `shoot`.
+  - **Playtested in Studio:**
+    - **Search:** after a five-man Scavenger squad lost me, the Suppressor walked 52 studs to my last spot, swept 10–27 studs around it, and went back to idle at about 20 s.
+    - **Morale:** with 3 of 5 killed, the two survivors went to cover and stayed hidden, raising a weapon in 1 of 40 samples, and fired no shots.
+    - **Shellback:** it charged at 30 studs/s, hit a test wall, was dazed for 3.5 s with the 1.5× bonus set, and recovered.
+    - **Longshank:** shot at the moment it lunged, it did no damage and backed off to 35 studs. A lunge that wasn't shot bit for 25.
+  - **Not tried in play:** quiet areas (map spawns only exist in the release map), Militia morale, and the extra damage on real rounds while dazed (it's set, but only checked through the attribute).

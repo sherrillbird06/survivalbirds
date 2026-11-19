@@ -157,7 +157,8 @@ local FACTIONS: { [string]: Faction } = {
 		accent2 = 8,
 		-- Scavengers rush and flank in groups: quick to react, loose aim, few hold back.
 		-- ordinary eyes and ears: easy enough to slip past in the dark
-		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15 },
+		-- and no stomach for a losing fight: lose half the group and the rest scatter
+		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15, breakAt = 0.5, breakFlee = true },
 		hostileTo = {},
 		lootTable = "Scavenger",
 	},
@@ -224,6 +225,8 @@ local FACTIONS: { [string]: Faction } = {
 			guardRadius = 60,
 			sight = 1.3,
 			fieldOfView = 150,
+			-- they fall back in order when the squad is cut down, still shooting
+			breakAt = 0.6,
 			reactionTime = 0.5,
 			accuracy = 0.6,
 			retreatAt = 0.2,

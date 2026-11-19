@@ -9,12 +9,14 @@ local Cover = require(script.Parent.Cover)
 local Navigator = require(script.Parent.Navigator)
 
 export type State = "Idle" | "Alert" | "Combat" | "Retreat"
-export type Phase = "None" | "Moving" | "Hidden" | "Peeking" | "Exposed"
+export type Phase = "None" | "Moving" | "Hidden" | "Peeking" | "Exposed" | "Fleeing" -- a broken squad running for it
 
 export type Squad = {
 	members: { Agent },
 	leader: Agent?,
 	onWiped: (() -> ())?,
+	size: number, -- how many it started with (morale counts the losses)
+	broken: boolean, -- lost too many: the rest fall back or run (AiConfig.breakAt)
 }
 
 export type Agent = {
@@ -45,6 +47,7 @@ export type Agent = {
 	lastSeenAt: number,
 	spottedAt: number, -- start of the current stretch of visibility (reaction time)
 	investigate: Vector3?,
+	searching: boolean, -- lost its target: sweeping around where it was last seen
 	cautious: boolean, -- investigating something half-seen or heard, not gunfire: walk up to it, weapon raised
 	awareness: { [Model]: number }, -- 0..1 per body it has seen or heard (Config/Stealth)
 	perceivedAt: number,

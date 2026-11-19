@@ -7,13 +7,15 @@
 -- (no loot or credit) once nobody has been within DEACTIVATE_RANGE for
 -- IDLE_SECONDS, and after being wiped waits its Respawn seconds. A spawn with
 -- a Time ("Day" / "Night") only fills at that time of day, and slips away
--- once its time is over and nobody is within WITNESS_RANGE.
+-- once its time is over and nobody is within WITNESS_RANGE. Some spawns sit out a while
+-- (QUIET_CHANCE), so not every street is always occupied.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AiRoles = require(ReplicatedStorage.Shared.Config.AiRoles)
+local Map = require(ReplicatedStorage.Shared.Config.Map)
 local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
 local AiService = require(script.Parent.AiService)
 local CreatureService = require(script.Parent.CreatureService)
@@ -31,6 +33,23 @@ local DEACTIVATE_RANGE = 1000
 local IDLE_SECONDS = 30
 local WITNESS_RANGE = 250
 local TICK = 2
+-- Room for quiet: each time a spawn could fill, it may stay empty for a while instead, more often
+-- in the safer districts (by Config/Map tier). Dangerous places are reliably dangerous.
+local QUIET_CHANCE: { [number]: number } = { [1] = 0.45, [2] = 0.3, [3] = 0.1 }
+local QUIET_SECONDS = { min = 480, max = 900 }
+local rng = Random.new()
+
+-- Rolls whether this spawn sits out this time; if so it won't try again for a while.
+local function staysQuiet(entry: Entry, now: number): boolean
+	local position = entry.part.Position
+	local district = Map.districtAt(position.X, position.Z)
+	local chance = QUIET_CHANCE[if district then district.tier else 1] or 0.3
+	if rng:NextNumber() < chance then
+		entry.respawnAt = now + rng:NextNumber(QUIET_SECONDS.min, QUIET_SECONDS.max)
+		return true
+	end
+	return false
+end
 
 local entries: { Entry } = {}
 
@@ -146,7 +165,12 @@ function SpawnService.start()
 			local time = entry.part:GetAttribute("Time")
 			local inTime = WorldClock.allows(if type(time) == "string" then time else nil)
 			if entry.group == nil then
-				if distance < ACTIVATE_RANGE and now >= entry.respawnAt and inTime then
+				if
+					distance < ACTIVATE_RANGE
+					and now >= entry.respawnAt
+					and inTime
+					and not staysQuiet(entry, now)
+				then
 					fill(entry)
 				end
 			elseif not inTime and distance > WITNESS_RANGE then

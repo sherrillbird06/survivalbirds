@@ -167,7 +167,8 @@ local BRUTE: CreatureDef = {
 	displayName = "Shellback",
 	asset = "Brute",
 	brain = "Brute",
-	health = 900,
+	-- was 900: a wall of health. Now 600, and the way to kill it is the charge-and-daze
+	health = 600,
 	walkSpeed = 7,
 	runSpeed = 30,
 	hipHeight = 0.6,
@@ -368,6 +369,10 @@ local Creatures = {}
 
 -- Flashlight beam a light-shy creature reacts to (Config/Flashlight drives the real light).
 Creatures.LIT_DAMAGE = 1.6 -- damage multiplier while caught in a beam
+-- a Shellback that charges into a wall is dazed this long, taking this much more damage (on top
+-- of its hit zones): bait the charge in front of something solid, sidestep, shoot the sacs
+Creatures.DAZE_SECONDS = 3
+Creatures.DAZE_DAMAGE = 1.5
 Creatures.SHY_TIME = 2.5 -- seconds a crawler backs off after being lit
 
 local BY_ID: { [string]: CreatureDef } = {

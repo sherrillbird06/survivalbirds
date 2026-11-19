@@ -38,6 +38,10 @@ export type AiConfig = {
 	preferredRange: number, -- distance the NPC tries to fight from
 	guardRadius: number, -- Guard/Defensive: how far from home it will go
 	retreatAt: number, -- health fraction that triggers a retreat (0 = never)
+	-- morale: the share of its squad lost that breaks the rest (0 = never); broken members fall
+	-- back to cover, and with breakFlee they stop shooting and just get away
+	breakAt: number,
+	breakFlee: boolean,
 	peekTime: { min: number, max: number }, -- seconds exposed per peek
 	coverTime: { min: number, max: number }, -- seconds hidden between peeks
 	damageScale: number, -- multiplier on weapon damage dealt
@@ -66,6 +70,8 @@ local DEFAULTS: AiConfig = {
 	preferredRange = 45,
 	guardRadius = 30,
 	retreatAt = 0.25,
+	breakAt = 0,
+	breakFlee = false,
 	peekTime = { min = 1.4, max = 2.6 },
 	coverTime = { min = 1, max = 2.2 },
 	damageScale = 0.3, -- a full squad in the open should take a few seconds to drop a player

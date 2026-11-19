@@ -89,6 +89,20 @@ local function removeFromSquad(agent: Agent)
 	if squad.leader == agent then
 		squad.leader = squad.members[1]
 	end
+	-- morale (AiConfig.breakAt): lose enough of the squad and the rest break off
+	local breakAt = agent.config.breakAt
+	if
+		not squad.broken
+		and breakAt > 0
+		and squad.size > 1
+		and #squad.members > 0
+		and (squad.size - #squad.members) / squad.size >= breakAt
+	then
+		squad.broken = true
+		for _, mate in squad.members do
+			mate.peeksLeft = 0 -- find fallback cover at once
+		end
+	end
 	if #squad.members == 0 and squad.onWiped then
 		squad.onWiped()
 	end
@@ -137,6 +151,7 @@ function AiService.spawn(spec: SpawnSpec): Agent?
 		alertUntil = 0,
 		awareness = {},
 		cautious = false,
+		searching = false,
 		perceivedAt = 0,
 		awareSent = 0,
 		lastHitAt = -math.huge,
@@ -197,7 +212,7 @@ end
 
 -- Spawns one agent per role in a loose line around `origin`, sharing a squad.
 function AiService.spawnSquad(spec: SquadSpec): Squad
-	local squad: Squad = { members = {}, leader = nil, onWiped = spec.onWiped }
+	local squad: Squad = { members = {}, leader = nil, onWiped = spec.onWiped, size = 0, broken = false }
 	local spacing = spec.spacing or 5
 	for index, role in spec.roles do
 		local offset = Vector3.new((index - (#spec.roles + 1) / 2) * spacing, 0, 0)
@@ -209,6 +224,7 @@ function AiService.spawnSquad(spec: SquadSpec): Squad
 			squad = squad,
 		})
 	end
+	squad.size = #squad.members
 	return squad
 end
 

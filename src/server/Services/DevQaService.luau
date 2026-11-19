@@ -27,6 +27,8 @@
 --   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
 --   "wear", itemId, condition? -> sets a carried item's condition (Config/Upkeep); returns it and any jam
 --   "equip", instanceId        -> puts a carried item on (holster, back, face)
+--   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
+--   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -50,6 +52,7 @@ local ExtractionService = require(script.Parent.ExtractionService)
 local SeasonService = require(script.Parent.SeasonService)
 local WorldClockService = require(script.Parent.WorldClockService)
 local ApexService = require(script.Parent.ApexService)
+local CreatureService = require(script.Parent.CreatureService)
 
 local DevQaService = { priority = 90 }
 
@@ -339,6 +342,20 @@ local function invoke(command: string, ...: any): any
 	elseif command == "equip" then
 		InventoryService.equip(player, args[1])
 		return "equipped"
+	elseif command == "creature" then
+		local position = args[2]
+		if typeof(position) ~= "Vector3" then
+			return "need a position"
+		end
+		local pack = CreatureService.spawnPack({ creature = args[1], origin = position, size = 1 })
+		return if pack then `spawned {args[1]}` else "unknown creature"
+	elseif command == "shoot" then
+		local target = nearestEnemy(player)
+		if target == nil or player.Character == nil then
+			return "no target"
+		end
+		CombatService.damage(target, tonumber(args[1]) or 20, player.Character, args[2] or "R4Carbine", false)
+		return `shot {target.Name}`
 	elseif command == "apex" then
 		local model = ApexService.get()
 		return if model then tostring(model:GetPivot().Position) else "no roosts"
