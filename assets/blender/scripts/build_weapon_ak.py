@@ -216,7 +216,7 @@ def build(col, M):
         for side in (-1, 1):
             if side == LEFT and 336 <= x <= 426 and 18 <= y <= 47:
                 continue  # under the side rail
-            add(f"Rivet{i}{side}", W.cyl_x(0.013, 0.014, U(x), V(y), xc=side * (REC_HALF + 0.003), seg=8, r1=0.009),
+            add(f"Rivet{i}{side}", W.cyl_x(0.013, 0.014, U(x), V(y), xc=side * (REC_HALF + 0.003), seg=10, r1=0.008),
                 M["Steel"], bevel=0.0)
 
     # front sling loop on the front ferrule, left side
@@ -259,45 +259,7 @@ def build(col, M):
     return parts
 
 
-def sling(u0, v0, u1, v1, xc, width=0.1, thick=0.012, sag=0.42, seg=40):
-    """A canvas strap hanging between two side loops: a catenary-ish curve in the side plane, flat
-    face to the side, with a StrapUV attribute (x = studs along, y = 0..1 across) for the weave."""
-    bm = bmesh.new()
-    layer = bm.verts.layers.float_vector.new("StrapUV")
-    pts = []
-    for i in range(seg + 1):
-        s = i / seg
-        u = u0 + (u1 - u0) * s
-        v = v0 + (v1 - v0) * s - sag * 4 * s * (1 - s) * (1 - 0.25 * s)
-        pts.append(Vector((u, v)))
-    along = [0.0]
-    for a, b in zip(pts, pts[1:]):
-        along.append(along[-1] + (b - a).length)
-    rows = []
-    for i, p in enumerate(pts):
-        a = pts[max(i - 1, 0)]
-        b = pts[min(i + 1, seg)]
-        t = (b - a).normalized()
-        nrm = Vector((-t.y, t.x))
-        ring = []
-        for side, across in ((-1, 0.0), (1, 1.0)):
-            q = p + nrm * side * width / 2
-            for dx in (-thick / 2, thick / 2):
-                ring.append((bm.verts.new((xc + dx, -q.x, q.y)), along[i], across))
-        rows.append(ring)
-    # ring order: [0] -side,-x  [1] -side,+x  [2] +side,-x  [3] +side,+x
-    order = [0, 2, 3, 1]
-    for r0, r1 in zip(rows, rows[1:]):
-        for k in range(4):
-            a, b = order[k], order[(k + 1) % 4]
-            bm.faces.new((r0[a][0], r0[b][0], r1[b][0], r1[a][0]))
-    bm.faces.new([rows[0][k][0] for k in order])
-    bm.faces.new([rows[-1][k][0] for k in order[::-1]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for row in rows:
-        for vert, al, ac in row:
-            vert[layer] = (al, ac, 0.0)
-    return bm
+sling = W.strap
 
 
 def materials():
@@ -321,7 +283,9 @@ def attachments():
         "Grip": Vector((0, 0, 0)),
         "Muzzle": Vector((0, -U(886), V(50))),
         "Sight": Vector((0, -U(549), V(95))),
-        "Foregrip": Vector((0, -U(668), V(22))),
+        # the rear of the handguard: a blocky Roblox arm is short, and this is where the game's rifle hold
+        # puts the left hand (Config/WeaponHolds support, ~1.1-1.3 studs ahead of the grip)
+        "Foregrip": Vector((0, -U(610), V(24))),
         "SlingFront": Vector((LEFT * 0.12, -U(758), V(18))),
         "SlingRear": Vector((LEFT * 0.15, -U(79), V(-76))),
         "Eject": Vector((RIGHT * (REC_HALF + 0.01), -U(442), V(51))),
@@ -337,80 +301,32 @@ def main():
     parts = build(col, M)
     objs = [W.to_object(p, col) for p in parts]
 
-    # recesses cut into the receiver: ejection port (right) and the magazine-well dimples
+    # recesses: ejection port (right), the magazine-well dimples, the upper handguard grooves
     rec = bpy.data.objects["Receiver"]
-    W.boolean_cut(rec, W.box((0.05, 74 * S, 13 * S), (RIGHT * REC_HALF, -U(441), V(51))), "PortCut")
+    cutters = [W.boolean_cut(rec, W.box((0.05, 74 * S, 13 * S), (RIGHT * REC_HALF, -U(441), V(51))), "PortCut")]
     for side in (-1, 1):
         dimple = bmesh.new()
         bmesh.ops.create_cone(dimple, cap_ends=True, segments=20, radius1=1, radius2=1, depth=1)
-        bmesh.ops.transform(dimple, matrix=W.matrix((side * (REC_HALF + 0.0), -U(466), V(28)),
-                                                      (0, math.radians(90), 0), (12 * S, 25 * S, 0.02)),
-                            verts=dimple.verts)
-        W.boolean_cut(rec, dimple, f"Dimple{side}")
+        bmesh.ops.transform(dimple, matrix=W.matrix((side * REC_HALF, -U(466), V(28)), (0, math.radians(90), 0),
+                                                      (12 * S, 25 * S, 0.02)), verts=dimple.verts)
+        cutters.append(W.boolean_cut(rec, dimple, f"Dimple{side}"))
     upper = bpy.data.objects["UpperGuard"]
     for side in (-1, 1):
-        W.boolean_cut(upper, W.box((0.03, 150 * S, 5 * S), (side * 0.1, -U(663), V(70))), f"Groove{side}")
+        cutters.append(W.boolean_cut(upper, W.box((0.03, 150 * S, 5 * S), (side * 0.1, -U(663), V(70))),
+                                     f"Groove{side}"))
 
-    for o in objs:
-        W.apply_modifiers(o)
-    for o in list(bpy.data.objects):
-        if o.name.endswith("Cut") or o.name.startswith(("Dimple", "Groove")):
-            bpy.data.objects.remove(o)
-
-    groups = {}
-    for o in objs:
-        groups.setdefault(o["group"], []).append(o)
-    meshes = [W.join_group(groups[g], f"{NAME}_{g}") for g in ("Body", "Magazine", "Bolt", "Sling")]
-    for m in meshes:
-        W.triangulate(m)
-    tris = {m.name: len(m.data.polygons) for m in meshes}
-    print("TRIS", tris, sum(tris.values()))
-
-    att = attachments()
-    os.makedirs(OUT_PREVIEW, exist_ok=True)
-
-    if STAGE == "geo":
-        for m in M.values():
-            flat = bpy.data.materials.new(m.name + "_flat")
-            flat.use_nodes = True
-            flat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = W.srgb(FLAT[m.name])
-            flat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.5
-            for o in meshes:
-                for s in o.material_slots:
-                    if s.material == m:
-                        s.material = flat
-        previews(meshes, att, "geo", samples=24)
-        return
-
-    W.unwrap_atlas(meshes)
-    W.bake_masks(meshes, TEX)
-    paths = W.bake_maps(meshes, list(M.values()), NAME, TEX, OUT_TEX)
-    final = W.textured_material(f"{NAME}_Mat", paths)
-    W.assign_single(meshes, final)
-
-    att_objs = [W.marker(k, v, col) for k, v in att.items()]
-    os.makedirs(OUT_EXPORT, exist_ok=True)
-    previews(meshes, att, "final", samples=128)
-    W.export(meshes + att_objs, os.path.join(OUT_EXPORT, f"{NAME}.fbx"), os.path.join(OUT_EXPORT, f"{NAME}.glb"))
-    W.write_manifest(os.path.join(OUT_EXPORT, f"{NAME}.json"), NAME, meshes, {k: v for k, v in att.items()}, paths,
-                     tris, "Body/Magazine/Bolt/Sling share one texture set; Grip is the origin.")
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND)
-
-
-def previews(meshes, att, tag, samples):
-    import math as m
-    W.world_hdri("forest.exr", 1.0, bg="#2b2b2b")
-    W.sun(2.5, (m.radians(55), 0, m.radians(-40)))
     centre = Vector((0, -U(463), V(0)))
-    side = W.camera("Side", (-3.4, centre.y, centre.z + 0.05), (0, centre.y, centre.z + 0.05), ortho=3.9)
-    W.render(os.path.join(OUT_PREVIEW, f"{NAME}_{tag}_side.png"), side, (1800, 900), samples)
-    three = W.camera("Three", (2.6, centre.y - 2.4, centre.z + 1.2), tuple(centre), lens=55)
-    W.render(os.path.join(OUT_PREVIEW, f"{NAME}_{tag}_34.png"), three, (1800, 1000), samples)
-    rec = Vector((0, -U(420), V(30)))
-    close = W.camera("Close", (0.95, rec.y + 0.55, rec.z + 0.5), tuple(rec), lens=50)
-    W.render(os.path.join(OUT_PREVIEW, f"{NAME}_{tag}_close.png"), close, (1600, 1000), samples)
-    left = W.camera("Left", (-2.6, centre.y + 1.8, centre.z + 0.9), tuple(centre), lens=55)
-    W.render(os.path.join(OUT_PREVIEW, f"{NAME}_{tag}_left.png"), left, (1800, 1000), samples)
+    rec_c = Vector((0, -U(420), V(30)))
+    shots = [
+        # right side (selector, charging handle), muzzle to the right like a catalogue photo
+        ("side", (-3.4, centre.y, centre.z + 0.05), (0, centre.y, centre.z + 0.05), dict(ortho=3.9), (1800, 900)),
+        ("34", (2.6, centre.y - 2.4, centre.z + 1.2), tuple(centre), dict(lens=55), (1800, 1000)),
+        ("close", (-0.95, rec_c.y + 0.55, rec_c.z + 0.5), tuple(rec_c), dict(lens=50), (1600, 1000)),
+        ("left", (2.6, centre.y + 1.8, centre.z + 0.9), tuple(centre), dict(lens=55), (1800, 1000)),
+    ]
+    W.finish(NAME, ROOT, STAGE, col, M, objs, ("Body", "Magazine", "Bolt", "Sling"), attachments(), shots, W.FLAT,
+             tex=TEX, notes="Body/Magazine/Bolt/Sling share one texture set; Grip is the origin.", cutters=cutters)
 
 
-main()
+if __name__ == "__main__":
+    main()

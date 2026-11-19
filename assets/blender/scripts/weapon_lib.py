@@ -166,6 +166,25 @@ def cyl_x(r, length, u, v, xc=0.0, seg=12, r1=None):
     return bm
 
 
+def rod(p0, p1, r, seg=10, r1=None, caps=True):
+    """A cylinder between two Blender-space points (bent handles, struts)."""
+    a, b = Vector(p0), Vector(p1)
+    d = b - a
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=caps, cap_tris=False, segments=seg, radius1=r, radius2=r if r1 is None else r1,
+                          depth=d.length)
+    q = d.to_track_quat("Z", "Y")
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((a + b) / 2) @ q.to_matrix().to_4x4(), verts=bm.verts)
+    return bm
+
+
+def sphere(center, r, seg=12, rings=8, scale=(1, 1, 1)):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r)
+    bmesh.ops.transform(bm, matrix=matrix(center, (0, 0, 0), scale), verts=bm.verts)
+    return bm
+
+
 def box(size, center, rot=(0, 0, 0)):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
@@ -224,11 +243,14 @@ def boolean_cut(obj, cutter_bm, name="Cut"):
     mesh = bpy.data.meshes.new(name)
     cutter_bm.to_mesh(mesh)
     cutter_bm.free()
+    # the cut walls take the target's material, not an empty slot
+    mesh.materials.append(obj.data.materials[0])
     cutter = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(cutter)
     mod = obj.modifiers.new(name, "BOOLEAN")
     mod.operation = "DIFFERENCE"
     mod.solver = "EXACT"
+    mod.material_mode = "TRANSFER"
     mod.object = cutter
     # booleans run before the bevel so the cut edges get finished too
     _move_first(obj, name)
@@ -251,6 +273,47 @@ def tri_count(objs):
         total += len(m.loop_triangles)
         o.evaluated_get(dg).to_mesh_clear()
     return total
+
+
+def strap(u0, v0, u1, v1, xc, width=0.1, thick=0.012, sag=0.42, seg=40):
+    """A canvas strap hanging between two side loops: a catenary-ish curve in the side plane, flat
+    face to the side, with a StrapUV attribute (x = studs along, y = 0..1 across) for the weave."""
+    bm = bmesh.new()
+    layer = bm.verts.layers.float_vector.new("StrapUV")
+    pts = []
+    for i in range(seg + 1):
+        s = i / seg
+        u = u0 + (u1 - u0) * s
+        v = v0 + (v1 - v0) * s - sag * 4 * s * (1 - s) * (1 - 0.25 * s)
+        pts.append(Vector((u, v)))
+    along = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        along.append(along[-1] + (b - a).length)
+    rows = []
+    for i, p in enumerate(pts):
+        a = pts[max(i - 1, 0)]
+        b = pts[min(i + 1, seg)]
+        t = (b - a).normalized()
+        nrm = Vector((-t.y, t.x))
+        ring = []
+        for side, across in ((-1, 0.0), (1, 1.0)):
+            q = p + nrm * side * width / 2
+            for dx in (-thick / 2, thick / 2):
+                ring.append((bm.verts.new((xc + dx, -q.x, q.y)), along[i], across))
+        rows.append(ring)
+    # ring order: [0] -side,-x  [1] -side,+x  [2] +side,-x  [3] +side,+x
+    order = [0, 2, 3, 1]
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(4):
+            a, b = order[k], order[(k + 1) % 4]
+            bm.faces.new((r0[a][0], r0[b][0], r1[b][0], r1[a][0]))
+    bm.faces.new([rows[0][k][0] for k in order])
+    bm.faces.new([rows[-1][k][0] for k in order[::-1]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for row in rows:
+        for vert, al, ac in row:
+            vert[layer] = (al, ac, 0.0)
+    return bm
 
 
 # --------------------------------------------------------------------------------------------
@@ -406,10 +469,10 @@ def mask_material():
     nb = NB(mat)
     out = nb.node("ShaderNodeOutputMaterial")
     ao = nb.node("ShaderNodeAmbientOcclusion", {"Distance": 0.07}, samples=16, only_local=False)
-    bev = nb.node("ShaderNodeBevel", {"Radius": 0.012}, samples=8)
+    bev = nb.node("ShaderNodeBevel", {"Radius": 0.014}, samples=8)
     geo = nb.node("ShaderNodeNewGeometry")
     dot = nb.vmath("DOT_PRODUCT", nb.out(bev, "Normal"), nb.sock(geo, "True Normal", outputs=True))
-    edge = nb.maprange(dot, 0.985, 0.80)
+    edge = nb.maprange(dot, 0.993, 0.9)
     comb = nb.node("ShaderNodeCombineColor")
     nb.set(comb, "Red", nb.sock(ao, "AO", outputs=True))
     nb.set(comb, "Green", edge)
@@ -444,147 +507,182 @@ def _common(nb, uv_name="UVMap"):
     return obj, ao, edge, convex, cavity
 
 
-def recipe_steel(nb, base="#1b1d21", tint="#23262c", wear="#8d8f91", rough=(0.36, 0.5), wear_amt=1.0, soot=None):
-    """Blued / blackened steel: dark, slightly reflective, bright where edges are rubbed through,
-    dust and a little brown oxidation in recesses, faint handling smudges and fine scratches."""
+def recipe_steel(nb, base="#2c2f35", tint="#383c43", wear="#8f9295", rough=(0.34, 0.5), wear_amt=1.0, soot=None,
+                 metal_amt=0.9):
+    """Blued / blackened steel: dark grey-blue and slightly reflective, the finish rubbed through to
+    bright steel along the edges a hand or sling touches, lighter worn patches on high spots, dust
+    and a little brown oxidation in recesses, faint handling smudges. Fine scratches live mostly in
+    the roughness so they catch light without speckling the colour."""
     obj, ao, edge, convex, cavity = _common(nb)
-    big = nb.noise(nb.scale_vec(obj, (1, 1, 1)), 3.5, 4, 0.55)
-    col = nb.mix(nb.maprange(big, 0.35, 0.7), srgb(base), srgb(tint))
-    # long fine scratches mostly along the gun's length
-    sc1 = nb.noise(nb.scale_vec(obj, (60, 2.2, 60)), 9, 2, 0.4)
-    sc2 = nb.noise(nb.scale_vec(nb.vmath("ADD", obj, (3.1, 1.7, 0.4)), (2.5, 40, 50)), 7, 2, 0.4)
-    scratch = nb.math("MAXIMUM", nb.maprange(sc1, 0.71, 0.76), nb.maprange(sc2, 0.73, 0.775))
-    scratch = nb.math("MULTIPLY", scratch, nb.maprange(nb.noise(obj, 5, 2), 0.45, 0.65))
-    # rubbed edges
-    brk = nb.noise(obj, 38, 5, 0.6)
-    wearm = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.55, 1.6)), 0.38 / wear_amt, 0.62 / wear_amt)
-    wearm = nb.math("MAXIMUM", wearm, nb.math("MULTIPLY", scratch, 0.55))
+    big = nb.noise(obj, 2.2, 4, 0.55)
+    col = nb.mix(nb.maprange(big, 0.3, 0.75), srgb(base), srgb(tint))
+    # long fine scratches mostly along the gun's length (roughness, a hint of colour)
+    sc1 = nb.noise(nb.scale_vec(obj, (26, 1.2, 26)), 6, 2, 0.4)
+    scratch = nb.maprange(sc1, 0.735, 0.765)
+    scratch = nb.math("MULTIPLY", scratch, nb.maprange(nb.noise(obj, 4, 2), 0.5, 0.68))
+    # rubbed edges, and a softer, wider rub around them
+    brk = nb.noise(obj, 24, 5, 0.6)
+    patchy = nb.maprange(nb.noise(obj, 5, 3, 0.5), 0.42, 0.62)  # which stretches of edge are worn at all
+    brk = nb.math("MULTIPLY", brk, patchy)
+    wearm = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.3, 1.6)), 0.5 / wear_amt, 0.72 / wear_amt)
+    halo = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.3, 1.3)), 0.25, 0.6)
+    col = nb.mix(nb.math("MULTIPLY", halo, 0.35), col, srgb("#4a4e55"))
+    # bluing is never even: faint warm/cool mottling across a part
+    mottle = nb.maprange(nb.noise(obj, 7, 4, 0.6), 0.35, 0.75)
+    col = nb.mix(nb.math("MULTIPLY", mottle, 0.3), col, srgb("#3b3733"))
+    patches = nb.maprange(nb.noise(obj, 1.6, 3, 0.5), 0.55, 0.8)
+    col = nb.mix(nb.math("MULTIPLY", patches, 0.22), col, srgb("#565a61"))
     col = nb.mix(wearm, col, srgb(wear))
+    col = nb.mix(nb.math("MULTIPLY", scratch, 0.25), col, srgb("#5a5d62"))
     # dirt and oxidation in recesses
-    dn = nb.noise(obj, 14, 4, 0.6)
-    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(dn, 0.4, 1.4)), 0.35, 0.85)
-    oxid = nb.math("MULTIPLY", dirt, nb.maprange(nb.noise(obj, 22, 3), 0.55, 0.7))
-    col = nb.mix(nb.math("MULTIPLY", dirt, 0.75), col, srgb("#2f2a24"))
-    col = nb.mix(nb.math("MULTIPLY", oxid, 0.55), col, srgb("#4a3020"))
-    metal = nb.mixf(nb.math("MULTIPLY", dirt, 0.85), 1.0, 0.0)
-    smudge = nb.noise(obj, 6, 3, 0.6)
+    dn = nb.noise(obj, 10, 4, 0.6)
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(dn, 0.5, 1.4)), 0.3, 0.8)
+    oxid = nb.math("MULTIPLY", dirt, nb.maprange(nb.noise(obj, 14, 3), 0.55, 0.7))
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.7), col, srgb("#3a342c"))
+    col = nb.mix(nb.math("MULTIPLY", oxid, 0.5), col, srgb("#5a3a24"))
+    metal = nb.mixf(nb.math("MULTIPLY", dirt, 0.9), metal_amt, 0.0)
+    metal = nb.mixf(wearm, metal, 1.0)
+    smudge = nb.noise(obj, 3.5, 3, 0.6)
     r = nb.maprange(smudge, 0.3, 0.7, rough[0], rough[1])
-    r = nb.mixf(wearm, r, 0.28)
-    r = nb.mixf(dirt, r, 0.88)
-    height = nb.math("SUBTRACT", nb.math("MULTIPLY", nb.noise(obj, 160, 2, 0.5), 0.15), nb.math("MULTIPLY", scratch, 0.5))
+    r = nb.mixf(nb.math("MULTIPLY", scratch, 0.7), r, 0.22)
+    r = nb.mixf(wearm, r, 0.26)
+    r = nb.mixf(dirt, r, 0.86)
+    height = nb.math("SUBTRACT", nb.math("MULTIPLY", nb.noise(obj, 70, 2, 0.5), 0.04),
+                     nb.math("MULTIPLY", scratch, 0.25))
     if soot is not None:
-        # carbon from firing, darkest at the muzzle end (soot = (u_start, u_end) in Blender -Y)
+        # carbon from firing, darkest at the muzzle end (soot = (y_start, y_end) in Blender Y)
         sy = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
         s = nb.maprange(nb.out(sy, "Y"), soot[0], soot[1])
-        s = nb.math("MULTIPLY", s, nb.mixf(nb.noise(obj, 18, 3), 0.6, 1.0))
-        col = nb.mix(nb.math("MULTIPLY", s, 0.8), col, srgb("#0d0c0b"))
-        r = nb.mixf(s, r, 0.75)
-    return Surface(col, r, metal, height, 0.0025)
+        s = nb.math("MULTIPLY", s, nb.mixf(nb.noise(obj, 12, 3), 0.6, 1.0))
+        col = nb.mix(nb.math("MULTIPLY", s, 0.75), col, srgb("#141312"))
+        r = nb.mixf(s, r, 0.72)
+        metal = nb.mixf(s, metal, 0.3)
+    return Surface(col, r, metal, height, 0.002)
 
 
 def recipe_parkerized(nb):
-    return recipe_steel(nb, base="#26272a", tint="#303134", wear="#7d7f80", rough=(0.5, 0.66))
+    return recipe_steel(nb, base="#393b3f", tint="#43464a", wear="#9a9c9e", rough=(0.5, 0.64), metal_amt=0.75)
 
 
-def recipe_wood(nb, light="#8a4a24", dark="#3c180a", lacquer=0.42, offset=(0.0, 0.0, 0.0), ring_scale=7.0):
-    """Varnished laminated birch/beech furniture: long grain along the gun, growth-ring figure where
-    the surface cuts the rings, darker streaks, lacquer rubbed back to pale wood on edges, small
-    chips and dents, grime in the recesses."""
+def recipe_wood(nb, light="#7e3f1c", dark="#24100a", lacquer=0.42, offset=(0.0, 0.0, 0.0), ring_scale=12.0):
+    """Varnished birch/beech furniture. The grain is irregular streaks running along the gun (varying
+    width and darkness, not even stripes), with faint wavy growth lines over them and a broad drift
+    of colour through the blank. Lacquer is rubbed back to paler wood on the edges, with a few chips
+    and dents, grime in the recesses, and darker, glossier wood where hands hold."""
     obj, ao, edge, convex, cavity = _common(nb)
     o = nb.add_vec(obj, offset)
-    stretched = nb.scale_vec(o, (1.0, 0.07, 1.0))
-    warp = nb.noise(nb.scale_vec(o, (1, 0.25, 1)), 2.2, 3, 0.5, color=True)
-    warped = nb.vmath("ADD", stretched, nb.vmath("MULTIPLY", nb.vmath("SUBTRACT", warp, (0.5, 0.5, 0.5)), (0.12, 0.12, 0.12)))
-    rings = nb.wave(nb.add_vec(warped, (0.9, 0.0, 0.7)), ring_scale, kind="RINGS", rings="SPHERICAL", dist=3.5, detail=3,
-                    dscale=1.4, profile="SAW")
-    rings_v = nb.bw(rings)
-    fine = nb.noise(nb.scale_vec(o, (90, 2.5, 90)), 3, 3, 0.55)  # pores / fine longitudinal grain
-    streak = nb.noise(nb.scale_vec(o, (14, 0.6, 14)), 2, 4, 0.6)
-    tone = nb.math("MULTIPLY", nb.maprange(rings_v, 0.15, 0.95, 0.25, 1.0), nb.maprange(fine, 0.3, 0.7, 0.8, 1.05))
-    tone = nb.math("MULTIPLY", tone, nb.maprange(streak, 0.35, 0.65, 0.75, 1.08))
-    col, _ = nb.ramp(tone, [(0.0, srgb(dark)), (0.55, srgb("#62290f")), (1.0, srgb(light))])
+    warp = nb.noise(nb.scale_vec(o, (1.5, 0.25, 1.5)), 2.0, 3, 0.5, color=True)
+    wobble = nb.vmath("MULTIPLY", nb.vmath("SUBTRACT", warp, (0.5, 0.5, 0.5)), (0.06, 0.0, 0.06))
+    ow = nb.vmath("ADD", o, wobble)
+    streaks = nb.noise(nb.scale_vec(ow, (22, 0.5, 22)), 2.0, 6, 0.62)  # the main grain: irregular streaks
+    streaks2 = nb.noise(nb.scale_vec(ow, (70, 1.4, 70)), 1.5, 4, 0.6)  # finer streaks inside them
+    rings = nb.bw(nb.wave(nb.add_vec(nb.scale_vec(ow, (1.0, 0.05, 1.0)), (0.9, 0.0, 0.7)), ring_scale, kind="RINGS",
+                          rings="SPHERICAL", dist=7.0, detail=3, dscale=1.5, drough=0.6, profile="SIN"))
+    figure = nb.noise(nb.scale_vec(o, (2.5, 0.35, 2.5)), 2.0, 4, 0.6)
+    tone = nb.maprange(streaks, 0.3, 0.72, 0.62, 1.0)
+    tone = nb.math("MULTIPLY", tone, nb.maprange(streaks2, 0.3, 0.7, 0.86, 1.05))
+    tone = nb.math("MULTIPLY", tone, nb.maprange(nb.math("POWER", rings, 2.0), 0.0, 1.0, 0.9, 1.02))
+    tone = nb.math("MULTIPLY", tone, nb.maprange(figure, 0.3, 0.72, 0.78, 1.08))
+    t = nb.maprange(tone, 0.45, 1.05)
+    col, _ = nb.ramp(t, [(0.0, srgb(dark)), (0.45, srgb("#45200e")), (0.75, srgb("#5f2c13")), (1.0, srgb(light))])
     # rubbed and chipped edges
-    brk = nb.noise(obj, 30, 5, 0.6)
-    rub = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.4, 1.5)), 0.4, 0.7)
-    chip = nb.maprange(nb.math("MULTIPLY", convex, nb.noise(obj, 55, 2, 0.4)), 0.42, 0.47)
-    col = nb.mix(nb.math("MULTIPLY", rub, 0.6), col, srgb("#9a6a44"))
-    col = nb.mix(chip, col, srgb("#b58a60"))
-    # grime
-    dn = nb.noise(obj, 9, 4, 0.6)
-    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(dn, 0.4, 1.4)), 0.3, 0.85)
-    col = nb.mix(nb.math("MULTIPLY", dirt, 0.8), col, srgb("#1d140e"))
-    handling = nb.maprange(nb.noise(obj, 4, 2), 0.4, 0.8)  # darker, oilier where hands hold
-    col = nb.mix(nb.math("MULTIPLY", handling, 0.25), col, srgb("#2a120a"))
-    r = nb.maprange(fine, 0.3, 0.7, lacquer - 0.06, lacquer + 0.08)
-    r = nb.mixf(rub, r, 0.68)
+    brk = nb.noise(obj, 22, 5, 0.6)
+    rub = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.5, 1.4)), 0.3, 0.6)
+    chip = nb.maprange(nb.math("MULTIPLY", convex, nb.noise(obj, 40, 2, 0.4)), 0.4, 0.44)
+    col = nb.mix(nb.math("MULTIPLY", rub, 0.45), col, srgb("#8e5c38"))
+    col = nb.mix(nb.math("MULTIPLY", chip, 0.8), col, srgb("#a87c52"))
+    # grime and handling
+    dn = nb.noise(obj, 8, 4, 0.6)
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(dn, 0.5, 1.4)), 0.3, 0.8)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.75), col, srgb("#1e140d"))
+    handling = nb.maprange(nb.noise(obj, 3, 2), 0.45, 0.8)
+    col = nb.mix(nb.math("MULTIPLY", handling, 0.3), col, srgb("#220e06"))
+    r = nb.maprange(streaks2, 0.3, 0.7, lacquer - 0.05, lacquer + 0.07)
+    r = nb.mixf(nb.math("MULTIPLY", handling, 0.5), r, lacquer - 0.12)
+    r = nb.mixf(rub, r, 0.66)
     r = nb.mixf(chip, r, 0.8)
     r = nb.mixf(dirt, r, 0.86)
-    height = nb.math("ADD", nb.math("MULTIPLY", rings_v, 0.12), nb.math("MULTIPLY", fine, 0.25))
-    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", chip, 1.2))
-    dents = nb.maprange(nb.voronoi(nb.scale_vec(obj, (1, 1, 1)), 34), 0.0, 0.06, 1.0, 0.0)
-    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", dents, nb.maprange(nb.noise(obj, 7, 2), 0.55, 0.65)))
-    return Surface(col, r, 0.0, height, 0.003)
+    height = nb.math("ADD", nb.math("MULTIPLY", streaks, 0.1), nb.math("MULTIPLY", streaks2, 0.1))
+    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", chip, 0.9))
+    dents = nb.maprange(nb.voronoi(obj, 26), 0.0, 0.05, 1.0, 0.0)
+    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", dents, nb.maprange(nb.noise(obj, 6, 2), 0.58, 0.66)))
+    return Surface(col, r, 0.0, height, 0.0025)
 
 
-def recipe_bakelite(nb, base="#4a1a10", light="#6a2a18"):
+def recipe_bakelite(nb, base="#3a140c", light="#4f1f10", checker=0.0):
     """Moulded phenolic (the reddish-brown grip): faint swirl in the resin, glossy where handled,
-    dull and grimy in recesses, edges polished lighter."""
+    dull and grimy in recesses, edges polished lighter. checker > 0 moulds a diamond checkering of
+    that many diamonds per stud into side-facing panels (pistol grips)."""
     obj, ao, edge, convex, cavity = _common(nb)
+    if checker > 0:
+        sep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+        y, z = nb.out(sep, "Y"), nb.out(sep, "Z")
+        f = math.pi * checker
+        d1 = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", nb.math("ADD", y, z), f)))
+        d2 = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", nb.math("SUBTRACT", y, z), f)))
+        pyramids = nb.math("MULTIPLY", d1, d2)
+        surf = recipe_bakelite(nb, base, light, 0.0)
+        surf.color = nb.mix(nb.maprange(pyramids, 0.25, 0.0), surf.color, srgb("#140806"))
+        surf.rough = nb.mixf(nb.maprange(pyramids, 0.3, 0.0), surf.rough, 0.7)
+        surf.height = nb.math("ADD", nb.math("MULTIPLY", surf.height, 0.3), nb.math("MULTIPLY", pyramids, 1.2))
+        return surf
     swirl = nb.noise(nb.scale_vec(obj, (1, 1, 3)), 6, 6, 0.65, dist=1.5)
     col = nb.mix(nb.maprange(swirl, 0.35, 0.7), srgb(base), srgb(light))
-    col = nb.mix(nb.maprange(nb.noise(obj, 40, 3), 0.6, 0.75), col, srgb("#2a0d07"))
+    col = nb.mix(nb.math("MULTIPLY", nb.maprange(nb.noise(obj, 12, 3), 0.55, 0.75), 0.5), col, srgb("#240b06"))
     brk = nb.noise(obj, 30, 4)
-    rub = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.5, 1.4)), 0.45, 0.75)
-    col = nb.mix(nb.math("MULTIPLY", rub, 0.5), col, srgb("#8a4a32"))
+    rub = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.4, 1.4)), 0.5, 0.75)
+    col = nb.mix(nb.math("MULTIPLY", rub, 0.35), col, srgb("#6e3824"))
     dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(nb.noise(obj, 12, 3), 0.4, 1.4)), 0.3, 0.85)
     col = nb.mix(nb.math("MULTIPLY", dirt, 0.8), col, srgb("#1a0f0b"))
     r = nb.maprange(nb.noise(obj, 5, 2), 0.3, 0.7, 0.32, 0.48)
     r = nb.mixf(dirt, r, 0.85)
-    stipple = nb.voronoi(nb.scale_vec(obj, (1, 1, 1)), 260)
-    height = nb.math("MULTIPLY", stipple, 0.35)
+    stipple = nb.voronoi(nb.scale_vec(obj, (1, 1, 1)), 120)
+    height = nb.math("MULTIPLY", stipple, 0.12)
     return Surface(col, r, 0.0, height, 0.002)
 
 
-def recipe_paint(nb, base="#16171a", steel="#7a7c7e"):
-    """Enamel over pressed steel (magazines): flat black, scuffed through to steel on edges and ribs."""
+def recipe_paint(nb, base="#141517", steel="#8a8c8e"):
+    """Enamel over pressed steel (magazines): satin black, scuffed lighter where it rubs in pouches,
+    chipped through to steel on the edges and ribs, dust in the recesses."""
     obj, ao, edge, convex, cavity = _common(nb)
-    col = nb.mix(nb.maprange(nb.noise(obj, 4, 3), 0.3, 0.7), srgb(base), srgb("#202226"))
-    brk = nb.noise(obj, 45, 5, 0.6)
-    chip = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.4, 1.7)), 0.5, 0.56)
-    scuff = nb.maprange(nb.noise(nb.scale_vec(obj, (40, 6, 3)), 6, 3), 0.7, 0.78)
-    scuff = nb.math("MULTIPLY", scuff, 0.6)
-    col = nb.mix(nb.math("MULTIPLY", scuff, 0.5), col, srgb("#3a3b3d"))
+    col = nb.mix(nb.maprange(nb.noise(obj, 3, 3), 0.3, 0.7), srgb(base), srgb("#1c1e21"))
+    brk = nb.math("MULTIPLY", nb.noise(obj, 30, 5, 0.6), nb.maprange(nb.noise(obj, 5, 3), 0.42, 0.62))
+    chip = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.3, 1.7)), 0.55, 0.65)
+    rubm = nb.maprange(nb.math("MULTIPLY", convex, nb.mixf(brk, 0.4, 1.2)), 0.12, 0.35)
+    scuff = nb.math("MULTIPLY", nb.maprange(nb.noise(nb.scale_vec(obj, (14, 3, 2)), 5, 3), 0.62, 0.75), 0.5)
+    col = nb.mix(nb.math("MAXIMUM", nb.math("MULTIPLY", rubm, 0.5), scuff), col, srgb("#45474b"))
     col = nb.mix(chip, col, srgb(steel))
-    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(nb.noise(obj, 12, 3), 0.4, 1.4)), 0.3, 0.85)
-    col = nb.mix(nb.math("MULTIPLY", dirt, 0.8), col, srgb("#2c2721"))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(nb.noise(obj, 10, 3), 0.5, 1.4)), 0.3, 0.8)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.75), col, srgb("#3a342b"))
     metal = nb.mixf(chip, 0.0, 1.0)
-    r = nb.maprange(nb.noise(obj, 6, 2), 0.3, 0.7, 0.42, 0.58)
-    r = nb.mixf(chip, r, 0.3)
+    r = nb.maprange(nb.noise(obj, 5, 2), 0.3, 0.7, 0.55, 0.66)
+    r = nb.mixf(nb.math("MULTIPLY", rubm, 0.6), r, 0.45)
+    r = nb.mixf(chip, r, 0.32)
     r = nb.mixf(dirt, r, 0.88)
-    height = nb.math("SUBTRACT", nb.math("MULTIPLY", nb.noise(obj, 120, 2), 0.2), nb.math("MULTIPLY", chip, 0.6))
+    height = nb.math("SUBTRACT", nb.math("MULTIPLY", nb.noise(obj, 60, 2), 0.05), nb.math("MULTIPLY", chip, 0.5))
     return Surface(col, r, metal, height, 0.002)
 
 
-def recipe_canvas(nb, base="#4a4a30", dark="#2e2e1d"):
+def recipe_canvas(nb, base="#5d5c3d", dark="#3c3b27"):
     """Cotton webbing: a visible weave, edge stitching (from the strap UV), dirt and sun fading."""
     obj, ao, edge, convex, cavity = _common(nb)
     attr = nb.node("ShaderNodeAttribute", attribute_name="StrapUV", attribute_type="GEOMETRY")
     suv = nb.out(attr, "Vector")
     sep = nb.node("ShaderNodeSeparateXYZ", {"Vector": suv})
     along, across = nb.out(sep, "X"), nb.out(sep, "Y")
-    w1 = nb.math("SINE", nb.math("MULTIPLY", along, 2 * math.pi * 260))
-    w2 = nb.math("SINE", nb.math("MULTIPLY", across, 2 * math.pi * 14))
+    w1 = nb.math("SINE", nb.math("MULTIPLY", along, 2 * math.pi * 70))
+    w2 = nb.math("SINE", nb.math("MULTIPLY", across, 2 * math.pi * 7))
     weave = nb.math("MULTIPLY", nb.math("ADD", w1, 1), nb.math("ADD", w2, 1))
     weave = nb.math("MULTIPLY", weave, 0.25)
     # two stitch rows near the strap edges, dashed
     d1 = nb.math("ABSOLUTE", nb.math("SUBTRACT", across, 0.12))
     d2 = nb.math("ABSOLUTE", nb.math("SUBTRACT", across, 0.88))
-    row = nb.maprange(nb.math("MINIMUM", d1, d2), 0.035, 0.015)
-    dash = nb.maprange(nb.math("SINE", nb.math("MULTIPLY", along, 2 * math.pi * 55)), -0.2, 0.3)
+    row = nb.maprange(nb.math("MINIMUM", d1, d2), 0.04, 0.022)
+    dash = nb.maprange(nb.math("SINE", nb.math("MULTIPLY", along, 2 * math.pi * 28)), -0.2, 0.3)
     stitch = nb.math("MULTIPLY", row, dash)
     col = nb.mix(nb.maprange(nb.noise(obj, 5, 4), 0.3, 0.75), srgb(dark), srgb(base))
     col = nb.mix(nb.math("MULTIPLY", weave, 0.35), col, srgb("#5c5c40"))
-    col = nb.mix(nb.math("MULTIPLY", stitch, 0.9), col, srgb("#3a3826"))
+    col = nb.mix(nb.math("MULTIPLY", stitch, 0.55), col, srgb("#45432d"))
     dirt = nb.maprange(nb.math("MULTIPLY", nb.noise(obj, 6, 4), nb.math("ADD", cavity, 0.6)), 0.45, 0.8)
     col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, srgb("#2a241b"))
     r = nb.maprange(weave, 0.0, 1.0, 0.82, 0.95)
@@ -682,6 +780,11 @@ def bake(objs, kind, samples, margin=8):
         bpy.ops.object.bake(type="EMIT", use_clear=True, margin=margin)
 
 
+def check_slots(objs):
+    for o in objs:
+        print("SLOTS", o.name, [s.material.name if s.material else None for s in o.material_slots])
+
+
 def bake_masks(objs, size):
     img = mask_image()
     if tuple(img.size) != (size, size):
@@ -713,6 +816,12 @@ def bake_maps(objs, mats, prefix, size, out_dir):
             nb = b["nb"]
             if key:
                 src = b[key]
+                if not isinstance(src, bpy.types.NodeSocket):
+                    for link in list(b["emission"].inputs["Color"].links):
+                        nb.t.links.remove(link)
+                    b["emission"].inputs["Color"].default_value = (src, src, src, 1.0)
+                    b["out_emit"].is_active_output = True
+                    continue
                 if src.type == "VALUE":
                     comb = nb.node("ShaderNodeCombineColor")
                     for c in ("Red", "Green", "Blue"):
@@ -793,6 +902,7 @@ def marker(name, loc, collection, size=0.03):
     bm.free()
     obj = bpy.data.objects.new(f"{name}_Att", mesh)
     collection.objects.link(obj)
+    obj.hide_render = True
     return obj
 
 
@@ -961,3 +1071,87 @@ def arm_segments(collection, shoulder, hand_center, mats, name):
         o.rotation_euler = q.to_euler()
         out.append(o)
     return out
+
+
+# --------------------------------------------------------------------------------------------
+# the per-asset pipeline
+# --------------------------------------------------------------------------------------------
+
+def shoot(out_dir, name, tag, shots, samples, bg="#2b2b2b"):
+    """shots: [(label, cam_loc, target, dict(lens=..|ortho=..), (w, h))]"""
+    world_hdri("forest.exr", 1.0, bg=bg)
+    sun(2.5, (math.radians(55), 0, math.radians(-40)))
+    for label, loc, target, lens, res in shots:
+        cam = camera(label, tuple(loc), tuple(target), **lens)
+        render(os.path.join(out_dir, f"{name}_{tag}_{label}.png"), cam, res, samples)
+
+
+def finish(name, root, stage, col, mats, objs, groups, attachments, shots, flat, tex=1024, notes="",
+           cutters=()):
+    """Apply, join per group, triangulate; then either flat-colour checks (stage 'geo') or the full
+    bake, previews, FBX/glTF export, manifest and .blend."""
+    out_tex = os.path.join(root, "assets", "textures", "weapons", name)
+    out_export = os.path.join(root, "assets", "export", "weapons")
+    out_preview = os.path.join(root, "assets", "blender", "previews", "weapons")
+    blend = os.path.join(root, "assets", "blender", f"Weapons_{name}.blend")
+    for d in (out_tex, out_export, out_preview):
+        os.makedirs(d, exist_ok=True)
+
+    for o in objs:
+        apply_modifiers(o)
+    for c in cutters:
+        if c.name in bpy.data.objects:
+            bpy.data.objects.remove(c)
+    by_group = {}
+    for o in objs:
+        by_group.setdefault(o["group"], []).append(o)
+    meshes = []
+    for g in groups:
+        if g in by_group:
+            meshes.append(join_group(by_group[g], f"{name}_{g}") if len(by_group[g]) > 1 else _rename(by_group[g][0], f"{name}_{g}"))
+    for m in meshes:
+        triangulate(m)
+    tris = {m.name: len(m.data.polygons) for m in meshes}
+    print("TRIS", tris, sum(tris.values()))
+
+    if stage == "geo":
+        for m in mats.values():
+            fm = bpy.data.materials.new(m.name + "_flat")
+            fm.use_nodes = True
+            bsdf = fm.node_tree.nodes["Principled BSDF"]
+            bsdf.inputs["Base Color"].default_value = srgb(flat.get(m["recipe"], "#808080"))
+            bsdf.inputs["Roughness"].default_value = 0.5
+            for o in meshes:
+                for s in o.material_slots:
+                    if s.material == m:
+                        s.material = fm
+        shoot(out_preview, name, "geo", shots, 24)
+        return meshes
+
+    unwrap_atlas(meshes)
+    check_slots(meshes)
+    if stage == "mat":
+        # quick look: low-res masks, procedural materials rendered directly, two shots
+        bake_masks(meshes, 512)
+        shoot(out_preview, name, "mat", [s for s in shots if s[0] in ("side", "close", "34")], 40)
+        return meshes
+    bake_masks(meshes, tex)
+    paths = bake_maps(meshes, list(mats.values()), name, tex, out_tex)
+    final = textured_material(f"{name}_Mat", paths)
+    assign_single(meshes, final)
+    att_objs = [marker(k, v, col) for k, v in attachments.items()]
+    shoot(out_preview, name, "final", shots, 128)
+    export(meshes + att_objs, os.path.join(out_export, f"{name}.fbx"), os.path.join(out_export, f"{name}.glb"))
+    write_manifest(os.path.join(out_export, f"{name}.json"), name, meshes, attachments, paths, tris, notes)
+    bpy.ops.wm.save_as_mainfile(filepath=blend)
+    return meshes
+
+
+def _rename(obj, nm):
+    obj.name = nm
+    obj.data.name = nm
+    return obj
+
+
+FLAT = {"Steel": "#2a2c30", "Parkerized": "#3a3b3e", "Wood": "#7a3a18", "Bakelite": "#5a2012", "Paint": "#1c1d20",
+        "Canvas": "#4d4d33"}
