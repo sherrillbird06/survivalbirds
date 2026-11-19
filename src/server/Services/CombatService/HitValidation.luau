@@ -77,12 +77,16 @@ function HitValidation.clearLine(from: Vector3, to: Vector3): boolean
 	return Workspace:Raycast(from, offset.Unit * (distance - 0.25), worldParams) == nil
 end
 
--- The claimed hit must be near where the server sees the part, with clear line of sight.
-function HitValidation.checkHit(shot: Types.ShotPayload, part: BasePart): string?
+-- The claimed hit must be near the part, where the server sees it now or where the shooter saw
+-- it (`seenAt`, from CombatService/Rewind), with clear line of sight.
+function HitValidation.checkHit(shot: Types.ShotPayload, part: BasePart, seenAt: Vector3?): string?
 	local slack = part.Size.Magnitude / 2
 		+ CombatConfig.HIT_TOLERANCE
 		+ part.AssemblyLinearVelocity.Magnitude * CombatConfig.HIT_LAG
-	if (shot.endPoint - part.Position).Magnitude > slack then
+	local nearNow = (shot.endPoint - part.Position).Magnitude <= slack
+	local nearSeen = seenAt ~= nil
+		and (shot.endPoint - seenAt).Magnitude <= part.Size.Magnitude / 2 + CombatConfig.HIT_TOLERANCE
+	if not nearNow and not nearSeen then
 		return "hit point far from target"
 	end
 

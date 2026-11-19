@@ -20,6 +20,14 @@ local HEIGHT = 26
 
 local Notices = {}
 
+-- A message from this client itself (checking your magazine), shown like the server's.
+local shown: ((Types.Notice) -> ())? = nil
+function Notices.push(text: string, kind: "Loot" | "Info" | "Warning" | "Quest"?)
+	if shown then
+		shown({ text = text, kind = kind or "Info" })
+	end
+end
+
 function Notices.mount(gui: ScreenGui): ((dt: number) -> ())?
 	local column = Instance.new("Frame")
 	column.Name = "Notices"
@@ -36,7 +44,7 @@ function Notices.mount(gui: ScreenGui): ((dt: number) -> ())?
 	column.Parent = gui
 
 	local order = 0
-	Net.Notify:onClient(function(notice: Types.Notice)
+	local function show(notice: Types.Notice)
 		order += 1
 		local accent = if notice.kind == "Warning"
 			then Theme.DANGER
@@ -87,7 +95,9 @@ function Notices.mount(gui: ScreenGui): ((dt: number) -> ())?
 				fade:Play()
 			end
 		end)
-	end)
+	end
+	shown = show
+	Net.Notify:onClient(show)
 	return nil
 end
 

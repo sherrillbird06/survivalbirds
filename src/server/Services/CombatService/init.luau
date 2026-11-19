@@ -28,6 +28,7 @@ local GlassConfig = require(Shared.Config.Glass)
 local MeleeConfig = require(Shared.Config.Melee)
 
 local HitValidation = require(script.HitValidation)
+local Rewind = require(script.Rewind)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
 local GlassService = require(script.Parent.GlassService)
 local GuardService = require(script.Parent.GuardService)
@@ -581,7 +582,8 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	local victim = if part then HitValidation.findCombatant(part) else nil
 	if part and victim and victim ~= character then
 		hitCharacter = true
-		local hitError = HitValidation.checkHit(shot, part)
+		local seenAt = Rewind.partAt(victim, part, os.clock() - Rewind.delayFor(player))
+		local hitError = HitValidation.checkHit(shot, part, seenAt)
 		if hitError then
 			reject(player, hitError)
 		else
@@ -792,6 +794,7 @@ function CombatService.init()
 end
 
 function CombatService.start()
+	Rewind.start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)

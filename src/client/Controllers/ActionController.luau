@@ -96,6 +96,10 @@ function ActionController.start()
 		ActionController.play(id, true)
 	end)
 
+	WeaponController.Checked:Connect(function()
+		ActionController.play("CheckMag", true)
+	end)
+
 	local lastFilter = -1
 	local lastHealth = -1
 	player.CharacterAdded:Connect(function()

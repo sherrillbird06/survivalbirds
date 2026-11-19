@@ -43,9 +43,20 @@ export type WeaponDef = {
 		recovery: number, -- bloom recovered per second
 	},
 	recoil: {
-		pitch: number,
+		pitch: number, -- degrees up per shot
 		yaw: number, -- random +/- per shot
 		adsMultiplier: number,
+		-- the pattern (WeaponController): each shot in a string kicks `climb` more than the last,
+		-- up to `climbMax` times the first; the muzzle wanders `drift` degrees a shot to one side
+		-- and swaps sides now and then; the first shot after `reset` seconds off the trigger kicks
+		-- `firstShot` times as hard; `keep` is how much of the kick stays in your aim (the rest
+		-- springs back)
+		climb: number?,
+		climbMax: number?,
+		drift: number?,
+		firstShot: number?,
+		reset: number?,
+		keep: number?,
 	},
 	ads: {
 		fovScale: number,
@@ -92,8 +103,8 @@ local DEFS: { WeaponDef } = {
 		caliber = "5.56x45mm",
 		fireMode = "Auto",
 		rpm = 750,
-		damage = 24,
-		headshotMultiplier = 1.6,
+		damage = 26,
+		headshotMultiplier = 1.7,
 		range = 320,
 		falloffStart = 60,
 		falloffEnd = 180,
@@ -101,16 +112,28 @@ local DEFS: { WeaponDef } = {
 		magSize = 30,
 		reserveMax = 240,
 		reloadTime = 2.3,
+		-- a workhorse at medium range: tap or burst it and it's accurate; hold the trigger and it
+		-- climbs and wanders off the target
 		spread = {
-			hip = 2.2,
-			ads = 0.3,
-			moving = 1.2,
-			crouchMultiplier = 0.75,
-			perShot = 0.22,
-			maxBloom = 2.4,
+			hip = 2.6,
+			ads = 0.22,
+			moving = 2.6,
+			crouchMultiplier = 0.7,
+			perShot = 0.16,
+			maxBloom = 2.2,
 			recovery = 6,
 		},
-		recoil = { pitch = 0.55, yaw = 0.22, adsMultiplier = 0.7 },
+		recoil = {
+			pitch = 0.75,
+			yaw = 0.2,
+			adsMultiplier = 0.7,
+			climb = 0.16,
+			climbMax = 2.6,
+			drift = 0.32,
+			firstShot = 0.5,
+			reset = 0.28,
+			keep = 0.62,
+		},
 		ads = { fovScale = 0.8, sight = "RedDot", eyeDistance = 1.15 },
 		grip = CFrame.new(0, -0.1, 0.05),
 		model = {
@@ -177,8 +200,8 @@ local DEFS: { WeaponDef } = {
 		caliber = "9x19mm",
 		fireMode = "Semi",
 		rpm = 400,
-		damage = 32,
-		headshotMultiplier = 1.8,
+		damage = 30,
+		headshotMultiplier = 2,
 		range = 160,
 		falloffStart = 25,
 		falloffEnd = 70,
@@ -186,16 +209,27 @@ local DEFS: { WeaponDef } = {
 		magSize = 12,
 		reserveMax = 72,
 		reloadTime = 2.0, -- matches its reload recording (Config/Audio Pistol_Reload)
+		-- the close-quarters tool: the steadiest from the hip and on the move, a sharp kick that
+		-- settles fast, so paced shots land and mashed ones don't
 		spread = {
-			hip = 1.6,
-			ads = 0.4,
-			moving = 0.8,
-			crouchMultiplier = 0.8,
-			perShot = 0.55,
-			maxBloom = 2,
-			recovery = 5,
+			hip = 1.0,
+			ads = 0.32,
+			moving = 0.7,
+			crouchMultiplier = 0.85,
+			perShot = 0.7,
+			maxBloom = 2.4,
+			recovery = 8,
 		},
-		recoil = { pitch = 1.2, yaw = 0.35, adsMultiplier = 0.75 },
+		recoil = {
+			pitch = 1.7,
+			yaw = 0.45,
+			adsMultiplier = 0.75,
+			climb = 0.05,
+			climbMax = 1.3,
+			firstShot = 1,
+			reset = 0.22,
+			keep = 0.25,
+		},
 		ads = { fovScale = 0.9, sight = "Iron", eyeDistance = 1.5 },
 		grip = CFrame.new(0, -0.05, 0),
 		model = {
@@ -238,16 +272,17 @@ table.insert(DEFS, {
 	magSize = 5,
 	reserveMax = 40,
 	reloadTime = 3.6,
+	-- dead on when you're still and aimed; on the move or from the hip it's a guess
 	spread = {
 		hip = 4.5,
 		ads = 0.02,
-		moving = 3,
+		moving = 4,
 		crouchMultiplier = 0.6,
 		perShot = 0,
 		maxBloom = 0,
 		recovery = 10,
 	},
-	recoil = { pitch = 3.4, yaw = 0.7, adsMultiplier = 0.55 },
+	recoil = { pitch = 4.5, yaw = 0.8, adsMultiplier = 0.55, keep = 0.2 },
 	ads = { fovScale = 0.2, sight = "Scope", eyeDistance = 1.0 },
 	grip = CFrame.new(0, -0.1, 0.05),
 	model = {

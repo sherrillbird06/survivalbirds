@@ -145,8 +145,8 @@ function CameraController.setMenuOpen(open: boolean)
 	end
 end
 
-function CameraController.recoil(pitchKick: number, yawKick: number)
-	local permanent = CameraConfig.RECOIL_PERMANENT
+function CameraController.recoil(pitchKick: number, yawKick: number, keep: number?)
+	local permanent = keep or CameraConfig.RECOIL_PERMANENT
 	pitch = math.clamp(pitch + pitchKick * permanent, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
 	yaw += yawKick * permanent
 	recoilTarget += Vector3.new(pitchKick, yawKick, 0) * (1 - permanent)

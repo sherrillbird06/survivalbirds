@@ -22,6 +22,7 @@ local Ballistics = require(Shared.Util.Ballistics)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
 local MovementController = require(script.Parent.MovementController)
+local Notices = require(script.Parent.HudController.Notices)
 
 type WeaponDef = Weapons.WeaponDef
 type Ammo = { mag: number, reserve: number }
@@ -49,6 +50,17 @@ local triggerHeld = false
 local triggerReset = true -- semi-auto needs the trigger released between shots
 local nextShotAt = 0
 local bloom = 0
+local checkMagazine: (def: WeaponDef) -> ()
+-- the recoil pattern: shots in the current string, which side the muzzle is drifting to
+local chain = 0
+local lastShotAt = -math.huge
+local driftSide = 1
+local lastSprintAt = -math.huge
+-- hold R to check the magazine by feel, tap to reload
+local reloadHeldAt: number? = nil
+local magChecked = false
+local MAG_CHECK_HOLD = 0.35
+local SPRINT_SETTLE = 0.45 -- seconds after a sprint before the aim has settled
 local lastActivityAt = -math.huge
 
 local shotParams = RaycastParams.new()
@@ -60,6 +72,7 @@ local WeaponController = {
 	-- Fires (def, endPoint, result) for every local shot, before the server answers.
 	Fired = Signal.new(),
 	DryFired = Signal.new(),
+	Checked = Signal.new(), -- the magazine was checked by feel (hold R); ActionController shows it
 	-- Fires (def?) when the held weapon changes.
 	EquippedChanged = Signal.new(),
 	-- Fires (def, kind) when a melee move starts: 1-4 the M1 combo, 5 the critical attack.
@@ -100,7 +113,20 @@ local function currentSpread(def: WeaponDef): number
 	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
 	local state = MovementController.getState()
 	local crouched = state == "Crouch" or state == "Prone" or state == "Slide"
-	return Ballistics.spread(def, CameraController.getAimAlpha(), moving, crouched, bloom)
+	-- what moving costs, beyond the walking penalty: running full tilt, just having stopped
+	-- sprinting, being in the air
+	local extra = 0
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local speed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+		extra += def.spread.moving * math.clamp((speed - 12) / 10, 0, 1) * 0.6
+	end
+	local settling = 1 - math.clamp((os.clock() - lastSprintAt) / SPRINT_SETTLE, 0, 1)
+	extra += def.spread.moving * settling
+	if humanoid and humanoid.FloorMaterial == Enum.Material.Air then
+		extra += def.spread.moving * 1.5
+	end
+	return Ballistics.spread(def, CameraController.getAimAlpha(), moving, crouched, bloom + extra)
 end
 
 -- The melee move under way and how far through it (0..1), or nil.
@@ -177,6 +203,36 @@ local function canFire(def: WeaponDef): boolean
 		and humanoid.Health > 0
 end
 
+-- Checking the magazine by feel (hold R): a small magazine you can count; a big one you weigh.
+checkMagazine = function(def: WeaponDef)
+	local current = ammo[def.id]
+	if current == nil or def.melee then
+		return
+	end
+	local mag, reserve = current.mag, current.reserve
+	local text: string
+	if mag <= 0 then
+		text = "EMPTY"
+	elseif def.magSize <= 12 then
+		text = if mag == 1 then "ONE ROUND LEFT" else `{mag} ROUNDS LEFT`
+	else
+		local share = mag / def.magSize
+		text = if share >= 0.9
+			then "MAG FULL"
+			elseif share >= 0.6 then "MAG FEELS MOSTLY FULL"
+			elseif share >= 0.35 then "ABOUT HALF A MAG"
+			elseif share > 0.12 then "MAG FEELS LIGHT"
+			else "LAST FEW ROUNDS"
+	end
+	local spares = reserve / math.max(1, def.magSize)
+	local spare = if reserve <= 0
+		then "NO SPARE ROUNDS"
+		elseif spares < 1 then "A FEW SPARE"
+		else `~{math.floor(spares + 0.5)} SPARE MAG{if spares >= 1.5 then "S" else ""}`
+	Notices.push(`{text} · {spare}`, if mag <= 0 then "Warning" else "Info")
+	WeaponController.Checked:Fire(def)
+end
+
 local function fire(def: WeaponDef)
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
@@ -206,10 +262,28 @@ local function fire(def: WeaponDef)
 		current.mag -= 1
 	end
 	bloom = math.min(def.spread.maxBloom, bloom + def.spread.perShot)
-	local recoilScale = 1 + (def.recoil.adsMultiplier - 1) * CameraController.getAimAlpha()
+	-- the recoil pattern: a string of shots climbs harder each time and wanders to one side; a
+	-- fresh first shot kicks less, so taps and short bursts stay on target
+	local r = def.recoil
+	local now = os.clock()
+	if now - lastShotAt > (r.reset or 0.3) then
+		chain = 0
+		if rng:NextNumber() < 0.5 then
+			driftSide = -driftSide
+		end
+	end
+	chain += 1
+	lastShotAt = now
+	if rng:NextNumber() < 0.12 then
+		driftSide = -driftSide -- the muzzle wanders back the other way now and then
+	end
+	local climb = math.min(r.climbMax or 1, 1 + (r.climb or 0) * (chain - 1))
+	local first = if chain == 1 then (r.firstShot or 1) else 1
+	local recoilScale = (1 + (r.adsMultiplier - 1) * CameraController.getAimAlpha()) * climb * first
 	CameraController.recoil(
-		math.rad(def.recoil.pitch) * recoilScale,
-		math.rad(rng:NextNumber(-1, 1) * def.recoil.yaw) * recoilScale
+		math.rad(r.pitch) * recoilScale,
+		math.rad(rng:NextNumber(-1, 1) * r.yaw + (r.drift or 0) * driftSide) * recoilScale,
+		r.keep
 	)
 	MovementController.holdAimFacing(FIRE_FACING_SECONDS)
 	lastActivityAt = os.clock()
@@ -276,8 +350,16 @@ local function step(dt: number)
 		return
 	end
 	local now = os.clock()
+	if MovementController.getState() == "Sprint" then
+		lastSprintAt = now
+	end
 	if reloading and now > reloadStartedAt + reloadDuration + RELOAD_TIMEOUT then
 		reloading = false
+	end
+	-- held R long enough: check the magazine instead of reloading
+	if reloadHeldAt and not magChecked and now - reloadHeldAt >= MAG_CHECK_HOLD then
+		magChecked = true
+		checkMagazine(def)
 	end
 	if not triggerHeld then
 		return
@@ -320,12 +402,22 @@ function WeaponController.init()
 		end
 		return true
 	end)
+	-- R: tap to reload (or, with a blade, the critical attack); hold to check the magazine
 	InputController.on("Reload", function(pressed: boolean): boolean?
-		if pressed then
-			local def = equipped
-			if def and def.melee then
+		local def = equipped
+		if def and def.melee then
+			if pressed then
 				crit()
-			else
+			end
+			return true
+		end
+		if pressed then
+			reloadHeldAt = os.clock()
+			magChecked = false
+		else
+			local tapped = reloadHeldAt ~= nil and not magChecked
+			reloadHeldAt = nil
+			if tapped then
 				reload()
 			end
 		end

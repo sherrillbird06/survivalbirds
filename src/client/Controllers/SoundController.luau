@@ -26,6 +26,7 @@ local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
+local CameraController = require(script.Parent.CameraController)
 
 type Emitter = { attachment: Attachment, sound: Sound }
 type Walker = { last: Vector3, walked: number }
@@ -352,6 +353,10 @@ function SoundController.init()
 			return
 		end
 		shotSounds(def, nil)
+		local mag = WeaponController.getAmmo()
+		if mag == 0 then
+			SoundController.play("Last_Round") -- the slide locks back: that was the last one
+		end
 	end)
 	WeaponController.DryFired:Connect(function()
 		SoundController.play("Dry_Click")
@@ -365,10 +370,22 @@ function SoundController.init()
 		local def = Weapons.get(shot.weaponId)
 		if def and not def.melee then
 			shotSounds(def, shot.origin)
+			if shot.hitCharacter then
+				SoundController.playAt("Hit_Flesh", shot.endPoint) -- someone near you took a round
+			end
 		end
 	end)
-	Net.HitConfirm:onClient(function()
-		SoundController.play("Hitmarker")
+	-- Your hits, heard: a thud on a body, a crunch and a jolt on a head, the body dropping on a kill.
+	Net.HitConfirm:onClient(function(hit: Types.HitConfirm)
+		if hit.headshot then
+			SoundController.play("Hit_Head")
+			CameraController.shake(0.06)
+		else
+			SoundController.play("Hit_Flesh")
+		end
+		if hit.killed then
+			task.delay(0.25, SoundController.playAt, "Kill_Fall", hit.position)
+		end
 	end)
 end
 

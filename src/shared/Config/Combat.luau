@@ -14,8 +14,13 @@ return table.freeze({
 	ORIGIN_LAG = 0.35,
 	-- Claimed hit point must be within the hit part's half-size plus this many studs,
 	-- plus the target's speed times HIT_LAG seconds, of where the server sees that part.
-	HIT_TOLERANCE = 3,
-	HIT_LAG = 0.4,
+	-- With lag compensation (CombatService/Rewind) the target is also checked where the shooter
+	-- saw it, so these stay tight.
+	HIT_TOLERANCE = 1.5,
+	HIT_LAG = 0.15,
+	-- Rewind: look back the shooter's one-way ping plus the interpolation delay, at most this far.
+	REWIND_INTERP = 0.1,
+	REWIND_MAX = 0.6,
 	-- Claimed hit point may sit at most this far off the reported shot ray.
 	RAY_TOLERANCE = 2.5,
 	-- Shots the fire-rate bucket allows back to back (absorbs network jitter).

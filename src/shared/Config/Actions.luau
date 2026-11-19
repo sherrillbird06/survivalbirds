@@ -185,6 +185,22 @@ local CLIPS: { [string]: Clip } = {
 		},
 	},
 
+	-- Checking the magazine (hold R): the left hand drops to the magazine, tips it up toward the
+	-- eyes to look and weigh it, and goes back to the weapon.
+	CheckMag = {
+		duration = 0.95,
+		arms = { "Left" },
+		blendIn = 0.1,
+		blendOut = 0.2,
+		keys = {
+			{ t = 0, left = V(0.1, 0.2, -1.1), leftPole = V(-1, -0.8, 0.2), neck = V(0, 0, 0) },
+			{ t = 0.2, left = V(0.15, -0.05, -0.85), leftPole = V(-1, -0.6, 0.3), neck = V(-10, -4, 0) },
+			{ t = 0.45, left = V(-0.05, 0.55, -1.05), leftPole = V(-1, -1, 0.1), neck = V(-14, 8, 4) },
+			{ t = 0.62, left = V(-0.02, 0.6, -1.08), leftPole = V(-1, -1, 0.1), neck = V(-14, 10, 5) },
+			{ t = 0.95, left = V(0.1, 0.2, -1.1), leftPole = V(-1, -0.8, 0.2), neck = V(0, 0, 0) },
+		},
+	},
+
 	-- Reaching over the right shoulder for the rifle on your back, as it's drawn.
 	DrawBack = {
 		duration = 0.5,

@@ -81,6 +81,12 @@ Audio.SOUNDS = {
 	Rifle_Reload = store({ 5652257395 }, 0.7, 0, 45),
 	Pistol_Reload = store({ 138248399002834 }, 0.7, 0, 40),
 	Swing = store({ 79732830869206 }, 0.55, 0.12, 35),
+	-- hits you can hear land: a wet thud on a body, a crunch on a head, a body dropping on a kill
+	Hit_Flesh = store({ 127713737439439, 9113568338 }, 0.75, 0.1, 60),
+	Hit_Head = store({ 9113660941 }, 0.95, 0.06, 80),
+	Kill_Fall = store({ 9113480917 }, 1, 0.08, 90),
+	-- the slide or bolt locking back on the last round
+	Last_Round = store({ 9065325416 }, 0.5, 0.03),
 	Growl = store({ 9113980319 }, 0.9, 0.1, 160),
 	Pack_Open = store({ 9113667260 }, 1, 0.06),
 	Mag_Out = synth({ "Mag_Out" }, 0.55, 0.03, 40),
@@ -126,6 +132,8 @@ Audio.BED_FADE = 4 -- seconds to crossfade between beds
 -- Inside the mask (SoundController): your breathing, and the world muffled through the rubber.
 Audio.MASK_BREATH = table.freeze({ id = "rbxassetid://104496017243441", volume = 0.55 })
 Audio.MASK_MUFFLE = table.freeze({ high = -16, mid = -5, low = 1 }) -- EqualizerSoundEffect gains, dB
+-- Your heart when you're hurt (InjuryController): one beat, looped faster the worse it is.
+Audio.HEARTBEAT = table.freeze({ id = "rbxassetid://71395510617597", volume = 0.75 })
 -- The Geiger counter on your forearm (WatchController): a loop of clicks, faster the hotter.
 Audio.GEIGER = table.freeze({ id = "rbxassetid://281066056", volume = 0.5 })
 -- Underground (UndergroundController): a low rumble and cave reverb.
