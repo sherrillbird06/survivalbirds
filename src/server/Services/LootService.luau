@@ -144,9 +144,9 @@ function LootService.drop(owner: Player, rolls: { ItemRoll.Roll }, center: Vecto
 end
 
 -- Drops items anyone can pick up (what a dead player loses).
-function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3)
+function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3, lifetime: number?)
 	for _, roll in rolls do
-		dropFor(nil, roll, center, PvpConfig.CONTAMINATED.dropLifetime)
+		dropFor(nil, roll, center, lifetime or PvpConfig.CONTAMINATED.dropLifetime)
 	end
 end
 

@@ -36,6 +36,7 @@ local template: Types.Profile = {
 	settings = table.clone(SettingsConfig.DEFAULTS),
 	grants = {},
 	filterSeconds = 0,
+	expedition = { doleAt = 0 },
 }
 
 return template

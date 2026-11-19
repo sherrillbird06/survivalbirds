@@ -29,6 +29,8 @@
 --   "equip", instanceId        -> puts a carried item on (holster, back, face)
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
+--   "leave"                    -> runs what leaving the game does to the profile (logout place,
+--                                 combat-log drop) without leaving; returns the expedition state
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -356,6 +358,14 @@ local function invoke(command: string, ...: any): any
 		end
 		CombatService.damage(target, tonumber(args[1]) or 20, player.Character, args[2] or "R4Carbine", false)
 		return `shot {target.Name}`
+	elseif command == "leave" then
+		DataService.Leaving:Fire(player)
+		local profile = DataService.get(player)
+		if profile == nil then
+			return "no profile"
+		end
+		local logout = profile.expedition.logout
+		return `logout={if logout then `{math.floor(logout.x)},{math.floor(logout.z)}` else "none"} combatLogged={profile.expedition.combatLogged} carried={#profile.inventory}`
 	elseif command == "apex" then
 		local model = ApexService.get()
 		return if model then tostring(model:GetPivot().Position) else "no roosts"

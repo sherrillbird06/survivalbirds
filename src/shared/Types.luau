@@ -149,6 +149,13 @@ export type Settings = {
 	toggleCrouch: boolean,
 }
 
+-- Where an expedition stands between sessions (Config/Expedition, ExpeditionService).
+export type Expedition = {
+	doleAt: number, -- os.time() of the last pistol handed to a survivor with none
+	logout: { x: number, y: number, z: number }?, -- left the game here, on the surface
+	combatLogged: boolean?, -- left mid-fight: the pack was dropped where they stood
+}
+
 -- Persistent player profile (brief §10). Bump via Migrations, never by editing in place.
 export type Profile = {
 	version: number,
@@ -167,6 +174,7 @@ export type Profile = {
 	settings: Settings,
 	grants: { [string]: boolean }, -- one-time grants already given (starter kit, event rewards)
 	filterSeconds: number, -- clean air left in the filter in the mask (Config/Radiation)
+	expedition: Expedition,
 }
 
 -- The slice of the profile replicated to the owning client.

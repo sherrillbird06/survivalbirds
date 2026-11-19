@@ -40,6 +40,8 @@ local DataService = {
 	priority = 0,
 	-- Fires (player, profile) once the profile is loaded, migrated and replicated.
 	ProfileLoaded = Signal.new(),
+	-- a player is leaving: the last chance to change their profile before it's saved
+	Leaving = Signal.new(),
 }
 
 local function toPublic(profile: Profile): Types.PublicProfile
@@ -175,6 +177,9 @@ function DataService.start()
 
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local session = sessions[player]
+		if session then
+			DataService.Leaving:Fire(player) -- handlers run synchronously, before the save
+		end
 		sessions[player] = nil
 		if session then
 			session:EndSession()

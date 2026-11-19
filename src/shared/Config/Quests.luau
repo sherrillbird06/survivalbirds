@@ -147,6 +147,65 @@ local LIST: { Quest } = {
 		rewards = { xp = 300, scrip = 150, items = { { item = "Ammo9mm", count = 24 } } },
 		repeatable = true,
 	},
+	-- jobs that send you after the scarcer finds (Phase 6): each pays well over what a trader
+	-- gives for the same goods, so it's worth carrying them home rather than selling them
+	{
+		id = "RadioValves",
+		giver = "Tinker",
+		title = "Radio Valves",
+		summary = "Wick wants to hear what's on the air up top. Offices and the industrial yards still have electronics in the walls. Bring three.",
+		objectives = {
+			{
+				type = "Deliver",
+				text = "Bring Wick electronics",
+				item = "Electronics",
+				count = 3,
+				to = "Tinker",
+			},
+		},
+		rewards = { xp = 240, scrip = 140, items = { { item = "Filter", count = 1 } } },
+		repeatable = true,
+	},
+	{
+		id = "Heirlooms",
+		giver = "Tinker",
+		title = "Heirlooms",
+		summary = "Somebody down here will trade a good coat for a wedding ring. The financial towers are full of them, and full of worse.",
+		objectives = {
+			{ type = "Deliver", text = "Bring Wick valuables", item = "Valuables", count = 2, to = "Tinker" },
+		},
+		rewards = { xp = 260, scrip = 140, items = { { item = "AnyGear", rarity = "Standard" } } },
+		repeatable = true,
+	},
+	{
+		id = "Reagents",
+		giver = "Medic",
+		title = "Reagents",
+		summary = "The sister's shelves are bare. Chemicals from the hospital, the shops, the yards: six of them, and she'll make medicine of it.",
+		objectives = {
+			{ type = "Deliver", text = "Bring chemicals", item = "Chemicals", count = 6, to = "Medic" },
+		},
+		rewards = { xp = 200, scrip = 60, items = { { item = "Medkit", count = 1 } } },
+		repeatable = true,
+	},
+	{
+		id = "IntoTheZone",
+		giver = "Warden",
+		title = "Into the Zone",
+		summary = "Hale wants to know who's holding the walled zone this week. Go in, see for yourself, and leave three of them where you found them.",
+		objectives = {
+			{ type = "Reach", text = "Get inside the Contested Zone", zone = "Contested" },
+			{
+				type = "Kill",
+				text = "Kill anything that holds it",
+				count = 3,
+				filter = { zone = "Contested" },
+				zone = "Contested",
+			},
+		},
+		rewards = { xp = 450, scrip = 260, items = { { item = "Ammo556", count = 30 } } },
+		repeatable = true,
+	},
 
 	-- Quartermaster Mara Voss (safehouse)
 	{

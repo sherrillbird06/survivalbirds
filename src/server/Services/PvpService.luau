@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local PvpConfig = require(Shared.Config.Pvp)
+local Expedition = require(Shared.Config.Expedition)
 local PvpRules = require(Shared.Util.PvpRules)
 local DataService = require(script.Parent.DataService)
 local CombatService = require(script.Parent.CombatService)
@@ -189,7 +190,8 @@ local function settle(player: Player, character: Model, killer: Model?)
 		return have -- everything falls where you die; only the knife stays
 	end, true)
 	if #dropped > 0 then
-		LootService.dropPublic(dropped, root.Position)
+		-- it lies there a good while: there's a chance to go back for it (Config/Expedition)
+		LootService.dropPublic(dropped, root.Position, Expedition.DEATH_DROP_SECONDS)
 		InventoryService.notify(player, "YOU DROPPED EVERYTHING YOU CARRIED", "Warning")
 	end
 

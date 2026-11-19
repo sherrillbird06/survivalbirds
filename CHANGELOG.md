@@ -346,3 +346,21 @@
     - **Shellback:** it charged at 30 studs/s, hit a test wall, was dazed for 3.5 s with the 1.5× bonus set, and recovered.
     - **Longshank:** shot at the moment it lunged, it did no damage and backed off to 35 studs. A lunge that wasn't shot bit for 25.
   - **Not tried in play:** quiet areas (map spawns only exist in the release map), Militia morale, and the extra damage on real rounds while dazed (it's set, but only checked through the attribute).
+- **Phase 6, part 1: the expedition loop (Config/Expedition, ExpeditionService):**
+  - **Recovering a lost pack:** what you drop on death now lies there for 15 minutes, up from 3, and anyone can take it. Once you're back on your feet you're told which district it's in, so going back for it is a real choice and a race.
+  - **Logging out is no longer a way home:**
+    - Leaving the game on the surface brings you back where you left, not to the Undercroft.
+    - Leaving within 15 seconds of hurting or being hurt drops your pack where you stood, as a death would, and you're told so when you're next back.
+  - **No dead end:** respawns already gave a worn mask and a filter if you had none. Now, after a death, a survivor with no gun in the pack or the stash is also given an old P9 and a magazine, at most once every 20 minutes. A brand-new survivor still starts with only a knife.
+  - **Four new repeatable jobs:** Radio Valves (electronics) and Heirlooms (valuables) for Wick, Reagents (chemicals) for the Sister, and Into the Zone for Hale (go into the Contested Zone and kill three there). Each pays well over what a trader gives for the same goods.
+  - **Data:** profiles gain an `expedition` field (filled in on load). DataService has a `Leaving` hook that runs before the save.
+  - **New QA command:** `leave` runs the logout rules without leaving the game.
+  - **Playtested in Studio:**
+    - **Leaving on the surface with no fight:** the place was saved and the pack kept (5 items).
+    - **Leaving just after being hurt:** all 5 items dropped there and the combat-log flag was set.
+    - **Dying on the surface with no gun anywhere:** "YOU DROPPED EVERYTHING YOU CARRIED", then on respawn "YOUR PACK LIES IN FLOODED DOWNTOWN · ABOUT 15 MIN", and an old P9 with 12 rounds. A second death inside the cooldown gave no pistol.
+    - **Drops lasting longer:** all 11 drops were still on the ground more than 3 minutes after the first.
+  - **Not tried:**
+    - Rejoining at the saved place: Studio can't save and reload a profile.
+    - The new jobs end to end.
+    - Two players racing for a dropped pack.
