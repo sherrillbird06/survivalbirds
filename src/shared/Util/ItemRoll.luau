@@ -121,7 +121,8 @@ function ItemRoll.stack(template: Items.ItemTemplate, count: number): Roll
 end
 
 -- Every item a loot table yields for one kill or crate.
-function ItemRoll.loot(tableId: string, rng: Random): { Roll }
+-- `level` and `bias` are added to the table's gear score and rarity bias (a district's tier).
+function ItemRoll.loot(tableId: string, rng: Random, level: number?, bias: number?): { Roll }
 	local lootTable = LootTables.get(tableId)
 	local results: { Roll } = {}
 	if lootTable == nil then
@@ -144,8 +145,11 @@ function ItemRoll.loot(tableId: string, rng: Random): { Roll }
 					local count = if entry.count then rng:NextInteger(entry.count.min, entry.count.max) else 1
 					table.insert(results, ItemRoll.stack(template, count))
 				else
-					local rarity = ItemRoll.rarity(rng, lootTable.rarityBias)
-					table.insert(results, ItemRoll.equipment(template, rarity, lootTable.level, rng))
+					local rarity = ItemRoll.rarity(rng, math.min(1, lootTable.rarityBias + (bias or 0)))
+					table.insert(
+						results,
+						ItemRoll.equipment(template, rarity, lootTable.level + (level or 0), rng)
+					)
 				end
 			end
 		end

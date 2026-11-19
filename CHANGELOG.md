@@ -269,4 +269,21 @@
       - **Checked in play:** a dummy just off the crosshair 4 studs ahead took both swings (77.7 damage); one 15 studs away took none; a forged swing claiming an 18-stud hit was refused.
       - Timing, parry window (0.22 s, no mashing), dodge invulnerability (0.32 s) and guard break reviewed and unchanged. *Not tested against another player.*
     - Reload audit, no change needed: a partial reload tops the magazine up with nothing lost; switching weapons, dying or leaving cancels a reload; an empty gun clicks and reloads on its own; the last round now clicks too. Selling a gun to a trader still loses what's in it.
+  - **Loot and scarcity (Phase 3):**
+    - **Containers are shared and finite:** whoever searches first takes what's in it. It then stays empty for everyone for 15–25 minutes ("EMPTY · SOMEONE GOT HERE FIRST"). Before, every player rolled their own loot and could search the same crate again every 5 minutes. Vault 7's lockers still refill only when a card opens the vault.
+    - **Where you search matters (`Config/Loot`):** a district can swap a kind of container for a local pool. Hospital crates, offices and shops hold medical supplies and chemicals. Rail yard and industrial crates hold scrap, chemicals, electronics and tools. Port crates hold imported goods and valuables. Financial offices and shops hold valuables. The Contested Zone and the ridge's army stores hold military kit.
+    - **District tiers:** a district's tier sets how often a container is empty (40% / 30% / 18%, the Contested Zone 15%) and adds gear score and rarity.
+    - **Less padding:** searches no longer get a free extra roll, and enemies and bodies can come up empty again.
+    - **New loot:** Chemicals (for Phase 4 crafting), Electronics and Valuables (sellable to Quill).
+    - **Traders have limited stock:** shared by the whole server, it comes back 20 minutes after the last sale ("SOLD OUT · MORE IN ABOUT N MIN"). Prices rose: a filter is 55, five filters 250, a medkit 50, 30 rifle rounds 70.
+    - **Measured** over 400 rolled searches each. Per 10 searches:
+      | Where | Empty | Haul |
+      |---|---|---|
+      | Suburbs house | 37% | 3 rounds, 0.8 filters, 0.6 medkits |
+      | Hospital crate | 41% | 3.5 medkits, 2.6 filters, 6 chemicals |
+      | Rail yard crate | 30% | 23 scrap, 3 chemicals |
+      | Financial office | 18% | 17 valuables |
+      | Contested crate | 16% | 63 rounds, 2.7 filters, 0.8 guns |
+
+      *Not yet tried on the real map; filter supply for new players to be watched.*
   - Still to do: a two-player test of trading, and baking a release place so the Undercroft and Vault 7 sit in the real map (Vault 7's spot in the Contested Zone is unchecked against the buildings there).

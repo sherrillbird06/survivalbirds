@@ -42,11 +42,34 @@ local function notify(player: Player, text: string, kind: string)
 	InventoryService.notify(player, text, kind :: any)
 end
 
+-- What each trader has left of each offer on this server, and when it last sold.
+local stock: { [string]: { [number]: { left: number, soldAt: number } } } = {}
+
+local function left(trader: Traders.Trader, index: number, offer: Traders.Offer): number
+	local byOffer = stock[trader.id]
+	if byOffer == nil then
+		byOffer = {}
+		stock[trader.id] = byOffer
+	end
+	local entry = byOffer[index]
+	if entry == nil or os.clock() - entry.soldAt >= Traders.RESTOCK_SECONDS then
+		entry = { left = offer.stock, soldAt = os.clock() }
+		byOffer[index] = entry
+	end
+	return entry.left
+end
+
 local function buy(player: Player, trader: Traders.Trader, index: number)
 	local offer = trader.sells[index]
 	local profile = DataService.get(player)
 	local template = offer and Items.get(offer.item)
 	if offer == nil or profile == nil or template == nil then
+		return
+	end
+	if left(trader, index, offer) <= 0 then
+		local entry = stock[trader.id][index]
+		local minutes = math.max(1, math.ceil((Traders.RESTOCK_SECONDS - (os.clock() - entry.soldAt)) / 60))
+		notify(player, `SOLD OUT · MORE IN ABOUT {minutes} MIN`, "Warning")
 		return
 	end
 	if profile.currency.scrip < offer.price then
@@ -62,6 +85,9 @@ local function buy(player: Player, trader: Traders.Trader, index: number)
 		return
 	end
 	profile.currency.scrip -= offer.price
+	local entry = stock[trader.id][index]
+	entry.left -= 1
+	entry.soldAt = os.clock()
 	DataService.replicate(player)
 	notify(
 		player,

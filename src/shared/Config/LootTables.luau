@@ -277,6 +277,76 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "BunkerKeycard", weight = 1.5, count = { min = 1, max = 1 } },
 		},
 	},
+	-- District pools (Config/Loot): what a kind of container holds in a district that has its own.
+	Medical = {
+		rolls = 2,
+		level = 105,
+		rarityBias = 0.3,
+		entries = {
+			{ item = "Medkit", weight = 30, count = { min = 1, max = 1 } },
+			{ item = "Filter", weight = 16, count = { min = 1, max = 2 } },
+			{ item = "Chemicals", weight = 26, count = { min = 1, max = 3 } },
+			{ item = "Cloth", weight = 16, count = { min = 1, max = 3 } },
+			{ item = "ArmorKit", weight = 5, count = { min = 1, max = 1 } },
+			{ item = "Electronics", weight = 7, count = { min = 1, max = 1 } },
+		},
+	},
+	Industrial = {
+		rolls = 2,
+		level = 105,
+		rarityBias = 0.2,
+		entries = {
+			{ item = "Scrap", weight = 40, count = { min = 2, max = 5 } },
+			{ item = "Chemicals", weight = 16, count = { min = 1, max = 2 } },
+			{ item = "Electronics", weight = 14, count = { min = 1, max = 2 } },
+			{ item = "Filter", weight = 7, count = { min = 1, max = 1 } },
+			{ item = "Ammo556", weight = 4, count = { min = 3, max = 8 } },
+			{ item = "AnyGear", weight = 10 },
+		},
+	},
+	Port = {
+		rolls = 2,
+		level = 108,
+		rarityBias = 0.3,
+		entries = {
+			{ item = "Scrap", weight = 18, count = { min = 1, max = 4 } },
+			{ item = "Valuables", weight = 14, count = { min = 1, max = 1 } },
+			{ item = "Electronics", weight = 12, count = { min = 1, max = 2 } },
+			{ item = "Ammo556", weight = 8, count = { min = 4, max = 10 } },
+			{ item = "Filter", weight = 9, count = { min = 1, max = 1 } },
+			{ item = "AnyGear", weight = 20 },
+			{ item = "AnyWeapon", weight = 2 },
+		},
+	},
+	Valuables = {
+		rolls = 2,
+		level = 110,
+		rarityBias = 0.5,
+		entries = {
+			{ item = "Valuables", weight = 34, count = { min = 1, max = 2 } },
+			{ item = "Electronics", weight = 20, count = { min = 1, max = 2 } },
+			{ item = "Medkit", weight = 5, count = { min = 1, max = 1 } },
+			{ item = "Filter", weight = 8, count = { min = 1, max = 1 } },
+			{ item = "AnyGear", weight = 15 },
+		},
+	},
+	Military = {
+		rolls = 2,
+		level = 115,
+		rarityBias = 0.6,
+		entries = {
+			{ item = "Ammo556", weight = 22, count = { min = 6, max = 15 } },
+			{ item = "Ammo762", weight = 10, count = { min = 3, max = 8 } },
+			{ item = "Ammo9mm", weight = 10, count = { min = 6, max = 12 } },
+			{ item = "ArmorKit", weight = 14, count = { min = 1, max = 1 } },
+			{ item = "Medkit", weight = 8, count = { min = 1, max = 1 } },
+			{ item = "Filter", weight = 10, count = { min = 1, max = 2 } },
+			{ item = "AnyGear", weight = 18 },
+			{ item = "AnyWeapon", weight = 4 },
+			{ item = "K91Rifle", weight = 1 },
+			{ item = "BunkerKeycard", weight = 1, count = { min = 1, max = 1 } },
+		},
+	},
 	-- Vault 7's lockers (BunkerService): the best guns and the most ammo on the map, behind a
 	-- keycard and level-4 air
 	Bunker = {
@@ -312,22 +382,25 @@ local CREATURES: { [string]: boolean } = {
 	Ferals = true,
 	PackHunter = true,
 }
+-- Phase 3 scarcity (2026-11-18): enemies and bodies can come up empty again (their tables'
+-- "Nothing" weights stand); containers don't pad with "Nothing" because whether a container is
+-- empty at all is decided by its district (Config/Loot); and searching no longer gives a free
+-- extra roll. Filters still turn up on people and in buildings, not in animals.
+local POOLS: { [string]: boolean } =
+	{ Medical = true, Industrial = true, Port = true, Valuables = true, Military = true, Bunker = true }
 for id, tbl in TABLES do
 	local total = 0
 	for _, entry in tbl.entries do
-		if entry.item == "Nothing" then
+		if entry.item == "Nothing" and SEARCHED[id] then
 			entry.weight = 0
 		end
 		total += entry.weight
 	end
-	if not CREATURES[id] then
+	if not CREATURES[id] and not POOLS[id] then
 		table.insert(
 			tbl.entries,
-			{ item = "Filter", weight = math.max(2, total * 0.12), count = { min = 1, max = 1 } }
+			{ item = "Filter", weight = math.max(2, total * 0.1), count = { min = 1, max = 1 } }
 		)
-	end
-	if SEARCHED[id] then
-		tbl.rolls += 1
 	end
 end
 

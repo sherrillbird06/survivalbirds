@@ -2,7 +2,7 @@
 -- Personal loot (brief §4.3). Every player who damaged an enemy gets their own
 -- roll from its loot table when it dies, dropped around the body and sent only
 -- to them, so nobody steals anybody's drop. Searchable crates (tag "LootCrate")
--- roll per player on a per-player cooldown. Drops live only on the server
+-- are shared and finite (Config/Loot): the first to search takes it, then it refills after a while. Drops live only on the server
 -- until picked up; the client just draws markers.
 --
 -- PvP (brief §6): kills and crates inside the Contested Zone add a roll from
@@ -26,6 +26,8 @@ local Creatures = require(Shared.Config.Creatures)
 local NamedEnemies = require(Shared.Config.NamedEnemies)
 local CombatConfig = require(Shared.Config.Combat)
 local PvpConfig = require(Shared.Config.Pvp)
+local LootConfig = require(Shared.Config.Loot)
+local Map = require(Shared.Config.Map)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -39,11 +41,11 @@ local SCATTER = 3.5 -- studs drops spread around the body
 local CRATE_TAG = "LootCrate"
 local CRATE_TABLE = "Crate"
 local CONTESTED_TABLE = "Contested"
-local CRATE_COOLDOWN = 300 -- seconds before the same player can search the same crate again
 
 local rng = Random.new()
 local drops: { [string]: Drop } = {}
-local searched: { [Instance]: { [Player]: number } } = setmetatable({}, { __mode = "k" }) :: any
+-- containers searched: when each fills again, and who emptied it
+local containers: { [Instance]: { readyAt: number, by: Player } } = setmetatable({}, { __mode = "k" }) :: any
 
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -179,22 +181,49 @@ local function onPickup(player: Player, id: string)
 	end
 end
 
--- One player searches a crate: a personal roll, at most once per CRATE_COOLDOWN.
-function LootService.search(crate: BasePart, player: Player)
-	local byPlayer = searched[crate]
-	if byPlayer == nil then
-		byPlayer = {}
-		searched[crate] = byPlayer
+-- What a container holds, by what it is and the district it stands in (Config/Loot): the table,
+-- the tier's extra gear score and rarity, and its chance of being empty.
+local function containerRoll(crate: BasePart): ({ ItemRoll.Roll }, string)
+	local tableId = crate:GetAttribute("LootTable")
+	local base = if type(tableId) == "string" then tableId else CRATE_TABLE
+	local district = Map.districtAt(crate.Position.X, crate.Position.Z)
+	local tier = LootConfig.TIERS[if district then district.tier else 1] or LootConfig.TIERS[1]
+	local local_ = if district then LootConfig.DISTRICTS[district.id] else nil
+	local pool = if local_ and local_.swap then local_.swap[base] or base else base
+	local emptyChance = if local_ and local_.emptyChance then local_.emptyChance else tier.emptyChance
+	if pool == "Bunker" then
+		emptyChance = 0 -- a vault locker is never bare when it's been restocked
 	end
+	if rng:NextNumber() < emptyChance then
+		return {}, pool
+	end
+	local rolls = ItemRoll.loot(pool, rng, tier.level, tier.bias)
+	if contested(crate.Position) then
+		for _, roll in ItemRoll.loot(CONTESTED_TABLE, rng) do
+			table.insert(rolls, roll)
+		end
+	end
+	return rolls, pool
+end
+
+-- Searching a container: it's shared and finite. Whoever searches first takes what's in it (as
+-- their own drop at its front), and it stays empty for everyone until it refills.
+function LootService.search(crate: BasePart, player: Player)
 	local now = os.clock()
-	local last = byPlayer[player]
-	if last and now - last < CRATE_COOLDOWN then
-		InventoryService.notify(player, "ALREADY SEARCHED", "Info")
+	local state = containers[crate]
+	if state and now < state.readyAt then
+		InventoryService.notify(
+			player,
+			if state.by == player then "ALREADY SEARCHED" else "EMPTY · SOMEONE GOT HERE FIRST",
+			"Info"
+		)
 		return
 	end
-	byPlayer[player] = now
-	local tableId = crate:GetAttribute("LootTable")
-	local rolls = rollFor(if type(tableId) == "string" then tableId else CRATE_TABLE, crate.Position)
+	local rolls, pool = containerRoll(crate)
+	local refill = if LootConfig.NO_RESPAWN[pool]
+		then math.huge
+		else rng:NextNumber(LootConfig.RESPAWN.min, LootConfig.RESPAWN.max)
+	containers[crate] = { readyAt = now + refill, by = player }
 	if #rolls == 0 then
 		InventoryService.notify(player, "NOTHING USEFUL", "Info")
 		return
@@ -205,9 +234,9 @@ function LootService.search(crate: BasePart, player: Player)
 	end
 end
 
--- A container fills again: everyone can search it once more (BunkerService, when a card opens Vault 7).
+-- A container fills again (BunkerService, when a card opens Vault 7).
 function LootService.restock(crate: Instance)
-	searched[crate] = nil
+	containers[crate] = nil
 end
 
 local function setupCrate(instance: Instance)

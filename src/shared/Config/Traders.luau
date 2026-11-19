@@ -7,6 +7,9 @@ export type Offer = {
 	price: number, -- scrip
 	count: number?, -- stack size bought at once (ammo, filters)
 	rarity: string?, -- for weapons and gear
+	-- how many they have to sell, shared by everyone on the server; it comes back every
+	-- RESTOCK_SECONDS. Traders back up scavenging, they don't replace it (Phase 3, 2026-11-18).
+	stock: number,
 }
 export type Trader = {
 	id: string,
@@ -26,13 +29,13 @@ local TRADERS: { [string]: Trader } = {
 		greeting = "Filters, bandages, rounds. Nothing's free down here, love.",
 		buys = true,
 		sells = {
-			{ item = "Filter", price = 40 },
-			{ item = "Filter", price = 180, count = 5 },
-			{ item = "Medkit", price = 35 },
-			{ item = "ArmorKit", price = 50 },
-			{ item = "Gear_Lantern_Mask", price = 120, rarity = "Standard" },
-			{ item = "Ammo9mm", price = 30, count = 24 },
-			{ item = "Ammo556", price = 45, count = 30 },
+			{ item = "Filter", price = 55, stock = 4 },
+			{ item = "Filter", price = 250, count = 5, stock = 1 },
+			{ item = "Medkit", price = 50, stock = 3 },
+			{ item = "ArmorKit", price = 65, stock = 2 },
+			{ item = "Gear_Lantern_Mask", price = 120, rarity = "Standard", stock = 2 },
+			{ item = "Ammo9mm", price = 40, count = 24, stock = 3 },
+			{ item = "Ammo556", price = 70, count = 30, stock = 2 },
 		},
 		look = {
 			skin = 2,
@@ -52,13 +55,13 @@ local TRADERS: { [string]: Trader } = {
 		greeting = "Bring me scrip, I'll bring you something that goes bang.",
 		buys = true,
 		sells = {
-			{ item = "P9Sidearm", price = 220, rarity = "Standard" },
-			{ item = "R4Carbine", price = 650, rarity = "Standard" },
-			{ item = "R4Carbine", price = 1400, rarity = "Specialized" },
-			{ item = "K91Rifle", price = 1100, rarity = "Standard" },
-			{ item = "Ammo9mm", price = 55, count = 48 },
-			{ item = "Ammo556", price = 85, count = 60 },
-			{ item = "Ammo762", price = 70, count = 15 },
+			{ item = "P9Sidearm", price = 220, rarity = "Standard", stock = 2 },
+			{ item = "R4Carbine", price = 650, rarity = "Standard", stock = 1 },
+			{ item = "R4Carbine", price = 1400, rarity = "Specialized", stock = 1 },
+			{ item = "K91Rifle", price = 1100, rarity = "Standard", stock = 1 },
+			{ item = "Ammo9mm", price = 70, count = 48, stock = 2 },
+			{ item = "Ammo556", price = 130, count = 60, stock = 2 },
+			{ item = "Ammo762", price = 90, count = 15, stock = 2 },
 		},
 		look = {
 			skin = 5,
@@ -104,6 +107,9 @@ local MATERIAL_PRICE: { [string]: number } = {
 	HarrowTalon = 140,
 	Filter = 15,
 	BunkerKeycard = 260,
+	Chemicals = 6,
+	Electronics = 18,
+	Valuables = 45,
 	Medkit = 12,
 	ArmorKit = 18,
 }
@@ -120,6 +126,7 @@ local AMMO_PRICE = 0.4 -- per round
 local Traders = {}
 
 Traders.TRADERS = TRADERS
+Traders.RESTOCK_SECONDS = 1200 -- each offer's stock comes back this long after its last sale
 Traders.REACH = 14 -- studs from the trader to buy or sell
 Traders.STARTING_SCRIP = 150 -- once, for a new character
 
