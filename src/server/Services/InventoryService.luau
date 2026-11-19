@@ -88,6 +88,7 @@ local function toRoll(item: Item, count: number?): ItemRoll.Roll
 		talent = item.talent,
 		count = count,
 		contaminated = item.contaminated,
+		loaded = item.loaded,
 	}
 end
 
@@ -243,6 +244,7 @@ function InventoryService.grant(
 						talent = roll.talent,
 						count = roll.count,
 						contaminated = roll.contaminated,
+						loaded = roll.loaded,
 					}
 					table.insert(profile.inventory, entry)
 				end

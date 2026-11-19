@@ -262,4 +262,6 @@
       - P9 mashed: 65% from the hip at 12 studs, 39% aimed at 25. It was 48% / 29%. Kick dropped from 1.7° to 1.3°, with less bloom per shot.
       - K-91, unchanged: re-aimed shots 100% at 100 and 200 studs. Firing again the moment the bolt closes, without re-aiming, 20%: the kick stays in your aim. From the hip at 20 studs, 38%.
       - Paced fire in the simulator now re-aims between shots, as players do.
+    - **Loaded rounds stay in the gun:** a magazine's rounds are now stored on the weapon item itself, not in the server's memory for your session. They're saved, and they drop with the gun when you die or hand it over in a trade, so whoever picks it up gets them. Before, rounds already loaded vanished on death, on leaving, or when someone else took the gun. Checked in play: drawing the R-4 loaded 30 of 60 rounds; holstering and drawing again took nothing more.
+    - Reload audit, no change needed: a partial reload tops the magazine up with nothing lost; switching weapons, dying or leaving cancels a reload; an empty gun clicks and reloads on its own; the last round now clicks too. Selling a gun to a trader still loses what's in it.
   - Still to do: a two-player test of trading, and baking a release place so the Undercroft and Vault 7 sit in the real map (Vault 7's spot in the Contested Zone is unchecked against the buildings there).

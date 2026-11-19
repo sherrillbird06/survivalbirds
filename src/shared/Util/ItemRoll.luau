@@ -17,6 +17,7 @@ export type Roll = {
 	talent: string?,
 	count: number?,
 	contaminated: boolean?, -- set on gear found in the Contested Zone
+	loaded: number?, -- rounds in a gun's magazine (Types.ItemInstance)
 }
 
 local WEAPON_MINORS = { "headshotDamage", "creatureDamage", "reloadSpeed" }

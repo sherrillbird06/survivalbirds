@@ -20,6 +20,7 @@ export type ItemInstance = {
 	talent: string?,
 	count: number?,
 	contaminated: boolean?, -- found in the Contested Zone; unusable until extracted (Config/Pvp)
+	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, dropped and traded with it
 }
 
 -- Totals from equipped gear (weapon rolls apply only while that weapon is in hand).

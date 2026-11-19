@@ -37,7 +37,6 @@ local InventoryService = require(script.Parent.InventoryService)
 type WeaponDef = Weapons.WeaponDef
 export type Hit = { direction: Vector3, part: BasePart?, power: number }
 type CombatState = {
-	mags: { [string]: number }, -- loaded rounds by weapon item id; kept across deaths
 	equipped: WeaponDef?,
 	item: Types.ItemInstance?, -- the held weapon item
 	slot: number, -- hotbar slot it was drawn from
@@ -103,7 +102,7 @@ local function sendAmmo(player: Player, state: CombatState)
 	end
 	Net.AmmoState:fireClient(player, {
 		weaponId = def.id,
-		mag = state.mags[item.id] or 0,
+		mag = item.loaded or 0,
 		reserve = InventoryService.countAmmo(player, def.caliber),
 		reloading = state.reloading,
 		reloadTime = reloadTime(player, state, def),
@@ -212,9 +211,9 @@ local function equip(player: Player, slot: number)
 		updateSlung(player, state)
 		return -- holster slot, empty slot, or pressing the held slot again
 	end
-	if state.mags[item.id] == nil and not def.melee then
+	if item.loaded == nil and not def.melee then
 		-- first draw of this weapon: load a magazine from inventory ammo
-		state.mags[item.id] = InventoryService.consumeAmmo(player, def.caliber, def.magSize)
+		item.loaded = InventoryService.consumeAmmo(player, def.caliber, def.magSize)
 	end
 
 	local tool = WeaponModel.buildTool(def)
@@ -363,10 +362,10 @@ local function refillOnKill(player: Player, state: CombatState, def: WeaponDef)
 	if item == nil or fraction <= 0 then
 		return
 	end
-	local mag = state.mags[item.id] or 0
+	local mag = item.loaded or 0
 	local wanted = math.min(math.ceil(def.magSize * fraction), def.magSize - mag)
 	if wanted > 0 then
-		state.mags[item.id] = mag + InventoryService.consumeAmmo(player, def.caliber, wanted)
+		item.loaded = mag + InventoryService.consumeAmmo(player, def.caliber, wanted)
 	end
 end
 
@@ -528,7 +527,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	if GuardService.isStunned(character) or (def.melee and GuardService.isBlocking(character)) then
 		return -- reeling from a parry or a broken guard, or swinging behind a raised guard
 	end
-	local mag = state.mags[item.id] or 0
+	local mag = item.loaded or 0
 	if not def.melee and (state.reloading or mag <= 0) then
 		sendAmmo(player, state)
 		return
@@ -539,7 +538,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		return
 	end
 	if not def.melee then
-		state.mags[item.id] = mag - 1
+		item.loaded = mag - 1
 	else
 		-- the M1 combo, counted here rather than taken from the client: a swing soon after the
 		-- last carries it on (with slack for the network), otherwise it starts over
@@ -687,7 +686,7 @@ local function onReload(player: Player, weaponId: string)
 	if state == nil or def == nil or item == nil or def.id ~= weaponId or state.reloading or def.melee then
 		return
 	end
-	if (state.mags[item.id] or 0) >= def.magSize or InventoryService.countAmmo(player, def.caliber) <= 0 then
+	if (item.loaded or 0) >= def.magSize or InventoryService.countAmmo(player, def.caliber) <= 0 then
 		sendAmmo(player, state)
 		return
 	end
@@ -704,8 +703,8 @@ local function onReload(player: Player, weaponId: string)
 		if states[player] ~= state or state.reloadToken ~= token then
 			return -- cancelled by a swap, death or leaving
 		end
-		local mag = state.mags[item.id] or 0
-		state.mags[item.id] = mag + InventoryService.consumeAmmo(player, def.caliber, def.magSize - mag)
+		local mag = item.loaded or 0
+		item.loaded = mag + InventoryService.consumeAmmo(player, def.caliber, def.magSize - mag)
 		state.reloading = false
 		if player.Character then
 			player.Character:SetAttribute("Reloading", nil)
@@ -745,7 +744,6 @@ end
 
 local function onPlayerAdded(player: Player)
 	local state: CombatState = {
-		mags = {},
 		equipped = nil,
 		item = nil,
 		slot = 0,
