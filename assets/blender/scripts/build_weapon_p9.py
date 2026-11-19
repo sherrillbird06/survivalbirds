@@ -49,8 +49,8 @@ def PL(pts):
 
 def materials():
     return {
-        "Steel": W.make_material("P9_Steel", "Steel", base="#25282d", tint="#30343a", wear_amt=1.15),
-        "Frame": W.make_material("P9_Frame", "Steel", base="#2a2c30", tint="#33363b", rough=(0.4, 0.55)),
+        "Steel": W.make_material("P9_Steel", "Steel", base="#2b2e33", tint="#353940", wear_amt=1.15, oxid_amt=0.15),
+        "Frame": W.make_material("P9_Frame", "Steel", base="#2e3034", tint="#373a3f", rough=(0.4, 0.55), oxid_amt=0.15),
         "Grips": W.make_material("P9_Grips", "Bakelite", base="#2e120b", light="#42190f", checker=260.0),
         "Mag": W.make_material("P9_Mag", "Paint", base="#191a1c"),
     }

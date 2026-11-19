@@ -105,7 +105,7 @@ def apply_modifiers(obj):
         bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-def prism(profile, width, xc=0.0, taper=None):
+def prism(profile, width, xc=0.0, taper=None, cuts=()):
     """Extrude a side profile [(u fwd, v up), ...] in studs across X (width), centred on xc.
     taper(u, v) -> width multiplier, for stocks and grips that swell or thin along their length."""
     bm = bmesh.new()
@@ -117,6 +117,12 @@ def prism(profile, width, xc=0.0, taper=None):
     for i in range(n):
         j = (i + 1) % n
         bm.faces.new((left[i], right[i], right[j], left[j]))
+    for axis, value in cuts:
+        # an edge loop at a grind line (axis "v", height) or across the length (axis "u"), so a taper
+        # bends there instead of warping one big face
+        co, no = ((0, 0, value), (0, 0, 1)) if axis == "v" else ((0, -value, 0), (0, 1, 0))
+        geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no)
     if taper:
         for v in bm.verts:
             u = -v.co.y
@@ -508,7 +514,7 @@ def _common(nb, uv_name="UVMap"):
 
 
 def recipe_steel(nb, base="#2c2f35", tint="#383c43", wear="#8f9295", rough=(0.34, 0.5), wear_amt=1.0, soot=None,
-                 metal_amt=0.9):
+                 metal_amt=0.9, band=None, oxid_amt=0.5):
     """Blued / blackened steel: dark grey-blue and slightly reflective, the finish rubbed through to
     bright steel along the edges a hand or sling touches, lighter worn patches on high spots, dust
     and a little brown oxidation in recesses, faint handling smudges. Fine scratches live mostly in
@@ -539,7 +545,7 @@ def recipe_steel(nb, base="#2c2f35", tint="#383c43", wear="#8f9295", rough=(0.34
     dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.mixf(dn, 0.5, 1.4)), 0.3, 0.8)
     oxid = nb.math("MULTIPLY", dirt, nb.maprange(nb.noise(obj, 14, 3), 0.55, 0.7))
     col = nb.mix(nb.math("MULTIPLY", dirt, 0.7), col, srgb("#3a342c"))
-    col = nb.mix(nb.math("MULTIPLY", oxid, 0.5), col, srgb("#5a3a24"))
+    col = nb.mix(nb.math("MULTIPLY", oxid, oxid_amt), col, srgb("#5a3a24"))
     metal = nb.mixf(nb.math("MULTIPLY", dirt, 0.9), metal_amt, 0.0)
     metal = nb.mixf(wearm, metal, 1.0)
     smudge = nb.noise(obj, 3.5, 3, 0.6)
@@ -549,6 +555,16 @@ def recipe_steel(nb, base="#2c2f35", tint="#383c43", wear="#8f9295", rough=(0.34
     r = nb.mixf(dirt, r, 0.86)
     height = nb.math("SUBTRACT", nb.math("MULTIPLY", nb.noise(obj, 70, 2, 0.5), 0.04),
                      nb.math("MULTIPLY", scratch, 0.25))
+    if band is not None:
+        # a sharpened edge: below object height band[0] fading in by band[1], polished brighter
+        bz = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+        bm = nb.maprange(nb.out(bz, "Z"), band[0], band[1])
+        bm = nb.math("MULTIPLY", bm, nb.mixf(nb.noise(obj, 30, 3), 0.75, 1.0))
+        col = nb.mix(bm, col, srgb(band[2]))
+        r = nb.mixf(bm, r, 0.22)
+        # long grinding marks along the blade
+        gm = nb.noise(nb.scale_vec(obj, (60, 0.8, 60)), 4, 2, 0.4)
+        r = nb.mixf(nb.math("MULTIPLY", nb.maprange(gm, 0.4, 0.7), 0.35), r, rough[1] + 0.12)
     if soot is not None:
         # carbon from firing, darkest at the muzzle end (soot = (y_start, y_end) in Blender Y)
         sy = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
@@ -663,6 +679,34 @@ def recipe_paint(nb, base="#141517", steel="#8a8c8e"):
     return Surface(col, r, metal, height, 0.002)
 
 
+def recipe_tape(nb, base="#4a4836", dark="#2a291f", turns=9.0):
+    """Cloth tape wound round a handle lying along Y through the object origin: a helical seam where
+    each turn overlaps the last, a fine weave, sweat-darkened where the palm sits, frayed lighter edges."""
+    obj, ao, edge, convex, cavity = _common(nb)
+    sep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+    x, y, z = nb.out(sep, "X"), nb.out(sep, "Y"), nb.out(sep, "Z")
+    ang = nb.math("DIVIDE", nb.math("ARCTAN2", z, x), 2 * math.pi)
+    phase = nb.math("ADD", nb.math("MULTIPLY", y, turns), ang)
+    f = nb.math("FRACT", phase)
+    seam = nb.maprange(nb.math("MINIMUM", f, nb.math("SUBTRACT", 1.0, f)), 0.07, 0.0)
+    w1 = nb.math("SINE", nb.math("MULTIPLY", y, 2 * math.pi * 130))
+    w2 = nb.math("SINE", nb.math("MULTIPLY", ang, 2 * math.pi * 60))
+    weave = nb.math("MULTIPLY", nb.math("MULTIPLY", nb.math("ADD", w1, 1), nb.math("ADD", w2, 1)), 0.25)
+    col = nb.mix(nb.maprange(nb.noise(obj, 9, 4), 0.3, 0.75), srgb(dark), srgb(base))
+    col = nb.mix(nb.math("MULTIPLY", weave, 0.1), col, srgb("#5a5844"))
+    col = nb.mix(nb.math("MULTIPLY", seam, 0.7), col, srgb("#1c1b15"))
+    fray = nb.math("MULTIPLY", nb.maprange(f, 0.88, 0.97), nb.maprange(nb.noise(obj, 40, 3), 0.45, 0.6))
+    col = nb.mix(nb.math("MULTIPLY", fray, 0.5), col, srgb("#7a7660"))
+    sweat = nb.maprange(nb.noise(obj, 4, 3), 0.45, 0.75)
+    col = nb.mix(nb.math("MULTIPLY", sweat, 0.45), col, srgb("#211c14"))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.noise(obj, 8, 3)), 0.25, 0.6)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, srgb("#1a1610"))
+    r = nb.maprange(weave, 0.0, 1.0, 0.8, 0.95)
+    r = nb.mixf(nb.math("MULTIPLY", sweat, 0.4), r, 0.62)
+    height = nb.math("SUBTRACT", nb.math("MULTIPLY", weave, 0.1), seam)
+    return Surface(col, r, 0.0, height, 0.003)
+
+
 def recipe_canvas(nb, base="#5d5c3d", dark="#3c3b27"):
     """Cotton webbing: a visible weave, edge stitching (from the strap UV), dirt and sun fading."""
     obj, ao, edge, convex, cavity = _common(nb)
@@ -697,6 +741,7 @@ RECIPES = {
     "Bakelite": recipe_bakelite,
     "Paint": recipe_paint,
     "Canvas": recipe_canvas,
+    "Tape": recipe_tape,
 }
 
 
@@ -1153,5 +1198,5 @@ def _rename(obj, nm):
     return obj
 
 
-FLAT = {"Steel": "#2a2c30", "Parkerized": "#3a3b3e", "Wood": "#7a3a18", "Bakelite": "#5a2012", "Paint": "#1c1d20",
+FLAT = {"Tape": "#3b3a2e", "Steel": "#2a2c30", "Parkerized": "#3a3b3e", "Wood": "#7a3a18", "Bakelite": "#5a2012", "Paint": "#1c1d20",
         "Canvas": "#4d4d33"}
