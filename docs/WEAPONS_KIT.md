@@ -1,4 +1,4 @@
-# Weapons kit: modelled weapons for AFTERGROWTH
+# Weapons kit: modelled weapons and gear for AFTERGROWTH
 
 Original, modelled replacements for the box-part placeholder guns in `Config/Weapons`, built to the
 owner's asset brief (stylized realism; Roblox R15 scale; Metro / The Last of Us / STALKER material
@@ -13,11 +13,31 @@ quality). Each weapon is one Blender script, a shared library, and one baked PBR
 Lengths and grip/muzzle/sight positions match the placeholders they replace, so the existing hold
 and aim poses (`Config/WeaponHolds`) still line up.
 
+### Gear
+
+| File | Replaces | What | Triangles |
+|---|---|---|---|
+| `Rucksack` | `Assets.Gear.Rucksack` | Military rucksack: stuffed canvas body, lid, front and side pockets, webbing on steel buckles over leather tabs, padded shoulder straps with sternum strap and adjusters, grab handle, strapped wool bedroll | ~7.7k |
+| `ChestRig` | `Assets.Gear.ChestRig` | Canvas chest rig: three AK magazine pouches with leather loops over wooden toggles, two snap-flap utility pouches, webbing H-harness, waist strap with buckle | ~6.9k |
+
+Gear is modelled in the space of the body part it mounts on (the rucksack: the UpperTorso centre,
+facing -Y in Blender) and fitted on the blocky R15 rig with clothing bulk: back panel at +0.64,
+shoulder straps between the head (x ±0.6) and the arms (x ±0.88). `build_gear_backpack.py` renders it
+on the fit rig (`<Name>_final_*.jpg`). `Util/Look` wears it like the old one, and the setup script
+marks it `FitsR15`, which tells Look not to squash it below the chin. Squashing would sink the
+shoulder straps into the shoulders.
+
+**Colourways:** `Config/Accessories` offers Olive / Black / Tan (Coyote) versions of the rucksack and
+chest rig by tinting parts named `Cloth` / `Trim`. These baked pieces carry their own colours (the
+rucksack olive, the rig khaki) on a part Look doesn't tint, so every colourway shows the baked
+colour for now. Making them tintable means splitting the fabric from the hardware and baking the
+fabric pale and neutral, so a tint doesn't turn the buckles and leather.
+
 ## What's where
 
 - `assets/blender/scripts/weapon_lib.py`: geometry helpers, the wear-aware material recipes, UV
   atlas, mask and texture baking, previews, export, manifest.
-- `assets/blender/scripts/build_weapon_<name>.py`: one per weapon. Run with Blender 5.2:
+- `assets/blender/scripts/build_weapon_<name>.py` / `build_gear_<name>.py`: one per asset. Run with Blender 5.2:
   `blender -b --factory-startup --python assets/blender/scripts/build_weapon_ak.py -- . full`
   (`geo` = flat-colour shape check; `mat` = quick material look; `full` = bake + previews + export).
 - `assets/blender/Weapons_<Name>.blend`: the finished scene.
@@ -31,7 +51,7 @@ and aim poses (`Config/WeaponHolds`) still line up.
 
 ## Importing into Studio
 
-1. **File > Import 3D**, then pick each `assets/export/weapons/<Name>.fbx` (AK, P9, Knife). Use the same settings as
+1. **File > Import 3D**, then pick each `assets/export/weapons/<Name>.fbx` (AK, P9, Knife, Rucksack, ChestRig). Use the same settings as
    the earlier kits: FBX scale 0.01, so the AK comes in about 3.4 studs long. If the importer brings
    the embedded textures, every mesh gets a SurfaceAppearance by itself. If it does not, upload the
    four PNGs of the set and paste their ids into `TEXTURES` at the top of `setup_weapons.luau`.

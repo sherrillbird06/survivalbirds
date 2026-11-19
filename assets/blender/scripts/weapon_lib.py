@@ -853,7 +853,7 @@ def recipe_fabric(nb, base="#56563a", dark="#3d3d28", bleach="#77735a", mud="#3b
     obj, ao, edge, convex, cavity = _common(nb)
     wv, nz = _triplanar_weave(nb, obj, weave)
     col = nb.mix(nb.maprange(nb.noise(obj, 2.5, 4, 0.6), 0.3, 0.75), srgb(dark), srgb(base))
-    col = nb.mix(nb.math("MULTIPLY", wv, 0.06), col, srgb("#6a6a4a"))
+    col = nb.mix(nb.math("MULTIPLY", wv, 0.03), col, srgb("#6a6a4a"))
     # slubs: thicker, lighter threads running both ways through the cloth
     slub = nb.math("MAXIMUM", nb.maprange(nb.noise(nb.scale_vec(obj, (1, 1, 30)), 6, 3), 0.6, 0.72),
                    nb.maprange(nb.noise(nb.scale_vec(obj, (30, 1, 1)), 6, 3), 0.6, 0.72))
@@ -873,13 +873,16 @@ def recipe_fabric(nb, base="#56563a", dark="#3d3d28", bleach="#77735a", mud="#3b
     r = nb.maprange(wv, 0.0, 1.0, 0.86, 0.96)
     r = nb.mixf(nb.math("MULTIPLY", mudm, 0.5), r, 0.75)
     # creases: thin ridges where the stuffed cloth folds, mostly running across the pack
-    cn = nb.noise(nb.scale_vec(obj, (3.0, 3.0, 1.2)), 3, 3, 0.55)
-    crease = nb.maprange(nb.math("ABSOLUTE", nb.math("SUBTRACT", cn, 0.5)), 0.035, 0.0)
-    crease = nb.math("MULTIPLY", crease, nb.maprange(nb.noise(obj, 2, 2), 0.4, 0.65))
-    col = nb.mix(nb.math("MULTIPLY", crease, 0.35), col, srgb("#2c2c1f"))
-    height = nb.math("ADD", nb.math("MULTIPLY", wv, 0.18), nb.math("MULTIPLY", nb.noise(obj, 30, 3), 0.3))
+    # broad, soft folds (long and mostly horizontal), in the shading only: thin dark lines read
+    # as cracks, not cloth
+    cn = nb.noise(nb.scale_vec(obj, (1.6, 1.6, 0.5)), 2, 2, 0.4)
+    crease = nb.maprange(nb.math("ABSOLUTE", nb.math("SUBTRACT", cn, 0.5)), 0.1, 0.0)
+    crease = nb.math("POWER", crease, 2.0)
+    crease = nb.math("MULTIPLY", crease, nb.maprange(nb.noise(obj, 1.5, 2), 0.42, 0.62))
+    col = nb.mix(nb.math("MULTIPLY", crease, 0.08), col, srgb("#2c2c1f"))
+    height = nb.math("ADD", nb.math("MULTIPLY", wv, 0.08), nb.math("MULTIPLY", nb.noise(obj, 30, 3), 0.3))
     height = nb.math("ADD", height, nb.math("MULTIPLY", slub, 0.25))
-    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", crease, 1.6))
+    height = nb.math("SUBTRACT", height, nb.math("MULTIPLY", crease, 0.9))
     return Surface(col, r, 0.0, height, 0.0025)
 
 
