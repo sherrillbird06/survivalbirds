@@ -17,6 +17,7 @@ local CombatConfig = require(Shared.Config.Combat)
 local Pose = require(Shared.Util.Pose)
 local MeleeConfig = require(ReplicatedStorage.Shared.Config.Melee)
 local Weapons = require(Shared.Config.Weapons)
+local Clips = require(Shared.Config.Clips)
 local CameraController = require(script.Parent.CameraController)
 local MovementController = require(script.Parent.MovementController)
 local WeaponController = require(script.Parent.WeaponController)
@@ -118,6 +119,12 @@ local function remoteAction(model: Model): { id: string, t: number }?
 	return { id = id, t = Workspace:GetServerTimeNow() - at }
 end
 
+-- How much an authored clip playing on the rig owns its arms (Config/Clips).
+local function clipWeight(model: Model): number
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	return Clips.weightOf(humanoid and humanoid:FindFirstChildOfClass("Animator"))
+end
+
 local function inputFor(model: Model): Pose.Input
 	if model == player.Character then
 		local swingKind, swingPhase = WeaponController.getSwing()
@@ -135,6 +142,7 @@ local function inputFor(model: Model): Pose.Input
 			swingPhase = swingPhase,
 			watch = WatchController.isRaised(),
 			action = ActionController.current(),
+			clip = clipWeight(model),
 		}
 	end
 	local swingKind, swingPhase = remoteSwing(model)
@@ -154,6 +162,7 @@ local function inputFor(model: Model): Pose.Input
 		swingPhase = swingPhase,
 		watch = model:GetAttribute("CheckingWatch") == true,
 		action = remoteAction(model),
+		clip = clipWeight(model),
 	}
 end
 

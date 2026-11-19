@@ -35,6 +35,9 @@ export type Input = {
 	swingPhase: number?, -- 0..1 through it
 	watch: boolean?, -- the left wrist raised to read the watch on it (WatchController)
 	action: { id: string, t: number }?, -- a hand-keyed action under way (Config/Actions), t seconds in
+	-- 0..1: how much an authored clip (Config/Clips) owns the arms right now; the layer's own arm
+	-- work fades out by as much and the upper body takes the aim instead
+	clip: number?,
 }
 
 export type Poser = {
@@ -379,7 +382,8 @@ function Pose.new(rig: Model): Poser?
 		a: number,
 		reload: number?,
 		melee: boolean,
-		input: Input
+		input: Input,
+		own: number -- 1 - the clip's weight: how much of the arms are still the layer's
 	)
 		local root = rig:FindFirstChild("HumanoidRootPart")
 		local hand = rig:FindFirstChild("RightHand")
@@ -397,7 +401,7 @@ function Pose.new(rig: Model): Poser?
 
 		local grip = hold.hip.grip:Lerp(hold.aim.grip, m):Lerp(hold.sprint.grip, s)
 		grip = grip:Lerp(grip * hold.reloadTilt, r)
-		local kick = recoil.position
+		local kick = recoil.position * own -- a clip keys its own kick
 		grip *= CFrame.new(0, 0, kick * hold.kick) * CFrame.Angles(rad(kick * hold.kickPitch), 0, 0)
 		grip = CFrame.new(0, -0.8 * (1 - a), 0.25 * (1 - a)) * grip
 
@@ -447,7 +451,7 @@ function Pose.new(rig: Model): Poser?
 			upperTorso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(Vector3.new(0.65, -1, 0.3)))
 		local upper, lower = solveArm("Right", rightHand:PointToWorldSpace(wristOnHand.Position), rightPole)
 		if upper and lower then
-			poseArm("Right", upper, lower, rightHand.Rotation, a)
+			poseArm("Right", upper, lower, rightHand.Rotation, a * own)
 		end
 
 		-- a blade is held in one hand: the other comes up as a loose fist, ready to guard, or braces
@@ -459,14 +463,14 @@ function Pose.new(rig: Model): Poser?
 					upperTorso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1)))
 				local up, low = solveArm("Left", brace, bracePole)
 				if up and low then
-					poseArm("Left", up, low, nil, a * g)
+					poseArm("Left", up, low, nil, a * g * own)
 				end
 				if g > 0.99 then
 					return
 				end
 			end
-			setAbsolute("LeftShoulder", CFrame.Angles(0, rad(-28), 0) * pitchX(52), a * (1 - g))
-			setAbsolute("LeftElbow", pitchX(92), a * (1 - g))
+			setAbsolute("LeftShoulder", CFrame.Angles(0, rad(-28), 0) * pitchX(52), a * (1 - g) * own)
+			setAbsolute("LeftElbow", pitchX(92), a * (1 - g) * own)
 			return
 		end
 
@@ -502,7 +506,7 @@ function Pose.new(rig: Model): Poser?
 			upperTorso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1)))
 		upper, lower = solveArm("Left", wrist, leftPole)
 		if upper and lower then
-			poseArm("Left", upper, lower, nil, a * left)
+			poseArm("Left", upper, lower, nil, a * left * own)
 		end
 	end
 
@@ -547,7 +551,9 @@ function Pose.new(rig: Model): Poser?
 		armed.target = if input.armed then 1 else 0
 		aimed.target = if input.aiming then 1 else 0
 		sprinted.target = if input.sprinting and not input.aiming and not input.reload then 1 else 0
-		reloading.target = if input.reload then 1 else 0
+		-- an authored clip owns the arms by this much; its reload replaces the layer's reload tilt
+		local own = 1 - math.clamp(input.clip or 0, 0, 1)
+		reloading.target = if input.reload and own > 0.5 then 1 else 0
 		guarded.target = if input.guard then 1 else 0
 		guardedNow = math.clamp(guarded:step(dt), 0, 1)
 		watchPhase = if input.watch
@@ -643,7 +649,9 @@ function Pose.new(rig: Model): Poser?
 		local twist = blend(GAIT.walk.twist, GAIT.run.twist) * wave * g
 		local pelvis = twist * 0.5
 		local shoulders = twist * 0.5 * (1 - 0.7 * a) -- a weapon up steadies the shoulders
-		local lookBody = 0.2 + 0.35 * a -- with nothing to aim, the head does most of the looking
+		-- with nothing to aim, the head does most of the looking; while a clip owns the arms the
+		-- whole upper body carries the aim, so the gun in the clip's hands follows the crosshair
+		local lookBody = 0.2 + 0.35 * a + 0.45 * a * (1 - own)
 		set(
 			"Root",
 			CFrame.new(0.55 * l, -1.15 * c - 0.5 * soft - 2.3 * p + bodyY, 0)
@@ -705,7 +713,7 @@ function Pose.new(rig: Model): Poser?
 		end
 
 		if hold and tool and a > 0.01 then
-			holdWeapon(hold, tool, look, a, input.reload, def ~= nil and def.melee == true, input)
+			holdWeapon(hold, tool, look, a, input.reload, def ~= nil and def.melee == true, input, own)
 		else
 			-- Prone reaches both arms forward.
 			set("LeftShoulder", pitchX(150 * p))

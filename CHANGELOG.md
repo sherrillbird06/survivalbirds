@@ -299,3 +299,10 @@
     - the magazine check read "5 ROUNDS LEFT · ~24 SPARE MAGS · BARELY WORKS"
   - **Not tried in play:** gun oil, Strip and Service, and the K menu's look.
   - **Dropped on request:** mask cracking and faster filter burn.
+- **Authored weapon animations:**
+  - Reload, jam-clear and fire clips can now drive the arms. Put a weapon's animation ids in `Config/Clips` as Reload, Clear, Fire and FireAim.
+  - ClipController plays them on the local character. Reload and Clear are stretched to the server's timing, and Fire or FireAim plays on each shot. Other players see them through Roblox's own animation replication.
+  - While a clip plays, the pose layer lets go of the arms, its reload reach and its recoil kick, and the upper body turns fully with the aim. The gun is welded to the right hand, so it goes where the clip puts it.
+  - A weapon with no clips set keeps the procedural pose.
+  - **Playtested in Studio:** a temporary keyframed clip raised the right arm with an R-4 drawn. The hand went overhead, the gun stayed in it (hand-to-gun gap 0.22 before, during and after), and the normal hold came back when the clip stopped.
+  - **Not tried:** real uploaded clips through ClipController (none exist yet).

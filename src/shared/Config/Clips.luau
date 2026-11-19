@@ -1,0 +1,64 @@
+--!strict
+-- Authored weapon animations (uploaded Roblox animations, R15, built to docs/RIG_PROPORTIONS.md
+-- with the gun in the right hand). Put each weapon's animation ids here; a clip left out keeps
+-- the procedural pose layer's version (Util/Pose).
+--
+--   Reload   R with rounds to load: stretched or squeezed to the server's reload time
+--   Clear    R on a jammed gun: stretched to Upkeep.CLEAR_TIME
+--   Fire     each shot from the hip
+--   FireAim  each shot aimed down the sights (left out: aimed shots keep the procedural kick)
+--
+-- While a clip plays it owns the arms: the pose layer fades its own arm work out (the hands on
+-- the gun, the reload reach, the recoil kick) and turns the whole upper body with the aim
+-- instead, so arms keyed in the upper torso's space still point the gun at the crosshair. The gun
+-- is welded to the right hand, so it goes wherever the clip puts that hand. ClipController plays
+-- them on the local character's Animator, which replicates them to everyone; every client's
+-- pose layer sees them playing by name (PREFIX).
+
+export type Set = {
+	Reload: string?,
+	Clear: string?,
+	Fire: string?,
+	FireAim: string?,
+}
+
+local Clips = {}
+
+Clips.PREFIX = "AG_Clip" -- Animation instances named this way own the arms while they play
+Clips.FADE_IN = 0.12
+Clips.FADE_OUT = 0.18
+Clips.FIRE_FADE = 0.04
+Clips.PRIORITY = Enum.AnimationPriority.Action2
+
+local WEAPONS: { [string]: Set } = {
+	R4Carbine = {
+		-- Reload = "rbxassetid://",
+		-- Clear = "rbxassetid://",
+		-- Fire = "rbxassetid://",
+		-- FireAim = "rbxassetid://",
+	},
+	P9Sidearm = {},
+	K91Rifle = {},
+}
+Clips.WEAPONS = table.freeze(WEAPONS)
+
+function Clips.get(weaponId: string): Set?
+	return WEAPONS[weaponId]
+end
+
+-- How much a rig's playing clips own its arms right now, 0..1.
+function Clips.weightOf(animator: Animator?): number
+	if animator == nil then
+		return 0
+	end
+	local weight = 0
+	for _, track in animator:GetPlayingAnimationTracks() do
+		local animation = track.Animation
+		if animation and string.sub(animation.Name, 1, #Clips.PREFIX) == Clips.PREFIX then
+			weight = math.max(weight, track.WeightCurrent)
+		end
+	end
+	return math.clamp(weight, 0, 1)
+end
+
+return table.freeze(Clips)
