@@ -1084,7 +1084,38 @@ def bake_maps(objs, mats, prefix, size, out_dir):
         paths[chan] = path
     for m in mats:
         _BAKE[m.name]["out_bsdf"].is_active_output = True
+    grade_for_roblox(paths)
     return paths
+
+
+# The game's light is a cold, desaturated dusk (Config/WorldLook: exposure -0.15, contrast +0.24,
+# saturation -0.4, specular scale 0.4). Checked in Studio on 2026-11-19: true-to-life albedos (dark
+# blued steel ~17%, lacquered wood ~30%) crush to black there, and a 0.9-metal receiver gets almost
+# no diffuse light at that specular scale. So the baked maps are graded for Roblox: the colour map
+# lifted with a curve that opens the darks most, and metalness halved.
+ROBLOX_GRADE = {"gamma": 0.62, "saturation": 1.12, "metal": 0.5}
+
+
+def grade_for_roblox(paths, grade=ROBLOX_GRADE):
+    import numpy as np
+
+    def load(path):
+        img = bpy.data.images.load(path, check_existing=False)
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+        return img, px
+
+    img, px = load(paths["Color"])
+    rgb = np.clip(px[:, :3], 0.0, 1.0) ** grade["gamma"]
+    grey = rgb.mean(axis=1, keepdims=True)
+    px[:, :3] = np.clip(grey + (rgb - grey) * grade["saturation"], 0.0, 1.0)
+    img.pixels[:] = px.ravel()
+    img.save()
+    bpy.data.images.remove(img)
+    img, px = load(paths["Metalness"])
+    px[:, :3] *= grade["metal"]
+    img.pixels[:] = px.ravel()
+    img.save()
+    bpy.data.images.remove(img)
 
 
 def textured_material(name, paths):

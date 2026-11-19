@@ -71,6 +71,18 @@ fabric pale and neutral, so a tint doesn't turn the buckles and leather.
 The game then uses these models in place of the greybox. If you name a model something else in
 the script's `DATA` table, it stays in the folder unused.
 
+## Textures in Roblox (checked in Studio, 2026-11-19)
+
+- **Upload the PNGs directly.** When an FBX is uploaded, Roblox builds a SurfaceAppearance from the
+  embedded textures, but those maps come out much darker than the files (they look gamma-corrected
+  twice). Upload the four PNGs as images and use those ids (the `TEXTURES` table in
+  `setup_weapons.luau`).
+- **The maps are graded for the game's light.** The game is lit as a cold, desaturated dusk
+  (`Config/WorldLook`), and realistic albedos (blued steel around 17%, lacquered wood around 30%)
+  crush to black under it. `weapon_lib.grade_for_roblox` lifts the colour map, opening the darks
+  most, and halves the metalness, so steel takes diffuse light at the game's low specular scale.
+  Every bake applies it (`ROBLOX_GRADE`).
+
 ## How the materials are made
 
 Every material is procedural and baked into one texture set per weapon:
