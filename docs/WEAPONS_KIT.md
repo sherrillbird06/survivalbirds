@@ -117,3 +117,19 @@ that is +X (the right hand side). The sling and the AK's side rail are on the le
   bolt-action, but nothing from it is exported.
 - Next in the brief: backpacks, chest rigs and belts, helmets and goggles, survival equipment,
   medical items and the remaining melee tools, built on the same library.
+
+## In the game (2026-11-19)
+
+The game-ready models are in `assets/roblox/Weapons.rbxm` (R4Carbine = the AK, P9Sidearm, Knife)
+and `assets/roblox/Gear.rbxm` (Rucksack, ChestRig, with the other 74 gear pieces untouched). The
+next Rojo build picks them up. They were built from these uploads:
+
+| Asset | Model asset id |
+|---|---|
+| AK | 81164147035869 |
+| P9 | 83578287603364 |
+| Knife | 97591886539614 |
+| Rucksack | 139854422909089 |
+| ChestRig | 92965080435578 |
+
+The texture ids are in `TEXTURES` in `scripts/studio/setup_weapons.luau`.

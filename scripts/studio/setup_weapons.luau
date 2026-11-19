@@ -12,8 +12,14 @@
 --    (magazine, bolt, slide, hammer). Util/WeaponModel then uses it instead of the greybox.
 --    Imports it cannot find are skipped; anything odd is printed as a warning.
 
+-- The graded PNGs uploaded directly (2026-11-19). Use these rather than the textures the FBX upload
+-- makes: those come out much darker than the files.
 local TEXTURES: { [string]: { Color: string, Normal: string, Roughness: string, Metalness: string } } = {
-	-- AK = { Color = "rbxassetid://", Normal = "rbxassetid://", Roughness = "rbxassetid://", Metalness = "rbxassetid://" },
+	AK = { Color = "rbxassetid://133317514031763", Normal = "rbxassetid://118649635919559", Roughness = "rbxassetid://134767795950827", Metalness = "rbxassetid://90014118557328" },
+	P9 = { Color = "rbxassetid://86675524519118", Normal = "rbxassetid://89618361261577", Roughness = "rbxassetid://88372089525066", Metalness = "rbxassetid://95004932021026" },
+	Knife = { Color = "rbxassetid://102750088780830", Normal = "rbxassetid://126672499107848", Roughness = "rbxassetid://96426215383645", Metalness = "rbxassetid://136064580203898" },
+	Rucksack = { Color = "rbxassetid://77073521811627", Normal = "rbxassetid://131963992483117", Roughness = "rbxassetid://87234558106181", Metalness = "rbxassetid://79481702971375" },
+	ChestRig = { Color = "rbxassetid://99322443381291", Normal = "rbxassetid://99781209958507", Roughness = "rbxassetid://111935706324747", Metalness = "rbxassetid://121712380153825" },
 }
 
 local DATA = {
