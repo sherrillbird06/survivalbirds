@@ -18,6 +18,8 @@ export type Roll = {
 	count: number?,
 	contaminated: boolean?, -- set on gear found in the Contested Zone
 	loaded: number?, -- rounds in a gun's magazine (Types.ItemInstance)
+	condition: number?, -- wear (Config/Upkeep)
+	jammed: boolean?,
 }
 
 local WEAPON_MINORS = { "headshotDamage", "creatureDamage", "reloadSpeed" }

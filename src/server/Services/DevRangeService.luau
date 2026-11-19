@@ -322,6 +322,9 @@ function DevRangeService.init()
 	local ammo = block(range, "AmmoCrate", Vector3.new(4, 2.5, 3), Vector3.new(-43, 1.25, 36), OLIVE)
 	ammo.Material = Enum.Material.Wood
 	CollectionService:AddTag(ammo, "AmmoStation")
+	local bench = block(range, "Workbench", Vector3.new(5, 3, 2.4), Vector3.new(-43, 1.5, 42), OLIVE)
+	bench.Material = Enum.Material.WoodPlanks
+	CollectionService:AddTag(bench, "Workbench")
 
 	-- Supply crates: one by the safehouse, one in the Scavenger camp, one near the Ashjaw den.
 	for index, spot in CRATE_SPOTS do

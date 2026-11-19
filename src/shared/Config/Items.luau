@@ -35,7 +35,7 @@ export type ItemTemplate = {
 	exoticTalent: string?, -- fixed talent; also forces Exotic rarity
 	maxStack: number?, -- stackables (ammo, materials, consumables)
 	caliber: string?, -- ammo
-	use: "Heal" | "Armor" | nil, -- consumables
+	use: "Heal" | "Armor" | "Clean" | nil, -- consumables (Clean: the gun in hand)
 	amount: number?, -- consumable strength
 }
 
@@ -250,6 +250,17 @@ local TEMPLATES: { ItemTemplate } = {
 		icon = "MED+",
 		weight = 2,
 		maxStack = 5,
+	},
+	{
+		id = "GunOil",
+		displayName = "Gun Oil",
+		kind = "Consumable",
+		description = "Solvent and a rag. Cleans the gun in your hands (or on your back) and clears a jam.",
+		icon = "OIL",
+		weight = 0.2,
+		maxStack = 5,
+		use = "Clean",
+		amount = 0.45,
 	},
 	{
 		id = "Chemicals",

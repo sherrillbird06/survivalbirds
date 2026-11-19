@@ -18,6 +18,7 @@ local Weapons = require(Shared.Config.Weapons)
 local MeleeConfig = require(Shared.Config.Melee)
 local GlassConfig = require(Shared.Config.Glass)
 local InputConfig = require(Shared.Config.Input)
+local Upkeep = require(Shared.Config.Upkeep)
 local Ballistics = require(Shared.Util.Ballistics)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
@@ -25,7 +26,7 @@ local MovementController = require(script.Parent.MovementController)
 local Notices = require(script.Parent.HudController.Notices)
 
 type WeaponDef = Weapons.WeaponDef
-type Ammo = { mag: number, reserve: number }
+type Ammo = { mag: number, reserve: number, jammed: boolean?, condition: number? }
 
 local RELOAD_TIMEOUT = 1.5 -- extra seconds before giving up on a reload the server never answered
 local FIRE_FACING_SECONDS = 1.2
@@ -37,6 +38,7 @@ local rng = Random.new()
 local equipped: WeaponDef? = nil
 local ammo: { [string]: Ammo } = {}
 local reloading = false
+local reloadAnnounced = false
 local reloadStartedAt = 0
 local reloadDuration = 1 -- server-sent, includes gear reload speed
 -- the melee move under way (Config/Melee): 1-4 the M1 combo, 5 the critical attack
@@ -73,6 +75,10 @@ local WeaponController = {
 	Fired = Signal.new(),
 	DryFired = Signal.new(),
 	Checked = Signal.new(), -- the magazine was checked by feel (hold R); ActionController shows it
+	-- animation hooks: Jammed(def) the moment a pull jams; ReloadStarted(def, clearing, seconds)
+	-- when R starts a reload (clearing = working a jam out instead)
+	Jammed = Signal.new(),
+	ReloadStarted = Signal.new(),
 	-- Fires (def?) when the held weapon changes.
 	EquippedChanged = Signal.new(),
 	-- Fires (def, kind) when a melee move starts: 1-4 the M1 combo, 5 the critical attack.
@@ -173,7 +179,8 @@ local function reload()
 		return
 	end
 	local current = ammo[def.id]
-	if current.mag >= def.magSize or current.reserve <= 0 then
+	-- a jammed gun: R works the action to clear it, whatever's in the magazine
+	if not current.jammed and (current.mag >= def.magSize or current.reserve <= 0) then
 		return
 	end
 	reloading = true
@@ -195,7 +202,7 @@ local function canFire(def: WeaponDef): boolean
 	if def.melee and character and character:GetAttribute("Blocking") == true then
 		return false
 	end
-	return (def.melee or (not reloading and current ~= nil and current.mag > 0))
+	return (def.melee or (not reloading and current ~= nil and current.mag > 0 and not current.jammed))
 		and state ~= "Roll"
 		and state ~= "Vault"
 		and state ~= "Sprint"
@@ -229,7 +236,11 @@ checkMagazine = function(def: WeaponDef)
 		then "NO SPARE ROUNDS"
 		elseif spares < 1 then "A FEW SPARE"
 		else `~{math.floor(spares + 0.5)} SPARE MAG{if spares >= 1.5 then "S" else ""}`
-	Notices.push(`{text} · {spare}`, if mag <= 0 then "Warning" else "Info")
+	local feel = Upkeep.describeGun(current.condition or 1)
+	if current.jammed then
+		text = "JAMMED · TAP R TO CLEAR"
+	end
+	Notices.push(`{text} · {spare} · {feel}`, if mag <= 0 or current.jammed then "Warning" else "Info")
 	WeaponController.Checked:Fire(def)
 end
 
@@ -387,6 +398,13 @@ local function step(dt: number)
 		WeaponController.DryFired:Fire()
 		reload()
 	end
+	-- jammed: the trigger's dead; each pull clicks and says so (R clears it, no auto-clear)
+	if triggerReset and not def.melee and loaded and loaded.jammed and not reloading then
+		triggerReset = false
+		lastActivityAt = now
+		WeaponController.DryFired:Fire()
+		Notices.push("JAMMED · TAP R TO CLEAR", "Warning")
+	end
 	if now >= nextShotAt and (def.fireMode == "Auto" or triggerReset) and canFire(def) then
 		triggerReset = false
 		if def.melee then
@@ -445,12 +463,32 @@ function WeaponController.init()
 	end)
 
 	Net.AmmoState:onClient(function(state: Types.AmmoState)
-		ammo[state.weaponId] = { mag = state.mag, reserve = state.reserve }
+		local before = ammo[state.weaponId]
+		ammo[state.weaponId] =
+			{ mag = state.mag, reserve = state.reserve, jammed = state.jammed, condition = state.condition }
+		-- it just jammed on this pull
+		if state.jammed and not (before and before.jammed) then
+			local def = Weapons.get(state.weaponId)
+			if def then
+				WeaponController.Jammed:Fire(def)
+			end
+			WeaponController.DryFired:Fire()
+			Notices.push("JAMMED · TAP R TO CLEAR", "Warning")
+		elseif before and before.jammed and not state.jammed and not state.reloading then
+			Notices.push("CLEARED", "Info")
+		end
 		local def = equipped
 		if def and def.id == state.weaponId then
 			reloadDuration = state.reloadTime
 			if state.reloading and not reloading then
 				reloadStartedAt = os.clock()
+			end
+			-- the server's word on a reload starting (and how long): animations key off this
+			if state.reloading and not reloadAnnounced then
+				reloadAnnounced = true
+				WeaponController.ReloadStarted:Fire(def, state.jammed == true, state.reloadTime)
+			elseif not state.reloading then
+				reloadAnnounced = false
 			end
 			reloading = state.reloading
 		end

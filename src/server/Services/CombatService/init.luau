@@ -28,6 +28,8 @@ local GlassConfig = require(Shared.Config.Glass)
 local MeleeConfig = require(Shared.Config.Melee)
 
 local HitValidation = require(script.HitValidation)
+local Upkeep = require(Shared.Config.Upkeep)
+local rng = Random.new()
 local Rewind = require(script.Rewind)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
 local GlassService = require(script.Parent.GlassService)
@@ -105,7 +107,9 @@ local function sendAmmo(player: Player, state: CombatState)
 		mag = item.loaded or 0,
 		reserve = InventoryService.countAmmo(player, def.caliber),
 		reloading = state.reloading,
-		reloadTime = reloadTime(player, state, def),
+		reloadTime = if item.jammed then Upkeep.CLEAR_TIME else reloadTime(player, state, def),
+		jammed = item.jammed,
+		condition = item.condition or 1,
 	})
 end
 
@@ -182,6 +186,7 @@ local function holster(player: Player, state: CombatState)
 	state.reloading = false
 	if player.Character then
 		player.Character:SetAttribute("Reloading", nil)
+		player.Character:SetAttribute("Clearing", nil)
 	end
 	if state.tool then
 		state.tool:Destroy()
@@ -532,12 +537,24 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		sendAmmo(player, state)
 		return
 	end
+	if not def.melee and item.jammed then
+		sendAmmo(player, state) -- the trigger's dead until R clears it
+		return
+	end
 	if not takeFireToken(state, def) then
 		reject(player, "fire rate")
 		sendAmmo(player, state)
 		return
 	end
 	if not def.melee then
+		-- a worn gun can jam: this pull does nothing and R has to clear it (Config/Upkeep)
+		local condition = item.condition or 1
+		if rng:NextNumber() < Upkeep.jamChance(condition) then
+			item.jammed = true
+			sendAmmo(player, state)
+			return
+		end
+		item.condition = math.max(0, condition - (Upkeep.WEAR[def.id] or 0.001))
 		item.loaded = mag - 1
 	else
 		-- the M1 combo, counted here rather than taken from the client: a swing soon after the
@@ -701,6 +718,29 @@ local function onReload(player: Player, weaponId: string)
 	if state == nil or def == nil or item == nil or def.id ~= weaponId or state.reloading or def.melee then
 		return
 	end
+	-- a jammed gun: R works the action to clear it instead of reloading
+	if item.jammed then
+		state.reloading = true
+		state.reloadToken += 1
+		local clearToken = state.reloadToken
+		-- "Clearing" on the character: other clients play the clear, not a reload
+		if player.Character then
+			player.Character:SetAttribute("Clearing", true)
+		end
+		sendAmmo(player, state)
+		task.delay(Upkeep.CLEAR_TIME, function()
+			if player.Character then
+				player.Character:SetAttribute("Clearing", nil)
+			end
+			if states[player] ~= state or state.reloadToken ~= clearToken then
+				return
+			end
+			item.jammed = nil
+			state.reloading = false
+			sendAmmo(player, state)
+		end)
+		return
+	end
 	if (item.loaded or 0) >= def.magSize or InventoryService.countAmmo(player, def.caliber) <= 0 then
 		sendAmmo(player, state)
 		return
@@ -817,6 +857,13 @@ function CombatService.start()
 	end)
 	-- Holster a weapon that was unequipped, stored or dropped; otherwise refresh
 	-- the spare-round count after ammo was picked up or used.
+	-- a cleaned or serviced gun: its new state to its holder
+	InventoryService.Maintained:Connect(function(player: Player)
+		local state = states[player]
+		if state then
+			sendAmmo(player, state)
+		end
+	end)
 	InventoryService.Changed:Connect(function(player: Player)
 		local state = states[player]
 		local item = state and state.item

@@ -302,6 +302,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Filter", weight = 7, count = { min = 1, max = 1 } },
 			{ item = "Ammo556", weight = 4, count = { min = 3, max = 8 } },
 			{ item = "AnyGear", weight = 10 },
+			{ item = "GunOil", weight = 7, count = { min = 1, max = 1 } },
 		},
 	},
 	Port = {
@@ -345,6 +346,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "AnyWeapon", weight = 4 },
 			{ item = "K91Rifle", weight = 1 },
 			{ item = "BunkerKeycard", weight = 1, count = { min = 1, max = 1 } },
+			{ item = "GunOil", weight = 6, count = { min = 1, max = 2 } },
 		},
 	},
 	-- Vault 7's lockers (BunkerService): the best guns and the most ammo on the map, behind a

@@ -25,6 +25,8 @@
 --   "week", n                  -> pretends week n is the latest unlocked one
 --   "hour", h                  -> sets the time of day (19.5+ is night)
 --   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
+--   "wear", itemId, condition? -> sets a carried item's condition (Config/Upkeep); returns it and any jam
+--   "equip", instanceId        -> puts a carried item on (holster, back, face)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -319,6 +321,24 @@ local function invoke(command: string, ...: any): any
 	elseif command == "hour" then
 		WorldClockService.setHour(tonumber(args[1]) or 12)
 		return `hour {math.floor(WorldClockService.hour() * 10) / 10}`
+	elseif command == "wear" then
+		local profile = DataService.get(player)
+		if profile == nil then
+			return "no profile"
+		end
+		for _, item in profile.inventory do
+			if item.itemId == args[1] then
+				if args[2] ~= nil then
+					item.condition = tonumber(args[2])
+					item.jammed = nil
+				end
+				return `{item.itemId} condition={item.condition} jammed={item.jammed} loaded={item.loaded}`
+			end
+		end
+		return "not carried"
+	elseif command == "equip" then
+		InventoryService.equip(player, args[1])
+		return "equipped"
 	elseif command == "apex" then
 		local model = ApexService.get()
 		return if model then tostring(model:GetPivot().Position) else "no roosts"

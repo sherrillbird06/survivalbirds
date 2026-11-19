@@ -21,6 +21,8 @@ export type ItemInstance = {
 	count: number?,
 	contaminated: boolean?, -- found in the Contested Zone; unusable until extracted (Config/Pvp)
 	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, dropped and traded with it
+	condition: number?, -- wear on a gun or a mask, 0..1 (nil: new) (Config/Upkeep)
+	jammed: boolean?, -- a gun that jammed and hasn't been cleared
 }
 
 -- Totals from equipped gear (weapon rolls apply only while that weapon is in hand).
@@ -198,6 +200,8 @@ export type AmmoState = {
 	reserve: number,
 	reloading: boolean,
 	reloadTime: number, -- seconds, after the player's reload speed bonuses
+	jammed: boolean?, -- the gun's jammed: R clears it (Config/Upkeep)
+	condition: number?, -- the gun's condition, 0..1
 }
 
 export type HitConfirm = {

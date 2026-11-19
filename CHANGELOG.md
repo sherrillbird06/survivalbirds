@@ -287,3 +287,15 @@
 
       *Not yet tried on the real map; filter supply for new players to be watched.*
   - Still to do: a two-player test of trading, and baking a release place so the Undercroft and Vault 7 sit in the real map (Vault 7's spot in the Contested Zone is unchecked against the buildings there).
+- **Phase 4: gun upkeep and crafting:**
+  - **Gun wear:** every round wears the gun a little (Config/Upkeep). Below 55% condition a pull can jam, up to 1 in 20 on a ruined gun. A jammed gun's trigger is dead and tapping R clears it in 1.1 s; no rounds are lost. Holding R to check the magazine now also says how the gun feels ("RUNS CLEAN" through "BARELY WORKS").
+  - **Gun Oil** (a new consumable, found in industrial and military containers) cleans the gun in your hands and clears a jam.
+  - **Crafting:** K opens the list. These can be made anywhere: filters, medkits and gun oil, from Chemicals, Scrap and Cloth. These need a workbench: 9mm, 5.56 and 7.62 rounds, and "Strip and Service", which cleans every gun you carry. Workbenches stand in the Undercroft, the dev range and the map's safehouses. The server checks the bench, the inputs and room in the pack.
+  - **Animation hooks:** `WeaponController.Jammed(def)` and `ReloadStarted(def, clearing, seconds)` fire on the client, and the character's `Clearing` attribute is set while a jam is cleared.
+  - **Playtested in Studio:**
+    - a field filter was made
+    - bench ammo was refused away from the bench and made at it, with exact input costs
+    - a P9 at condition 0 jammed after 7 rounds, the next pulls did nothing (5 rounds stayed loaded), and R cleared it with no ammo used
+    - the magazine check read "5 ROUNDS LEFT · ~24 SPARE MAGS · BARELY WORKS"
+  - **Not tried in play:** gun oil, Strip and Service, and the K menu's look.
+  - **Dropped on request:** mask cracking and faster filter burn.

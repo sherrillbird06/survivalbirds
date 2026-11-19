@@ -481,6 +481,23 @@ local function build()
 	local wardrobe =
 		box("Wardrobe", Vector3.new(5, 8, 2.4), Vector3.new(10, 4, south), WOOD, Enum.Material.WoodPlanks)
 	CollectionService:AddTag(wardrobe, "WardrobeStation")
+	-- the workbench: a press and a vice on a scarred table, by the lockers (CraftingService)
+	local bench = box(
+		"Workbench",
+		Vector3.new(6, 3.2, 2.6),
+		Vector3.new(18, 1.6, south + 0.4),
+		WOOD,
+		Enum.Material.WoodPlanks
+	)
+	box("BenchVice", Vector3.new(0.8, 0.9, 1), Vector3.new(16, 3.65, south + 0.4), STEEL, Enum.Material.Metal)
+	box(
+		"BenchPress",
+		Vector3.new(1, 2.2, 1),
+		Vector3.new(20, 4.3, south + 0.6),
+		STEEL,
+		Enum.Material.DiamondPlate
+	)
+	CollectionService:AddTag(bench, "Workbench")
 	barrelFire(Vector3.new(-22, 0, -16))
 	for _, a in { 0, 1.6, 3.3, 4.9 } do
 		crate(Vector3.new(-22 + math.cos(a) * 5, 0, -16 + math.sin(a) * 5), a, 2)

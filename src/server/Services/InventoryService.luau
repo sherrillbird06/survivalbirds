@@ -45,6 +45,8 @@ local InventoryService = {
 	Changed = Signal.new(),
 	-- Fires (player, itemId, count) for items picked up in the world (announced grants).
 	Collected = Signal.new(),
+	-- a gun was cleaned or serviced (CombatService re-sends its state)
+	Maintained = Signal.new(),
 }
 
 local function equippedMap(profile: Types.Profile): { [string]: string }
@@ -89,6 +91,8 @@ local function toRoll(item: Item, count: number?): ItemRoll.Roll
 		count = count,
 		contaminated = item.contaminated,
 		loaded = item.loaded,
+		condition = item.condition,
+		jammed = item.jammed,
 	}
 end
 
@@ -245,6 +249,8 @@ function InventoryService.grant(
 						count = roll.count,
 						contaminated = roll.contaminated,
 						loaded = roll.loaded,
+						condition = roll.condition,
+						jammed = roll.jammed,
 					}
 					table.insert(profile.inventory, entry)
 				end
@@ -401,6 +407,23 @@ function InventoryService.refresh(player: Player)
 end
 
 -- Puts an item from the pack in its slot (RadiationService puts a mask on a fresh character).
+-- The workbench service: every gun carried cleaned.
+function InventoryService.service(player: Player)
+	local profile = DataService.get(player)
+	if profile == nil then
+		return
+	end
+	for _, item in profile.inventory do
+		local template = Items.get(item.itemId)
+		if template and template.kind == "Weapon" then
+			item.condition = nil
+			item.jammed = nil
+		end
+	end
+	InventoryService.Maintained:Fire(player)
+	sendSnapshot(player)
+end
+
 function InventoryService.equip(player: Player, itemId: string)
 	local profile = DataService.get(player)
 	if profile == nil then
@@ -546,6 +569,28 @@ local function useConsumable(player: Player, item: Item, template: Items.ItemTem
 			return false
 		end
 		character:SetAttribute("Armor", math.min(maxArmor, armor + amount))
+	elseif template.use == "Clean" then
+		-- the gun in your hands, or failing that the one on your back, then in your holster
+		local drawn = character:GetAttribute("Weapon")
+		local target: Item? = nil
+		for _, slot in { "Primary", "Sidearm" } do
+			local gun = InventoryService.getEquipped(player, slot)
+			local gunTemplate = gun and Items.get(gun.itemId)
+			if gun and gunTemplate and (target == nil or gunTemplate.weaponId == drawn) then
+				target = gun
+			end
+		end
+		if target == nil then
+			InventoryService.notify(player, "NO GUN TO CLEAN", "Info")
+			return false
+		end
+		if (target.condition or 1) >= 0.99 and not target.jammed then
+			InventoryService.notify(player, "IT'S CLEAN ALREADY", "Info")
+			return false
+		end
+		target.condition = math.min(1, (target.condition or 1) + amount)
+		target.jammed = nil
+		InventoryService.Maintained:Fire(player)
 	else
 		return false
 	end

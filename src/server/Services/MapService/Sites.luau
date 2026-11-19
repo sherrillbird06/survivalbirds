@@ -70,6 +70,16 @@ local function stations(parent: Instance, center: Vector3, giverId: string?, giv
 		Enum.Material.Wood
 	)
 	Kit.tag(ammo, "AmmoStation")
+	local bench = Kit.box(
+		parent,
+		"Workbench",
+		Vector3.new(5, 3, 2.4),
+		center.X - 34,
+		center.Z + 30,
+		Kit.OLIVE,
+		Enum.Material.WoodPlanks
+	)
+	Kit.tag(bench, "Workbench")
 	if giverId then
 		local spot = pad(parent, `Giver_{giverId}`, center + giverOffset, Vector3.xAxis)
 		spot:SetAttribute("GiverId", giverId)

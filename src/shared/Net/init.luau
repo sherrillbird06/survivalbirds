@@ -120,6 +120,9 @@ return table.freeze({
 	TradeEvent = define("TradeEvent", {}) :: Remote<Types.TradeEvent>,
 	-- server -> player: open this trader's shop (Config/Traders)
 	OpenTrader = define("OpenTrader", {}) :: Remote<string>,
+	-- server -> player: the workbench's crafting list (true) ; client -> server: make a recipe
+	OpenCraft = define("OpenCraft", {}) :: Remote<boolean>,
+	Craft = define("Craft", { rate = 4, burst = 6 }) :: Remote<string>,
 	-- client -> server: buy or sell at a trader's counter
 	TraderAction = define("TraderAction", { rate = 6, burst = 10 }) :: Remote<Types.TraderAction>,
 	-- client -> server: a roll started; hand-to-hand hits pass through for a moment (GuardService)
