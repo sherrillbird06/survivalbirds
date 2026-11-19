@@ -110,6 +110,48 @@ function WeaponModel.buildTool(def: WeaponDef): Tool
 	return tool
 end
 
+-- The Tool's grip is a Weld, and animations can neither drive a Weld nor reach the parts beyond
+-- it. Swap it for a Motor6D with the same frames (it holds the gun exactly as the weld did) so the
+-- authored clips (Config/Clips) can move the gun's own parts on their motors from the Handle: the
+-- magazine, the bolt, the slide. The motor lives under the Handle, so it leaves with the tool.
+-- Call on the server after Humanoid:EquipTool; the engine makes its weld as the tool goes in.
+function WeaponModel.motorGrip(character: Model, tool: Tool)
+	local hand = character:FindFirstChild("RightHand")
+	local handle = tool:FindFirstChild("Handle")
+	if not (hand and handle and handle:IsA("BasePart")) then
+		return
+	end
+	local function swap(): boolean
+		local grip = hand:FindFirstChild("RightGrip")
+		if grip and grip:IsA("Weld") and grip.Part1 == handle then
+			local motor = Instance.new("Motor6D")
+			motor.Name = "RightGrip"
+			motor.Part0 = hand :: BasePart
+			motor.Part1 = handle
+			motor.C0 = grip.C0
+			motor.C1 = grip.C1
+			grip:Destroy()
+			motor.Parent = handle
+			return true
+		end
+		return false
+	end
+	if swap() then
+		return
+	end
+	local connection: RBXScriptConnection
+	connection = hand.ChildAdded:Connect(function(child)
+		if child.Name == "RightGrip" and swap() then
+			connection:Disconnect()
+		end
+	end)
+	task.delay(2, function()
+		if connection.Connected then
+			connection:Disconnect()
+		end
+	end)
+end
+
 -- A machete for melee NPCs: blade along the handle's +Y, held near its base.
 function WeaponModel.buildBlade(): Tool
 	local tool = Instance.new("Tool")

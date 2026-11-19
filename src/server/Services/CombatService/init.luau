@@ -223,6 +223,7 @@ local function equip(player: Player, slot: number)
 
 	local tool = WeaponModel.buildTool(def)
 	humanoid:EquipTool(tool)
+	WeaponModel.motorGrip(character, tool) -- so authored clips can move the magazine, bolt and slide
 	state.tool = tool
 	state.equipped = def
 	state.item = item
