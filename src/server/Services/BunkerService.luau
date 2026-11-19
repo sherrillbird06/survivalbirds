@@ -343,9 +343,7 @@ local function buildOutside(at: CFrame)
 	doorway.CanCollide = false
 	doorway.CanQuery = false
 	enterPrompt = prompt(doorway, "Go in", Bunker.NAME, 0.4, function(player: Player)
-		if os.clock() < openUntil then
-			moveTo(player, inside * CFrame.new(0, 0, -33) * CFrame.Angles(0, math.pi, 0))
-		end
+		BunkerService.enter(player)
 	end)
 	enterPrompt.Enabled = false
 end
@@ -575,6 +573,15 @@ local function buildInside(at: CFrame)
 	zonePart.CanTouch = false
 	zonePart:SetAttribute("ZoneId", Bunker.ZONE)
 	CollectionService:AddTag(zonePart, "Zone")
+end
+
+-- Through the open door and down to the vault (the doorway's prompt).
+function BunkerService.enter(player: Player): boolean
+	if os.clock() >= openUntil then
+		return false
+	end
+	moveTo(player, inside * CFrame.new(0, 0, -33) * CFrame.Angles(0, math.pi, 0))
+	return true
 end
 
 -- A player at the reader: takes one card and opens the door.

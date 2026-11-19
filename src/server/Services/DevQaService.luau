@@ -5,6 +5,7 @@
 -- It lives in ServerStorage (clients can't see it) and is never created
 -- outside Studio.
 --
+--   "@Name", command, ...      -> any command below, as that player (default: the first)
 --   "profile"                  -> inventory, stash and equipped summary
 --   "grant", itemId, rarity?   -> adds one rolled item (or a stack of `rarity` count for stackables)
 --   "drop", tableId            -> rolls a loot table as a personal drop at the player's feet
@@ -29,6 +30,7 @@
 --   "equip", instanceId        -> puts a carried item on (holster, back, face)
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
+--   "swipe" / "enter"          -> Vault 7: swipe a card at the reader / go in through the open door
 --   "leave"                    -> runs what leaving the game does to the profile (logout place,
 --                                 combat-log drop) without leaving; returns the expedition state
 
@@ -55,6 +57,7 @@ local SeasonService = require(script.Parent.SeasonService)
 local WorldClockService = require(script.Parent.WorldClockService)
 local ApexService = require(script.Parent.ApexService)
 local CreatureService = require(script.Parent.CreatureService)
+local BunkerService = require(script.Parent.BunkerService)
 
 local DevQaService = { priority = 90 }
 
@@ -133,10 +136,16 @@ end
 
 local function invoke(command: string, ...: any): any
 	local player = Players:GetPlayers()[1]
+	local args = { ... }
+	-- "@Player2", command, ... runs the command as that player (multi-client tests)
+	if string.sub(command, 1, 1) == "@" then
+		local named = Players:FindFirstChild(string.sub(command, 2))
+		player = if named and named:IsA("Player") then named else nil
+		command = tostring(table.remove(args, 1))
+	end
 	if player == nil then
 		return "no player"
 	end
-	local args = { ... }
 	if command == "profile" then
 		return profileSummary(player)
 	elseif command == "grant" then
@@ -358,6 +367,11 @@ local function invoke(command: string, ...: any): any
 		end
 		CombatService.damage(target, tonumber(args[1]) or 20, player.Character, args[2] or "R4Carbine", false)
 		return `shot {target.Name}`
+	elseif command == "swipe" then
+		BunkerService.swipe(player)
+		return "swiped"
+	elseif command == "enter" then
+		return if BunkerService.enter(player) then "went in" else "the door is shut"
 	elseif command == "leave" then
 		DataService.Leaving:Fire(player)
 		local profile = DataService.get(player)

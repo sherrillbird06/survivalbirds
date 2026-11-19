@@ -379,3 +379,20 @@
     - **Safehouse:** 31.8 → 61.8 in 10 s, full by 25 s.
     - **Loot numbers:** from the simulation in Studio, using the game's own loot code.
   - **Not tried in play:** the second find showing up in real searches (only simulated), and Vault 7 on the release map.
+- **Phase 7, part 1: two-player testing (Studio, a server and 2 clients) and the trade fixes it turned up:**
+  - **Trading:**
+    - **Bug (found reading the code):** a player could offer a stack, wait for the other side to ready, then use or sell most of it, and the trade went through with what was left for the full price. Now any change to either pack mid-trade drops both "ready"s and shows the table as it really is: gone items come off and shrunk stacks show what's left.
+    - **Bug (found in play):** an item thrown away mid-trade stayed on the table invisibly, so the trade could never complete ("AN ITEM ON THE TABLE IS GONE"). Fixed by the same pruning.
+    - **Bug:** if the receiver's pack couldn't hold everything at the end, the extra items were deleted. Now they drop at the receiver's feet.
+    - **Bug:** trade requests only accepted positive user ids, so trading couldn't start in a local Studio test (players -1, -2). Any non-zero id now works; the player still has to be in the server.
+  - **Tested with two clients:**
+    - **Trading:** the request reached Player2 and the accept opened the table. Both saw the same offer (5.56 ×30, electronics ×3, 100 scrip). Discarding an offered item mid-trade dropped Player1's "ready" and updated the table.
+    - **PvP:** Player1 shot Player2 from 15 studs. All 4 rounds were confirmed by the server with lag compensation and killed Player2 (100 → 0). Player2 got the hits with the right source position.
+    - **Death drops:** Player2's dropped items showed for Player1, who picked them all up. The markers cleared on both screens.
+    - **Other players' poses:** Player2 sees Player1's held rifle, and Player1's arm joints (the newer AnimationConstraint type) read the same on both screens. The pose layer works on other players.
+    - **Mask and slung rifle:** Player2 sees Player1's mask and the rifle on Player1's back (8 parts).
+  - **Not yet tested:**
+    - A trade completing after the pruning fix. It needs a fresh session.
+    - Vault 7 with two players. The card reader's prompt can't be pressed from a script while the main menu is open on a test client, so new QA commands `swipe` and `enter` do the same thing for the next session.
+    - Disconnecting mid-trade.
+  - **New QA:** `@PlayerName` runs any QA command as that player.

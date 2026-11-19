@@ -18,13 +18,14 @@ local Items = require(Shared.Config.Items)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
+local LootService = require(script.Parent.LootService)
 
 local ZONE = "Undercroft"
 local REQUEST_SECONDS = 20
 local MAX_LINES = 12 -- different items one side can put up
 
 type Side = { player: Player, items: { [string]: number }, scrip: number, ready: boolean }
-type Session = { a: Side, b: Side }
+type Session = { a: Side, b: Side, swapping: boolean? }
 
 local sessions: { [Player]: Session } = {}
 local requests: { [Player]: { from: Player, at: number } } = {} -- target -> who asked
@@ -98,6 +99,10 @@ local function valid(from: Side, to: Side): string?
 		if roll == nil or template == nil then
 			return "an item on the table is gone"
 		end
+		-- a stack that shrank since it was put up (used, sold, stashed) doesn't quietly trade short
+		if (roll.count or 1) < count then
+			return `{from.player.DisplayName}'s {template.displayName} changed`
+		end
 		if InventoryService.isWorn(from.player, instanceId) then
 			return `{from.player.DisplayName} is still wearing {template.displayName}`
 		end
@@ -123,6 +128,7 @@ local function complete(session: Session)
 		return
 	end
 	-- take everything off both tables first, then hand it over
+	session.swapping = true -- its own inventory changes aren't a reason to call the ready off
 	local moving: { { to: Player, rolls: { any } } } = {}
 	for _, pair in { { session.a, session.b }, { session.b, session.a } } do
 		local from, to = pair[1], pair[2]
@@ -143,7 +149,12 @@ local function complete(session: Session)
 	end
 	for _, move in moving do
 		if #move.rolls > 0 then
-			InventoryService.grant(move.to, move.rolls, true)
+			-- anything that doesn't fit lands at their feet rather than vanishing
+			local overflow = InventoryService.grant(move.to, move.rolls, true)
+			local root = move.to.Character and move.to.Character:FindFirstChild("HumanoidRootPart")
+			if #overflow > 0 and root and root:IsA("BasePart") then
+				LootService.drop(move.to, overflow, root.Position)
+			end
 		end
 		DataService.replicate(move.to)
 	end
@@ -244,7 +255,11 @@ local function validate(payload: unknown): Types.TradeAction?
 	end
 	return {
 		action = action :: any,
-		target = if raw.target ~= nil then Guard.integer(raw.target, 1, 1e12) else nil,
+		-- any non-zero user id: Studio's local test players have negative ones (-1, -2); the
+		-- player still has to be in the server (GetPlayerByUserId)
+		target = if raw.target ~= nil and raw.target ~= 0
+			then Guard.integer(raw.target, -1e12, 1e12)
+			else nil,
 		itemId = if raw.itemId ~= nil then Guard.string(raw.itemId, 64) else nil,
 		count = if raw.count ~= nil then Guard.integer(raw.count, 0, 1e7) else nil,
 		ready = if raw.ready ~= nil then Guard.boolean(raw.ready) else nil,
@@ -261,6 +276,33 @@ function TradeService.start()
 		local session = sessions[player]
 		if zoneId == ZONE and session then
 			finish(session, "Cancelled", `{player.DisplayName} left the Undercroft`)
+		end
+	end)
+	-- anything in either pack changing mid-trade (an item used, sold, stashed, worn) takes both
+	-- "ready"s down and shows the table as it really is now
+	InventoryService.Changed:Connect(function(player: Player)
+		local session = sessions[player]
+		if session == nil or session.swapping then
+			return
+		end
+		local mine = sides(session, player)
+		-- what's on the table follows what's really in the pack: gone items come off, a stack
+		-- that shrank shows what's left
+		local changed = false
+		for instanceId, count in mine.items do
+			local roll = InventoryService.describe(player, instanceId, count)
+			local left = if roll then roll.count or 1 else 0
+			if left <= 0 then
+				mine.items[instanceId] = nil
+				changed = true
+			elseif left < count then
+				mine.items[instanceId] = left
+				changed = true
+			end
+		end
+		if changed or session.a.ready or session.b.ready then
+			session.a.ready, session.b.ready = false, false
+			send(session)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
