@@ -1,0 +1,41 @@
+{
+  "asset": "Rucksack",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "Rucksack_Body": {
+      "center": [
+        0.0007,
+        -0.065,
+        0.4011
+      ],
+      "size": [
+        1.842,
+        2.11,
+        2.2343
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "BodyBack": [
+      -0.0,
+      0.0,
+      0.5
+    ]
+  },
+  "textures": {
+    "Color": "Rucksack_Color.png",
+    "Roughness": "Rucksack_Roughness.png",
+    "Metalness": "Rucksack_Metalness.png",
+    "Normal": "Rucksack_Normal.png"
+  },
+  "triangles": {
+    "Rucksack_Body": 7704
+  },
+  "notes": "UpperTorso space: weld at the UpperTorso centre with no offset (Mount), or use BodyBack."
+}
