@@ -142,6 +142,39 @@ local function clinic(parent: Instance, zones: Instance)
 	zone(zones, "Clinic", center + Vector3.yAxis * 20, Vector3.new(140, 60, 140))
 end
 
+-- The Ridge's modelled set pieces (assets/blender/scripts/build_ridge.py, Assets.Ridge), placed
+-- standing on their origin; nil when the kit isn't in the place (the greybox stays then).
+local function ridge(parent: Instance, name: string, at: CFrame): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local kit = assets and assets:FindFirstChild("Ridge")
+	local source = kit and kit:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:PivotTo(at)
+	model.Parent = parent
+	return model
+end
+
+local MAST_HEIGHT = 176 -- RadioMast's lattice, to its top platform
+
+-- An invisible collider in a placed model's frame (the kit's meshes don't collide).
+local function solidAt(parent: Instance, frame: CFrame, offset: Vector3, size: Vector3, shape: Enum.PartType?)
+	local part = Instance.new("Part")
+	part.Name = "Collider"
+	part.Anchored = true
+	part.Transparency = 1
+	part.CastShadow = false
+	part.CanTouch = false
+	if shape then
+		part.Shape = shape
+	end
+	part.Size = size
+	part.CFrame = frame * CFrame.new(offset)
+	part.Parent = parent
+end
+
 local function radioTower(parent: Instance, zones: Instance)
 	local site = Map.SITES.RadioTower.position
 	local top = Regions.groundY(site.X, site.Z)
@@ -156,28 +189,73 @@ local function radioTower(parent: Instance, zones: Instance)
 		0,
 		top - 1
 	)
-	Kit.box(
-		parent,
-		"RadioTower",
-		Vector3.new(6, 160, 6),
-		site.X,
-		site.Z,
-		Kit.STEEL,
-		Enum.Material.DiamondPlate,
-		0,
-		top + 1
-	)
-	for i = 1, 6 do
+	local mast = ridge(parent, "RadioMast", CFrame.new(site.X, top + 0.5, site.Z))
+	if mast then
+		-- the ladder up its south face: an invisible truss to climb, leaning in with the lattice
+		local foot = Vector3.new(site.X, top + 0.5, site.Z - 4.1)
+		local head = Vector3.new(site.X, top + 0.5 + MAST_HEIGHT - 4, site.Z - 1.9)
+		local truss = Instance.new("TrussPart")
+		truss.Name = "MastLadder"
+		truss.Anchored = true
+		truss.Transparency = 1
+		truss.Size = Vector3.new(2, math.floor((head - foot).Magnitude / 2) * 2, 2)
+		truss.CFrame = CFrame.lookAt((foot + head) / 2, (foot + head) / 2 + Vector3.zAxis, (head - foot).Unit)
+			* CFrame.new(0, 0, 0.6)
+		truss.Parent = mast
+		-- the two rest platforms
+		for _, z in { MAST_HEIGHT * 0.45, MAST_HEIGHT - 6 } do
+			local r = 7 + (2.6 - 7) * (z / MAST_HEIGHT) + 2.2
+			solidAt(
+				mast,
+				CFrame.new(site.X, top + 0.5, site.Z) * CFrame.Angles(0, 0, math.pi / 2),
+				Vector3.new(z - 0.2, 0, 0),
+				Vector3.new(0.4, r * 2, r * 2),
+				Enum.PartType.Cylinder
+			)
+		end
+		-- guy wires out to three anchors
+		for k = 0, 2 do
+			local angle = k * 2 * math.pi / 3 + math.pi / 6
+			local ax, az = site.X + math.cos(angle) * 72, site.Z + math.sin(angle) * 72
+			local ay = Regions.groundY(ax, az)
+			local anchor = ridge(parent, "MastAnchor", CFrame.new(ax, ay, az) * CFrame.Angles(0, -angle, 0))
+			for _, height in { 0.5, 0.85 } do
+				local from = Vector3.new(site.X, top + MAST_HEIGHT * height, site.Z)
+				local to = Vector3.new(ax, ay + 2.4, az)
+				local wire = Instance.new("Part")
+				wire.Name = "GuyWire"
+				wire.Anchored = true
+				wire.CanCollide = false
+				wire.CanQuery = false
+				wire.CanTouch = false
+				wire.Material = Enum.Material.Metal
+				wire.Color = Color3.fromRGB(70, 72, 74)
+				wire.Shape = Enum.PartType.Cylinder
+				wire.Size = Vector3.new((to - from).Magnitude, 0.12, 0.12)
+				wire.CFrame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+				wire.Parent = anchor or parent
+			end
+		end
+		-- a red lamp at the top that a crossing player picks out at night
+		local lamp = Instance.new("PointLight")
+		lamp.Color = Color3.fromRGB(255, 60, 40)
+		lamp.Range = 30
+		lamp.Brightness = 2
+		local holder = Instance.new("Attachment")
+		holder.Position = Vector3.new(0, MAST_HEIGHT + 14.4, 0)
+		lamp.Parent = holder
+		holder.Parent = mast.PrimaryPart or mast:FindFirstChildWhichIsA("BasePart", true)
+	else
 		Kit.box(
 			parent,
-			"TowerBrace",
-			Vector3.new(14, 1, 14),
+			"RadioTower",
+			Vector3.new(6, 160, 6),
 			site.X,
 			site.Z,
 			Kit.STEEL,
-			Enum.Material.Metal,
+			Enum.Material.DiamondPlate,
 			0,
-			top + i * 24
+			top + 1
 		)
 	end
 	local transmitter = Kit.box(
@@ -195,7 +273,22 @@ local function radioTower(parent: Instance, zones: Instance)
 	transmitter:SetAttribute("ActionText", "Repair")
 	transmitter:SetAttribute("HoldSeconds", 3)
 	Kit.tag(transmitter, "QuestInteract")
-	Kit.hollow(parent, Vector3.new(20, 12, 16), site.X - 18, site.Z + 14, 0, Kit.WHITE, Enum.Material.Metal)
+	local hutAt = CFrame.new(site.X - 30, top + 0.5, site.Z + 24) * CFrame.Angles(0, math.pi, 0)
+	local hut = ridge(parent, "MastHut", hutAt)
+	if hut then
+		for _, wall in {
+			{ Vector3.new(7.8, 5.3, 0), Vector3.new(0.4, 9, 12) },
+			{ Vector3.new(-7.8, 5.3, 0), Vector3.new(0.4, 9, 12) },
+			{ Vector3.new(0, 5.3, 5.8), Vector3.new(16, 9, 0.4) },
+			{ Vector3.new(4.9, 5.3, -5.8), Vector3.new(6.2, 9, 0.4) },
+			{ Vector3.new(-4.9, 5.3, -5.8), Vector3.new(6.2, 9, 0.4) },
+			{ Vector3.new(0, 10.05, 0), Vector3.new(17, 0.5, 13) },
+		} do
+			solidAt(hut, hutAt, wall[1], wall[2])
+		end
+	else
+		Kit.hollow(parent, Vector3.new(20, 12, 16), site.X - 18, site.Z + 14, 0, Kit.WHITE, Enum.Material.Metal)
+	end
 	zone(zones, "RadioTower", Vector3.new(site.X, top + 20, site.Z), Vector3.new(120, 80, 120))
 end
 
@@ -401,7 +494,47 @@ end
 -- The Lantern Mother's pyre: a ring of standing stones around a fire in the woods.
 local function cultShrine(parent: Instance, zones: Instance)
 	local center = Map.SITES.CultShrine.position
-	for i = 0, 11 do
+	local ground = Regions.groundY(center.X, center.Z)
+	local modelled = ridge(parent, "ShrinePyre", CFrame.new(center.X, ground, center.Z)) ~= nil
+	if modelled then
+		local chapelAt = CFrame.new(center.X - 34, Regions.groundY(center.X - 34, center.Z + 30), center.Z + 30)
+			* CFrame.Angles(0, math.rad(200), 0)
+		local chapel = ridge(parent, "ShrineChapel", chapelAt)
+		if chapel then
+			for _, wall in {
+				{ Vector3.new(8, 2.5, 0), Vector3.new(1.4, 5, 28) },
+				{ Vector3.new(-8, 2.5, 0), Vector3.new(1.4, 5, 28) },
+				{ Vector3.new(0, 2.5, 14), Vector3.new(16, 5, 1.4) },
+				{ Vector3.new(5, 2.5, -14), Vector3.new(6, 5, 1.4) },
+				{ Vector3.new(-5, 2.5, -14), Vector3.new(6, 5, 1.4) },
+			} do
+				solidAt(chapel, chapelAt, wall[1], wall[2])
+			end
+		end
+		-- a ring of bone totems, lanterns between them
+		for i = 0, 11 do
+			local angle = i / 12 * math.pi * 2
+			local x, z = center.X + math.cos(angle) * 40, center.Z + math.sin(angle) * 40
+			local name = if i % 2 == 0 then "ShrineTotem" else "ShrineLantern"
+			local placed = ridge(
+				parent,
+				name,
+				CFrame.new(x, Regions.groundY(x, z), z) * CFrame.Angles(0, -angle - math.pi / 2, 0)
+			)
+			if placed and name == "ShrineLantern" then
+				local glass = placed:FindFirstChild("LanternGlow", true)
+				if glass and glass:IsA("BasePart") then
+					local light = Instance.new("PointLight")
+					light.Color = Color3.fromRGB(255, 170, 90)
+					light.Range = 18
+					light.Brightness = 1.4
+					light.Shadows = true
+					light.Parent = glass
+				end
+			end
+		end
+	end
+	for i = 0, (if modelled then -1 else 11) do
 		local angle = i / 12 * math.pi * 2
 		local height = if i % 3 == 0 then 16 else 11
 		Kit.box(
@@ -417,6 +550,9 @@ local function cultShrine(parent: Instance, zones: Instance)
 	end
 	local pyre =
 		Kit.box(parent, "Pyre", Vector3.new(8, 3, 8), center.X, center.Z, Kit.BARK, Enum.Material.Wood)
+	if modelled then
+		pyre.Transparency = 1 -- the modelled pyre shows; this keeps its collider, fire and glow
+	end
 	local fire = Instance.new("Fire")
 	fire.Size = 12
 	fire.Heat = 14

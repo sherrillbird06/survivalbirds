@@ -10,7 +10,7 @@ Foliage.CELL = 24 -- studs per cell
 Foliage.RADIUS = 6 -- cells each way round the camera (about 150 studs)
 Foliage.BUDGET_PER_FRAME = 2 -- cells filled per frame while moving (3 hitched on arrival)
 Foliage.SEED = 61
-Foliage.SAMPLES = 50 -- spots tried per cell (a biome's perCell is the most that grow)
+Foliage.SAMPLES = 64 -- spots tried per cell (a biome's perCell is the most that grow)
 
 export type Entry = { name: string, weight: number, scale: { number } }
 export type Biome = { perCell: number, plants: { Entry } }
@@ -22,7 +22,7 @@ end
 -- What grows on each terrain material. Materials not listed stay bare (roads, paving, rock).
 Foliage.BIOMES = table.freeze({
 	-- the forest floor (Mud with AG_ForestFloor): ferns and undershrubs, flowers where light gets in
-	Mud = biome(36, {
+	Mud = biome(46, {
 		{ name = "FernA", weight = 6, scale = { 0.8, 1.3 } },
 		{ name = "FernB", weight = 5, scale = { 0.8, 1.2 } },
 		{ name = "FernC", weight = 3, scale = { 0.8, 1.2 } },

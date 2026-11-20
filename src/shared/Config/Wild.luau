@@ -13,6 +13,15 @@ Wild.VALLEY_HALF = 180
 Wild.VALLEY_TREES = 0.2 -- share of trees that still grow in it
 Wild.ROAD_HALF = 26
 
+-- Firebreaks and rides cut straight through the stands: long sightlines for the forest's
+-- snipers (the owner's forest-sniping footage), clear of trees but grown over with low stuff.
+-- { from, to, half-width } on the ground plane (x, z).
+Wild.RIDES = table.freeze({
+	{ a = Vector2.new(-5800, -7000), b = Vector2.new(-5800, -3100), half = 24 },
+	{ a = Vector2.new(-4100, -6900), b = Vector2.new(-4100, -3100), half = 20 },
+	{ a = Vector2.new(-6900, -4700), b = Vector2.new(-3300, -4700), half = 22 },
+} :: { { a: Vector2, b: Vector2, half: number } })
+
 -- Pieces of the generated forest this replaces.
 Wild.DROP = table.freeze({
 	Trunk = true,
@@ -32,25 +41,25 @@ Wild.DROP = table.freeze({
 -- How many of each across the district. `gap` keeps them apart, so a giant has room and ferns
 -- can crowd; `grove` pulls them into patches rather than an even sprinkle.
 Wild.SCATTER = table.freeze({
-	{ model = "OakC", count = 340, gap = 40, scale = { 0.85, 1.2 }, trunk = 8.4 },
-	{ model = "OakA", count = 560, gap = 34, scale = { 0.8, 1.2 }, trunk = 7 },
-	{ model = "OakB", count = 520, gap = 30, scale = { 0.8, 1.2 }, trunk = 6 },
-	{ model = "SpruceC", count = 420, gap = 26, scale = { 0.85, 1.15 }, trunk = 4.4 },
-	{ model = "SpruceA", count = 880, gap = 22, scale = { 0.8, 1.2 }, trunk = 3.8 },
-	{ model = "SpruceB", count = 980, gap = 18, scale = { 0.75, 1.2 }, trunk = 3 },
-	{ model = "BirchA", count = 700, gap = 12, scale = { 0.8, 1.15 }, trunk = 1.9, grove = true },
-	{ model = "BirchB", count = 800, gap = 10, scale = { 0.8, 1.2 }, trunk = 1.6, grove = true },
-	{ model = "SnagA", count = 320, gap = 18, scale = { 0.8, 1.3 }, trunk = 3.4 },
-	{ model = "SnagB", count = 280, gap = 20, scale = { 0.8, 1.2 }, trunk = 4 },
+	{ model = "OakC", count = 600, gap = 40, scale = { 0.85, 1.2 }, trunk = 8.4 },
+	{ model = "OakA", count = 1000, gap = 34, scale = { 0.8, 1.2 }, trunk = 7 },
+	{ model = "OakB", count = 950, gap = 30, scale = { 0.8, 1.2 }, trunk = 6 },
+	{ model = "SpruceC", count = 760, gap = 26, scale = { 0.85, 1.15 }, trunk = 4.4 },
+	{ model = "SpruceA", count = 1600, gap = 22, scale = { 0.8, 1.2 }, trunk = 3.8 },
+	{ model = "SpruceB", count = 1800, gap = 18, scale = { 0.75, 1.2 }, trunk = 3 },
+	{ model = "BirchA", count = 1200, gap = 12, scale = { 0.8, 1.15 }, trunk = 1.9, grove = true },
+	{ model = "BirchB", count = 1400, gap = 10, scale = { 0.8, 1.2 }, trunk = 1.6, grove = true },
+	{ model = "SnagA", count = 420, gap = 18, scale = { 0.8, 1.3 }, trunk = 3.4 },
+	{ model = "SnagB", count = 360, gap = 20, scale = { 0.8, 1.2 }, trunk = 4 },
 	{ model = "RockB", count = 380, gap = 22, scale = { 0.7, 1.3 } },
 	{ model = "RockA", count = 1100, gap = 12, scale = { 0.6, 1.3 } },
 	{ model = "StumpA", count = 600, gap = 8, scale = { 0.8, 1.3 } },
-	{ model = "BushA", count = 1400, gap = 7, scale = { 0.75, 1.25 }, grove = true, kit = "Flora" },
-	{ model = "BushLow", count = 2200, gap = 6, scale = { 0.75, 1.3 }, grove = true, kit = "Flora" },
-	{ model = "Sapling", count = 500, gap = 8, scale = { 0.8, 1.4 }, kit = "Flora" },
-	{ model = "BrambleA", count = 1800, gap = 5, scale = { 0.7, 1.3 }, grove = true },
-	{ model = "FernB", count = 3000, gap = 3, scale = { 0.7, 1.3 }, grove = true },
-	{ model = "FernA", count = 5000, gap = 2, scale = { 0.7, 1.3 }, grove = true },
+	{ model = "BushA", count = 2400, gap = 7, scale = { 0.75, 1.25 }, grove = true, kit = "Flora" },
+	{ model = "BushLow", count = 3600, gap = 6, scale = { 0.75, 1.3 }, grove = true, kit = "Flora" },
+	{ model = "Sapling", count = 1600, gap = 8, scale = { 0.8, 1.4 }, kit = "Flora" },
+	{ model = "BrambleA", count = 2600, gap = 5, scale = { 0.7, 1.3 }, grove = true },
+	{ model = "FernB", count = 4500, gap = 3, scale = { 0.7, 1.3 }, grove = true },
+	{ model = "FernA", count = 7500, gap = 2, scale = { 0.7, 1.3 }, grove = true },
 	{ model = "Nettle", count = 1500, gap = 4, scale = { 0.8, 1.2 }, grove = true, kit = "Flora" },
 	{ model = "Dock", count = 1500, gap = 4, scale = { 0.8, 1.3 }, kit = "Flora" },
 	{ model = "Foxtail", count = 2000, gap = 3, scale = { 0.8, 1.3 }, kit = "Flora" },
@@ -69,7 +78,7 @@ Wild.SCATTER = table.freeze({
 		kit: string?, -- "Flora" for the flora kit; the forest kit otherwise
 	}
 })
-Wild.GROVES = 520
+Wild.GROVES = 700
 Wild.GROVE_RADIUS = table.freeze({ 36, 80 })
 
 -- Half-size each location keeps clear and levels, in studs.
@@ -94,8 +103,8 @@ Wild.PLACES = table.freeze({
 Wild.ROLLED = table.freeze({ Cabin = 8, Camp = 8, House = 3 } :: { [string]: number })
 
 -- The ground itself: low swells and hollows, and bedrock breaking through.
--- The houses are brick, in the benchmark street's own brick sets: the clapboards come off and
--- the wall behind them takes the brick (WildSection). Each house gets one of these, in turn.
+-- (No brick on houses: the forest houses come from the house kit (TownSection), and the cabins'
+-- walls are stained timber, WildSection.dressWalls. These sets stay for the city's use.)
 local function brick(color: string, normal: string, rough: string, tint: Color3)
 	return table.freeze({
 		color = "rbxassetid://" .. color,

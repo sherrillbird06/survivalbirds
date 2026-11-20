@@ -12,6 +12,20 @@ local Layout = require(ReplicatedStorage.Shared.Config.WildLayout)
 local Kit = require(script.Parent.Kit)
 local Regions = require(script.Parent.Regions)
 local breathe = require(script.Parent.Breathe)
+local TownSection = require(script.Parent.TownSection)
+
+-- How far (x, z) is inside a ride (Wild.RIDES): > 0 inside, by how much.
+local function inRide(x: number, z: number): boolean
+	local p = Vector2.new(x, z)
+	for _, ride in Wild.RIDES do
+		local ab = ride.b - ride.a
+		local t = math.clamp((p - ride.a):Dot(ab) / ab:Dot(ab), 0, 1)
+		if (p - (ride.a + ab * t)).Magnitude < ride.half then
+			return true
+		end
+	end
+	return false
+end
 
 type Rect = { x0: number, z0: number, x1: number, z1: number }
 type Taken = { x: number, z: number, half: Vector2 }
@@ -210,12 +224,19 @@ local function findGround(
 	return nil
 end
 
--- Brick walls (Wild.HOUSE_WALLS): the clapboards come off and the wall behind takes the
--- benchmark street's brick, each house a different one. The flat plant cards come off too.
+-- Stained timber walls: the painted clapboard comes off (it read as procedural paint) and the
+-- sheathing behind takes the engine's own wood planks, each cabin a different stain. No brick on
+-- houses. The flat plant cards come off too.
+local STAINS = {
+	Color3.fromRGB(104, 84, 64),
+	Color3.fromRGB(88, 74, 60),
+	Color3.fromRGB(118, 98, 76),
+	Color3.fromRGB(80, 72, 64),
+}
 local wallIndex = 0
 local function dressWalls(model: Instance)
 	wallIndex += 1
-	local walls = Wild.HOUSE_WALLS[(wallIndex - 1) % #Wild.HOUSE_WALLS + 1]
+	local stain = STAINS[(wallIndex - 1) % #STAINS + 1]
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			if part.Name == "Siding" or Wild.STRIP[part.Name] then
@@ -223,11 +244,10 @@ local function dressWalls(model: Instance)
 			elseif part.Name == "Sheath" then
 				local look = part:FindFirstChildOfClass("SurfaceAppearance")
 				if look then
-					look.ColorMap = walls.color
-					look.NormalMap = walls.normal
-					look.RoughnessMap = walls.rough
-					look.Color = walls.tint
+					look:Destroy()
 				end
+				part.Material = Enum.Material.WoodPlanks
+				part.Color = stain
 			end
 		end
 	end
@@ -240,6 +260,13 @@ local function placeLocation(parent: Instance, source: Instance, name: string, c
 	end
 	local y = level(center, Wild.FOOTPRINT[name])
 	local frame = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, math.rad(yaw), 0)
+	if name == "House" and TownSection.ready() then
+		-- a lodge or a farmhouse from the house kit, kept, damaged or a ruin
+		local local_ = Random.new(math.floor(center.X * 7 + center.Z * 3))
+		local kinds = { "TownLodge", "TownLodgeDamaged", "TownLodgeRuin", "TownFarm", "TownFarmDamaged" }
+		TownSection.house(parent, kinds[local_:NextInteger(1, #kinds)], frame, local_)
+		return
+	end
 	local placed = model:Clone()
 	placed:PivotTo(frame)
 	dressWalls(placed)
@@ -430,8 +457,7 @@ local function scatter(parent: Instance, source: Instance, rect: Rect, taken: { 
 				end
 				local valley = math.abs(z - Wild.VALLEY_Z)
 				local thinned = entry.trunk ~= nil
-					and valley < Wild.VALLEY_HALF
-					and rng:NextNumber() > Wild.VALLEY_TREES
+					and (valley < Wild.VALLEY_HALF and rng:NextNumber() > Wild.VALLEY_TREES or inRide(x, z))
 				local half = Vector2.new(entry.gap / 2, entry.gap / 2)
 				if
 					x > rect.x0
