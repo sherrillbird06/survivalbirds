@@ -1,5 +1,7 @@
 # Town kit
 
+Superseded by the second pass in `Houses_Kit.md` (build_houses.py builds on this script).
+
 The suburb houses and their fences, built to the benchmark street's standard (`Benchmark.md`) with
 its wall, window and room helpers, outside and in. The target is the user's five references of
 2026-11-12: an ivy-covered white house, a grimy abandoned interior, an overgrown mall atrium, a

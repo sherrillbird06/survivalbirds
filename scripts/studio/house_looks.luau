@@ -54,7 +54,6 @@ Looks.VARIANT = {
 	Picket = { M.Wood, rgb(200, 196, 184) },
 	Post = { M.Wood, rgb(120, 112, 100) },
 	Board = { M.WoodPlanks, rgb(126, 116, 100) },
-	Chain = { M.DiamondPlate, rgb(120, 122, 120) },
 	Block = { M.Concrete, rgb(150, 146, 138) },
 }
 -- { colour map, roughness?, alpha? }
@@ -68,6 +67,7 @@ Looks.SURFACE = {
 	Picture = { id("108564350217553"), nil, false },
 	Blades = { id("127922532284457"), nil, true },
 	IvyLeaf = { id("131169273132381"), nil, false },
+	Chain = { id("97028523472738"), nil, true }, -- the street kit's chain-link
 }
 Looks.PLAIN = {
 	Gutter = { M.Metal, rgb(52, 52, 50) },
@@ -76,8 +76,28 @@ Looks.PLAIN = {
 }
 -- each house's own painted textures, by asset: { Weather, Roof, Inside }
 Looks.OWN = {} :: { [string]: { [string]: string } }
-local OWN_PIECE = { Weather = "Weather", RoofWeather = "Roof", Inside = "Inside" }
-local NO_SHADOW = { Glass = true, Grime = true, Clutter = true, Picture = true, Weather = true, RoofWeather = true, Inside = true }
+-- a terrace pair's second house carries its own set: Weather2, RoofWeather2, Inside2
+local OWN_PIECE = {
+	Weather = "Weather",
+	RoofWeather = "Roof",
+	Inside = "Inside",
+	Weather2 = "Weather2",
+	RoofWeather2 = "Roof2",
+	Inside2 = "Inside2",
+}
+local NO_SHADOW = {
+	Glass = true,
+	Grime = true,
+	Clutter = true,
+	Picture = true,
+	Chain = true,
+	Weather = true,
+	RoofWeather = true,
+	Inside = true,
+	Weather2 = true,
+	RoofWeather2 = true,
+	Inside2 = true,
+}
 
 local function surface(part: MeshPart, colour: string, rough: string?, alpha: boolean)
 	local look = Instance.new("SurfaceAppearance")

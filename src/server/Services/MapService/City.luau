@@ -286,52 +286,20 @@ local function suburbBlock(
 			local door = TownSection.frontDoor(lot.kind, lot.frame)
 			local g0, g1 = math.clamp(door.X - 2.4, x0 + 3, x1 - 8), 0
 			g1 = g0 + 4.8
-			TownSection.fence(
-				parent,
-				Vector3.new(x0, 0, zFront),
-				Vector3.new(g0, 0, zFront),
-				"Picket",
-				street,
-				townRng
-			)
-			TownSection.fence(
-				parent,
-				Vector3.new(g1, 0, zFront),
-				Vector3.new(x1, 0, zFront),
-				"Picket",
-				street,
-				townRng
-			)
-			TownSection.gate(parent, Vector3.new(g0, 0, zFront), Vector3.new(g1, 0, zFront), street)
-			TownSection.fence(
-				parent,
-				Vector3.new(x0, 0, zBack),
-				Vector3.new(x1, 0, zBack),
-				"Board",
-				-street,
-				townRng
-			)
+			local front, back = TownSection.lotStyles(townRng)
+			TownSection.fence(parent, Vector3.new(x0, 0, zFront), Vector3.new(g0, 0, zFront), front, street, townRng)
+			TownSection.fence(parent, Vector3.new(g1, 0, zFront), Vector3.new(x1, 0, zFront), front, street, townRng)
+			if front == "Picket" then
+				TownSection.gate(parent, Vector3.new(g0, 0, zFront), Vector3.new(g1, 0, zFront), street)
+			end
+			TownSection.fence(parent, Vector3.new(x0, 0, zBack), Vector3.new(x1, 0, zBack), back, -street, townRng)
 			for _, sx in { x0, x1 } do
 				local key = math.floor(sx + 0.5)
 				if not sides[key] and not sides[key - 2] and not sides[key + 2] then
 					sides[key] = true
 					local outward = Vector3.new(if sx < lot.x then -1 else 1, 0, 0)
-					TownSection.fence(
-						parent,
-						Vector3.new(sx, 0, zFront),
-						Vector3.new(sx, 0, zHouse),
-						"Picket",
-						outward,
-						townRng
-					)
-					TownSection.fence(
-						parent,
-						Vector3.new(sx, 0, zHouse),
-						Vector3.new(sx, 0, zBack),
-						"Board",
-						outward,
-						townRng
-					)
+					TownSection.fence(parent, Vector3.new(sx, 0, zFront), Vector3.new(sx, 0, zHouse), front, outward, townRng)
+					TownSection.fence(parent, Vector3.new(sx, 0, zHouse), Vector3.new(sx, 0, zBack), back, outward, townRng)
 				end
 			end
 		end

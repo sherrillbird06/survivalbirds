@@ -1,6 +1,9 @@
 --!strict
--- The town houses (assets/blender/scripts/build_town.py, ReplicatedStorage.Assets.Town) on the
--- suburb lots, and the fences round the lots.
+-- The town houses (assets/blender/scripts/build_houses.py, ReplicatedStorage.Assets.Town) on the
+-- suburb lots, and the fences round the lots. Seven house types (rendered and clapboard two-storey
+-- houses, a wide villa, a bungalow, a terraced pair, a farmhouse with a veranda, a timber lodge),
+-- each kept, damaged (roof broken in, a window burnt out) or a ruin (an end fallen in on a heap of
+-- rubble); their weathering and ivy come with the model.
 --
 -- Each house is turned to its road, painted from a palette, and walkable through every room on
 -- TownLayout's colliders (stair ramp included): its doors stand open. Its drawers, wardrobes,
@@ -17,11 +20,19 @@ local TownYard = require(script.Parent.TownYard)
 
 local TownSection = {}
 
-local KINDS = { "TownRender", "TownBoard", "TownRenderWide", "TownBungalow" }
-local WEIGHTS = { 3, 3, 2, 2 }
+local KINDS = { "TownRender", "TownBoard", "TownRenderWide", "TownBungalow", "TownTerrace", "TownFarm", "TownLodge" }
+local WEIGHTS = { 3, 3, 2, 2, 2, 1, 1 }
+-- each house's state: kept, damaged, a ruin (the suburbs are the gentlest district)
+local STATES = { "", "Damaged", "Ruin" }
+local STATE_WEIGHTS = { 9, 8, 3 }
 local PIECE = 24 -- a fence piece's length, studs
-local PICKET_HEIGHT = 3.6
-local BOARD_HEIGHT = 6.4
+local HEIGHT = { Picket = 3.6, Board = 6.4, Wall = 3.5, Chain = 6.2 }
+local PIECES = {
+	Picket = { "FencePicket", "FencePicketB", "FencePost" },
+	Board = { "FenceBoard", "FenceBoardB", "FenceBoardPost" },
+	Wall = { "FenceWall", "FenceWallB", "FenceWallPost" },
+	Chain = { "FenceChain", "FenceChainB", "FenceChainPost" },
+}
 local DAMAGED_CHANCE = 0.3
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -29,23 +40,25 @@ local function rgb(r: number, g: number, b: number): Color3
 end
 
 -- Faded paint, per mesh name (the importer names each mesh after its look).
+-- (no green tints: they read as camo)
 local PALETTE: { [string]: { Color3 } } = {
 	Render = {
 		rgb(214, 210, 200),
 		rgb(222, 208, 180),
 		rgb(192, 192, 186),
 		rgb(208, 188, 176),
-		rgb(186, 194, 172),
+		rgb(200, 196, 190),
 		rgb(214, 196, 156),
 	},
 	Clapboard = {
-		rgb(176, 182, 172),
+		rgb(186, 182, 172),
 		rgb(156, 172, 184),
 		rgb(198, 188, 162),
 		rgb(150, 150, 146),
 		rgb(178, 148, 128),
 		rgb(204, 202, 194),
 	},
+	Timber = { rgb(104, 84, 64), rgb(88, 74, 60), rgb(116, 96, 72), rgb(80, 72, 64) },
 	Trim = { rgb(206, 200, 188), rgb(214, 204, 176), rgb(196, 190, 176) },
 	Door = { rgb(84, 64, 50), rgb(58, 68, 86), rgb(104, 44, 38), rgb(52, 72, 56), rgb(150, 146, 136) },
 	Shingles = { rgb(84, 82, 80), rgb(96, 80, 70), rgb(70, 74, 80), rgb(60, 58, 56) },
@@ -71,19 +84,42 @@ function TownSection.ready(): boolean
 	return template("TownRender") ~= nil and template("FencePicket") ~= nil
 end
 
-function TownSection.pick(rng: Random): string
+local function weighted<T>(rng: Random, items: { T }, weights: { number }): T
 	local total = 0
-	for _, w in WEIGHTS do
+	for _, w in weights do
 		total += w
 	end
 	local roll = rng:NextNumber() * total
-	for i, w in WEIGHTS do
+	for i, w in weights do
 		roll -= w
 		if roll <= 0 then
-			return KINDS[i]
+			return items[i]
 		end
 	end
-	return KINDS[1]
+	return items[1]
+end
+
+-- A house type and state for a lot, e.g. "TownFarmDamaged" (the kept state has no suffix).
+function TownSection.pick(rng: Random): string
+	local kind = weighted(rng, KINDS, WEIGHTS)
+	local state = weighted(rng, STATES, STATE_WEIGHTS)
+	if state ~= "" and template(kind .. state) and TownLayout.HOUSES[kind .. state] then
+		return kind .. state
+	end
+	return kind
+end
+
+-- A lot's fences: what runs across the front (and down the front yard), what closes the back.
+function TownSection.lotStyles(rng: Random): ("Picket" | "Wall" | "Chain", "Board" | "Chain")
+	local front: "Picket" | "Wall" | "Chain" = weighted(rng, { "Picket", "Wall", "Chain" } :: { any }, { 5, 3, 1 })
+	local back: "Board" | "Chain" = weighted(rng, { "Board", "Chain" } :: { any }, { 4, 1 })
+	if template(PIECES[front][1]) == nil then
+		front = "Picket"
+	end
+	if template(PIECES[back][1]) == nil then
+		back = "Board"
+	end
+	return front, back
 end
 
 -- Half the footprint (X, Z) of a house kind, wall-plate height in Y.
@@ -138,10 +174,16 @@ local function searchSpot(parent: Instance, kind: string, position: Vector3, fac
 	part.Parent = parent
 end
 
-local function paint(model: Model, rng: Random)
+-- a timber lodge keeps its trim stained dark, not painted
+local LODGE_TRIM = { rgb(74, 60, 46), rgb(62, 52, 42), rgb(90, 72, 54) }
+
+local function paint(model: Model, rng: Random, kind: string)
 	local picks: { [string]: Color3 } = {}
 	for key, list in PALETTE do
 		picks[key] = list[rng:NextInteger(1, #list)]
+	end
+	if string.find(kind, "Lodge", 1, true) then
+		picks.Trim = LODGE_TRIM[rng:NextInteger(1, #LODGE_TRIM)]
 	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("MeshPart") then
@@ -165,7 +207,7 @@ function TownSection.house(parent: Instance, kind: string, frame: CFrame, rng: R
 	placed.Name = "House"
 	placed:SetAttribute("Kind", kind)
 	placed:PivotTo(frame)
-	paint(placed, rng)
+	paint(placed, rng, kind)
 	for _, entry in TownLayout.COLLIDERS do
 		if entry.asset == kind then
 			collider(
@@ -217,7 +259,7 @@ function TownSection.fence(
 	parent: Instance,
 	a: Vector3,
 	b: Vector3,
-	style: "Picket" | "Board",
+	style: "Picket" | "Board" | "Wall" | "Chain",
 	face: Vector3,
 	rng: Random
 )
@@ -236,10 +278,7 @@ function TownSection.fence(
 	local each = length / count
 	for k = 0, count - 1 do
 		local damaged = rng:NextNumber() < DAMAGED_CHANCE
-		local name = if style == "Picket"
-			then (if damaged then "FencePicketB" else "FencePicket")
-			else (if damaged then "FenceBoardB" else "FenceBoard")
-		local source_ = template(name)
+		local source_ = template(PIECES[style][if damaged then 2 else 1])
 		if source_ then
 			local piece = source_:Clone()
 			piece:PivotTo(CFrame.fromMatrix(a + dir * (each * k), dir, Vector3.yAxis))
@@ -247,13 +286,13 @@ function TownSection.fence(
 			piece.Parent = parent
 		end
 	end
-	local post = template(if style == "Picket" then "FencePost" else "FenceBoardPost")
+	local post = template(PIECES[style][3])
 	if post then
 		local copy = post:Clone()
 		copy:PivotTo(CFrame.fromMatrix(b, dir, Vector3.yAxis))
 		copy.Parent = parent
 	end
-	local height = if style == "Picket" then PICKET_HEIGHT else BOARD_HEIGHT
+	local height = HEIGHT[style]
 	local across = dir:Cross(Vector3.yAxis)
 	collider(
 		parent,

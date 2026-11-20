@@ -503,7 +503,7 @@ class House(T.House):
         def no_decals(group, mat, pts, uvs):
             if mat == "Grime":
                 return
-            if mat == "Trim" and len(pts) == 4 and min(q[2] for q in pts) > self.top - 2 and max(q[2] for q in pts) > self.top + 1:
+            if mat == "Trim" and min(q[2] for q in pts) > self.top - 2 and max(q[2] for q in pts) > self.top + 1:
                 zs = [q[2] for q in pts]
                 if max(zs) - min(zs) > 1 and max(q[0] for q in pts) - min(q[0] for q in pts) > 1.5:
                     mat = "Beam"
@@ -558,7 +558,9 @@ class House(T.House):
         # a few runners striking out on their own
         runners = [rng.uniform(0.5, fr.w - 0.5) for _ in range(max(1, int(fr.w * coverage / 9)))]
         vines += IV.grow(fr.w, line, blocked, len(runners), (self.top + 2) * coverage * 0.8, rng, root_u=runners, branch=0.05, max_gen=2)
-        n = IV.leaves_on(fr, vines, rng, B.add, self.a, "IvyLeaf", density=1.1, blocked_hard=hard)
+        steps = sum(len(v.pts) - 1 for v in vines)
+        density = min(1.1, 1700.0 / max(1, steps))
+        n = IV.leaves_on(fr, vines, rng, B.add, self.a, "IvyLeaf", density=density, blocked_hard=hard)
         IV.stems(fr, vines, B.tube, self.a, "IvyStem")
         self.leaf_count = getattr(self, "leaf_count", 0) + n
 
@@ -609,14 +611,28 @@ class House(T.House):
             if max(br.amount(x, y) for x in (x0, x1) for y in (y0, y1)) <= 0:
                 kept.append(entry)
                 continue
-            nx, ny = max(1, int(math.ceil((x1 - x0) / 1.5))), max(1, int(math.ceil((y1 - y0) / 1.5)))
+            # cut into cells of up to 4 studs, then run neighbouring cells of about the same height
+            # back together, so a broken wall or floor costs a handful of parts, not hundreds
+            nx, ny = max(1, int(math.ceil((x1 - x0) / 4.0))), max(1, int(math.ceil((y1 - y0) / 4.0)))
+            grid = {}
             for i in range(nx):
                 for j in range(ny):
                     cx0, cx1 = x0 + (x1 - x0) * i / nx, x0 + (x1 - x0) * (i + 1) / nx
                     cy0, cy1 = y0 + (y1 - y0) * j / ny, y0 + (y1 - y0) * (j + 1) / ny
-                    top = min(z1, min(br.z(x, y) for x in (cx0, cx1) for y in (cy0, cy1)) - 0.2)
-                    if top - z0 > 0.25:
+                    top = min(z1, min(br.z(x, y) for x in (cx0, cx1, (cx0 + cx1) / 2) for y in (cy0, cy1, (cy0 + cy1) / 2)) - 0.2)
+                    grid[(i, j)] = (cx0, cx1, cy0, cy1, top)
+            along_x = nx >= ny
+            lines = [[grid[(i, j)] for i in range(nx)] for j in range(ny)] if along_x else [[grid[(i, j)] for j in range(ny)] for i in range(nx)]
+            for line in lines:
+                run = None
+                for cell in line + [None]:
+                    if run and cell and abs(cell[4] - run[4]) < 0.6 and cell[4] - z0 > 0.25:
+                        run = (min(run[0], cell[0]), max(run[1], cell[1]), min(run[2], cell[2]), max(run[3], cell[3]), min(run[4], cell[4]))
+                        continue
+                    if run and run[4] - z0 > 0.25:
+                        cx0, cx1, cy0, cy1, top = run
                         kept.append((asset, ((cx0 + cx1) / 2, (cy0 + cy1) / 2, (z0 + top) / 2), (cx1 - cx0, cy1 - cy0, top - z0), 0.0))
+                    run = cell if cell and cell[4] - z0 > 0.25 else None
         T.colliders[:] = kept
         # broken wall tops: rough blocks along the break, the core of the wall showing
         for side_name, fr in self.faces().items():
@@ -698,11 +714,11 @@ class House(T.House):
         # the mound blocks you; the spill outside is ankle-deep
         cells = {}
         for x, y, h in tops_in:
-            key = (int(math.floor(x / 2.4)), int(math.floor(y / 2.4)))
+            key = (int(math.floor(x / 4.0)), int(math.floor(y / 4.0)))
             cells[key] = max(cells.get(key, 0.0), h)
         for (i, j), h in cells.items():
-            if h > 0.7:
-                T.solid(a, i * 2.4, (i + 1) * 2.4, j * 2.4, (j + 1) * 2.4, self.g0, self.g0 + h * 0.8)
+            if h > 0.9:
+                T.solid(a, i * 4.0, (i + 1) * 4.0, j * 4.0, (j + 1) * 4.0, self.g0, self.g0 + h * 0.7)
         # nothing to search where it all came down
         self.spots = [sp for sp in self.spots if br.amount(sp[1].x, sp[1].y) <= 0.02]
 

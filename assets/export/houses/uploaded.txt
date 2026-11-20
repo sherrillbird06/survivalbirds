@@ -1,0 +1,8 @@
+Houses_TownRender 88677996937611
+Houses_TownBoard 118084172912654
+Houses_TownRenderWide 114153941244522
+Houses_TownBungalow 111624433821167
+Houses_TownTerrace 135353831224588
+Houses_TownFarm 93408563735329
+Houses_TownLodge 123220379335723
+Houses_Fences 109874843248532
