@@ -348,19 +348,23 @@ function Landmarks.contestedWall(parent: Instance)
 end
 
 -- Hollow tunnel box from a to b (axis-aligned, at metro depth).
-local function tunnel(parent: Instance, a: Vector3, b: Vector3)
+local function tunnel(parent: Instance, a: Vector3, b: Vector3): { Part }
 	local m = Map.METRO
 	local alongX = math.abs(b.X - a.X) > math.abs(b.Z - a.Z)
 	local length = (b - a).Magnitude
 	local mid = (a + b) / 2
 	local floorY = m.floorY
+	local parts = {}
 	local function slab(name: string, size: Vector3, offset: Vector3)
-		Kit.part(
-			parent,
-			name,
-			size,
-			CFrame.new(mid.X + offset.X, floorY + offset.Y, mid.Z + offset.Z),
-			Kit.CONCRETE
+		table.insert(
+			parts,
+			Kit.part(
+				parent,
+				name,
+				size,
+				CFrame.new(mid.X + offset.X, floorY + offset.Y, mid.Z + offset.Z),
+				Kit.CONCRETE
+			)
 		)
 	end
 	local w, h = m.width, m.height
@@ -375,21 +379,214 @@ local function tunnel(parent: Instance, a: Vector3, b: Vector3)
 		slab("TunnelWall", Vector3.new(2, h, length), Vector3.new(w / 2 + 1, h / 2, 0))
 		slab("TunnelWall", Vector3.new(2, h, length), Vector3.new(-w / 2 - 1, h / 2, 0))
 	end
+	return parts
 end
 
 local HALL = 120 -- station hall side
 local HALL_HEIGHT = 28
 
+-- Words on a board: a thin invisible part in front of it carrying the text.
+local function boardText(parent: Instance, at: CFrame, size: Vector2, text: string)
+	local board = Instance.new("Part")
+	board.Name = "BoardText"
+	board.Anchored = true
+	board.CanCollide = false
+	board.CanQuery = false
+	board.CanTouch = false
+	board.Transparency = 1
+	board.Size = Vector3.new(size.X, size.Y, 0.05)
+	board.CFrame = at
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 1
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(0.9, 0.78)
+	label.Position = UDim2.fromScale(0.05, 0.11)
+	label.Text = text
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.fromRGB(232, 228, 214)
+	label.Parent = gui
+	gui.Parent = board
+	board.Parent = parent
+end
+
+-- A tunnel in the metro kit (assets/blender/scripts/build_metro.py) over its greybox (kept as the
+-- colliders): the lining bay by bay, a collapse across most of it on the long lines (squeeze past
+-- on the walkway side), an abandoned train or two to take cover behind, and service alcoves, only
+-- every other one with its emergency lamp lit, so long stretches stay dark.
+local function dressTunnel(parent: Instance, from: Vector3, to: Vector3, greybox: { Part }, rng: Random)
+	local floorY = Map.METRO.floorY
+	local length = (to - from).Magnitude
+	local dir = (to - from).Unit
+	local alongX = math.abs(dir.X) > math.abs(dir.Z)
+	local turn = if alongX then CFrame.identity else CFrame.Angles(0, math.pi / 2, 0)
+	local function at(distance: number, across: number): CFrame
+		local p = from + dir * distance
+		return CFrame.new(p.X, floorY, p.Z) * turn * CFrame.new(0, 0, across)
+	end
+	if Kit.asset(parent, "Metro", "TunnelBay", at(math.min(40, length / 2), 0)) == nil then
+		return
+	end
+	for _, part in greybox do
+		part.Transparency = 1
+	end
+	for k = 1, math.ceil(length / 80) - 1 do
+		Kit.asset(parent, "Metro", "TunnelBay", at(math.min(40 + k * 80, length - 40), 0))
+	end
+	if length > 3000 then
+		local frame = at(length * rng:NextNumber(0.35, 0.55), 0)
+		Kit.asset(parent, "Metro", "Collapse", frame)
+		Kit.collider(parent, "CollapseHeap", Vector3.new(24, 7, 12), frame * CFrame.new(0, 3.5, -7))
+		Kit.collider(parent, "CollapseHeap", Vector3.new(14, 10, 8), frame * CFrame.new(0, 5, -8))
+	end
+	local trains = { length * rng:NextNumber(0.15, 0.3) }
+	if length > 2500 then
+		table.insert(trains, length * rng:NextNumber(0.65, 0.85))
+	end
+	for _, distance in trains do
+		local frame = at(distance, -6)
+		if Kit.asset(parent, "Hub", "TrainCar", frame) then
+			Kit.tag(
+				Kit.collider(parent, "TrainCar", Vector3.new(44, 12, 10), frame * CFrame.new(0, 6, 0)),
+				"CoverObject"
+			)
+		end
+	end
+	local side = 1
+	for distance = 120, length - 60, 240 do
+		local door = Kit.asset(
+			parent,
+			"Metro",
+			"ServiceDoor",
+			at(distance, side * 13) * (if side > 0 then CFrame.identity else CFrame.Angles(0, math.pi, 0))
+		)
+		local lamp = door and door:FindFirstChild("Lamp")
+		if lamp and lamp:IsA("BasePart") and side > 0 then
+			local glow = Instance.new("PointLight")
+			glow.Color = Color3.fromRGB(255, 170, 90)
+			glow.Range = 22
+			glow.Brightness = 0.9
+			glow.Parent = lamp
+		end
+		side = -side
+	end
+end
+
+-- A station hall in the metro kit over its greybox: the tiled walls with the tunnel mouths and
+-- name boards, the floor and the coffered ceiling, columns, benches, a ticket booth and
+-- turnstiles by the stairs, a creature's nest where something lives, and the street entrance.
+local LAIRS = { Central = true, Uptown = true, Eastside = true, Medical = true }
+local function dressStation(
+	parent: Instance,
+	name: string,
+	center: Vector3,
+	openSides: { Vector3 },
+	greybox: { BasePart },
+	shaft: Vector3
+)
+	if Kit.asset(parent, "Metro", "HallFloor", CFrame.new(center)) == nil then
+		return
+	end
+	for _, part in greybox do
+		part.Transparency = 1
+	end
+	Kit.asset(parent, "Metro", "HallCeiling", CFrame.new(center))
+	for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local open = false
+		for _, side in openSides do
+			if side:Dot(dir) > 0.9 then
+				open = true
+			end
+		end
+		local face = center + dir * (HALL / 2)
+		local frame = CFrame.lookAt(face, face - dir)
+		Kit.asset(parent, "Metro", if open then "HallWallOpen" else "HallWall", frame)
+		for _, x in { -37, 37 } do
+			boardText(parent, frame * CFrame.new(x, 12, -0.35), Vector2.new(13.4, 2.2), string.upper(name))
+		end
+	end
+	for _, at in
+		{ Vector3.new(30, 0, 30), Vector3.new(-30, 0, 30), Vector3.new(30, 0, -30), Vector3.new(-30, 0, -30) }
+	do
+		Kit.asset(parent, "Metro", "Column", CFrame.new(center + at))
+		Kit.collider(
+			parent,
+			"Column",
+			Vector3.new(2.8, HALL_HEIGHT, 2.8),
+			CFrame.new(center + at + Vector3.yAxis * HALL_HEIGHT / 2)
+		)
+	end
+	for _, spec in
+		{
+			{ Vector3.new(-45, 0, 56.5), 0 },
+			{ Vector3.new(45, 0, 56.5), 0 },
+			{ Vector3.new(56.5, 0, -30), math.pi / 2 },
+			{ Vector3.new(56.5, 0, 30), math.pi / 2 },
+		} :: { { any } }
+	do
+		local frame = CFrame.new(center + spec[1]) * CFrame.Angles(0, spec[2], 0)
+		Kit.asset(parent, "Metro", "Bench", frame)
+		Kit.collider(parent, "Bench", Vector3.new(6, 1.8, 1.8), frame * CFrame.new(0, 0.9, 0))
+	end
+	local booth = CFrame.new(center + Vector3.new(-8, 0, -50))
+	Kit.asset(parent, "Metro", "TicketBooth", booth)
+	Kit.collider(parent, "TicketBooth", Vector3.new(8.4, 7.6, 6.4), booth * CFrame.new(0, 3.8, 0))
+	local gates = CFrame.new(center + Vector3.new(-38, 0, -28))
+	Kit.asset(parent, "Metro", "Turnstiles", gates)
+	for k = 0, 5 do
+		Kit.collider(parent, "Turnstile", Vector3.new(0.8, 3.2, 2.4), gates * CFrame.new(10 - k * 4, 1.6, 0))
+	end
+	if LAIRS[name] then
+		Kit.asset(parent, "Metro", "Lair", CFrame.new(center + Vector3.new(35, 0, 35)))
+	end
+	-- the street entrance over the shaft
+	local street = CFrame.new(shaft.X, 0, shaft.Z)
+	if Kit.asset(parent, "Metro", "MetroEntrance", street) then
+		for _, corner in
+			{
+				Vector3.new(23, 6, 15),
+				Vector3.new(-23, 6, 15),
+				Vector3.new(23, 6, -15),
+				Vector3.new(-23, 6, -15),
+			}
+		do
+			Kit.collider(parent, "EntrancePost", Vector3.new(0.7, 12, 0.7), street * CFrame.new(corner))
+		end
+		for _, z in { -14, 14 } do
+			Kit.collider(parent, "EntranceRail", Vector3.new(46, 3.6, 0.3), street * CFrame.new(0, 1.8, z))
+		end
+		Kit.collider(parent, "EntranceRail", Vector3.new(0.3, 3.6, 28), street * CFrame.new(23, 1.8, 0))
+		boardText(
+			parent,
+			street * CFrame.new(0, 14.1, -15.6),
+			Vector2.new(15.6, 2),
+			`METRO · {string.upper(name)}`
+		)
+	end
+end
+
 -- Station hall: tunnel openings only on `openSides` (unit vectors), and a
 -- switchback stairway along the north wall up through a hole in the roof to a
 -- canopy on the street. Returns the hall's floor center.
-local function station(parent: Instance, ground: Vector3, openSides: { Vector3 }): Vector3
+local function station(
+	parent: Instance,
+	ground: Vector3,
+	openSides: { Vector3 }
+): (Vector3, { BasePart }, Vector3)
 	local m = Map.METRO
 	local floorY = m.floorY
 	local center = Vector3.new(ground.X, floorY, ground.Z)
 	local half = HALL / 2
+	local hidden: { BasePart } = {}
 	local function slab(name: string, size: Vector3, position: Vector3)
-		Kit.part(parent, name, size, CFrame.new(position), Kit.CONCRETE)
+		local part = Kit.part(parent, name, size, CFrame.new(position), Kit.CONCRETE)
+		if name ~= "ShaftWall" then
+			table.insert(hidden, part)
+		end
 	end
 	slab("StationFloor", Vector3.new(HALL, 2, HALL), center - Vector3.yAxis)
 
@@ -476,16 +673,19 @@ local function station(parent: Instance, ground: Vector3, openSides: { Vector3 }
 		Vector3.new(run + 4, Map.GROUND_DEPTH + 8, 30),
 		Enum.Material.Air
 	)
-	Kit.box(
-		parent,
-		"MetroCanopy",
-		Vector3.new(run + 4, 1, 30),
-		shaftMid.X,
-		shaftMid.Z,
-		Kit.STEEL,
-		Enum.Material.Metal,
-		0,
-		12
+	table.insert(
+		hidden,
+		Kit.box(
+			parent,
+			"MetroCanopy",
+			Vector3.new(run + 4, 1, 30),
+			shaftMid.X,
+			shaftMid.Z,
+			Kit.STEEL,
+			Enum.Material.Metal,
+			0,
+			12
+		)
 	)
 	for _, corner in
 		{
@@ -495,17 +695,20 @@ local function station(parent: Instance, ground: Vector3, openSides: { Vector3 }
 			Vector3.new(run / 2, 0, 15),
 		}
 	do
-		Kit.box(
-			parent,
-			"MetroPost",
-			Vector3.new(1.5, 12, 1.5),
-			shaftMid.X + corner.X,
-			shaftMid.Z + corner.Z,
-			Kit.STEEL,
-			Enum.Material.Metal
+		table.insert(
+			hidden,
+			Kit.box(
+				parent,
+				"MetroPost",
+				Vector3.new(1.5, 12, 1.5),
+				shaftMid.X + corner.X,
+				shaftMid.Z + corner.Z,
+				Kit.STEEL,
+				Enum.Material.Metal
+			)
 		)
 	end
-	return center
+	return center, hidden, shaftMid
 end
 
 -- Builds the metro. Returns its volumes (for the Metro zone) as { center, size } boxes,
@@ -526,7 +729,9 @@ function Landmarks.metro(parent: Instance): ({ { center: Vector3, size: Vector3 
 		end
 	end
 	for name, ground in m.stations do
-		halls[name] = station(parent, ground, open[name] or {})
+		local hidden, shaft
+		halls[name], hidden, shaft = station(parent, ground, open[name] or {})
+		dressStation(parent, name, halls[name], open[name] or {}, hidden, shaft)
 		table.insert(
 			volumes,
 			{ center = halls[name] + Vector3.yAxis * 14, size = Vector3.new(HALL + 4, 34, HALL + 4) }
@@ -537,7 +742,7 @@ function Landmarks.metro(parent: Instance): ({ { center: Vector3, size: Vector3 
 		if a and b then
 			local dir = (b - a).Unit
 			local from, to = a + dir * (HALL / 2 + 1), b - dir * (HALL / 2 + 1)
-			tunnel(parent, from, to)
+			dressTunnel(parent, from, to, tunnel(parent, from, to), Random.new(#line[1] * 31 + #line[2]))
 			local alongX = math.abs(b.X - a.X) > math.abs(b.Z - a.Z)
 			local length = (to - from).Magnitude
 			table.insert(volumes, {

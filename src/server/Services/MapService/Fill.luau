@@ -368,7 +368,7 @@ local function yardPiece(name: string, cframe: CFrame): Model?
 	return model
 end
 
-local function streetLife(road: Road, tuning)
+local function streetLife(road: Road, tuning: { [string]: any })
 	local half = road.width / 2
 	local t = -road.length / 2 + tuning.step / 2
 	while t < road.length / 2 - 10 do

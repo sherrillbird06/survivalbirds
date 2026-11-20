@@ -433,3 +433,11 @@
   - **Lived-in corners:** fire drums, the warden's desk and maps, the medic's cots and still, a kitchen, the children's drawings, washing lines, bedrolls and a tent.
   - **Haven:** scrap walls, a lamp-lit gate in each side with a HAVEN board, lamp posts, a tin shed over the hatch, and the stations dressed.
   - The greybox stays as the colliders, so every tagged station, trader pad, giver spot, zone and spawn is where it was.
+- **The metro:** a modelled metro kit (`assets/blender/Metro_Kit.md`).
+  - **Tunnels:** ribbed linings with cables, a walkway and track. Long stretches are dark between amber-lit service alcoves.
+  - **Collapses:** one on each long line, with only the walkway side open to squeeze past.
+  - **Cover:** abandoned train cars to take cover behind.
+  - **Station halls:** tiled walls with framed tunnel mouths and name boards, worn floors, coffered ceilings, columns, benches, ticket booths and turnstiles.
+  - **Lairs:** creature nests in the stations that spawn them.
+  - **Street entrances:** a glazed canopy with railings and a METRO board.
+  - Also tidied two old type annotations, in `City` (fence styles) and `Fill` (street-life tuning).
