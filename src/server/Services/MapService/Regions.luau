@@ -378,6 +378,14 @@ local function crane(parent: Instance, x: number, z: number)
 		for _, part in parts do
 			part.Transparency = 1
 		end
+		-- it stands on four legs 16 apart, not the greybox's two
+		parts[1]:Destroy()
+		parts[2]:Destroy()
+		for _, dx in { -8, 8 } do
+			for _, dz in { -18, 18 } do
+				Kit.collider(parent, "CraneLeg", Vector3.new(3.2, 66, 3.2), CFrame.new(x + dx, 33, z + dz))
+			end
+		end
 	end
 end
 
@@ -408,10 +416,16 @@ function Regions.port(parent: Instance, district: District, rng: Random)
 		Kit.asset(parent, "Yards", "QuayEdge", CFrame.new(shore + 22, 0, z) * CFrame.Angles(0, math.pi, 0))
 	end
 	for z = rect.z0 + 300, rect.z1 - 300, 700 do
-		Kit.part(parent, "Pier", Vector3.new(420, 3, 40), CFrame.new(shore + 200, -0.9, z), Kit.CONCRETE)
-		-- timber decking on piles over the greybox slab
-		for x = shore + 10, shore + 390, 40 do
-			Kit.asset(parent, "Yards", "PierBay", CFrame.new(x, 0, z))
+		local pier =
+			Kit.part(parent, "Pier", Vector3.new(420, 3, 40), CFrame.new(shore + 200, -0.9, z), Kit.CONCRETE)
+		-- timber decking on piles in 40s; the slab, run out to the last bay's end, stays as the collider
+		if Kit.asset(parent, "Yards", "PierBay", CFrame.new(shore + 10, 0, z)) then
+			for x = shore + 50, shore + 410, 40 do
+				Kit.asset(parent, "Yards", "PierBay", CFrame.new(x, 0, z))
+			end
+			pier.Size = Vector3.new(440, 3, 40)
+			pier.Position = Vector3.new(shore + 210, -0.9, z)
+			pier.Transparency = 1
 		end
 		crane(parent, shore - 40, z + 200)
 	end
