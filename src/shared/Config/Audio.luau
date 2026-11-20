@@ -104,7 +104,9 @@ Audio.SOUNDS = {
 	Glass_Crack = synth({ "Glass_Crack" }, 0.6, 0.08, 120),
 	Glass_Shatter = synth({ "Glass_Shatter" }, 0.8, 0.08, 220),
 
-	Death = synth({ "Death1", "Death2" }, 0.65, 0.07, 150),
+	-- the grunt files are mastered about 9 dB hotter than the other synthesized sounds (RMS -11 dB
+	-- against -17 to -26): this volume brings it level with a shot's impact instead of over it
+	Death = synth({ "Death1", "Death2" }, 0.3, 0.07, 150),
 
 	-- close, loud foley like Metro's: every stride is heard (concrete and gravel)
 	Step_Hard = store({ 81623756670923, 78754179999047, 79418255155423, 112240321395589 }, 1.2, 0.06, 60),

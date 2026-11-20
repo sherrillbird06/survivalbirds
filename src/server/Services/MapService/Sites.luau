@@ -129,7 +129,8 @@ local function lampOn(model: Model?, range: number)
 		glow.Color = Color3.fromRGB(255, 200, 140)
 		glow.Range = range
 		glow.Brightness = 1.6
-		glow.Shadows = true
+		-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+		glow.Shadows = false
 		glow.Parent = bulb
 	end
 end
@@ -748,7 +749,8 @@ local function cultShrine(parent: Instance, zones: Instance)
 					light.Color = Color3.fromRGB(255, 170, 90)
 					light.Range = 18
 					light.Brightness = 1.4
-					light.Shadows = true
+					-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+					light.Shadows = false
 					light.Parent = glass
 				end
 			end

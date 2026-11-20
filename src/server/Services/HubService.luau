@@ -220,7 +220,8 @@ local function light(at: Vector3, color: Color3, range: number, brightness: numb
 	glow.Color = color
 	glow.Range = range
 	glow.Brightness = brightness
-	glow.Shadows = true
+	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+	glow.Shadows = false
 	glow.Parent = holder
 	return holder
 end
@@ -263,7 +264,8 @@ local function barrelFire(at: Vector3)
 	glow.Color = FIRE
 	glow.Range = 26
 	glow.Brightness = 2
-	glow.Shadows = true
+	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+	glow.Shadows = false
 	glow.Parent = flame
 end
 
@@ -781,7 +783,8 @@ local function build()
 			glow.Color = WARM
 			glow.Range = 20
 			glow.Brightness = 1.6
-			glow.Shadows = true
+			-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+			glow.Shadows = false
 			glow.Parent = bulb
 		end
 		local sign = (shedAt * CFrame.new(0, 7.1, -4.62)).Position

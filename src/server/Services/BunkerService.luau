@@ -94,7 +94,8 @@ local function pointLight(part: BasePart, color: Color3, range: number, brightne
 	glow.Color = color
 	glow.Range = range
 	glow.Brightness = brightness
-	glow.Shadows = true
+	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+	glow.Shadows = false
 	glow.Parent = part
 	return glow
 end

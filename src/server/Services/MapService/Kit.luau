@@ -458,7 +458,8 @@ function Kit.lightTower(parent: Instance, frame: CFrame, target: Vector3): boole
 	beam.Range = 90
 	beam.Brightness = 3
 	beam.Color = Color3.fromRGB(255, 236, 200)
-	beam.Shadows = true
+	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+	beam.Shadows = false
 	beam.Parent = holder
 	holder.Parent = model
 	return true

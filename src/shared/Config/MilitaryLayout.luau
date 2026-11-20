@@ -10,479 +10,449 @@ Layout.BUILDINGS = table.freeze({
 	CommandPost = { size = Vector3.new(28.0, 14.60, 22.0) },
 } :: { [string]: { size: Vector3 } })
 
-Layout.COLLIDERS =
-	table.freeze({
-		{
-			asset = "Barracks",
-			position = Vector3.new(-0.000, 0.300, 0.000),
-			size = Vector3.new(45.200, 0.600, 21.200),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(20.000, 5.100, -9.750),
-			size = Vector3.new(4.000, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(16.200, 2.100, -9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(16.200, 8.200, -9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(13.200, 5.100, -9.750),
-			size = Vector3.new(2.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(10.200, 2.100, -9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(10.200, 8.200, -9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(5.200, 5.100, -9.750),
-			size = Vector3.new(6.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-0.000, 8.800, -9.750),
-			size = Vector3.new(4.000, 1.600, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-5.000, 5.100, -9.750),
-			size = Vector3.new(6.000, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-9.800, 2.100, -9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-9.800, 8.200, -9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-12.800, 5.100, -9.750),
-			size = Vector3.new(2.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-15.800, 2.100, -9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-15.800, 8.200, -9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-19.800, 5.100, -9.750),
-			size = Vector3.new(4.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-21.000, 5.100, 9.750),
-			size = Vector3.new(2.000, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-18.000, 8.800, 9.750),
-			size = Vector3.new(4.000, 1.600, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-13.000, 5.100, 9.750),
-			size = Vector3.new(6.000, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-8.200, 2.100, 9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-8.200, 8.200, 9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-4.200, 5.100, 9.750),
-			size = Vector3.new(4.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-0.200, 2.100, 9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-0.200, 8.200, 9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(3.800, 5.100, 9.750),
-			size = Vector3.new(4.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(7.800, 2.100, 9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(7.800, 8.200, 9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(11.800, 5.100, 9.750),
-			size = Vector3.new(4.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(15.800, 2.100, 9.750),
-			size = Vector3.new(3.600, 3.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(15.800, 8.200, 9.750),
-			size = Vector3.new(3.600, 2.800, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(19.800, 5.100, 9.750),
-			size = Vector3.new(4.400, 9.000, 0.500),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-21.750, 5.100, -5.900),
-			size = Vector3.new(0.500, 9.000, 8.200),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-21.750, 2.100, 0.000),
-			size = Vector3.new(0.500, 3.000, 3.600),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-21.750, 8.200, 0.000),
-			size = Vector3.new(0.500, 2.800, 3.600),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-21.750, 5.100, 5.900),
-			size = Vector3.new(0.500, 9.000, 8.200),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(21.750, 5.100, 5.900),
-			size = Vector3.new(0.500, 9.000, 8.200),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(21.750, 2.100, 0.000),
-			size = Vector3.new(0.500, 3.000, 3.600),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(21.750, 8.200, 0.000),
-			size = Vector3.new(0.500, 2.800, 3.600),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(21.750, 5.100, -5.900),
-			size = Vector3.new(0.500, 9.000, 8.200),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-0.000, 10.900, 0.000),
-			size = Vector3.new(44.000, 2.600, 20.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(19.000, 3.800, 8.400),
-			size = Vector3.new(6.600, 6.400, 3.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(20.600, 1.300, 5.200),
-			size = Vector3.new(2.400, 1.400, 1.400),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(11.000, 3.800, 8.400),
-			size = Vector3.new(6.600, 6.400, 3.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(9.400, 1.300, 5.200),
-			size = Vector3.new(2.400, 1.400, 1.400),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(3.000, 3.800, 8.400),
-			size = Vector3.new(6.600, 6.400, 3.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(4.600, 1.300, 5.200),
-			size = Vector3.new(2.400, 1.400, 1.400),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-3.000, 3.800, 8.400),
-			size = Vector3.new(6.600, 6.400, 3.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-4.600, 1.300, 5.200),
-			size = Vector3.new(2.400, 1.400, 1.400),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-11.000, 3.800, 8.400),
-			size = Vector3.new(6.600, 6.400, 3.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-9.400, 1.300, 5.200),
-			size = Vector3.new(2.400, 1.400, 1.400),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(-0.000, 3.300, -2.600),
-			size = Vector3.new(8.000, 0.200, 2.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(20.500, 3.700, -7.000),
-			size = Vector3.new(1.800, 6.200, 2.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(20.500, 3.700, -4.800),
-			size = Vector3.new(1.800, 6.200, 2.000),
-		},
-		{
-			asset = "Barracks",
-			position = Vector3.new(20.500, 3.700, -2.600),
-			size = Vector3.new(1.800, 6.200, 2.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-0.000, 0.200, 0.000),
-			size = Vector3.new(26.800, 0.400, 20.800),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(11.500, 5.900, -9.400),
-			size = Vector3.new(3.000, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(8.800, 3.000, -9.400),
-			size = Vector3.new(2.400, 5.200, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(8.800, 9.200, -9.400),
-			size = Vector3.new(2.400, 4.400, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(4.800, 5.900, -9.400),
-			size = Vector3.new(5.600, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-0.000, 9.700, -9.400),
-			size = Vector3.new(4.000, 3.400, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-4.800, 5.900, -9.400),
-			size = Vector3.new(5.600, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-8.800, 3.000, -9.400),
-			size = Vector3.new(2.400, 5.200, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-8.800, 9.200, -9.400),
-			size = Vector3.new(2.400, 4.400, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-11.500, 5.900, -9.400),
-			size = Vector3.new(3.000, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-11.500, 5.900, 9.400),
-			size = Vector3.new(3.000, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-8.800, 3.000, 9.400),
-			size = Vector3.new(2.400, 5.200, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-8.800, 9.200, 9.400),
-			size = Vector3.new(2.400, 4.400, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-4.800, 5.900, 9.400),
-			size = Vector3.new(5.600, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-0.800, 3.000, 9.400),
-			size = Vector3.new(2.400, 5.200, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-0.800, 9.200, 9.400),
-			size = Vector3.new(2.400, 4.400, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(3.700, 5.900, 9.400),
-			size = Vector3.new(6.600, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(8.800, 9.700, 9.400),
-			size = Vector3.new(3.600, 3.400, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(11.800, 5.900, 9.400),
-			size = Vector3.new(2.400, 11.000, 1.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 5.900, -8.000),
-			size = Vector3.new(1.200, 11.000, 4.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 3.000, -4.800),
-			size = Vector3.new(1.200, 5.200, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 9.200, -4.800),
-			size = Vector3.new(1.200, 4.400, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 5.900, 0.000),
-			size = Vector3.new(1.200, 11.000, 7.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 3.000, 4.800),
-			size = Vector3.new(1.200, 5.200, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 9.200, 4.800),
-			size = Vector3.new(1.200, 4.400, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-12.400, 5.900, 8.000),
-			size = Vector3.new(1.200, 11.000, 4.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 5.900, 8.000),
-			size = Vector3.new(1.200, 11.000, 4.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 3.000, 4.800),
-			size = Vector3.new(1.200, 5.200, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 9.200, 4.800),
-			size = Vector3.new(1.200, 4.400, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 5.900, -0.000),
-			size = Vector3.new(1.200, 11.000, 7.200),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 3.000, -4.800),
-			size = Vector3.new(1.200, 5.200, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 9.200, -4.800),
-			size = Vector3.new(1.200, 4.400, 2.400),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(12.400, 5.900, -8.000),
-			size = Vector3.new(1.200, 11.000, 4.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-0.000, 11.900, 0.000),
-			size = Vector3.new(26.600, 1.000, 20.600),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-0.000, 3.125, 0.500),
-			size = Vector3.new(8.000, 0.250, 5.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(-10.600, 1.875, -2.000),
-			size = Vector3.new(2.400, 2.850, 8.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(10.800, 2.725, 2.000),
-			size = Vector3.new(2.000, 4.550, 2.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(10.800, 2.725, 4.200),
-			size = Vector3.new(2.000, 4.550, 2.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(10.800, 2.725, 6.400),
-			size = Vector3.new(2.000, 4.550, 2.000),
-		},
-		{
-			asset = "CommandPost",
-			position = Vector3.new(10.900, 3.725, -7.500),
-			size = Vector3.new(1.800, 6.550, 2.200),
-		},
-	} :: { { asset: string, position: Vector3, size: Vector3, pitch: number?, yaw: number? } })
+Layout.COLLIDERS = table.freeze({
+	{ asset = "Barracks", position = Vector3.new(0, 0.300, 0), size = Vector3.new(45.200, 0.600, 21.200) },
+	{
+		asset = "Barracks",
+		position = Vector3.new(-19.800, 5.100, -9.750),
+		size = Vector3.new(4.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-21.750, 5.100, -5.900),
+		size = Vector3.new(0.500, 9.000, 8.200),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-21.750, 5.100, 5.900),
+		size = Vector3.new(0.500, 9.000, 8.200),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-21.000, 5.100, 9.750),
+		size = Vector3.new(2.000, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-21.750, 2.100, 0),
+		size = Vector3.new(0.500, 3.000, 3.600),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-21.750, 8.200, 0),
+		size = Vector3.new(0.500, 2.800, 3.600),
+	},
+	{ asset = "Barracks", position = Vector3.new(0, 10.900, 0), size = Vector3.new(44.000, 2.600, 20.000) },
+	{
+		asset = "Barracks",
+		position = Vector3.new(-18.000, 8.800, 9.750),
+		size = Vector3.new(4.000, 1.600, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-15.800, 2.100, -9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-15.800, 8.200, -9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-13.000, 5.100, 9.750),
+		size = Vector3.new(6.000, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-11.000, 3.800, 8.400),
+		size = Vector3.new(6.600, 6.400, 3.000),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-12.800, 5.100, -9.750),
+		size = Vector3.new(2.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-9.800, 2.100, -9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-9.800, 8.200, -9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-9.400, 1.300, 5.200),
+		size = Vector3.new(2.400, 1.400, 1.400),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-8.200, 2.100, 9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-8.200, 8.200, 9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-5.000, 5.100, -9.750),
+		size = Vector3.new(6.000, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-4.200, 5.100, 9.750),
+		size = Vector3.new(4.400, 9.000, 0.500),
+	},
+	{ asset = "Barracks", position = Vector3.new(0, 3.800, 8.400), size = Vector3.new(12.600, 6.400, 3.000) },
+	{
+		asset = "Barracks",
+		position = Vector3.new(-4.600, 1.300, 5.200),
+		size = Vector3.new(2.400, 1.400, 1.400),
+	},
+	{ asset = "Barracks", position = Vector3.new(0, 3.300, -2.600), size = Vector3.new(8.000, 0.200, 2.000) },
+	{
+		asset = "Barracks",
+		position = Vector3.new(-0.200, 2.100, 9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(-0.200, 8.200, 9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{ asset = "Barracks", position = Vector3.new(0, 8.800, -9.750), size = Vector3.new(4.000, 1.600, 0.500) },
+	{
+		asset = "Barracks",
+		position = Vector3.new(3.800, 5.100, 9.750),
+		size = Vector3.new(4.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(5.200, 5.100, -9.750),
+		size = Vector3.new(6.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(4.600, 1.300, 5.200),
+		size = Vector3.new(2.400, 1.400, 1.400),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(7.800, 2.100, 9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(7.800, 8.200, 9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(11.000, 3.800, 8.400),
+		size = Vector3.new(6.600, 6.400, 3.000),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(9.400, 1.300, 5.200),
+		size = Vector3.new(2.400, 1.400, 1.400),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(10.200, 2.100, -9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(10.200, 8.200, -9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(11.800, 5.100, 9.750),
+		size = Vector3.new(4.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(13.200, 5.100, -9.750),
+		size = Vector3.new(2.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(15.800, 2.100, 9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(15.800, 8.200, 9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(16.200, 2.100, -9.750),
+		size = Vector3.new(3.600, 3.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(16.200, 8.200, -9.750),
+		size = Vector3.new(3.600, 2.800, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(19.000, 3.800, 8.400),
+		size = Vector3.new(6.600, 6.400, 3.000),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(19.800, 5.100, 9.750),
+		size = Vector3.new(4.400, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(20.000, 5.100, -9.750),
+		size = Vector3.new(4.000, 9.000, 0.500),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(20.600, 1.300, 5.200),
+		size = Vector3.new(2.400, 1.400, 1.400),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(20.500, 3.700, -7.000),
+		size = Vector3.new(1.800, 6.200, 2.000),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(20.500, 3.700, -4.800),
+		size = Vector3.new(1.800, 6.200, 2.000),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(20.500, 3.700, -2.600),
+		size = Vector3.new(1.800, 6.200, 2.000),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(21.750, 5.100, -5.900),
+		size = Vector3.new(0.500, 9.000, 8.200),
+	},
+	{
+		asset = "Barracks",
+		position = Vector3.new(21.750, 5.100, 5.900),
+		size = Vector3.new(0.500, 9.000, 8.200),
+	},
+	{ asset = "Barracks", position = Vector3.new(21.750, 2.100, 0), size = Vector3.new(0.500, 3.000, 3.600) },
+	{ asset = "Barracks", position = Vector3.new(21.750, 8.200, 0), size = Vector3.new(0.500, 2.800, 3.600) },
+	{ asset = "CommandPost", position = Vector3.new(0, 0.200, 0), size = Vector3.new(26.800, 0.400, 20.800) },
+	{
+		asset = "CommandPost",
+		position = Vector3.new(0, 11.900, 0),
+		size = Vector3.new(26.600, 1.000, 20.600),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 3.000, -4.800),
+		size = Vector3.new(1.200, 5.200, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 3.000, 4.800),
+		size = Vector3.new(1.200, 5.200, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-11.500, 5.900, -9.400),
+		size = Vector3.new(3.000, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 5.900, -8.000),
+		size = Vector3.new(1.200, 11.000, 4.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 5.900, 0),
+		size = Vector3.new(1.200, 11.000, 7.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 5.900, 8.000),
+		size = Vector3.new(1.200, 11.000, 4.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-11.500, 5.900, 9.400),
+		size = Vector3.new(3.000, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 9.200, -4.800),
+		size = Vector3.new(1.200, 4.400, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-12.400, 9.200, 4.800),
+		size = Vector3.new(1.200, 4.400, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-10.600, 1.875, -2.000),
+		size = Vector3.new(2.400, 2.850, 8.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-8.800, 3.000, -9.400),
+		size = Vector3.new(2.400, 5.200, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-8.800, 3.000, 9.400),
+		size = Vector3.new(2.400, 5.200, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-8.800, 9.200, -9.400),
+		size = Vector3.new(2.400, 4.400, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-8.800, 9.200, 9.400),
+		size = Vector3.new(2.400, 4.400, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-4.800, 5.900, -9.400),
+		size = Vector3.new(5.600, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-4.800, 5.900, 9.400),
+		size = Vector3.new(5.600, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(0, 3.125, 0.500),
+		size = Vector3.new(8.000, 0.250, 5.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-0.800, 3.000, 9.400),
+		size = Vector3.new(2.400, 5.200, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(-0.800, 9.200, 9.400),
+		size = Vector3.new(2.400, 4.400, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(0, 9.700, -9.400),
+		size = Vector3.new(4.000, 3.400, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(3.700, 5.900, 9.400),
+		size = Vector3.new(6.600, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(4.800, 5.900, -9.400),
+		size = Vector3.new(5.600, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(8.800, 9.700, 9.400),
+		size = Vector3.new(3.600, 3.400, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(8.800, 3.000, -9.400),
+		size = Vector3.new(2.400, 5.200, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(8.800, 9.200, -9.400),
+		size = Vector3.new(2.400, 4.400, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(10.800, 2.725, 2.000),
+		size = Vector3.new(2.000, 4.550, 2.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(10.800, 2.725, 4.200),
+		size = Vector3.new(2.000, 4.550, 2.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(10.800, 2.725, 6.400),
+		size = Vector3.new(2.000, 4.550, 2.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(11.500, 5.900, -9.400),
+		size = Vector3.new(3.000, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(10.900, 3.725, -7.500),
+		size = Vector3.new(1.800, 6.550, 2.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(11.800, 5.900, 9.400),
+		size = Vector3.new(2.400, 11.000, 1.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 3.000, -4.800),
+		size = Vector3.new(1.200, 5.200, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 3.000, 4.800),
+		size = Vector3.new(1.200, 5.200, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 5.900, -8.000),
+		size = Vector3.new(1.200, 11.000, 4.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 5.900, 0),
+		size = Vector3.new(1.200, 11.000, 7.200),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 5.900, 8.000),
+		size = Vector3.new(1.200, 11.000, 4.000),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 9.200, -4.800),
+		size = Vector3.new(1.200, 4.400, 2.400),
+	},
+	{
+		asset = "CommandPost",
+		position = Vector3.new(12.400, 9.200, 4.800),
+		size = Vector3.new(1.200, 4.400, 2.400),
+	},
+} :: {
+	{
+		asset: string,
+		position: Vector3,
+		size: Vector3,
+		pitch: number?,
+		yaw: number?,
+	}
+})
 
 Layout.LOOT =
 	table.freeze({
