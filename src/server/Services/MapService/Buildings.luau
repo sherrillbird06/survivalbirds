@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CityLayout = require(ReplicatedStorage.Shared.Config.CityBuildingsLayout)
 local DistrictLayout = require(ReplicatedStorage.Shared.Config.DistrictLayout)
+local MilitaryLayout = require(ReplicatedStorage.Shared.Config.MilitaryLayout)
 
 -- The two kits' layouts as one (assets/blender/scripts/build_city_buildings.py and
 -- build_district.py): which kit a building comes from is remembered by name.
@@ -24,7 +25,9 @@ local Layout = {
 	LOOT = {} :: { any },
 	ENTRANCES = {} :: { any },
 }
-for kitName, source_ in { CityBuildings = CityLayout, District = DistrictLayout } :: { [string]: any } do
+for kitName, source_ in
+	{ CityBuildings = CityLayout, District = DistrictLayout, Military = MilitaryLayout } :: { [string]: any }
+do
 	for name, info in source_.BUILDINGS do
 		Layout.BUILDINGS[name] = info
 		KIT_OF[name] = kitName
@@ -44,6 +47,9 @@ local STYLE_KIT: { [string]: { string } } = {
 	Industrial = { "Warehouse" },
 	Port = { "Warehouse" },
 	RailYard = { "Warehouse" },
+	-- the Contested Zone: barracks and command posts (build_military.py) on half its lots; "" falls
+	-- through to the city kit
+	Contested = { "Barracks", "CommandPost", "Barracks", "", "", "" },
 }
 
 local Buildings = {}
@@ -67,6 +73,8 @@ local SEARCH: { [string]: { table: string, label: string } } = {
 	desk = { table = "Office", label = "Desk" },
 	filing = { table = "Office", label = "Filing Cabinet" },
 	crate = { table = "Crate", label = "Crate" },
+	footlocker = { table = "Crate", label = "Footlocker" },
+	armslocker = { table = "Crate", label = "Arms Locker" },
 }
 
 -- Inside colours, one pick per building, so the same model doesn't repeat itself street to street.
@@ -114,7 +122,16 @@ end
 
 -- Does this city style get buildings from the district kit (and is it in the place)?
 function Buildings.hasStyle(styleName: string): boolean
-	return STYLE_KIT[styleName] ~= nil and source("District") ~= nil
+	local list = STYLE_KIT[styleName]
+	if list == nil then
+		return false
+	end
+	for _, name in list do
+		if KIT_OF[name] and source(KIT_OF[name]) then
+			return true
+		end
+	end
+	return false
 end
 
 function Buildings.ready(): boolean
@@ -125,11 +142,11 @@ end
 -- The building that fits a `side` x `depth` lot and comes nearest `height`, or nil if none fits.
 function Buildings.pick(side: number, depth: number, height: number, rng: Random, styleName: string?): string?
 	local styled = if styleName then STYLE_KIT[styleName] else nil
-	if styled and source("District") then
-		-- the district's own type when one fits the lot
+	if styled then
+		-- the district's own type when one fits the lot (and its kit is in the place)
 		local name = styled[rng:NextInteger(1, #styled)]
 		local info = Layout.BUILDINGS[name]
-		if info and info.size.X <= side * FIT and info.size.Z <= depth * FIT then
+		if info and source(KIT_OF[name]) and info.size.X <= side * FIT and info.size.Z <= depth * FIT then
 			return name
 		end
 	end

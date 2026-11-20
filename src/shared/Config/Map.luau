@@ -281,6 +281,9 @@ Map.SITES = {
 	RaiderDen = { position = Vector3.new(5700, 0, 5300), radius = 150 }, -- Nightjar's den (Port)
 	ExtractWest = { position = Vector3.new(1700, 0, 5000), radius = 60 }, -- Contested Zone helipads
 	ExtractEast = { position = Vector3.new(4400, 0, 4300), radius = 60 },
+	-- Vault 7's clearing (Config/Bunker.ENTRANCE; BunkerService builds it): kept free of city lots so
+	-- its approach routes, cover and fence fit round the door
+	Vault7 = { position = Vector3.new(3300, 0, 6250), radius = 120 },
 } :: { [string]: { position: Vector3, radius: number } }
 
 -- The Skyharrow's roosts (ApexService): it perches on whatever stands highest at

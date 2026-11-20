@@ -256,7 +256,7 @@ function Landmarks.contestedWall(parent: Instance)
 					then Vector3.new(length, height, thickness)
 					else Vector3.new(thickness, height, length)
 				local cframe = CFrame.new(if alongX then mid else x0, height / 2, if alongX then z0 else mid)
-				Kit.part(
+				local greybox = Kit.part(
 					parent,
 					"ContestedWall",
 					size,
@@ -264,6 +264,20 @@ function Landmarks.contestedWall(parent: Instance)
 					Color3.fromRGB(70, 66, 74),
 					Enum.Material.Concrete
 				)
+				-- precast blast-wall bays over it, the last one flush with the end
+				local bays = math.max(1, math.ceil(length / 40))
+				for k = 0, bays - 1 do
+					local along = math.min(piece[1] + 20 + k * 40, piece[2] - 20)
+					if length < 40 then
+						along = mid
+					end
+					local at = if alongX
+						then CFrame.new(along, 0, z0)
+						else CFrame.new(x0, 0, along) * CFrame.Angles(0, math.pi / 2, 0)
+					if Kit.military(parent, "WallBay", at) then
+						greybox.Transparency = 1
+					end
+				end
 			end
 		end
 	end
@@ -271,6 +285,66 @@ function Landmarks.contestedWall(parent: Instance)
 	wall(rect.x0, rect.z1, rect.x1, rect.z1, nil)
 	wall(rect.x0, rect.z0, rect.x0, rect.z1, (rect.z0 + rect.z1) / 2)
 	wall(rect.x1, rect.z0, rect.x1, rect.z1, (rect.z0 + rect.z1) / 2)
+	-- the gates: sentry towers, a gantry, a booth and a barrier arm outside, a chicane of
+	-- barriers and sandbag nests inside; local -Z is the way out of the zone
+	for _, gateFrame in
+		{
+			CFrame.new((rect.x0 + rect.x1) / 2, 0, rect.z0),
+			CFrame.new(rect.x0, 0, (rect.z0 + rect.z1) / 2) * CFrame.Angles(0, math.pi / 2, 0),
+			CFrame.new(rect.x1, 0, (rect.z0 + rect.z1) / 2) * CFrame.Angles(0, -math.pi / 2, 0),
+		}
+	do
+		if Map.isWater(gateFrame.X, gateFrame.Z, 0) then
+			continue
+		end
+		local gatehouse = Kit.military(parent, "Gatehouse", gateFrame)
+		if gatehouse == nil then
+			continue
+		end
+		-- the gantry's board, stencilled toward the way in
+		local board = gatehouse:FindFirstChild("Sign")
+		if board and board:IsA("BasePart") then
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 24
+			gui.LightInfluence = 1
+			local text = Instance.new("TextLabel")
+			text.Size = UDim2.fromScale(0.94, 0.8)
+			text.Position = UDim2.fromScale(0.03, 0.1)
+			text.BackgroundTransparency = 1
+			text.Text = "CONTESTED ZONE · NO SAFE PASSAGE BEYOND THIS POINT"
+			text.TextColor3 = Color3.fromRGB(214, 206, 176)
+			text.Font = Enum.Font.GothamBlack
+			text.TextScaled = true
+			text.Parent = gui
+			gui.Parent = board
+		end
+		for _, side in { -1, 1 } do
+			Kit.collider(
+				parent,
+				"SentryTower",
+				Vector3.new(12, 36, 12),
+				gateFrame * CFrame.new(side * 36, 18, 0)
+			)
+			Kit.collider(
+				parent,
+				"SentryCab",
+				Vector3.new(14, 10, 14),
+				gateFrame * CFrame.new(side * 36, 41, 0)
+			)
+		end
+		Kit.collider(parent, "GuardBooth", Vector3.new(5.2, 8, 5.2), gateFrame * CFrame.new(22, 4, -14))
+		Kit.collider(parent, "GateLeaf", Vector3.new(30, 12, 0.5), gateFrame * CFrame.new(-37, 6, -4.6))
+		for _, spot in { Vector3.new(-12, 0, -18), Vector3.new(12, 0, 10), Vector3.new(-6, 0, 24) } do
+			local at = gateFrame * spot
+			Kit.barrier(parent, at.X, at.Z, math.atan2(-gateFrame.LookVector.X, -gateFrame.LookVector.Z))
+		end
+		for _, spot in { Vector3.new(20, 0, 22), Vector3.new(-22, 0, 16) } do
+			local at = gateFrame * spot
+			Kit.sandbags(parent, at.X, at.Z, math.atan2(-gateFrame.LookVector.X, -gateFrame.LookVector.Z))
+		end
+	end
 end
 
 -- Hollow tunnel box from a to b (axis-aligned, at metro depth).

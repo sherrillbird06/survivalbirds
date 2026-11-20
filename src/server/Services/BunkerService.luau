@@ -19,6 +19,8 @@ local Bunker = require(Shared.Config.Bunker)
 local Map = require(Shared.Config.Map)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
+local Kit = require(script.Parent.MapService.Kit)
+local TownSection = require(script.Parent.MapService.TownSection)
 
 local BunkerService = { priority = 32 }
 
@@ -46,6 +48,7 @@ local grind: Sound -- the leaves rolling on their tracks
 local lockers: { BasePart } = {}
 local openUntil = 0
 local stockedAt = -math.huge
+local stairs = false -- the modelled stair landing is in (the military kit): the way in arrives at its top
 
 local function box(
 	frame: CFrame,
@@ -153,6 +156,205 @@ local function setDoor(open: boolean)
 	klaxon:Play()
 	grind.PlaybackSpeed = if open then 0.85 else 1
 	grind:Play()
+end
+
+-- The greybox the military kit's pieces stand over: kept as colliders, hidden.
+local HIDDEN_OUTSIDE = { Body = true, Roof = true, Berm = true, Vent = true, VentCap = true }
+local HIDDEN_INSIDE = {
+	Floor = true,
+	Ceiling = true,
+	WallBack = true,
+	WallLeft = true,
+	WallRight = true,
+	WallFront = true,
+	Rib = true,
+	Band = true,
+	CorridorFloor = true,
+	CorridorCeiling = true,
+	CorridorWall = true,
+	Pipe = true,
+	Emergency = true,
+	Desk = true,
+	DeskLeg = true,
+	Radio = true,
+	Locker = true,
+	LockerDoor = true,
+	Ladder = true,
+}
+local SKIN = {
+	["Weapons Locker"] = "WeaponsLocker",
+	["Supply Locker"] = "SupplyLocker",
+	["Ammunition Crate"] = "AmmoCrate",
+	["Medical Cabinet"] = "MedCabinet",
+}
+
+local function hide(names: { [string]: boolean })
+	for _, child in folder:GetChildren() do
+		if child:IsA("BasePart") and names[child.Name] then
+			child.Transparency = 1
+			child.CastShadow = false
+		end
+	end
+end
+
+-- Outside, with the military kit (assets/blender/scripts/build_military.py): the modelled bunker
+-- over the greybox, the vent stack behind it (its red lamp seen over the zone's wall), floodlights
+-- on the approach, and the approach itself. The door holds behind sandbags; the north route crosses
+-- open ground between Hesco walls and a wreck; the west and east routes come down lanes, the west
+-- past a container block, the east under a dead watchtower that overlooks the door. A rusted fence
+-- rings it with a gap for each route. The way out of the vault comes up behind the bunker.
+-- Positions are in the door's frame (local -Z out of the bunker; it stands square to the world).
+local function dressOutside(f: CFrame)
+	if Kit.military(folder, "VaultShell", f) == nil then
+		return
+	end
+	hide(HIDDEN_OUTSIDE)
+	local base = f.Y
+	local function at(x: number, z: number): CFrame
+		return f * CFrame.new(x, 0, z)
+	end
+	local stack = Kit.military(folder, "VentStack", at(-10, 34))
+	local pipe = Kit.collider(
+		folder,
+		"VentStack",
+		Vector3.new(72, 4.4, 4.4),
+		at(-10, 34) * CFrame.new(0, 37.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+	)
+	pipe.Shape = Enum.PartType.Cylinder
+	Kit.collider(folder, "VentBase", Vector3.new(8, 3, 8), at(-10, 34) * CFrame.new(0, 1.5, 0))
+	local aviation = stack and stack:FindFirstChild("Lamp")
+	if aviation and aviation:IsA("BasePart") then
+		aviation.Color = RED
+		pointLight(aviation, RED, 40, 2)
+	end
+	local door = (f * CFrame.new(0, 3, 0)).Position
+	for _, spot in
+		{ Vector3.new(-30, 0, -34), Vector3.new(30, 0, -34), Vector3.new(-64, 0, -6), Vector3.new(64, 0, -6) }
+	do
+		local foot = (f * CFrame.new(spot)).Position
+		Kit.lightTower(folder, CFrame.lookAt(foot, Vector3.new(door.X, foot.Y, door.Z)), door)
+	end
+	-- the door's own cover
+	for _, x in { -13, 13 } do
+		local p = at(x, -9).Position
+		Kit.sandbags(folder, p.X, p.Z, 0, base)
+	end
+	-- the north route
+	for _, spec in { { -20, -46, 0.25 }, { 22, -52, -0.2 }, { -8, -92, 0.1 } } do
+		Kit.hesco(folder, at(spec[1], spec[2]) * CFrame.Angles(0, spec[3], 0))
+	end
+	local rng = Random.new(7)
+	local wreck = at(14, -78).Position
+	Kit.car(folder, wreck.X, wreck.Z, 0.5, rng)
+	-- the west lane and its container block
+	for _, z in { -30, -70 } do
+		Kit.hesco(folder, at(-48, z) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+	local block = at(-74, -60).Position
+	Kit.container(folder, block.X, block.Z, 0, rng, base)
+	Kit.container(folder, block.X, block.Z, 0, rng, base + 8.5)
+	local single = at(-74, -24).Position
+	Kit.container(folder, single.X, single.Z, math.pi / 2, rng, base)
+	-- the east lane and the dead watchtower over it
+	for _, z in { -28, -68 } do
+		Kit.hesco(folder, at(48, z) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+	Kit.watchtower(folder, at(60, -94) * CFrame.Angles(0, math.pi, 0))
+	-- the fence, with a gap for each route
+	local function fence(x0: number, z0: number, x1: number, z1: number, face: Vector3)
+		TownSection.fence(folder, at(x0, z0).Position, at(x1, z1).Position, "Chain", face, rng)
+	end
+	fence(-92, -112, -16, -112, -Vector3.zAxis)
+	fence(16, -112, 92, -112, -Vector3.zAxis)
+	fence(-92, -112, -92, -56, -Vector3.xAxis)
+	fence(-92, -24, -92, 56, -Vector3.xAxis)
+	fence(92, -112, 92, -56, Vector3.xAxis)
+	fence(92, -24, 92, 56, Vector3.xAxis)
+	fence(-92, 56, 92, 56, Vector3.zAxis)
+	-- the way out of the vault
+	Kit.military(folder, "ExitHatch", at(0, 46))
+	local collar = Kit.collider(
+		folder,
+		"HatchCollar",
+		Vector3.new(1.8, 6.4, 6.4),
+		at(0, 46) * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+	)
+	collar.Shape = Enum.PartType.Cylinder
+end
+
+-- Inside, with the military kit: the modelled vault and corridor over the greybox, the eight
+-- containers' looks over their tagged parts, bunks and crate stacks (cover between the lockers),
+-- the desk, and the stair landing the way in arrives at: a flight down past the corridor's old end
+-- wall. The way out moves to a recess on the corridor's east wall.
+local function dressInside(f: CFrame)
+	if Kit.military(folder, "VaultRoom", f) == nil then
+		return
+	end
+	Kit.military(folder, "VaultCorridor", f)
+	hide(HIDDEN_INSIDE)
+	for _, child in folder:GetChildren() do
+		if child.Name == "CorridorEnd" or child.Name == "Crate" then
+			child:Destroy()
+		elseif child.Name == "Ladder" and child:IsA("BasePart") then
+			child.Size = Vector3.new(0.3, 7.6, 2.4)
+			child.CFrame = f * CFrame.new(3.7, 3.8, -30)
+		elseif child.Name == "ExitSign" and child:IsA("BasePart") then
+			child.CFrame = f * CFrame.new(3.85, 7.2, -30) * CFrame.Angles(0, -math.pi / 2, 0)
+		end
+	end
+	-- the stair landing and its flight
+	Kit.collider(folder, "StairLanding", Vector3.new(8, 8, 4), f * CFrame.new(0, 4, -53))
+	local ramp = Instance.new("WedgePart")
+	ramp.Name = "StairRamp"
+	ramp.Anchored = true
+	ramp.Transparency = 1
+	ramp.CastShadow = false
+	ramp.Size = Vector3.new(8, 8, 12)
+	ramp.CFrame = f * CFrame.new(0, 4, -45) * CFrame.Angles(0, math.pi, 0)
+	ramp.Parent = folder
+	Kit.collider(folder, "StairFoot", Vector3.new(8, 1, 2), f * CFrame.new(0, -0.5, -38))
+	for _, side in { -1, 1 } do
+		Kit.collider(folder, "StairWall", Vector3.new(1, 18, 18), f * CFrame.new(side * 4.5, 8, -46))
+	end
+	Kit.collider(folder, "StairEnd", Vector3.new(10, 18, 1), f * CFrame.new(0, 8, -55.5))
+	Kit.collider(folder, "StairCeiling", Vector3.new(10, 1, 18), f * CFrame.new(0, 16.5, -46))
+	Kit.collider(folder, "StairHead", Vector3.new(8, 8, 1), f * CFrame.new(0, 12, -37.5))
+	local landingLamp =
+		Kit.collider(folder, "StairLamp", Vector3.new(0.4, 0.4, 0.4), f * CFrame.new(0, 15.2, -53))
+	landingLamp.CanCollide = false
+	landingLamp.CanQuery = false
+	pointLight(landingLamp, EMERGENCY, 22, 2.2)
+	stairs = true
+	-- the containers' looks
+	for _, locker in lockers do
+		local name = SKIN[locker:GetAttribute("ObjectText") :: string]
+		if name then
+			Kit.military(folder, name, locker.CFrame * CFrame.new(0, -locker.Size.Y / 2, 0))
+		end
+	end
+	-- where they lived: bunks by the door, the desk, crate stacks between the lockers
+	Kit.military(folder, "Bunks", f * CFrame.new(-10, 0, -10))
+	Kit.collider(folder, "Bunks", Vector3.new(9.8, 6.4, 8), f * CFrame.new(-10, 3.2, -10.7))
+	Kit.military(folder, "VaultDesk", f * CFrame.new(0, 0, 4))
+	for _, spot in
+		{
+			CFrame.new(9, 0, -11),
+			CFrame.new(-7, 0, -1) * CFrame.Angles(0, math.pi / 2, 0),
+			CFrame.new(7, 0, 5) * CFrame.Angles(0, -math.pi / 2, 0),
+		}
+	do
+		local stackAt = f * spot
+		Kit.military(folder, "CrateStack", stackAt)
+		Kit.tag(
+			Kit.collider(
+				folder,
+				"CrateStack",
+				Vector3.new(6.9, 4.8, 3.3),
+				stackAt * CFrame.new(1.4, 2.4, 0.1)
+			),
+			"CoverObject"
+		)
+	end
 end
 
 local function buildOutside(at: CFrame)
@@ -346,6 +548,7 @@ local function buildOutside(at: CFrame)
 		BunkerService.enter(player)
 	end)
 	enterPrompt.Enabled = false
+	dressOutside(f)
 end
 
 local function buildInside(at: CFrame)
@@ -488,7 +691,8 @@ local function buildInside(at: CFrame)
 		Enum.Font.GothamBold
 	)
 	prompt(ladder, "Climb out", Bunker.NAME, 0.6, function(player: Player)
-		moveTo(player, outside * CFrame.new(0, 0, -8))
+		-- up through the hatch behind the bunker, away from the crowd at the door
+		moveTo(player, outside * CFrame.new(6, 0, 46) * CFrame.Angles(0, math.pi, 0))
 	end)
 
 	-- the lockers and crates the vault is for
@@ -559,11 +763,13 @@ local function buildInside(at: CFrame)
 		crate.CFrame *= CFrame.Angles(0, math.rad(i * 9), 0)
 	end
 
+	dressInside(f)
+	-- everything below the door: the vault, the corridor and the stair landing
 	local zonePart = box(
 		f,
 		"Zone_Bunker",
-		Vector3.new(36, 14, 62),
-		Vector3.new(0, 5, -13),
+		Vector3.new(36, 22, 76),
+		Vector3.new(0, 8, -18),
 		Color3.new(1, 1, 1),
 		Enum.Material.SmoothPlastic
 	)
@@ -580,7 +786,12 @@ function BunkerService.enter(player: Player): boolean
 	if os.clock() >= openUntil then
 		return false
 	end
-	moveTo(player, inside * CFrame.new(0, 0, -33) * CFrame.Angles(0, math.pi, 0))
+	moveTo(
+		player,
+		inside
+			* (if stairs then CFrame.new(0, 8, -53) else CFrame.new(0, 0, -33))
+			* CFrame.Angles(0, math.pi, 0)
+	)
 	return true
 end
 
@@ -641,8 +852,8 @@ function BunkerService.start()
 	if not dev then
 		-- clear any terrain where the inside goes
 		Workspace.Terrain:FillBlock(
-			inside * CFrame.new(0, 5, -13),
-			Vector3.new(44, 22, 70),
+			inside * CFrame.new(0, 9, -18),
+			Vector3.new(44, 30, 84),
 			Enum.Material.Air
 		)
 	end

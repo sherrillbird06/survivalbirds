@@ -14,40 +14,7 @@ local Regions = require(script.Parent.Regions)
 local Buildings = require(script.Parent.Buildings)
 local Dressing = require(script.Parent.Dressing)
 
--- A militia watchtower (Assets.Landmarks.Watchtower) with its colliders: legs, the deck, the
--- sandbag parapet open at the ladder (local -X), and the ladder to climb. False when the kit
--- isn't in the place.
-local function watchtower(parent: Instance, frame: CFrame): boolean
-	if Kit.landmark(parent, "Watchtower", frame) == nil then
-		return false
-	end
-	for _, corner in
-		{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
-	do
-		Kit.collider(
-			parent,
-			"TowerLeg",
-			Vector3.new(1, 21.4, 1),
-			frame * CFrame.new(corner * 5.5 + Vector3.yAxis * 10.7)
-		)
-	end
-	Kit.collider(parent, "TowerDeck", Vector3.new(12, 0.6, 12), frame * CFrame.new(0, 21.7, 0))
-	for _, z in { -5.6, 5.6 } do
-		Kit.collider(parent, "TowerParapet", Vector3.new(12.2, 2.7, 0.9), frame * CFrame.new(0, 23.35, z))
-	end
-	Kit.collider(parent, "TowerParapet", Vector3.new(0.9, 2.7, 12.2), frame * CFrame.new(5.6, 23.35, 0))
-	for _, z in { -3.9, 3.9 } do
-		Kit.collider(parent, "TowerParapet", Vector3.new(0.9, 2.7, 4.6), frame * CFrame.new(-5.6, 23.35, z))
-	end
-	local ladder = Instance.new("TrussPart")
-	ladder.Name = "TowerLadder"
-	ladder.Anchored = true
-	ladder.Transparency = 1
-	ladder.Size = Vector3.new(2, 24, 2)
-	ladder.CFrame = frame * CFrame.new(-7, 12, 0)
-	ladder.Parent = parent
-	return true
-end
+local watchtower = Kit.watchtower
 
 local Sites = {}
 
@@ -715,7 +682,7 @@ local function extractions(parent: Instance)
 	local yellow = Color3.fromRGB(220, 180, 40)
 	for _, landing in Map.EXTRACTIONS do
 		local center = Map.SITES[landing.site].position
-		Kit.box(
+		local helipad = Kit.box(
 			parent,
 			"Helipad",
 			Vector3.new(34, 0.4, 34),
@@ -748,6 +715,53 @@ local function extractions(parent: Instance)
 			0,
 			0.4
 		)
+		-- the modelled pad (the greybox stays as its collider) and cover in rings round it: Hesco
+		-- walls close in, sandbag nests and a wreck further out, a container stack, a floodlight
+		if Kit.military(parent, "Helipad", CFrame.new(center.X, 0, center.Z)) then
+			for _, child in parent:GetChildren() do
+				if child.Name == "HelipadMark" and child:IsA("BasePart") then
+					child:Destroy()
+				end
+			end
+			helipad.Transparency = 1
+			local turn = (#landing.id * 0.7) % (math.pi / 2)
+			for k = 0, 4 do
+				local angle = turn + k * math.pi * 2 / 5
+				local at = Vector3.new(center.X + math.cos(angle) * 42, 0, center.Z + math.sin(angle) * 42)
+				Kit.hesco(parent, CFrame.lookAt(at, Vector3.new(center.X, 0, center.Z)))
+			end
+			for k = 0, 2 do
+				local angle = turn + math.pi / 5 + k * math.pi * 2 / 3
+				Kit.sandbags(
+					parent,
+					center.X + math.cos(angle) * 62,
+					center.Z + math.sin(angle) * 62,
+					-angle + math.pi / 2
+				)
+			end
+			local rng = Random.new(#landing.id * 97)
+			local far = turn + math.pi * 0.9
+			Kit.container(parent, center.X + math.cos(far) * 78, center.Z + math.sin(far) * 78, -far, rng)
+			Kit.container(
+				parent,
+				center.X + math.cos(far) * 78,
+				center.Z + math.sin(far) * 78,
+				-far,
+				rng,
+				8.5
+			)
+			local wreck = turn + math.pi * 1.6
+			Kit.car(parent, center.X + math.cos(wreck) * 84, center.Z + math.sin(wreck) * 84, wreck, rng)
+			local lamp = turn + math.pi * 0.25
+			Kit.lightTower(
+				parent,
+				CFrame.lookAt(
+					Vector3.new(center.X + math.cos(lamp) * 26, 0, center.Z + math.sin(lamp) * 26),
+					Vector3.new(center.X, 0, center.Z)
+				),
+				Vector3.new(center.X, 0, center.Z)
+			)
+		end
 		local stand = Kit.box(
 			parent,
 			"ExtractionFlare",

@@ -70,7 +70,7 @@ TownYard.YARD = table.freeze({
 		{ name = "YardBBQ", weight = 3, near = true },
 		{ name = "YardKennel", weight = 2 },
 		{ name = "YardPool", weight = 1 },
-	},
+	} :: { { name: string, weight: number, corner: boolean?, near: boolean? } },
 })
 
 return table.freeze(TownYard)

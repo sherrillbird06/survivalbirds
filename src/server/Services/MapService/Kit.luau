@@ -383,12 +383,105 @@ function Kit.landmark(parent: Instance, name: string, at: CFrame): Model?
 	return model
 end
 
+-- A piece of the military kit (Assets.Military, assets/blender/scripts/build_military.py), placed
+-- on its origin; nil when the kit isn't in the place.
+function Kit.military(parent: Instance, name: string, at: CFrame): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local kit = assets and assets:FindFirstChild("Military")
+	local source = kit and kit:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:PivotTo(at)
+	model.Parent = parent
+	return model
+end
+
 -- An invisible collider for a modelled piece.
 function Kit.collider(parent: Instance, name: string, size: Vector3, cframe: CFrame): Part
 	local part = Kit.part(parent, name, size, cframe, Kit.CONCRETE, Enum.Material.Concrete)
 	part.Transparency = 1
 	part.CastShadow = false
 	return part
+end
+
+-- A four-cell Hesco barrier (14.4 long on the frame's X), one collider, tagged cover. False when
+-- the kit isn't in the place.
+function Kit.hesco(parent: Instance, frame: CFrame): boolean
+	if Kit.military(parent, "Hesco", frame) == nil then
+		return false
+	end
+	Kit.tag(
+		Kit.collider(parent, "Hesco", Vector3.new(14.4, 4.4, 3.6), frame * CFrame.new(0, 2.2, 0)),
+		"CoverObject"
+	)
+	return true
+end
+
+-- A floodlight trailer at `frame`, its four lamps lit and aimed at `target`.
+function Kit.lightTower(parent: Instance, frame: CFrame, target: Vector3): boolean
+	local model = Kit.military(parent, "LightTower", frame)
+	if model == nil then
+		return false
+	end
+	Kit.collider(parent, "LightTrailer", Vector3.new(3, 2.8, 6), frame * CFrame.new(0, 1.4, 0))
+	Kit.collider(parent, "LightMast", Vector3.new(0.5, 24, 0.5), frame * CFrame.new(0, 14, 0))
+	local head = (frame * CFrame.new(0, 27.6, -0.8)).Position
+	local holder = Instance.new("Part")
+	holder.Name = "FloodBeam"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.CFrame = CFrame.lookAt(head, target)
+	local beam = Instance.new("SpotLight")
+	beam.Face = Enum.NormalId.Front
+	beam.Angle = 55
+	beam.Range = 90
+	beam.Brightness = 3
+	beam.Color = Color3.fromRGB(255, 236, 200)
+	beam.Shadows = true
+	beam.Parent = holder
+	holder.Parent = model
+	return true
+end
+
+-- A militia watchtower (Assets.Landmarks.Watchtower) with its colliders: legs, the deck, the
+-- sandbag parapet open at the ladder (local -X), and the ladder to climb. False when the kit
+-- isn't in the place.
+function Kit.watchtower(parent: Instance, frame: CFrame): boolean
+	if Kit.landmark(parent, "Watchtower", frame) == nil then
+		return false
+	end
+	for _, corner in
+		{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
+	do
+		Kit.collider(
+			parent,
+			"TowerLeg",
+			Vector3.new(1, 21.4, 1),
+			frame * CFrame.new(corner * 5.5 + Vector3.yAxis * 10.7)
+		)
+	end
+	Kit.collider(parent, "TowerDeck", Vector3.new(12, 0.6, 12), frame * CFrame.new(0, 21.7, 0))
+	for _, z in { -5.6, 5.6 } do
+		Kit.collider(parent, "TowerParapet", Vector3.new(12.2, 2.7, 0.9), frame * CFrame.new(0, 23.35, z))
+	end
+	Kit.collider(parent, "TowerParapet", Vector3.new(0.9, 2.7, 12.2), frame * CFrame.new(5.6, 23.35, 0))
+	for _, z in { -3.9, 3.9 } do
+		Kit.collider(parent, "TowerParapet", Vector3.new(0.9, 2.7, 4.6), frame * CFrame.new(-5.6, 23.35, z))
+	end
+	local ladder = Instance.new("TrussPart")
+	ladder.Name = "TowerLadder"
+	ladder.Anchored = true
+	ladder.Transparency = 1
+	ladder.Size = Vector3.new(2, 24, 2)
+	ladder.CFrame = frame * CFrame.new(-7, 12, 0)
+	ladder.Parent = parent
+	return true
 end
 
 -- House: box with a wedge roof; some are enterable shells.

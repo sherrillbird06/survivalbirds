@@ -417,3 +417,10 @@
   - **Stadium:** terraced stands with rows of seats (some missing) and a tunnel mouth; five sections have fallen in on rubble. The stands now collide along their seat rows. The floodlights are lattice masts with dead lamp banks.
   - **Fallen tower:** curtain walls of grimy and broken glass over a dark core, floor ribs, louvres at the plant-room end and rebar at the break; the stump's top is broken off ragged, and you stand on what is left of it.
   - **Sites:** the Fuel Depot's tanks have welded courses, coned roofs, stairs and pipes. There are militia watchtowers at the Militia Post, Rust's Yard and the Raider Den, with sandbagged decks and a ladder you climb. The hospital wings take the Hospital style's walls and window panels, with overgrowth, and the purifier's tanks are concrete.
+- **Contested Zone and Vault 7:** a modelled military kit (`assets/blender/Military_Kit.md`).
+  - **The wall** is precast blast-wall bays with razor wire.
+  - **The three gates** each have sentry towers, a gantry with a stencilled board, a guard booth, a barrier arm and a half-open gate. Inside each gate there is a chicane of barriers and sandbags.
+  - **Contested lots** are now about half barracks and command posts (walk-in, with footlockers, desks, filing cabinets and arms lockers to search).
+  - **Both landings** have a modelled pad, Hesco walls close in, sandbag nests further out, a container stack, a wreck and a floodlight.
+  - **Vault 7, outside:** a bunker shell with earth banked up, a 72-stud vent stack with a red lamp, four floodlights, and three approach routes with cover at different ranges. A dead watchtower overlooks the door, and a fence rings the clearing, which is now reserved from city lots.
+  - **Vault 7, inside:** the vault and corridor are modelled. The way in arrives at a stair landing, there are lockers and crates over the eight tagged containers, and bunks, a desk and crate stacks give cover. The exit ladder now comes up through a hatch behind the bunker, not at the door.

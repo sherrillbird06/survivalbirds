@@ -190,14 +190,29 @@ local function lot(parent: Instance, kind: string, frame: CFrame, rng: Random)
 		put(parent, "Yard", "YardPath", at(door.X, -(d + (size.front - d) / 2) - 0.5))
 	end
 	if rng:NextNumber() < tuning.mailbox then
-		put(parent, "Yard", "YardMailbox", at(door.X + 3.4, -size.front + 1.2, math.pi + rng:NextNumber(-0.15, 0.15)))
+		put(
+			parent,
+			"Yard",
+			"YardMailbox",
+			at(door.X + 3.4, -size.front + 1.2, math.pi + rng:NextNumber(-0.15, 0.15))
+		)
 	end
 	for _ = 1, rng:NextInteger(tuning.bins[1], tuning.bins[2]) do
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		put(parent, "Yard", "YardBin", at(side * (w + 1.8), -d + rng:NextNumber(1, 5), rng:NextNumber(-0.6, 0.6)))
+		put(
+			parent,
+			"Yard",
+			"YardBin",
+			at(side * (w + 1.8), -d + rng:NextNumber(1, 5), rng:NextNumber(-0.6, 0.6))
+		)
 	end
 	if rng:NextNumber() < tuning.bike then
-		put(parent, "Yard", "YardBike", at(rng:NextNumber(-w + 3, w - 3), -d - rng:NextNumber(3, 6), rng:NextNumber(0, 2 * math.pi)))
+		put(
+			parent,
+			"Yard",
+			"YardBike",
+			at(rng:NextNumber(-w + 3, w - 3), -d - rng:NextNumber(3, 6), rng:NextNumber(0, 2 * math.pi))
+		)
 	end
 	if rng:NextNumber() < tuning.hedge then
 		local side = if door.X > 0 then -1 else 1
@@ -244,7 +259,12 @@ local function lot(parent: Instance, kind: string, frame: CFrame, rng: Random)
 		end
 		if slot then
 			local yaw = if e.corner then 0 else rng:NextNumber(-0.5, 0.5)
-			put(parent, "Yard", e.name, at(slot.x + rng:NextNumber(-1.5, 1.5), slot.z + rng:NextNumber(-1.5, 1.5), yaw))
+			put(
+				parent,
+				"Yard",
+				e.name,
+				at(slot.x + rng:NextNumber(-1.5, 1.5), slot.z + rng:NextNumber(-1.5, 1.5), yaw)
+			)
 		end
 	end
 end
