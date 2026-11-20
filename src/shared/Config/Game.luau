@@ -10,9 +10,13 @@ return table.freeze({
 	QUESTS = true,
 	-- The weekly Manhunt board. Off: the only jobs are the Undercroft's fetch-and-carry work.
 	SEASON = false,
-	VERSION = "0.11.0",
+	VERSION = "0.12.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.12.0  The fallout: radiation and gas masks, the Undercroft, traders, open PvP; Vault 7, the metro, the yards and the port rebuilt.",
+		"0.11.2  Town houses rebuilt inside and out; new fences and garden walls.",
+		"0.11.1  Real grass and plants, moving in the wind.",
+		"0.11.0  The whole map filled out to the new street's standard; modelled suburb houses.",
 		"0.10.3  One rebuilt street sets the new art standard; thick fog across the map.",
 		"0.10.2  Real glass: see through it, crack it, shatter it.",
 		"0.10.1  A new city: real brick, deep windows, trees, grass and fog.",

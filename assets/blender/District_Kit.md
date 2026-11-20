@@ -19,5 +19,5 @@ Search spots: desks and filing cabinets (`Office`), shop counters and shelves (`
 
 ## Not yet
 - Upper floors of the towers are a dark core behind the glass (not enterable).
-- Rail's own signal box and station building, and the port's crane base, are still to come
-  (step 5's landmarks).
+- The Rail Yard's and the Port's own pieces (signal boxes, the engine shed, rolling stock, cranes,
+  the quay and piers) are in the Yards kit (`Yards_Kit.md`); there is still no station building.

@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
+local Buildings = require(script.Parent.Buildings)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 
@@ -199,15 +200,44 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 end
 
 local function tracks(parent: Instance, x0: number, x1: number, z: number)
+	local rails = {}
 	for _, offset in { -2.4, 2.4 } do
-		Kit.part(
-			parent,
-			"Rail",
-			Vector3.new(x1 - x0, 0.6, 0.6),
-			CFrame.new((x0 + x1) / 2, 0.3, z + offset),
-			Kit.STEEL,
-			Enum.Material.Metal
+		table.insert(
+			rails,
+			Kit.part(
+				parent,
+				"Rail",
+				Vector3.new(x1 - x0, 0.6, 0.6),
+				CFrame.new((x0 + x1) / 2, 0.3, z + offset),
+				Kit.STEEL,
+				Enum.Material.Metal
+			)
 		)
+	end
+	-- the modelled bed (assets/blender/scripts/build_yards.py): ballast, sleepers and rails in 80s,
+	-- the last one flush with the end; the greybox rails stay as the colliders
+	local length = x1 - x0
+	if Kit.asset(parent, "Yards", "TrackBay", CFrame.new(x0 + math.min(40, length / 2), 0, z)) then
+		for _, rail in rails do
+			rail.Transparency = 1
+		end
+		for k = 1, math.ceil(length / 80) - 1 do
+			Kit.asset(parent, "Yards", "TrackBay", CFrame.new(x0 + math.min(40 + k * 80, length - 40), 0, z))
+		end
+	end
+end
+
+-- Rolling stock on a line: a boxcar, a tanker or a flatcar of pipes over the greybox car (kept as
+-- its collider, cut down to the flatcar's load).
+local WAGONS = { "RailBoxcar", "RailBoxcar", "RailBoxcar", "RailTanker", "RailFlatcar" }
+local function wagon(parent: Instance, car: BasePart, rng: Random)
+	local name = WAGONS[rng:NextInteger(1, #WAGONS)]
+	if Kit.asset(parent, "Yards", name, CFrame.new(car.Position.X, 0.6, car.Position.Z)) then
+		car.Transparency = 1
+		if name == "RailFlatcar" then
+			car.Size = Vector3.new(44, 7.4, 9)
+			car.Position = Vector3.new(car.Position.X, 1 + 3.7, car.Position.Z)
+		end
 	end
 end
 
@@ -223,20 +253,19 @@ function Regions.railYard(parent: Instance, district: District, rng: Random)
 			for _ = 1, 5 do
 				local x = rng:NextNumber(x0 + 60, x1 - 60)
 				if free(x, z, 30) then
-					Kit.tag(
-						Kit.box(
-							parent,
-							"RailCar",
-							Vector3.new(44, 10, 9),
-							x,
-							z,
-							Kit.RUST,
-							Enum.Material.CorrodedMetal,
-							0,
-							1
-						),
-						"CoverObject"
+					local car = Kit.box(
+						parent,
+						"RailCar",
+						Vector3.new(44, 10, 9),
+						x,
+						z,
+						Kit.RUST,
+						Enum.Material.CorrodedMetal,
+						0,
+						1
 					)
+					Kit.tag(car, "CoverObject")
+					wagon(parent, car, rng)
 				end
 			end
 		end
@@ -253,24 +282,62 @@ function Regions.railYard(parent: Instance, district: District, rng: Random)
 			end
 		end
 	end
-	Kit.box(
-		parent,
-		"Depot",
-		Vector3.new(200, 34, 70),
-		rect.x0 + 400,
-		rect.z1 - 300,
-		Kit.CONCRETE,
-		Enum.Material.Brick
-	)
-	Kit.hollow(
-		parent,
-		Vector3.new(90, 30, 60),
-		rect.x0 + 800,
-		rect.z1 - 320,
-		0,
-		Kit.CONCRETE,
-		Enum.Material.Brick
-	)
+	-- a signal box beside each band of lines, its levers toward them
+	for band = 0, 2 do
+		local bandZ = rect.z0 + 900 + band * 1900
+		local at = CFrame.new(x0 + 220, 0, bandZ - 26) * CFrame.Angles(0, math.pi, 0)
+		if free(at.X, at.Z, 12) and Kit.asset(parent, "Yards", "SignalBox", at) then
+			Kit.collider(parent, "SignalBox", Vector3.new(12.8, 15.6, 9.8), at * CFrame.new(0, 7.8, 0))
+		end
+	end
+	-- the engine shed: a walk-in steel shed open at both ends, or the old block without the kit
+	local shed = CFrame.new(rect.x0 + 400, 0, rect.z1 - 300)
+	if Kit.asset(parent, "Yards", "EngineShed", shed) then
+		for _, z in { -35, 35 } do
+			Kit.collider(parent, "ShedWall", Vector3.new(200, 24, 1), shed * CFrame.new(0, 12, z))
+		end
+		for _, x in { -100, 100 } do
+			for _, span in { { -35, -26 }, { -10, 10 }, { 26, 35 } } do
+				Kit.collider(
+					parent,
+					"ShedWall",
+					Vector3.new(1, 18, span[2] - span[1]),
+					shed * CFrame.new(x, 9, (span[1] + span[2]) / 2)
+				)
+			end
+			Kit.collider(parent, "ShedWall", Vector3.new(1, 6, 70), shed * CFrame.new(x, 21, 0))
+		end
+		Kit.collider(parent, "ShedRoof", Vector3.new(200, 1, 70), shed * CFrame.new(0, 24.5, 0))
+		Kit.collider(parent, "ShedFloor", Vector3.new(200, 0.6, 70), shed * CFrame.new(0, 0.3, 0))
+	else
+		Kit.box(
+			parent,
+			"Depot",
+			Vector3.new(200, 34, 70),
+			rect.x0 + 400,
+			rect.z1 - 300,
+			Kit.CONCRETE,
+			Enum.Material.Brick
+		)
+	end
+	-- the goods shed: the district kit's warehouse (walk-in, searchable), or the old shell
+	if
+		Buildings.place(
+			parent,
+			"Warehouse",
+			CFrame.new(rect.x0 + 800, 0, rect.z1 - 320) * CFrame.Angles(0, math.pi / 2, 0)
+		) == nil
+	then
+		Kit.hollow(
+			parent,
+			Vector3.new(90, 30, 60),
+			rect.x0 + 800,
+			rect.z1 - 320,
+			0,
+			Kit.CONCRETE,
+			Enum.Material.Brick
+		)
+	end
 	for _ = 1, 10 do
 		local x = rng:NextNumber(x0, x1)
 		local z = rng:NextNumber(rect.z0 + 100, rect.z1 - 100)
@@ -281,24 +348,37 @@ function Regions.railYard(parent: Instance, district: District, rng: Random)
 end
 
 local function crane(parent: Instance, x: number, z: number)
+	local parts = {}
 	for _, dz in { -18, 18 } do
+		table.insert(
+			parts,
+			Kit.part(
+				parent,
+				"CraneLeg",
+				Vector3.new(4, 70, 4),
+				CFrame.new(x, 35, z + dz),
+				Color3.fromRGB(190, 150, 40),
+				Enum.Material.Metal
+			)
+		)
+	end
+	table.insert(
+		parts,
 		Kit.part(
 			parent,
-			"CraneLeg",
-			Vector3.new(4, 70, 4),
-			CFrame.new(x, 35, z + dz),
+			"CraneBoom",
+			Vector3.new(160, 6, 44),
+			CFrame.new(x + 40, 72, z),
 			Color3.fromRGB(190, 150, 40),
 			Enum.Material.Metal
 		)
-	end
-	Kit.part(
-		parent,
-		"CraneBoom",
-		Vector3.new(160, 6, 44),
-		CFrame.new(x + 40, 72, z),
-		Color3.fromRGB(190, 150, 40),
-		Enum.Material.Metal
 	)
+	-- the modelled ship-to-shore crane, its boom out over the water (+X)
+	if Kit.asset(parent, "Yards", "GantryCrane", CFrame.new(x, 0, z) * CFrame.Angles(0, math.pi, 0)) then
+		for _, part in parts do
+			part.Transparency = 1
+		end
+	end
 end
 
 function Regions.port(parent: Instance, district: District, rng: Random)
@@ -323,20 +403,31 @@ function Regions.port(parent: Instance, district: District, rng: Random)
 		CFrame.new(shore + 10, -2, (rect.z0 + rect.z1) / 2),
 		Kit.CONCRETE
 	)
+	-- the quay's edge: bollards, fenders and ladders along its water face
+	for z = rect.z0 + 20, rect.z1 - 20, 40 do
+		Kit.asset(parent, "Yards", "QuayEdge", CFrame.new(shore + 22, 0, z) * CFrame.Angles(0, math.pi, 0))
+	end
 	for z = rect.z0 + 300, rect.z1 - 300, 700 do
 		Kit.part(parent, "Pier", Vector3.new(420, 3, 40), CFrame.new(shore + 200, -0.9, z), Kit.CONCRETE)
+		-- timber decking on piles over the greybox slab
+		for x = shore + 10, shore + 390, 40 do
+			Kit.asset(parent, "Yards", "PierBay", CFrame.new(x, 0, z))
+		end
 		crane(parent, shore - 40, z + 200)
 	end
+	-- the port's sheds: the district kit's warehouse (walk-in, searchable), or the old shell
 	for _, z in { rect.z0 + 600, rect.z0 + 2000, rect.z0 + 3400 } do
-		Kit.hollow(
-			parent,
-			Vector3.new(140, 34, 80),
-			rect.x0 + 300,
-			z,
-			math.pi / 2,
-			Kit.STEEL,
-			Enum.Material.CorrodedMetal
-		)
+		if Buildings.place(parent, "Warehouse", CFrame.new(rect.x0 + 300, 0, z)) == nil then
+			Kit.hollow(
+				parent,
+				Vector3.new(140, 34, 80),
+				rect.x0 + 300,
+				z,
+				math.pi / 2,
+				Kit.STEEL,
+				Enum.Material.CorrodedMetal
+			)
+		end
 	end
 	for _ = 1, 8 do
 		local x = rng:NextNumber(rect.x0 + 100, shore - 100)

@@ -444,3 +444,9 @@
 - **Release bake (world build):** `build/release18.rbxl`, 865,643 parts.
   - **Playtested by script:** the spawn, the stations and their tags, Vault 7 from swipe to vault floor, the exit, the landings, Haven, and the metro's walkable lines (`docs/CLOUD_HANDOFF.md` section 7, item 6).
   - **Still to do before publishing:** the frame rate and a look in play (the PC locked mid-test), and the streaming part counts, which run 8k-19k on the client.
+- **Rail Yard and Port:** a modelled yards kit (`assets/blender/Yards_Kit.md`).
+  - **The yard:** the lines are modelled track (ballast, sleepers, rails), and the cars on them are boxcars, tankers and flatcars of pipes. Each band of lines has a signal box, and the depot is a walk-in engine shed open at both ends. The goods shed is the district kit's warehouse (walk-in, searchable).
+  - **The port:** ship-to-shore gantry cranes, a quay edge with bollards, tyre fenders and ladders, timber pier decking on piles, and the three sheds are warehouses too.
+  - The greybox stays as the colliders; where the kit is missing, the old blocks come back.
+- **Streaming and lighting:** building colliders merged without changing their shape (2,740 to 2,586, `scripts/merge_colliders.py`). Lights inside modelled kit pieces no longer cast shadows, which had put out the Undercroft's bulbs. The death grunt is brought level with the other sounds.
+- **Version 0.12.0:** the menu's version and patch notes catch up (0.11.0 to 0.12.0).
