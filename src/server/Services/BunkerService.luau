@@ -21,6 +21,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local Kit = require(script.Parent.MapService.Kit)
 local TownSection = require(script.Parent.MapService.TownSection)
+local Arrival = require(script.Parent.Parent.Util.Arrival)
 
 local BunkerService = { priority = 32 }
 
@@ -114,17 +115,7 @@ local function prompt(part: BasePart, action: string, object: string, hold: numb
 	return p
 end
 
-local function moveTo(player: Player, target: CFrame)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if character == nil or humanoid == nil or humanoid.Health <= 0 then
-		return
-	end
-	pcall(function()
-		player:RequestStreamAroundAsync(target.Position, 5)
-	end)
-	character:PivotTo(target + Vector3.new(0, 3, 0))
-end
+local moveTo = Arrival.moveTo
 
 -- Alternating yellow and black down a jamb or across a lintel.
 local function hazardStripes(frame: CFrame, from: Vector3, to: Vector3, width: number, depth: number)

@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Hub = require(Shared.Config.Hub)
 local Map = require(Shared.Config.Map)
+local Arrival = require(script.Parent.Parent.Util.Arrival)
 
 local HubService = { priority = 30 }
 
@@ -406,17 +407,7 @@ local function prompt(part: BasePart, action: string, object: string, triggered:
 	p.Triggered:Connect(triggered)
 end
 
-local function moveTo(player: Player, target: CFrame)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if character == nil or humanoid == nil or humanoid.Health <= 0 then
-		return
-	end
-	pcall(function()
-		player:RequestStreamAroundAsync(target.Position, 5)
-	end)
-	character:PivotTo(target + Vector3.new(0, 3, 0))
-end
+local moveTo = Arrival.moveTo
 
 local function surfacePoint(): CFrame
 	local haven = Map.SITES.Haven.position + Hub.SURFACE_HATCH

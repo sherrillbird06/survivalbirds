@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Guard = require(ReplicatedStorage.Shared.Util.Guard)
 local CorpseService = require(script.Parent.CorpseService)
 local DataService = require(script.Parent.DataService)
+local Arrival = require(script.Parent.Parent.Util.Arrival)
 
 local RESPAWN_SECONDS = 6
 
@@ -57,6 +58,10 @@ function SessionService.start()
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(character: Model)
 			local humanoid = character:WaitForChild("Humanoid", 10)
+			if character:WaitForChild("HumanoidRootPart", 10) then
+				-- a second player on the spawn lands on the first one's head: step aside
+				task.defer(Arrival.settle, character)
+			end
 			if humanoid and humanoid:IsA("Humanoid") then
 				humanoid.Died:Once(function()
 					task.delay(RESPAWN_SECONDS, function()
