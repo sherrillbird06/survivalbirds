@@ -393,7 +393,10 @@ local function streetLife(road: Road, tuning: { [string]: any })
 				local p = base + road.across * side * (half + 1.5)
 				local at = ground(p.X, p.Z)
 				if at and roomy(at, 4, 4) then
-					yardPiece("CrowdBarrier", facing(at, road.across) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0))
+					yardPiece(
+						"CrowdBarrier",
+						facing(at, road.across) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0)
+					)
 				end
 			end
 		end
@@ -401,16 +404,23 @@ local function streetLife(road: Road, tuning: { [string]: any })
 	end
 	for _, sign in { -1, 1 } do
 		if rng:NextNumber() < tuning.signs then
-			local p = road.centre + road.along * sign * (road.length / 2 - 8) + road.across * sign * (half + 2.5)
+			local p = road.centre
+				+ road.along * sign * (road.length / 2 - 8)
+				+ road.across * sign * (half + 2.5)
 			local at = ground(p.X, p.Z)
 			if at and roomy(at, 1, 6) then
-				yardPiece(if rng:NextNumber() < 0.2 then "SignLean" else "SignStop", facing(at, -road.along * sign))
+				yardPiece(
+					if rng:NextNumber() < 0.2 then "SignLean" else "SignStop",
+					facing(at, -road.along * sign)
+				)
 			end
 		end
 	end
 	if rng:NextNumber() < tuning.speed then
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
-		local p = road.centre + road.along * rng:NextNumber(-road.length / 3, road.length / 3) + road.across * side * (half + 2.5)
+		local p = road.centre
+			+ road.along * rng:NextNumber(-road.length / 3, road.length / 3)
+			+ road.across * side * (half + 2.5)
 		local at = ground(p.X, p.Z)
 		if at and roomy(at, 1, 6) then
 			yardPiece("SignSpeed", facing(at, road.along * side))

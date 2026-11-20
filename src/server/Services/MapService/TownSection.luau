@@ -20,7 +20,8 @@ local TownYard = require(script.Parent.TownYard)
 
 local TownSection = {}
 
-local KINDS = { "TownRender", "TownBoard", "TownRenderWide", "TownBungalow", "TownTerrace", "TownFarm", "TownLodge" }
+local KINDS =
+	{ "TownRender", "TownBoard", "TownRenderWide", "TownBungalow", "TownTerrace", "TownFarm", "TownLodge" }
 local WEIGHTS = { 3, 3, 2, 2, 2, 1, 1 }
 -- each house's state: kept, damaged, a ruin (the suburbs are the gentlest district)
 local STATES = { "", "Damaged", "Ruin" }
@@ -111,7 +112,8 @@ end
 
 -- A lot's fences: what runs across the front (and down the front yard), what closes the back.
 function TownSection.lotStyles(rng: Random): ("Picket" | "Wall" | "Chain", "Board" | "Chain")
-	local front: "Picket" | "Wall" | "Chain" = weighted(rng, { "Picket", "Wall", "Chain" } :: { any }, { 5, 3, 1 })
+	local front: "Picket" | "Wall" | "Chain" =
+		weighted(rng, { "Picket", "Wall", "Chain" } :: { any }, { 5, 3, 1 })
 	local back: "Board" | "Chain" = weighted(rng, { "Board", "Chain" } :: { any }, { 4, 1 })
 	if template(PIECES[front][1]) == nil then
 		front = "Picket"
