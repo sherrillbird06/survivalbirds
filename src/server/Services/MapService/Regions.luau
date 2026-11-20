@@ -131,13 +131,28 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 	-- the dam across the reservoir mouth, a road on its crest, and the spillway
 	local damZ = r.z1 + 30
 	local width = (r.x1 - r.x0) + 280
-	Kit.part(
+	local dam = Kit.part(
 		parent,
 		"Dam",
 		Vector3.new(width, r.level + 30, 60),
 		CFrame.new(0, (r.level + 30) / 2 - 16, damZ),
 		Kit.CONCRETE
 	)
+	-- the modelled faces, bay by bay: buttresses, lift lines and joints downstream, the stained
+	-- upstream face, parapets and lamps on the crest; the spillway's gate section stays plain
+	local bays = 0
+	for x = -width / 2 + 20, width / 2 - 20, 40 do
+		if
+			math.abs(x) > 84
+			and Kit.landmark(parent, "DamBay", CFrame.new(x, 0, damZ) * CFrame.Angles(0, math.pi, 0))
+		then
+			bays += 1
+		end
+	end
+	if bays > 0 then
+		dam.Color = Color3.fromRGB(140, 136, 128)
+		dam.Material = Enum.Material.Concrete
+	end
 	Kit.part(
 		parent,
 		"DamRoad",
@@ -157,6 +172,12 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 	)
 	spillway.Transparency = 0.35
 	spillway.CanCollide = false
+	-- the stepped concrete chute under the falling water
+	Kit.landmark(
+		parent,
+		"Spillway",
+		CFrame.new(0, r.level / 2 - 1 + drop / 2, damZ + 30) * CFrame.Angles(0, math.pi, 0)
+	)
 	Kit.box(
 		parent,
 		"Turbine Hall",

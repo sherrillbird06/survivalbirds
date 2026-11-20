@@ -354,7 +354,7 @@ function Kit.tree(parent: Instance, position: Vector3, rng: Random, forest: bool
 	leaves.CastShadow = true
 end
 
-function Kit.tank(parent: Instance, x: number, z: number, radius: number, height: number)
+function Kit.tank(parent: Instance, x: number, z: number, radius: number, height: number): Part
 	local tank = Kit.part(
 		parent,
 		"Tank",
@@ -364,6 +364,31 @@ function Kit.tank(parent: Instance, x: number, z: number, radius: number, height
 		Enum.Material.Metal
 	)
 	tank.Shape = Enum.PartType.Cylinder
+	return tank
+end
+
+-- A modelled landmark piece from Assets.Landmarks (assets/blender/scripts/build_landmarks.py),
+-- placed on its origin. Each skins a greybox part that stays as its invisible collider; nil when
+-- the kit isn't in the place (the greybox shows then).
+function Kit.landmark(parent: Instance, name: string, at: CFrame): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local kit = assets and assets:FindFirstChild("Landmarks")
+	local source = kit and kit:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:PivotTo(at)
+	model.Parent = parent
+	return model
+end
+
+-- An invisible collider for a modelled piece.
+function Kit.collider(parent: Instance, name: string, size: Vector3, cframe: CFrame): Part
+	local part = Kit.part(parent, name, size, cframe, Kit.CONCRETE, Enum.Material.Concrete)
+	part.Transparency = 1
+	part.CastShadow = false
+	return part
 end
 
 -- House: box with a wedge roof; some are enterable shells.

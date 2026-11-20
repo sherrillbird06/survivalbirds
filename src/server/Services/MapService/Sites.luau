@@ -12,6 +12,42 @@ local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Kit = require(script.Parent.Kit)
 local Regions = require(script.Parent.Regions)
 local Buildings = require(script.Parent.Buildings)
+local Dressing = require(script.Parent.Dressing)
+
+-- A militia watchtower (Assets.Landmarks.Watchtower) with its colliders: legs, the deck, the
+-- sandbag parapet open at the ladder (local -X), and the ladder to climb. False when the kit
+-- isn't in the place.
+local function watchtower(parent: Instance, frame: CFrame): boolean
+	if Kit.landmark(parent, "Watchtower", frame) == nil then
+		return false
+	end
+	for _, corner in
+		{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
+	do
+		Kit.collider(
+			parent,
+			"TowerLeg",
+			Vector3.new(1, 21.4, 1),
+			frame * CFrame.new(corner * 5.5 + Vector3.yAxis * 10.7)
+		)
+	end
+	Kit.collider(parent, "TowerDeck", Vector3.new(12, 0.6, 12), frame * CFrame.new(0, 21.7, 0))
+	for _, z in { -5.6, 5.6 } do
+		Kit.collider(parent, "TowerParapet", Vector3.new(12.2, 2.7, 0.9), frame * CFrame.new(0, 23.35, z))
+	end
+	Kit.collider(parent, "TowerParapet", Vector3.new(0.9, 2.7, 12.2), frame * CFrame.new(5.6, 23.35, 0))
+	for _, z in { -3.9, 3.9 } do
+		Kit.collider(parent, "TowerParapet", Vector3.new(0.9, 2.7, 4.6), frame * CFrame.new(-5.6, 23.35, z))
+	end
+	local ladder = Instance.new("TrussPart")
+	ladder.Name = "TowerLadder"
+	ladder.Anchored = true
+	ladder.Transparency = 1
+	ladder.Size = Vector3.new(2, 24, 2)
+	ladder.CFrame = frame * CFrame.new(-7, 12, 0)
+	ladder.Parent = parent
+	return true
+end
 
 local Sites = {}
 
@@ -277,18 +313,28 @@ local function radioTower(parent: Instance, zones: Instance)
 	local hutAt = CFrame.new(site.X - 30, top + 0.5, site.Z + 24) * CFrame.Angles(0, math.pi, 0)
 	local hut = ridge(parent, "MastHut", hutAt)
 	if hut then
-		for _, wall in {
-			{ Vector3.new(7.8, 5.3, 0), Vector3.new(0.4, 9, 12) },
-			{ Vector3.new(-7.8, 5.3, 0), Vector3.new(0.4, 9, 12) },
-			{ Vector3.new(0, 5.3, 5.8), Vector3.new(16, 9, 0.4) },
-			{ Vector3.new(4.9, 5.3, -5.8), Vector3.new(6.2, 9, 0.4) },
-			{ Vector3.new(-4.9, 5.3, -5.8), Vector3.new(6.2, 9, 0.4) },
-			{ Vector3.new(0, 10.05, 0), Vector3.new(17, 0.5, 13) },
-		} do
+		for _, wall in
+			{
+				{ Vector3.new(7.8, 5.3, 0), Vector3.new(0.4, 9, 12) },
+				{ Vector3.new(-7.8, 5.3, 0), Vector3.new(0.4, 9, 12) },
+				{ Vector3.new(0, 5.3, 5.8), Vector3.new(16, 9, 0.4) },
+				{ Vector3.new(4.9, 5.3, -5.8), Vector3.new(6.2, 9, 0.4) },
+				{ Vector3.new(-4.9, 5.3, -5.8), Vector3.new(6.2, 9, 0.4) },
+				{ Vector3.new(0, 10.05, 0), Vector3.new(17, 0.5, 13) },
+			}
+		do
 			solidAt(hut, hutAt, wall[1], wall[2])
 		end
 	else
-		Kit.hollow(parent, Vector3.new(20, 12, 16), site.X - 18, site.Z + 14, 0, Kit.WHITE, Enum.Material.Metal)
+		Kit.hollow(
+			parent,
+			Vector3.new(20, 12, 16),
+			site.X - 18,
+			site.Z + 14,
+			0,
+			Kit.WHITE,
+			Enum.Material.Metal
+		)
 	end
 	zone(zones, "RadioTower", Vector3.new(site.X, top + 20, site.Z), Vector3.new(120, 80, 120))
 end
@@ -296,7 +342,10 @@ end
 local function purifier(parent: Instance, zones: Instance)
 	local center = Map.SITES.Purifier.position
 	for _, offset in { Vector3.new(-30, 0, -24), Vector3.new(30, 0, -24), Vector3.new(0, 0, 32) } do
-		Kit.tank(parent, center.X + offset.X, center.Z + offset.Z, 12, 10)
+		-- open concrete settling tanks
+		local tank = Kit.tank(parent, center.X + offset.X, center.Z + offset.Z, 12, 10)
+		tank.Color = Color3.fromRGB(132, 128, 120)
+		tank.Material = Enum.Material.Concrete
 	end
 	Kit.part(
 		parent,
@@ -335,7 +384,13 @@ local function fuelDepot(parent: Instance, zones: Instance, rng: Random)
 	local center = Map.SITES.FuelDepot.position
 	compound(parent, center, 320, 8, Kit.RUST)
 	for i = 0, 5 do
-		Kit.tank(parent, center.X - 100 + (i % 3) * 70, center.Z - 80 + math.floor(i / 3) * 90, 18, 26)
+		local tank =
+			Kit.tank(parent, center.X - 100 + (i % 3) * 70, center.Z - 80 + math.floor(i / 3) * 90, 18, 26)
+		-- the modelled tank: welded courses, a coned roof, a stair round it, pipes at its foot
+		local at = CFrame.new(tank.Position.X, 0, tank.Position.Z) * CFrame.Angles(0, i * 1.9, 0)
+		if Kit.landmark(parent, "FuelTank", at) then
+			tank.Transparency = 1
+		end
 	end
 	for _ = 1, 10 do
 		Kit.sandbags(
@@ -372,6 +427,7 @@ local function rustYard(parent: Instance, zones: Instance, rng: Random)
 			end
 		end
 	end
+	watchtower(parent, CFrame.new(center.X - 50, 0, center.Z + 45) * CFrame.Angles(0, math.rad(135), 0))
 	local spot = pad(parent, "NamedSpawn_Rust", center, -Vector3.zAxis)
 	spot:SetAttribute("NamedId", "Rust")
 	Kit.tag(spot, "NamedSpawn")
@@ -380,26 +436,16 @@ end
 
 local function hospital(parent: Instance, zones: Instance)
 	local center = Map.SITES.HospitalMain.position
-	Kit.hollow(
-		parent,
-		Vector3.new(200, 36, 120),
-		center.X,
-		center.Z - 40,
-		0,
-		Kit.WHITE,
-		Enum.Material.SmoothPlastic
-	)
-	Kit.hollow(
-		parent,
-		Vector3.new(90, 36, 70),
-		center.X - 150,
-		center.Z - 40,
-		math.pi / 2,
-		Kit.WHITE,
-		Enum.Material.SmoothPlastic
-	)
+	-- the wings in the Hospital style's rendered walls and window panels, overgrown like the city
+	local function wing(size: Vector3, x: number, z: number, yaw: number)
+		local color, material, variant = Dressing.wallLook("Hospital", Kit.WHITE, Enum.Material.Plaster)
+		Dressing.facadeShell(Kit.hollow(parent, size, x, z, yaw, color, material), "Hospital", variant)
+		Dressing.building(parent, CFrame.new(x, size.Y / 2, z) * CFrame.Angles(0, yaw, 0), size, 0.8, true)
+	end
+	wing(Vector3.new(200, 36, 120), center.X, center.Z - 40, 0)
+	wing(Vector3.new(90, 36, 70), center.X - 150, center.Z - 40, math.pi / 2)
 	local annex = Vector3.new(center.X + 120, 0, center.Z + 110)
-	Kit.hollow(parent, Vector3.new(70, 22, 50), annex.X, annex.Z, 0, Kit.WHITE, Enum.Material.SmoothPlastic)
+	wing(Vector3.new(70, 22, 50), annex.X, annex.Z, 0)
 	local cache = Kit.box(
 		parent,
 		"MedicalCache",
@@ -458,11 +504,18 @@ local function militiaPost(parent: Instance, zones: Instance, rng: Random)
 		Kit.OLIVE,
 		Enum.Material.Concrete
 	)
-	-- watchtower
+	-- watchtower, its ladder toward the compound
 	local towerX, towerZ = center.X + 70, center.Z - 70
-	for _, corner in
-		{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
-	do
+	local modelled = watchtower(parent, CFrame.new(towerX, 0, towerZ))
+	local legs: { Vector3 } = if modelled
+		then {}
+		else {
+			Vector3.new(1, 0, 1),
+			Vector3.new(-1, 0, 1),
+			Vector3.new(1, 0, -1),
+			Vector3.new(-1, 0, -1),
+		}
+	for _, corner in legs do
 		Kit.box(
 			parent,
 			"TowerLeg",
@@ -472,17 +525,19 @@ local function militiaPost(parent: Instance, zones: Instance, rng: Random)
 			Kit.STEEL
 		)
 	end
-	Kit.box(
-		parent,
-		"TowerDeck",
-		Vector3.new(14, 1, 14),
-		towerX,
-		towerZ,
-		Kit.STEEL,
-		Enum.Material.DiamondPlate,
-		0,
-		24
-	)
+	if not modelled then
+		Kit.box(
+			parent,
+			"TowerDeck",
+			Vector3.new(14, 1, 14),
+			towerX,
+			towerZ,
+			Kit.STEEL,
+			Enum.Material.DiamondPlate,
+			0,
+			24
+		)
+	end
 	for i = 1, 3 do
 		Kit.container(parent, center.X + 60, center.Z + 20 + i * 24, math.pi / 2, rng)
 	end
@@ -551,17 +606,22 @@ local function cultShrine(parent: Instance, zones: Instance)
 	local ground = Regions.groundY(center.X, center.Z)
 	local modelled = ridge(parent, "ShrinePyre", CFrame.new(center.X, ground, center.Z)) ~= nil
 	if modelled then
-		local chapelAt = CFrame.new(center.X - 34, Regions.groundY(center.X - 34, center.Z + 30), center.Z + 30)
-			* CFrame.Angles(0, math.rad(200), 0)
+		local chapelAt = CFrame.new(
+			center.X - 34,
+			Regions.groundY(center.X - 34, center.Z + 30),
+			center.Z + 30
+		) * CFrame.Angles(0, math.rad(200), 0)
 		local chapel = ridge(parent, "ShrineChapel", chapelAt)
 		if chapel then
-			for _, wall in {
-				{ Vector3.new(8, 2.5, 0), Vector3.new(1.4, 5, 28) },
-				{ Vector3.new(-8, 2.5, 0), Vector3.new(1.4, 5, 28) },
-				{ Vector3.new(0, 2.5, 14), Vector3.new(16, 5, 1.4) },
-				{ Vector3.new(5, 2.5, -14), Vector3.new(6, 5, 1.4) },
-				{ Vector3.new(-5, 2.5, -14), Vector3.new(6, 5, 1.4) },
-			} do
+			for _, wall in
+				{
+					{ Vector3.new(8, 2.5, 0), Vector3.new(1.4, 5, 28) },
+					{ Vector3.new(-8, 2.5, 0), Vector3.new(1.4, 5, 28) },
+					{ Vector3.new(0, 2.5, 14), Vector3.new(16, 5, 1.4) },
+					{ Vector3.new(5, 2.5, -14), Vector3.new(6, 5, 1.4) },
+					{ Vector3.new(-5, 2.5, -14), Vector3.new(6, 5, 1.4) },
+				}
+			do
 				solidAt(chapel, chapelAt, wall[1], wall[2])
 			end
 		end
@@ -643,6 +703,8 @@ local function raiderDen(parent: Instance, zones: Instance, rng: Random)
 	end
 	Kit.crate(parent, center.X - 10, center.Z + 30, 0)
 	Kit.crate(parent, center.X + 25, center.Z - 20, 1.2)
+	-- a lookout over the container wall, its ladder facing in
+	watchtower(parent, CFrame.new(center.X + 40, 0, center.Z - 40) * CFrame.Angles(0, math.rad(-45), 0))
 	namedSpawn(parent, "Nightjar", center)
 	zone(zones, "RaiderDen", center + Vector3.yAxis * 15, Vector3.new(180, 50, 180))
 end

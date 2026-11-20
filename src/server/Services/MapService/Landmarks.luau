@@ -13,6 +13,32 @@ local Kit = require(script.Parent.Kit)
 
 local Landmarks = {}
 
+local DARK = Color3.fromRGB(22, 22, 24)
+
+-- The colliders under a modelled stand (StandSection, StandRuin): a ramp along its seat
+-- nosings, the foot under it and the back wall; a ruin's middle has fallen to a rubble heap.
+local function standColliders(parent: Instance, frame: CFrame, ruin: boolean)
+	local function ramp(width: number, x: number)
+		local wedge = Instance.new("WedgePart")
+		wedge.Name = "Stand"
+		wedge.Anchored = true
+		wedge.Transparency = 1
+		wedge.CastShadow = false
+		wedge.Size = Vector3.new(width, 40, 36)
+		wedge.CFrame = frame * CFrame.new(x, 24, -2)
+		wedge.Parent = parent
+		Kit.collider(parent, "StandFoot", Vector3.new(width, 4, 36), frame * CFrame.new(x, 2, -2))
+		Kit.collider(parent, "StandBack", Vector3.new(width, 46, 4), frame * CFrame.new(x, 23, 18))
+	end
+	if ruin then
+		ramp(18, -19)
+		ramp(18, 19)
+		Kit.collider(parent, "StandRubble", Vector3.new(20, 6, 40), frame * CFrame.new(0, 3, 0))
+	else
+		ramp(56, 0)
+	end
+end
+
 function Landmarks.overpass(parent: Instance)
 	local o = Map.OVERPASS
 	local deckY = o.height
@@ -77,23 +103,66 @@ end
 function Landmarks.collapsedTower(parent: Instance, rng: Random)
 	local site = Map.SITES.Collapsed.position
 	local length = 420
-	Kit.part(
+	local lying = CFrame.new(site.X, 4, site.Z) * CFrame.Angles(0, math.rad(6), math.rad(-5)) -- east end rests on the bank
+	local tower = Kit.part(
 		parent,
 		"FallenTower",
 		Vector3.new(length, 30, 56),
-		CFrame.new(site.X, 4, site.Z) * CFrame.Angles(0, math.rad(6), math.rad(-5)), -- east end rests on the bank
+		lying,
 		Color3.fromRGB(96, 112, 126),
 		Enum.Material.Glass
 	)
-	Kit.box(
+	local stumpX = site.X - length / 2 - 40
+	local stump = Kit.box(
 		parent,
 		"TowerStump",
 		Vector3.new(70, 60, 70),
-		site.X - length / 2 - 40,
+		stumpX,
 		site.Z,
 		Color3.fromRGB(96, 112, 126),
 		Enum.Material.Glass
 	)
+	-- the modelled curtain walls (the break toward the stump), a dark core behind the glass and
+	-- the underside; the greybox stays as the collider
+	if Kit.landmark(parent, "FallenSkin", lying * CFrame.Angles(0, math.pi, 0)) then
+		tower.Transparency = 1
+		local core = Kit.part(
+			parent,
+			"FallenCore",
+			Vector3.new(length - 2, 26.6, 52.6),
+			lying,
+			DARK,
+			Enum.Material.SmoothPlastic
+		)
+		core.CanCollide = false
+		core.CanQuery = false
+		local under = Kit.part(
+			parent,
+			"FallenUnderside",
+			Vector3.new(length, 1, 56),
+			lying * CFrame.new(0, -15.5, 0),
+			Kit.CONCRETE,
+			Enum.Material.Concrete
+		)
+		under.CanCollide = false
+	end
+	if Kit.landmark(parent, "StumpSkin", CFrame.new(stumpX, 0, site.Z)) then
+		-- its top is broken off ragged: stand on what is left of it, not on the old roof
+		stump.Transparency = 1
+		stump.Size = Vector3.new(70, 40, 70)
+		stump.Position = Vector3.new(stumpX, 20, site.Z)
+		local core = Kit.box(
+			parent,
+			"StumpCore",
+			Vector3.new(66.6, 39.4, 66.6),
+			stumpX,
+			site.Z,
+			DARK,
+			Enum.Material.SmoothPlastic
+		)
+		core.CanCollide = false
+		core.CanQuery = false
+	end
 	for _ = 1, 10 do
 		local x = site.X + rng:NextNumber(-length / 2 - 60, -length / 2 + 40)
 		local z = site.Z + rng:NextNumber(-80, 80)
@@ -122,14 +191,20 @@ function Landmarks.stadium(parent: Instance)
 		local x = site.X + math.cos(angle) * rx
 		local z = site.Z + math.sin(angle) * rz
 		local facing = math.atan2(math.cos(angle), math.sin(angle)) -- slope faces the pitch
-		local stand = Instance.new("WedgePart")
-		stand.Name = "Stand"
-		stand.Anchored = true
-		stand.Size = Vector3.new(56, 46, 40)
-		stand.Color = Kit.CONCRETE
-		stand.Material = Enum.Material.Concrete
-		stand.CFrame = CFrame.new(x, 23, z) * CFrame.Angles(0, facing, 0)
-		stand.Parent = parent
+		local frame = CFrame.new(x, 0, z) * CFrame.Angles(0, facing, 0)
+		local ruin = i % 7 == 3 -- a few sections have fallen in
+		if Kit.landmark(parent, if ruin then "StandRuin" else "StandSection", frame) then
+			standColliders(parent, frame, ruin)
+		else
+			local stand = Instance.new("WedgePart")
+			stand.Name = "Stand"
+			stand.Anchored = true
+			stand.Size = Vector3.new(56, 46, 40)
+			stand.Color = Kit.CONCRETE
+			stand.Material = Enum.Material.Concrete
+			stand.CFrame = CFrame.new(x, 23, z) * CFrame.Angles(0, facing, 0)
+			stand.Parent = parent
+		end
 	end
 	Kit.part(
 		parent,
@@ -140,14 +215,20 @@ function Landmarks.stadium(parent: Instance)
 		Enum.Material.Grass
 	)
 	for _, angle in { 0, math.pi / 2, math.pi, -math.pi / 2 } do
-		Kit.part(
+		local foot =
+			Vector3.new(site.X + math.cos(angle) * (rx + 60), 0, site.Z + math.sin(angle) * (rz + 60))
+		local mast = Kit.part(
 			parent,
 			"FloodlightMast",
 			Vector3.new(4, 120, 4),
-			CFrame.new(site.X + math.cos(angle) * (rx + 60), 60, site.Z + math.sin(angle) * (rz + 60)),
+			CFrame.new(foot + Vector3.yAxis * 60),
 			Kit.STEEL,
 			Enum.Material.Metal
 		)
+		-- the lattice tower, its dead lamp bank turned to the pitch
+		if Kit.landmark(parent, "FloodMast", CFrame.lookAt(foot, Vector3.new(site.X, 0, site.Z))) then
+			mast.Transparency = 1
+		end
 	end
 end
 
