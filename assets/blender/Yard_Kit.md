@@ -45,5 +45,6 @@ Shed, hedge, pool, kennel, bins and barriers collide (box); the rest don't.
 ## Rebuilding
 1. `blender -b --factory-startup --python assets/blender/scripts/build_yard.py -- .` writes
    `assets/export/Yard_Kit.fbx` (and `assets/export/yard_json/` for judging in Studio first).
-2. Upload the FBX as a Model (Open Cloud), insert it as `workspace.YardKit`, run
+2. Upload the FBX as a Model (Open Cloud; current upload: asset 75598322867672), insert it as
+   `workspace.YardKit`, run
    `scripts/studio/import_yard.luau`, and save the selected `Yard` folder as `assets/roblox/Yard.rbxm`.
