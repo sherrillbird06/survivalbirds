@@ -1,0 +1,91 @@
+# AFTERGROWTH: project notes
+
+The standing rules, how a release is made and tested, what's still open, and where things are.
+This replaces `docs/CLOUD_HANDOFF.md`, retired on 2026-11-20 once its work was done or moved here.
+`CHANGELOG.md` and `DECISIONS.md` record what was built and why.
+
+## The owner's standing rules
+
+- **Characters** stay recognisable blocky Roblox avatars. `docs/ART_DIRECTION.md` sets how
+  they're dressed and finished.
+- **World look:** bleak, overcast, overgrown, muted colours. The quality bar is the benchmark
+  street in Flooded Downtown (`Config/Benchmark` CENTER (528, 0, 240),
+  `assets/blender/scripts/build_benchmark.py`). Everything is meant to reach it: no brick
+  houses, no low-poly, no flat alpha-card plants, no green camouflage paint.
+- **Models** are all original, made by the Blender scripts in `assets/blender/scripts/`. No
+  Creator Store models. The one exception is catalog hair, which the owner asked for.
+- **Real geometry, not cosmetic fixes:** better silhouettes, construction, materials and
+  terrain. Don't add props or decals to hide weak models, and don't add quantity without
+  quality.
+- **Death** cuts straight to black. **No hit or pain sounds:** the owner removed them, so don't
+  re-add them without asking.
+- **Never publish anything, submit to the Marketplace or spend Robux** without the owner's
+  approval. Don't ask for, store or paste a Roblox Open Cloud API key.
+- **Honesty:** don't claim something looks right or works unless you've checked it. Say plainly
+  what's unverified.
+- **Code:** data-driven config in `src/shared/Config`. Match the surrounding code's comment
+  density and naming. Keep `--!strict`. `scripts/check.sh` runs StyLua, Selene and luau-lsp.
+
+## Making a release
+
+1. `rojo build -o build/releaseN.rbxl` (binary: the baked map is too big for .rbxlx).
+2. Open it in Studio and run `scripts/studio/bake_map.luau` in the command bar (about 65-80 s),
+   then save. Rebake after any change to `Config/Map`, `Config/Wild`, `Config/Fill` or anything
+   in `Services/MapService`: a server trusts a baked map and never rebuilds it.
+3. Test it (below), then publish from that file with **File > Publish to Roblox** to
+   "Aftergrowth test" (placeId 108937878322735).
+
+The latest is `build/release21.rbxl`: 0.12.0, 859,474 parts, every kit in it (Town, Yard,
+Ridge, District, Landmarks, Military, Hub, Metro, Yards).
+
+Studio throttles to 15 fps when its window isn't in front, so measure frame rate with it in
+front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scripts keep running.
+
+## Testing
+
+- **Scripted QA:** `ServerStorage.AG_DevQA:Invoke(command, ...)` in Studio; the commands are
+  listed at the top of `Services/DevQaService.luau`. `"@Player2", command, ...` runs one as that
+  player.
+- **Two players:** Studio's Test > Clients and Servers with 2 players. Without the GUI: copy the
+  place over `%LOCALAPPDATA%\Roblox\server.rbxl` (the test server loads that file, whatever
+  `-localProjectFile` says), then start
+  `RobloxStudioBeta.exe -task StartServer -localProjectFile <place> -placeId 0 -universeId 0
+  -creatorId 0 -creatorType 0 -port 53640 -numTestServerPlayersUponStartup 2`. The server starts
+  both clients itself, and the Studio MCP reaches all three. The baked map needs about 7 GB free.
+- **Phone:** Studio's device emulator (Test > Device). On any client, a `ForceTouchControls`
+  attribute set on the player by the server builds the touch layout on a PC; Roblox's own
+  thumbstick only appears on a touch device or the emulator.
+
+## Still open
+
+- **Publish** `build/release21.rbxl`. It needs the Studio GUI (the PC was locked when it was
+  built), and the owner's go-ahead stands (2026-11-20).
+- **Phone:** on release20 the touch layout builds (fire, jump, aim, reload, crouch, sprint,
+  roll, swap; bag, quests, map, light), but nothing was pressed or seen at phone size.
+- **Looks in play** of the Rail Yard and Port kit: placed and walked by script, not yet seen.
+- **Weapon holds:** the left hand reaches the rifle's foregrip at the hip and aiming; sprint
+  hasn't been checked (scripted key input doesn't move the character).
+- **Sounds:** levels were measured against each other and the death grunt brought down; nobody
+  has listened to them all yet.
+- **Terrain beyond the Ridge:** verges, ditches and worn paths along roads; relief and material
+  variety round the districts; more growth in Flooded Downtown (cracks, kerbs, lots, building
+  feet). It needs to be seen as it's built, so it waits for the PC.
+- **From the 2026-11-01 asset audit, not re-checked since:** the wild kit's cabin and camp want
+  more lived-in detail; character gear and gun models were deferred by the owner.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Map build | `src/server/Services/MapService/` (`init`, `Build`, `Ground`, `City`, `Regions`, `Sites`, `Landmarks`, `Buildings`, `Fill`, `BenchmarkStreet`, `WildSection`, `Breathe`) |
+| Map and forest config | `src/shared/Config/Map.luau`, `Wild.luau` and the generated `*Layout.luau` files |
+| Blender generators | `assets/blender/scripts/` (one `build_*.py` per kit, plus creatures and gear) |
+| Kit notes (pieces, where they go, triangles) | `assets/blender/*_Kit.md`, `City_Buildings.md`, `City_Dressing.md`, `Benchmark.md` |
+| Kits in the game | `assets/roblox/*.rbxm`, served as `ReplicatedStorage.Assets` |
+| Studio import steps and uploaded texture ids | `scripts/studio/import_*.luau`, plus `default.project.json` MaterialVariants |
+| Texture painters | `assets/textures/` and `assets/clothing/build_clothing.py` |
+| Characters | `src/shared/Util/Look.luau`, `src/shared/Config/Appearance.luau`, `src/server/Services/AppearanceService.luau` |
+| Undercroft and Haven | `src/server/Services/HubService.luau`, `src/shared/Config/Hub.luau` |
+| Vault 7 | `src/server/Services/BunkerService.luau`, `src/shared/Config/Bunker.luau` |
+| Spawns, hatches and doors (arrivals) | `src/server/Services/SessionService.luau`, `src/server/Util/Arrival.luau` |
+| Release bake | `scripts/studio/bake_map.luau`, `build/releaseN.rbxl` |

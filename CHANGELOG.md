@@ -442,7 +442,7 @@
   - **Street entrances:** a glazed canopy with railings and a METRO board.
   - Also tidied two old type annotations, in `City` (fence styles) and `Fill` (street-life tuning).
 - **Release bake (world build):** `build/release18.rbxl`, 865,643 parts.
-  - **Playtested by script:** the spawn, the stations and their tags, Vault 7 from swipe to vault floor, the exit, the landings, Haven, and the metro's walkable lines (`docs/CLOUD_HANDOFF.md` section 7, item 6).
+  - **Playtested by script:** the spawn, the stations and their tags, Vault 7 from swipe to vault floor, the exit, the landings, Haven, and the metro's walkable lines (recorded in the retired cloud handoff; open items are now in `docs/PROJECT_NOTES.md`).
   - **Still to do before publishing:** the frame rate and a look in play (the PC locked mid-test), and the streaming part counts, which run 8k-19k on the client.
 - **Rail Yard and Port:** a modelled yards kit (`assets/blender/Yards_Kit.md`).
   - **The yard:** the lines are modelled track (ballast, sleepers, rails), and the cars on them are boxcars, tankers and flatcars of pipes. Each band of lines has a signal box, and the depot is a walk-in engine shed open at both ends. The goods shed is the district kit's warehouse (walk-in, searchable).
@@ -450,3 +450,11 @@
   - The greybox stays as the colliders; where the kit is missing, the old blocks come back.
 - **Streaming and lighting:** building colliders merged without changing their shape (2,740 to 2,586, `scripts/merge_colliders.py`). Lights inside modelled kit pieces no longer cast shadows, which had put out the Undercroft's bulbs. The death grunt is brought level with the other sounds.
 - **Version 0.12.0:** the menu's version and patch notes catch up (0.11.0 to 0.12.0).
+- **Port colliders:** the gantry crane collides on its four legs (the greybox had two), and the pier slab is hidden under the timber decking, run out to the last bay as the collider.
+- **Two-player test on the release (release20, Studio server and two clients):**
+  - Both join, deploy into the Undercroft and see each other in the right places with full characters. Both stream the Rail Yard's track, wagons and engine shed, and stand on the shed floor and the pier.
+  - A death at the port: the other player sees the body and the dropped respirator and knife.
+  - **Bug:** everyone spawns at the middle of the Undercroft spawn, so the second player stood on the first one's head (and the same at the hatch and the Vault 7 door). Arrivals now step aside to the nearest free spot with floor under it (`Util/Arrival`). Checked on release21: two players spawn, respawn together and enter Vault 7 side by side.
+  - **Phone:** the touch layout builds on a PC client (`ForceTouchControls`), but nothing could be pressed: the PC was locked, which leaves the client's view 1 x 1.
+- **Release bake:** `build/release21.rbxl`, 859,474 parts, with all of the above. Not yet published: publishing needs the Studio window, and the PC was locked.
+- **Docs:** `docs/CLOUD_HANDOFF.md` is retired. Its standing rules, the release and test steps, what's still open and where things are now live in `docs/PROJECT_NOTES.md`.
