@@ -37,7 +37,14 @@ local function pad(parent: Instance, name: string, position: Vector3, facing: Ve
 end
 
 -- Square compound wall with a gate on each side.
-local function compound(parent: Instance, center: Vector3, side: number, height: number, color: Color3)
+local function compound(
+	parent: Instance,
+	center: Vector3,
+	side: number,
+	height: number,
+	color: Color3
+): { Part }
+	local walls = {}
 	local gate = 24
 	for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
 		local across = Vector3.new(math.abs(dir.Z), 0, math.abs(dir.X))
@@ -48,12 +55,21 @@ local function compound(parent: Instance, center: Vector3, side: number, height:
 				+ across * s * (gate / 2 + piece / 2)
 				+ Vector3.yAxis * (height / 2)
 			local size = if dir.X ~= 0 then Vector3.new(2, height, piece) else Vector3.new(piece, height, 2)
-			Kit.part(parent, "CompoundWall", size, CFrame.new(position), color, Enum.Material.Concrete)
+			table.insert(
+				walls,
+				Kit.part(parent, "CompoundWall", size, CFrame.new(position), color, Enum.Material.Concrete)
+			)
 		end
 	end
+	return walls
 end
 
-local function stations(parent: Instance, center: Vector3, giverId: string?, giverOffset: Vector3)
+local function stations(
+	parent: Instance,
+	center: Vector3,
+	giverId: string?,
+	giverOffset: Vector3
+): { [string]: Part }
 	local stash = Kit.box(
 		parent,
 		"StashLocker",
@@ -102,13 +118,136 @@ local function stations(parent: Instance, center: Vector3, giverId: string?, giv
 	)
 	wardrobe.Transparency = 0.2
 	Kit.tag(wardrobe, "WardrobeStation")
+	return { stash = stash, bench = bench, wardrobe = wardrobe }
+end
+
+-- A warm lamp on a modelled piece's Lamp part.
+local function lampOn(model: Model?, range: number)
+	local bulb = model and model:FindFirstChild("Lamp")
+	if bulb and bulb:IsA("BasePart") then
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 200, 140)
+		glow.Range = range
+		glow.Brightness = 1.6
+		glow.Shadows = true
+		glow.Parent = bulb
+	end
+end
+
+-- Haven's compound in the hub kit (assets/blender/scripts/build_hub.py): scrap walls over the
+-- greybox (kept as their colliders), a timber gate frame with a lamp and a board in each gap,
+-- lamp posts, and the stations dressed. Nothing happens without the kit.
+local function havenDress(
+	parent: Instance,
+	center: Vector3,
+	side: number,
+	walls: { Part },
+	posts: { [string]: Part }
+)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	if assets == nil or assets:FindFirstChild("Hub") == nil then
+		return
+	end
+	local function facing(at: Vector3): CFrame
+		-- local -Z out of the compound
+		local out = at - center
+		local dir = if math.abs(out.X) > math.abs(out.Z)
+			then Vector3.new(math.sign(out.X), 0, 0)
+			else Vector3.new(0, 0, math.sign(out.Z))
+		return CFrame.lookAt(Vector3.new(at.X, 0, at.Z), Vector3.new(at.X, 0, at.Z) + dir)
+	end
+	for _, wall in walls do
+		wall.Transparency = 1
+		local frame = facing(wall.Position)
+		local length = math.max(wall.Size.X, wall.Size.Z)
+		local bays = math.max(1, math.floor(length / 26 + 0.5))
+		for k = 0, bays - 1 do
+			Kit.asset(
+				parent,
+				"Hub",
+				"ScrapWall",
+				frame * CFrame.new(-length / 2 + (k + 0.5) * length / bays, 0, 0)
+			)
+		end
+	end
+	for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local at = center + dir * (side / 2)
+		local frame = facing(at)
+		local gate = Kit.asset(parent, "Hub", "HavenGate", frame)
+		lampOn(gate, 26)
+		for _, x in { -12.6, 12.6 } do
+			Kit.collider(parent, "GatePost", Vector3.new(1.4, 14, 1.4), frame * CFrame.new(x, 7, 0))
+		end
+		local board = gate and gate:FindFirstChild("Board")
+		if board and board:IsA("BasePart") then
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = Enum.NormalId.Front
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			gui.PixelsPerStud = 30
+			gui.LightInfluence = 1
+			local text = Instance.new("TextLabel")
+			text.BackgroundTransparency = 1
+			text.Size = UDim2.fromScale(0.9, 0.8)
+			text.Position = UDim2.fromScale(0.05, 0.1)
+			text.Text = "HAVEN"
+			text.TextScaled = true
+			text.Font = Enum.Font.SpecialElite
+			text.TextColor3 = Color3.fromRGB(230, 214, 180)
+			text.Parent = gui
+			gui.Parent = board
+		end
+	end
+	for _, offset in
+		{
+			Vector3.new(30, 0, 30),
+			Vector3.new(-30, 0, 30),
+			Vector3.new(30, 0, -30),
+			Vector3.new(-30, 0, -30),
+			Vector3.new(0, 0, 62),
+			Vector3.new(0, 0, -62),
+			Vector3.new(62, 0, 0),
+			Vector3.new(-62, 0, 0),
+		}
+	do
+		local at = CFrame.lookAt(center + offset, center)
+		lampOn(Kit.asset(parent, "Hub", "LampPost", at), 30)
+		Kit.collider(parent, "LampPost", Vector3.new(0.5, 11, 0.5), at * CFrame.new(0, 5.5, 0))
+	end
+	-- the stations: a locker pair over the stash, the bench, the wardrobe
+	local stash = posts.stash
+	for _, z in { -1.2, 1.2 } do
+		Kit.asset(
+			parent,
+			"Hub",
+			"StashLocker",
+			CFrame.new(stash.Position.X, 0, stash.Position.Z + z) * CFrame.Angles(0, -math.pi / 2, 0)
+		)
+	end
+	stash.Transparency = 1
+	local bench = posts.bench
+	Kit.asset(
+		parent,
+		"Hub",
+		"Workbench",
+		CFrame.new(bench.Position.X, 0, bench.Position.Z) * CFrame.Angles(0, math.pi, 0)
+	)
+	bench.Transparency = 1
+	local wardrobe = posts.wardrobe
+	Kit.asset(
+		parent,
+		"Hub",
+		"Wardrobe",
+		CFrame.new(wardrobe.Position.X, 0, wardrobe.Position.Z) * CFrame.Angles(0, math.pi / 2, 0)
+	)
+	wardrobe.Transparency = 1
 end
 
 local function haven(parent: Instance, zones: Instance)
 	local site = Map.SITES.Haven
 	local center = site.position
-	compound(parent, center, 180, 10, Kit.CONCRETE)
-	stations(parent, center, "Quartermaster", Vector3.new(-40, 0, 0))
+	local walls = compound(parent, center, 180, 10, Kit.CONCRETE)
+	local posts = stations(parent, center, "Quartermaster", Vector3.new(-40, 0, 0))
+	havenDress(parent, center, 180, walls, posts)
 	Kit.hollow(
 		parent,
 		Vector3.new(50, 24, 34),

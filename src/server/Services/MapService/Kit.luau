@@ -398,6 +398,21 @@ function Kit.military(parent: Instance, name: string, at: CFrame): Model?
 	return model
 end
 
+-- A piece of any imported kit (ReplicatedStorage.Assets.<kitName>), placed on its origin; nil
+-- when the kit isn't in the place.
+function Kit.asset(parent: Instance, kitName: string, name: string, at: CFrame): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local kit = assets and assets:FindFirstChild(kitName)
+	local source = kit and kit:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:PivotTo(at)
+	model.Parent = parent
+	return model
+end
+
 -- An invisible collider for a modelled piece.
 function Kit.collider(parent: Instance, name: string, size: Vector3, cframe: CFrame): Part
 	local part = Kit.part(parent, name, size, cframe, Kit.CONCRETE, Enum.Material.Concrete)

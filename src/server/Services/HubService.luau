@@ -31,6 +31,163 @@ local FIRE = Color3.fromRGB(255, 150, 70)
 local folder: Folder
 local origin: CFrame
 
+-- A piece of the hub kit (Assets.Hub, assets/blender/scripts/build_hub.py) at `at` in the hall's
+-- frame; nil when the kit isn't in the place (the greybox shows then).
+local function piece(name: string, at: CFrame): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local kit = assets and assets:FindFirstChild("Hub")
+	local source = kit and kit:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:PivotTo(origin * at)
+	model.Parent = folder
+	return model
+end
+
+-- Words painted or printed on a board: a thin invisible part in front of it carrying the text.
+local function boardText(at: CFrame, size: Vector2, text: string, color: Color3, font: Enum.Font)
+	local board = Instance.new("Part")
+	board.Name = "BoardText"
+	board.Anchored = true
+	board.CanCollide = false
+	board.CanQuery = false
+	board.CanTouch = false
+	board.Transparency = 1
+	board.Size = Vector3.new(size.X, size.Y, 0.05)
+	board.CFrame = at
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 1
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(0.92, 0.8)
+	label.Position = UDim2.fromScale(0.04, 0.1)
+	label.Text = text
+	label.TextScaled = true
+	label.Font = font
+	label.TextColor3 = color
+	label.Parent = gui
+	gui.Parent = board
+	board.Parent = folder
+end
+
+-- The greybox the hub kit stands over: kept as colliders and hidden, or (pure dressing the kit
+-- replaces) taken out.
+local HIDE = {
+	Platform = true,
+	PlatformEdge = true,
+	Wall = true,
+	TrackBed = true,
+	Ceiling = true,
+	Rib = true,
+	Column = true,
+	Stair = true,
+	CarFloor = true,
+	CarRoof = true,
+	CarPanel = true,
+	CarEnd = true,
+	StallBack = true,
+	StallSide = true,
+	StallPost = true,
+	Counter = true,
+	CounterTop = true,
+	StallRoof = true,
+	Shelf = true,
+	StashLocker = true,
+	Wardrobe = true,
+	Workbench = true,
+	FireBarrel = true,
+	Sandbags = true,
+	SheetMetal = true,
+}
+local REMOVE = {
+	EdgeStripe = true,
+	WallBand = true,
+	Rail = true,
+	Sleeper = true,
+	CarWindow = true,
+	Stock = true,
+	BenchVice = true,
+	BenchPress = true,
+	Bedroll = true,
+	Tent = true,
+}
+
+-- The modelled Undercroft over the greybox: the tiled station hall, the barricaded west tunnel,
+-- the stairwell, the lived-in train, the four stalls with their own stock, the south platform's
+-- stations, the fire drums, and the corners people have made theirs (the warden's desk, bedrolls
+-- and the children's drawings, the medic's cots and still, the kitchen, washing on lines, a tent).
+local function dress()
+	if piece("Hall", CFrame.identity) == nil then
+		return
+	end
+	local L, W, depth = Hub.LENGTH, Hub.WIDTH, Hub.BED_DEPTH
+	for _, child in folder:GetChildren() do
+		if child:IsA("BasePart") then
+			if REMOVE[child.Name] then
+				child:Destroy()
+			elseif HIDE[child.Name] then
+				child.Transparency = 1
+				child.CastShadow = false
+			end
+		end
+	end
+	local turned = CFrame.Angles(0, math.pi, 0)
+	piece("Barricade", CFrame.new(-L / 2 + 5, -depth, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+	piece("Stairwell", CFrame.new(L / 2 - 14, 0, -W / 2 + 9))
+	piece("TrainCar", CFrame.new(-20, -depth, 0))
+	local stalls = { Supplier = "StallSupplies", Gunsmith = "StallGuns", Fence = "StallFence" }
+	for _, spot in Hub.TRADERS do
+		piece(stalls[spot.id] or "StallSupplies", CFrame.new(spot.at.X, 0, W / 2 - 4))
+	end
+	piece("StallRepairs", CFrame.new(54, 0, W / 2 - 4))
+	local south = -W / 2 + 3
+	for k = 0, 3 do
+		piece("StashLocker", CFrame.new(-6 + k * 2.6, 0, south) * turned)
+	end
+	piece("Wardrobe", CFrame.new(10, 0, south) * turned)
+	piece("Workbench", CFrame.new(18, 0, south + 0.4) * turned)
+	for _, at in { Vector3.new(-22, 0, -16), Vector3.new(34, 0, -14), Vector3.new(-70, 0, 16) } do
+		piece("FireDrum", CFrame.new(at))
+	end
+	piece("WardenDesk", CFrame.new(-84, 0, -12) * CFrame.Angles(0, -math.pi / 2, 0))
+	for _, x in { -72, -64, -56 } do
+		piece("Bedroll", CFrame.new(x, 0, -24.5) * turned)
+	end
+	piece("DrawingBoard", CFrame.new(-64, 0, -27.85) * turned)
+	piece("MedicCorner", CFrame.new(-42, 0, -24.5) * turned)
+	piece("Kitchen", CFrame.new(-13, 0, -25) * turned)
+	for _, at in { Vector3.new(-56, 0, -10.6), Vector3.new(-8, 0, -10.6), Vector3.new(72, 0, 10.6) } do
+		piece("Laundry", CFrame.new(at))
+	end
+	piece("TarpTent", CFrame.new(-82, 0, 18))
+	-- the station's name on its enamel boards, and the market's own on the barricade
+	for _, side in { -1, 1 } do
+		for _, x in { -60, -20, 20, 60 } do
+			local at = origin.Position + Vector3.new(x, 12.2, side * (W / 2 - 0.3))
+			boardText(
+				CFrame.lookAt(at, at - Vector3.zAxis * side),
+				Vector2.new(13.4, 2.2),
+				"HAVEN CROSS",
+				Color3.fromRGB(232, 228, 214),
+				Enum.Font.GothamBold
+			)
+		end
+	end
+	local plank = origin.Position + Vector3.new(-L / 2 + 5.75, -depth + 7.5, 0)
+	boardText(
+		CFrame.lookAt(plank, plank + Vector3.xAxis),
+		Vector2.new(5.6, 1.8),
+		"NO WAY THROUGH",
+		Color3.fromRGB(230, 214, 180),
+		Enum.Font.SpecialElite
+	)
+end
+
 local function box(
 	name: string,
 	size: Vector3,
@@ -571,6 +728,7 @@ local function build()
 	spawn.Duration = 0
 	spawn.Parent = folder
 	zone("Undercroft", Vector3.new(L + 4, H + depth + 6, W + 4), Vector3.new(0, (H - depth) / 2, 0))
+	dress()
 
 	folder.Parent = Workspace
 
@@ -595,6 +753,46 @@ local function build()
 	prompt(hatch, "Go down", "The Undercroft", function(player: Player)
 		moveTo(player, origin * CFrame.new(Hub.SPAWN))
 	end)
+	-- the shed over it, open toward the compound's middle, with its lamp and board
+	local haven = Map.SITES.Haven.position
+	local shedAt = CFrame.lookAt(hatchAt.Position, Vector3.new(haven.X, hatchAt.Y, haven.Z))
+	local shed = piece("HatchHouse", origin:Inverse() * shedAt)
+	if shed then
+		for _, spec in
+			{
+				{ Vector3.new(10, 8, 0.4), Vector3.new(0, 4, 4.5) },
+				{ Vector3.new(0.4, 8, 9), Vector3.new(-5, 4, 0) },
+				{ Vector3.new(0.4, 8, 9), Vector3.new(5, 4, 0) },
+				{ Vector3.new(11, 0.4, 11), Vector3.new(0, 8.8, 0) },
+			} :: { { Vector3 } }
+		do
+			local wall = Instance.new("Part")
+			wall.Name = "ShedCollider"
+			wall.Anchored = true
+			wall.Transparency = 1
+			wall.CastShadow = false
+			wall.Size = spec[1]
+			wall.CFrame = shedAt * CFrame.new(spec[2])
+			wall.Parent = folder
+		end
+		local bulb = shed:FindFirstChild("Lamp")
+		if bulb and bulb:IsA("BasePart") then
+			local glow = Instance.new("PointLight")
+			glow.Color = WARM
+			glow.Range = 20
+			glow.Brightness = 1.6
+			glow.Shadows = true
+			glow.Parent = bulb
+		end
+		local sign = (shedAt * CFrame.new(0, 7.1, -4.62)).Position
+		boardText(
+			CFrame.lookAt(sign, sign + shedAt.LookVector),
+			Vector2.new(5.8, 1.3),
+			"UNDERCROFT · DOWN",
+			Color3.fromRGB(230, 214, 180),
+			Enum.Font.SpecialElite
+		)
+	end
 
 	-- the old surface spawn is retired: everyone comes up from below
 	for _, instance in Workspace:GetDescendants() do

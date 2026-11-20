@@ -424,3 +424,12 @@
   - **Both landings** have a modelled pad, Hesco walls close in, sandbag nests further out, a container stack, a wreck and a floodlight.
   - **Vault 7, outside:** a bunker shell with earth banked up, a 72-stud vent stack with a red lamp, four floodlights, and three approach routes with cover at different ranges. A dead watchtower overlooks the door, and a fence rings the clearing, which is now reserved from city lots.
   - **Vault 7, inside:** the vault and corridor are modelled. The way in arrives at a stair landing, there are lockers and crates over the eight tagged containers, and bunks, a desk and crate stacks give cover. The exit ladder now comes up through a hatch behind the bunker, not at the door.
+- **The Undercroft and Haven:** a modelled hub kit (`assets/blender/Hub_Kit.md`).
+  - **The station hall:** a tiled barrel vault on ribs, columns with tiled skirts and an oxblood livery band, tiled walls with HAVEN CROSS enamel boards, tiled platforms with a safety line, ballast, sleepers and rails.
+  - **The ends:** the west tunnel is barricaded with scrap, and the east stairs are tiled, with handrails.
+  - **The dead train:** doors open, lived in, with curtains, mattresses and a stove.
+  - **The stalls:** four plank-and-tin stalls, each with its own stock.
+  - **The south platform:** lockers, a wardrobe and a workbench.
+  - **Lived-in corners:** fire drums, the warden's desk and maps, the medic's cots and still, a kitchen, the children's drawings, washing lines, bedrolls and a tent.
+  - **Haven:** scrap walls, a lamp-lit gate in each side with a HAVEN board, lamp posts, a tin shed over the hatch, and the stations dressed.
+  - The greybox stays as the colliders, so every tagged station, trader pad, giver spot, zone and spawn is where it was.
