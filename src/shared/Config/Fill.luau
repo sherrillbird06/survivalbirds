@@ -60,6 +60,14 @@ export type Style = {
 	fence: "Wood" | "Chain",
 	razor: number, -- chance a chain run is topped with razor wire
 	wrecksOffRoad: number, -- cars left on open ground (yards, verges)
+	street: { -- what lies along a road (Assets.Yard), per step studs of road a side
+		step: number,
+		puddles: number,
+		litter: number,
+		barriers: number,
+		signs: number, -- a stop sign at each road end
+		speed: number, -- a speed sign somewhere along it
+	}?,
 }
 
 local function style(t: Style): Style
@@ -90,6 +98,7 @@ Fill.STYLES = table.freeze({
 		fence = "Wood",
 		razor = 0,
 		wrecksOffRoad = 40,
+		street = { step = 38, puddles = 0.3, litter = 0.3, barriers = 0.04, signs = 0.7, speed = 0.4 },
 	}),
 	Industrial = style({
 		poles = true,

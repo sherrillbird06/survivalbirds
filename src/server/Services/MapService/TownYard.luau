@@ -161,6 +161,94 @@ local function fire(parent: Instance, at: CFrame)
 	base.Parent = ring or parent
 end
 
+-- The lot round the house: a driveway with a car left on it, the path to the door, a mailbox at
+-- the gate, bins, a bike dropped in the front yard, a hedge grown out along the fence, and the
+-- back garden's things (a shed, the washing still on the line, a swing set, a slide, a
+-- trampoline, a patio set and barbecue by the back door, a kennel, a pool gone green).
+local function lot(parent: Instance, kind: string, frame: CFrame, rng: Random)
+	local info = TownLayout.HOUSES[kind]
+	local tuning = Config.YARD
+	local size = Config.LOT
+	local w, d = info.half.X, info.half.Z
+	local function at(x: number, z: number, yaw: number?): CFrame
+		return frame * CFrame.new(x, 0, z) * CFrame.Angles(0, yaw or 0, 0)
+	end
+	local door = info.front
+	-- the driveway down the side with more room, a car on it
+	local room = size.side - w - 2
+	if room >= 11 and rng:NextNumber() < tuning.drive then
+		local side = if door.X > 0 then -1 else 1
+		local x = side * (w + 1.5 + 5)
+		put(parent, "Yard", "YardDrive", at(x, -size.front + 12.5))
+		if rng:NextNumber() < tuning.car then
+			local name = tuning.cars[rng:NextInteger(1, #tuning.cars)]
+			local yaw = (if rng:NextNumber() < 0.7 then 0 else math.pi) + rng:NextNumber(-0.12, 0.12)
+			put(parent, "StreetKit", name, at(x + rng:NextNumber(-0.8, 0.8), -size.front + 11, yaw))
+		end
+	end
+	if rng:NextNumber() < tuning.path then
+		put(parent, "Yard", "YardPath", at(door.X, -(d + (size.front - d) / 2) - 0.5))
+	end
+	if rng:NextNumber() < tuning.mailbox then
+		put(parent, "Yard", "YardMailbox", at(door.X + 3.4, -size.front + 1.2, math.pi + rng:NextNumber(-0.15, 0.15)))
+	end
+	for _ = 1, rng:NextInteger(tuning.bins[1], tuning.bins[2]) do
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		put(parent, "Yard", "YardBin", at(side * (w + 1.8), -d + rng:NextNumber(1, 5), rng:NextNumber(-0.6, 0.6)))
+	end
+	if rng:NextNumber() < tuning.bike then
+		put(parent, "Yard", "YardBike", at(rng:NextNumber(-w + 3, w - 3), -d - rng:NextNumber(3, 6), rng:NextNumber(0, 2 * math.pi)))
+	end
+	if rng:NextNumber() < tuning.hedge then
+		local side = if door.X > 0 then -1 else 1
+		for k = 0, 1 do
+			put(parent, "Yard", "YardHedge", at(side * (size.side - 5 - k * 8.2), -size.front + 2))
+		end
+	end
+	-- the back garden
+	local picks: { { name: string, weight: number, corner: boolean?, near: boolean? } } = {}
+	local pool = table.clone(tuning.backyard)
+	for _ = 1, rng:NextInteger(tuning.back[1], tuning.back[2]) do
+		local total = 0
+		for _, e in pool do
+			total += e.weight
+		end
+		if total <= 0 then
+			break
+		end
+		local roll = rng:NextNumber() * total
+		for i, e in pool do
+			roll -= e.weight
+			if roll <= 0 then
+				table.insert(picks, e)
+				table.remove(pool, i)
+				break
+			end
+		end
+	end
+	local slots = {
+		{ x = -size.side + 7, z = size.back - 7 },
+		{ x = size.side - 7, z = size.back - 7 },
+		{ x = 0, z = size.back - 12 },
+		{ x = -12, z = d + 14 },
+		{ x = 12, z = d + 14 },
+	}
+	local near = { { x = -6, z = d + 5 }, { x = 6, z = d + 5 } }
+	for _, e in picks do
+		local slot
+		if e.near and #near > 0 then
+			slot = table.remove(near, rng:NextInteger(1, #near))
+		elseif #slots > 0 then
+			local index = if e.corner then rng:NextInteger(1, 2) else rng:NextInteger(1, #slots)
+			slot = table.remove(slots, math.min(index, #slots))
+		end
+		if slot then
+			local yaw = if e.corner then 0 else rng:NextNumber(-0.5, 0.5)
+			put(parent, "Yard", e.name, at(slot.x + rng:NextNumber(-1.5, 1.5), slot.z + rng:NextNumber(-1.5, 1.5), yaw))
+		end
+	end
+end
+
 -- Dresses a placed house (`parent` is its model) of `kind` standing at `frame`.
 function TownYard.dress(parent: Instance, kind: string, frame: CFrame)
 	local info = TownLayout.HOUSES[kind]
@@ -285,6 +373,7 @@ function TownYard.dress(parent: Instance, kind: string, frame: CFrame)
 		local x = math.clamp(info.front.X + side * rng:NextNumber(6, 9), -w + 2, w - 2)
 		fire(parent, frame * CFrame.new(x, 0, -d - rng:NextNumber(5, 7.5)))
 	end
+	lot(parent, kind, frame, rng)
 end
 
 return TownYard

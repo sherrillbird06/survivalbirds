@@ -30,6 +30,7 @@ local TAU = 2 * math.pi
 
 local rng = Random.new(Map.SEED + FillConfig.SEED_OFFSET)
 local kit: Instance
+local yard: Instance? = nil
 local flora: Instance? = nil
 local folder: Folder
 local rays = RaycastParams.new()
@@ -354,6 +355,69 @@ local function wrecks(road: Road, perThousand: number, jam: number)
 	end
 end
 
+-- What lies along a suburb road (Assets.Yard): puddles in the gutter, paper blown against the
+-- kerb, the odd crowd barrier left behind, a stop sign at the junctions, a speed sign.
+local function yardPiece(name: string, cframe: CFrame): Model?
+	local source = yard and yard:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	model:PivotTo(cframe)
+	model.Parent = folder
+	return model
+end
+
+local function streetLife(road: Road, tuning)
+	local half = road.width / 2
+	local t = -road.length / 2 + tuning.step / 2
+	while t < road.length / 2 - 10 do
+		breathe()
+		for _, side in { -1, 1 } do
+			local base = road.centre + road.along * (t + rng:NextNumber(-8, 8))
+			if rng:NextNumber() < tuning.puddles then
+				local p = base + road.across * side * (half - rng:NextNumber(2.5, 5))
+				local at = spot(p.X, p.Z, 2, PAVED, 3)
+				if at then
+					yardPiece(if rng:NextNumber() < 0.5 then "Puddle" else "PuddleSmall", anyWay(at))
+				end
+			end
+			if rng:NextNumber() < tuning.litter then
+				local p = base + road.across * side * (half + rng:NextNumber(0.5, 2.5))
+				local at = ground(p.X, p.Z)
+				if at then
+					yardPiece("Litter", facing(at, road.along))
+				end
+			end
+			if rng:NextNumber() < tuning.barriers then
+				local p = base + road.across * side * (half + 1.5)
+				local at = ground(p.X, p.Z)
+				if at and roomy(at, 4, 4) then
+					yardPiece("CrowdBarrier", facing(at, road.across) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0))
+				end
+			end
+		end
+		t += tuning.step
+	end
+	for _, sign in { -1, 1 } do
+		if rng:NextNumber() < tuning.signs then
+			local p = road.centre + road.along * sign * (road.length / 2 - 8) + road.across * sign * (half + 2.5)
+			local at = ground(p.X, p.Z)
+			if at and roomy(at, 1, 6) then
+				yardPiece(if rng:NextNumber() < 0.2 then "SignLean" else "SignStop", facing(at, -road.along * sign))
+			end
+		end
+	end
+	if rng:NextNumber() < tuning.speed then
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		local p = road.centre + road.along * rng:NextNumber(-road.length / 3, road.length / 3) + road.across * side * (half + 2.5)
+		local at = ground(p.X, p.Z)
+		if at and roomy(at, 1, 6) then
+			yardPiece("SignSpeed", facing(at, road.along * side))
+		end
+	end
+end
+
 -- Barriers staggered across the road into a chicane, sandbags, a burnt-out car shoved aside,
 -- razor wire along the shoulder, and the rubbish a manned post leaves.
 local function checkpoint(road: Road, t: number)
@@ -577,6 +641,7 @@ function Fill.build(map: Instance)
 	end
 	kit = source
 	flora = (assets :: Instance):FindFirstChild("Flora")
+	yard = (assets :: Instance):FindFirstChild("Yard")
 	folder = Instance.new("Folder")
 	folder.Name = "Fill"
 	folder.Parent = map
@@ -597,6 +662,9 @@ function Fill.build(map: Instance)
 			end
 			if tuning.wrecks > 0 then
 				wrecks(road, tuning.wrecks, tuning.jam)
+			end
+			if tuning.street and yard then
+				streetLife(road, tuning.street)
 			end
 			if tuning.checkpoints > 0 and road.length > 600 then
 				if #roads <= 2 then

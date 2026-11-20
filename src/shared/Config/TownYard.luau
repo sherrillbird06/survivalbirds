@@ -5,8 +5,9 @@
 local TownYard = {}
 
 -- ivy on the walls (CityDressing's pieces, scaled to the wall)
+-- (the second-pass houses carry their own modelled ivy: these alpha patches stay off)
 TownYard.IVY = table.freeze({
-	chance = 0.92, -- of a house having any
+	chance = 0, -- of a house having any
 	front = 0.85, -- of a patch each side of the front door, on top of the rest
 	count = { 3, 6 }, -- climbing patches, on any wall
 	hanging = 2, -- at most, off the eaves
@@ -42,6 +43,34 @@ TownYard.FIRE = table.freeze({
 	color = Color3.fromRGB(255, 150, 70),
 	brightness = 1.3,
 	range = 22,
+})
+
+-- the lot round a house (Assets.Yard): what somebody's home had and left. Positions are studs in
+-- the house's frame (front toward -Z): the front fence runs at z = -FRONT, the back at z = BACK,
+-- the sides at x = +-SIDE.
+TownYard.LOT = table.freeze({ front = 20, back = 43, side = 29 })
+TownYard.YARD = table.freeze({
+	drive = 0.7, -- a driveway down the wider side, when the side yard is wide enough
+	car = 0.55, -- a car left on it (StreetKit)
+	cars = { "Sedan", "Sedan", "SedanFlat", "SedanBurnt" },
+	path = 0.85, -- slabs from the gate to the door
+	mailbox = 0.7,
+	bins = { 0, 2 },
+	bike = 0.25,
+	hedge = 0.35, -- grown out along the front fence
+	-- the back garden: up to this many of these, each at most once
+	back = { 2, 4 },
+	backyard = {
+		{ name = "YardShed", weight = 5, corner = true },
+		{ name = "YardLine", weight = 5 },
+		{ name = "YardSwing", weight = 3 },
+		{ name = "YardSlide", weight = 2 },
+		{ name = "YardTramp", weight = 2 },
+		{ name = "YardPatio", weight = 4, near = true },
+		{ name = "YardBBQ", weight = 3, near = true },
+		{ name = "YardKennel", weight = 2 },
+		{ name = "YardPool", weight = 1 },
+	},
 })
 
 return table.freeze(TownYard)
