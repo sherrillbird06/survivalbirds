@@ -92,3 +92,15 @@ def check():
 
 if __name__ == "__main__":
     check()
+
+
+# The knife is held like a pistol (Config/Weapons class "Pistol", grip CFrame.new(0, -0.05, 0)); at
+# rest Util/Pose raises the free left arm as a loose fist: shoulder Angles(0, -28, 0) * pitch 52,
+# elbow pitch 92 (captured from the game's Pose module, 2026-11-19).
+HOLDS["Knife"] = PISTOL
+CAPTURED["Knife"] = CAPTURED["P9Sidearm"]
+KNIFE_LEFT_REST = {
+    "LeftShoulder": ry(math.radians(-28)) @ rx(math.radians(52)),
+    "LeftElbow": rx(math.radians(92)),
+    "LeftWrist": rot(cf()),
+}

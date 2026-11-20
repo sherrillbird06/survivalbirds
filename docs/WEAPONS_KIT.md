@@ -154,3 +154,16 @@ owner's account and set in `src/shared/Config/Clips.luau`.
 - To rebuild: export the JSON, build each KeyframeSequence in Studio and serialize it to
   `assets/animations/<clip>.rbxm`, upload that as an Animation (Open Cloud Assets API), and put
   the id in Config/Clips.
+
+### Knife (melee)
+
+The survival knife has Swing1–4 (the M1 combo) and Critical (R) clips, built by
+`assets/blender/scripts/knife_clips.py` at 60 fps. They follow `Config/Melee`'s moves, with:
+- a curved blade path;
+- a wind-up that speeds into the strike at `STRIKE_AT`, and a follow-through;
+- the critical held through its tell;
+- the free arm counter-swinging and settling back into the loose fist Util/Pose holds it in.
+
+The body's twist and lean stay with Util/Pose. `ClipController` plays a swing on
+`WeaponController.Swung`, fitted to `60 / rpm`, and the critical to `CRIT.duration`. Block,
+parry and the dodge roll stay procedural.

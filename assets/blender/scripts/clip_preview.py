@@ -17,6 +17,7 @@ WEAPONS = {
     "R4Carbine": ("Weapons_AK.blend", {"Magazine": "AK_Magazine", "Bolt": "AK_Bolt"}, ["AK_Body", "AK_Sling"]),
     "P9Sidearm": ("Weapons_P9.blend", {"Slide": "P9_Slide", "Magazine": "P9_Magazine", "Hammer": "P9_Hammer"},
                   ["P9_Body"]),
+    "Knife": ("Weapons_Knife.blend", {}, ["Knife_Body"]),
 }
 VIEWS = [((4.6, 1.4, -5.2), (0.2, -0.45, -1.1)), ((-5.6, 0.9, -1.6), (0.0, -0.45, -1.0))]
 CELL = (520, 470)

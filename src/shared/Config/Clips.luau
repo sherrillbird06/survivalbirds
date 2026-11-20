@@ -20,6 +20,13 @@ export type Set = {
 	Clear: string?,
 	Fire: string?,
 	FireAim: string?,
+	-- melee: the M1 combo's four swings and the R critical (Config/Melee), each fitted to the
+	-- swing's length (60 / rpm; CRIT.duration)
+	Swing1: string?,
+	Swing2: string?,
+	Swing3: string?,
+	Swing4: string?,
+	Critical: string?,
 }
 
 local Clips = {}
@@ -48,6 +55,16 @@ local WEAPONS: { [string]: Set } = {
 		FireAim = "rbxassetid://116771979764881",
 	},
 	K91Rifle = {},
+	-- assets/blender/scripts/knife_clips.py: Config/Melee's moves with a curved blade path, the
+	-- wind-up, the strike at STRIKE_AT, the follow-through and the free arm counter-swinging; the
+	-- body's twist and lean stay with Util/Pose
+	Knife = {
+		Swing1 = "rbxassetid://122433207417157",
+		Swing2 = "rbxassetid://139351084846130",
+		Swing3 = "rbxassetid://106353376537850",
+		Swing4 = "rbxassetid://126708641461647",
+		Critical = "rbxassetid://103160574952195",
+	},
 }
 Clips.WEAPONS = table.freeze(WEAPONS)
 

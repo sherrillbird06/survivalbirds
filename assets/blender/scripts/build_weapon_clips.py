@@ -281,12 +281,15 @@ def p9_fire(aiming):
                 {"Slide": slide, "Hammer": hammer, "Magazine": mag}, [["Fire", 0.0]])
 
 
+import knife_clips  # noqa: E402
+
 CLIPS = [ak_reload, ak_clear, lambda: ak_fire(False), lambda: ak_fire(True), p9_reload, p9_clear,
-         lambda: p9_fire(False), lambda: p9_fire(True)]
+         lambda: p9_fire(False), lambda: p9_fire(True)] + knife_clips.CLIPS
 
 
 def frames_of(clip):
-    times = [i / A.FPS for i in range(int(clip.duration * A.FPS + 1e-6) + 1)]
+    fps = getattr(clip, "fps", A.FPS)
+    times = [i / fps for i in range(int(clip.duration * fps + 1e-6) + 1)]
     if clip.duration - times[-1] > 1e-4:
         times.append(clip.duration)  # always end exactly on the hold
     out = []
@@ -303,7 +306,7 @@ def main():
     if MODE == "export":
         for clip in clips:
             path = A.write_clip(os.path.join(ROOT, "assets", "animations", f"{clip.name}.json"), clip.name,
-                                frames_of(clip), clip.markers, list(PARTS[clip.weapon_id].keys()))
+                                frames_of(clip), clip.markers, list(PARTS.get(clip.weapon_id, {}).keys()))
             print("WROTE", path)
         return
     import clip_preview

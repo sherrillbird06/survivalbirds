@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Clips = require(Shared.Config.Clips)
 local Weapons = require(Shared.Config.Weapons)
+local MeleeConfig = require(Shared.Config.Melee)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
 
@@ -107,6 +108,14 @@ function ClipController.start()
 	WeaponController.ReloadStarted:Connect(function(def: WeaponDef, clearing: boolean, seconds: number)
 		load(def)
 		play(if clearing then "Clear" else "Reload", Clips.FADE_IN, seconds)
+	end)
+	WeaponController.Swung:Connect(function(def: WeaponDef, kind: number)
+		load(def)
+		if kind == 5 then
+			play("Critical", Clips.FIRE_FADE, MeleeConfig.CRIT.duration)
+		else
+			play(`Swing{kind}`, Clips.FIRE_FADE, 60 / def.rpm)
+		end
 	end)
 	WeaponController.Fired:Connect(function(def: WeaponDef)
 		load(def)
