@@ -441,3 +441,6 @@
   - **Lairs:** creature nests in the stations that spawn them.
   - **Street entrances:** a glazed canopy with railings and a METRO board.
   - Also tidied two old type annotations, in `City` (fence styles) and `Fill` (street-life tuning).
+- **Release bake (world build):** `build/release18.rbxl`, 865,643 parts.
+  - **Playtested by script:** the spawn, the stations and their tags, Vault 7 from swipe to vault floor, the exit, the landings, Haven, and the metro's walkable lines (`docs/CLOUD_HANDOFF.md` section 7, item 6).
+  - **Still to do before publishing:** the frame rate and a look in play (the PC locked mid-test), and the streaming part counts, which run 8k-19k on the client.

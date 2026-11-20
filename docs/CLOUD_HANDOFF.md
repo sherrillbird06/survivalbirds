@@ -192,6 +192,21 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
    Studio throttles to 15 fps when its window isn't focused, so measure frame rate with it in
    front. Rebuilding the kits is in `assets/blender/Town_Kit.md`, `City_Buildings.md` and
    `City_Dressing.md`; texture ids live in the matching `scripts/studio/import_*.luau`.
+6. **The world build (steps 1-10 of `docs/WORLD_BUILD_PROMPT.md`):** `build/release18.rbxl` is the
+   latest bake (865,643 parts, built in 91 s), with every kit in it (Town, Yard, Ridge, District,
+   Landmarks, Military, Hub, Metro).
+   - **Playtested in Studio, by script:**
+     - the server starts on the baked map with no errors from the new code;
+     - you spawn in the Undercroft at the configured spot;
+     - every trader, active giver, stash, wardrobe and workbench is tagged;
+     - Vault 7: the card, the swipe and the way in work. You arrive standing on the stair landing inside the Bunker zone, and the floor runs on unbroken to the vault (about 64 studs). The 8 lockers are tagged and dressed, and the exit hatch's spot behind the bunker is open ground;
+     - both landings, Haven and the vault sit at ground level, and no city building is inside the vault's clearing;
+     - every metro line has a clear walking line down its middle, and a player stands steady mid-tunnel.
+   - **Not checked:**
+     - Nothing was seen in play: the PC locked during the playtest, and a locked Windows session stops Studio rendering, so frame rate and looks in the game's lighting weren't checked.
+     - Two players and a phone.
+   - **Streaming:** the client held about 8k parts on a street, 9k in the forest, 12k downtown and 18-19k in the Undercroft, at Vault 7 and in a metro station. That is far over the brief's greybox figure of 800-1,400, so it needs a frame-rate check with Studio in front before publishing.
+   - **A death at Central station:** a player teleported to its centre died within seconds. Most likely this was the station's PackHunter spawn. Re-tested away from the spawn, they stood unharmed.
 
 ## 8. Where things are
 
