@@ -28,3 +28,7 @@ assets/export/*.fbm/
 
 # Python bytecode (Blender scripts)
 __pycache__/
+
+# House kit staging data (build_houses.py writes it for judging in Studio before upload)
+assets/export/houses_json/
+assets/export/Houses_Kit_*.fbx
