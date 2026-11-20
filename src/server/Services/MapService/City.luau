@@ -169,10 +169,9 @@ local function building(
 	-- the modelled buildings where the panel kit was (Downtown, Hospital, Contested): the same
 	-- draws from `rng` as the box would make, so nothing placed after the districts moves
 	local choice = Facades.STYLES[styleName]
-	local kitName = if choice
-			and choice.kind == "Panels"
+	local kitName = if (choice and choice.kind == "Panels" or Buildings.hasStyle(styleName))
 			and Buildings.ready()
-		then Buildings.pick(side, depth, height, Random.new(math.floor(x * 31 + z * 17)))
+		then Buildings.pick(side, depth, height, Random.new(math.floor(x * 31 + z * 17)), styleName)
 		else nil
 	local body = if kitName
 		then Buildings.place(parent, kitName, CFrame.new(x, 0, z) * CFrame.Angles(0, yaw + math.pi, 0))

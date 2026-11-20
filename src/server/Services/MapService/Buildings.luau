@@ -12,7 +12,39 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Layout = require(ReplicatedStorage.Shared.Config.CityBuildingsLayout)
+local CityLayout = require(ReplicatedStorage.Shared.Config.CityBuildingsLayout)
+local DistrictLayout = require(ReplicatedStorage.Shared.Config.DistrictLayout)
+
+-- The two kits' layouts as one (assets/blender/scripts/build_city_buildings.py and
+-- build_district.py): which kit a building comes from is remembered by name.
+local KIT_OF: { [string]: string } = {}
+local Layout = {
+	BUILDINGS = {} :: { [string]: { size: Vector3 } },
+	COLLIDERS = {} :: { any },
+	LOOT = {} :: { any },
+	ENTRANCES = {} :: { any },
+}
+for kitName, source_ in { CityBuildings = CityLayout, District = DistrictLayout } :: { [string]: any } do
+	for name, info in source_.BUILDINGS do
+		Layout.BUILDINGS[name] = info
+		KIT_OF[name] = kitName
+	end
+	for _, list in { "COLLIDERS", "LOOT", "ENTRANCES" } do
+		for _, entry in source_[list] do
+			table.insert(Layout[list], entry)
+		end
+	end
+end
+
+-- The district kit's buildings, by the city style that gets them (towers in the Financial
+-- Ruins, the warehouse in the Industrial estate, the port and the rail yard). Everywhere else,
+-- and where none fits, the city kit's walk-ups and offices.
+local STYLE_KIT: { [string]: { string } } = {
+	Financial = { "TowerGlassA", "TowerGlassB", "TowerGlassA" },
+	Industrial = { "Warehouse" },
+	Port = { "Warehouse" },
+	RailYard = { "Warehouse" },
+}
 
 local Buildings = {}
 
@@ -34,6 +66,7 @@ local SEARCH: { [string]: { table: string, label: string } } = {
 	vending = { table = "Shop", label = "Vending Machine" },
 	desk = { table = "Office", label = "Desk" },
 	filing = { table = "Office", label = "Filing Cabinet" },
+	crate = { table = "Crate", label = "Crate" },
 }
 
 -- Inside colours, one pick per building, so the same model doesn't repeat itself street to street.
@@ -74,9 +107,14 @@ for _, entry in Layout.ENTRANCES do
 	table.insert(list, { position = entry.position, radius = entry.radius })
 end
 
-local function source(): Instance?
+local function source(kitName: string?): Instance?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	return assets and assets:FindFirstChild("CityBuildings")
+	return assets and assets:FindFirstChild(kitName or "CityBuildings")
+end
+
+-- Does this city style get buildings from the district kit (and is it in the place)?
+function Buildings.hasStyle(styleName: string): boolean
+	return STYLE_KIT[styleName] ~= nil and source("District") ~= nil
 end
 
 function Buildings.ready(): boolean
@@ -85,10 +123,22 @@ function Buildings.ready(): boolean
 end
 
 -- The building that fits a `side` x `depth` lot and comes nearest `height`, or nil if none fits.
-function Buildings.pick(side: number, depth: number, height: number, rng: Random): string?
+function Buildings.pick(side: number, depth: number, height: number, rng: Random, styleName: string?): string?
+	local styled = if styleName then STYLE_KIT[styleName] else nil
+	if styled and source("District") then
+		-- the district's own type when one fits the lot
+		local name = styled[rng:NextInteger(1, #styled)]
+		local info = Layout.BUILDINGS[name]
+		if info and info.size.X <= side * FIT and info.size.Z <= depth * FIT then
+			return name
+		end
+	end
 	local best: string? = nil
 	local bestScore = math.huge
 	for name, info in Layout.BUILDINGS do
+		if KIT_OF[name] ~= "CityBuildings" then
+			continue
+		end
 		local size = info.size
 		if size.X <= side * FIT and size.Z <= depth * FIT then
 			-- nearest height first; a bigger footprint wins a near tie, a little noise breaks the rest
@@ -166,7 +216,7 @@ end
 -- Places building `name` on its lot, front to the frame's -Z, and returns its body (the box it
 -- fills). `sealed`: no way in, the body collides (a building gone over into its rubble).
 function Buildings.place(parent: Instance, name: string, frame: CFrame, sealed: boolean?): BasePart?
-	local kit = source()
+	local kit = source(KIT_OF[name])
 	local template = kit and kit:FindFirstChild(name)
 	local info = Layout.BUILDINGS[name]
 	if template == nil or not template:IsA("Model") or info == nil then

@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Kit = require(script.Parent.Kit)
 local Regions = require(script.Parent.Regions)
+local Buildings = require(script.Parent.Buildings)
 
 local Sites = {}
 
@@ -492,6 +493,59 @@ local function militiaPost(parent: Instance, zones: Instance, rng: Random)
 end
 
 -- The Lantern Mother's pyre: a ring of standing stones around a fire in the woods.
+-- The overgrown mall in the Financial Ruins (Assets.District.MallAtrium, the user's atrium
+-- reference): two levels of shops round a glass-roofed atrium. It stands on its own colliders
+-- and search spots like any city building; shafts of light come down through the broken roof.
+local function mallAtrium(parent: Instance)
+	local site = Map.SITES.Mall
+	if site == nil then
+		return
+	end
+	local ground = Regions.groundY(site.position.X, site.position.Z)
+	local frame = CFrame.new(site.position.X, ground, site.position.Z)
+	local body = Buildings.place(parent, "MallAtrium", frame)
+	if body == nil then
+		return
+	end
+	local mall = body.Parent :: Instance
+	local rng = Random.new(31)
+	for _ = 1, 7 do
+		local x, z = rng:NextNumber(-44, 44), rng:NextNumber(-14, 14)
+		local top = Instance.new("Attachment")
+		local foot = Instance.new("Attachment")
+		top.WorldPosition = (frame * CFrame.new(x, 41, z)).Position
+		foot.WorldPosition = (frame * CFrame.new(x + 6, 0.5, z + 3)).Position
+		local anchor = Instance.new("Part")
+		anchor.Name = "LightShaft"
+		anchor.Anchored = true
+		anchor.CanCollide = false
+		anchor.CanQuery = false
+		anchor.CanTouch = false
+		anchor.Transparency = 1
+		anchor.Size = Vector3.one
+		anchor.CFrame = frame
+		top.Parent = anchor
+		foot.Parent = anchor
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = top
+		beam.Attachment1 = foot
+		beam.Width0 = rng:NextNumber(4, 7)
+		beam.Width1 = beam.Width0 * 1.6
+		beam.Color = ColorSequence.new(Color3.fromRGB(255, 240, 210))
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.82),
+			NumberSequenceKeypoint.new(0.7, 0.9),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		beam.LightEmission = 0.6
+		beam.LightInfluence = 0
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Parent = anchor
+		anchor.Parent = mall
+	end
+end
+
 local function cultShrine(parent: Instance, zones: Instance)
 	local center = Map.SITES.CultShrine.position
 	local ground = Regions.groundY(center.X, center.Z)
@@ -726,6 +780,7 @@ function Sites.build(
 	hospital(parent, zones)
 	militiaPost(parent, zones, rng)
 	cultShrine(parent, zones)
+	mallAtrium(parent)
 	raiderDen(parent, zones, rng)
 	extractions(parent)
 	spawnMarkers(parent, halls)

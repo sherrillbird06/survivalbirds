@@ -276,6 +276,7 @@ Map.SITES = {
 	Stadium = { position = Vector3.new(6100, 0, -500), radius = 320 },
 	Collapsed = { position = Vector3.new(0, 0, 800), radius = 260 }, -- skyscraper lying across the river
 	MilitiaPost = { position = Vector3.new(1600, 0, -3300), radius = 170 }, -- Colonel Hask's outpost (Financial)
+	Mall = { position = Vector3.new(-1500, 0, -2900), radius = 110 }, -- the overgrown mall atrium (Financial)
 	CultShrine = { position = Vector3.new(-4300, 0, -5300), radius = 140 }, -- the Lantern Mother's pyre (Ridge)
 	RaiderDen = { position = Vector3.new(5700, 0, 5300), radius = 150 }, -- Nightjar's den (Port)
 	ExtractWest = { position = Vector3.new(1700, 0, 5000), radius = 60 }, -- Contested Zone helipads
