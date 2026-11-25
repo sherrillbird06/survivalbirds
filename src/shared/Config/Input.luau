@@ -19,6 +19,7 @@ export type Action =
 	| "Watch"
 	| "WipeMask"
 	| "Hotbar"
+	| "NextWeapon"
 
 export type Input = Enum.KeyCode | Enum.UserInputType
 
@@ -49,6 +50,8 @@ local BINDINGS: { [Action]: Binding } = {
 	Watch = { keys = keys(Enum.KeyCode.T, Enum.KeyCode.DPadLeft) },
 	-- wipe the mask's glass with your hand (ActionController)
 	WipeMask = { keys = keys(Enum.KeyCode.B, Enum.KeyCode.DPadDown) },
+	-- a controller has no number keys: R1 draws the next filled slot (GamepadController)
+	NextWeapon = { keys = keys(Enum.KeyCode.ButtonR1) },
 	-- V = holster (melee in a later milestone), 1-9 = hotbar slots; see HOTBAR_SLOTS.
 	Hotbar = {
 		keys = keys(
@@ -79,8 +82,20 @@ local HOTBAR_SLOTS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.Nine] = 9,
 }
 
+-- What the keyboard has keys for and a controller has no button left for (GamepadController).
+local GAMEPAD = {
+	PRONE_HOLD = 0.45, -- holding B (crouch) this long goes prone
+	-- L1 is the guard, which only works with a knife or bare hands: with a gun drawn it leans
+	-- toward the shoulder the camera is on (R3 swaps it)
+	LEAN = Enum.KeyCode.ButtonL1,
+	-- a tap turns the flashlight on or off, holding it this long opens the quest log
+	FLASHLIGHT_AND_LOG = Enum.KeyCode.DPadRight,
+	MENU_HOLD = 0.45,
+}
+
 return table.freeze({
 	PRIORITY = Enum.ContextActionPriority.Medium.Value + 50,
+	GAMEPAD = table.freeze(GAMEPAD),
 	BINDINGS = table.freeze(BINDINGS),
 	HOTBAR_SLOTS = table.freeze(HOTBAR_SLOTS),
 })

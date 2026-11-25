@@ -79,6 +79,10 @@ function CameraController.getAimAlpha(): number
 	return math.clamp(aim.position, 0, 1)
 end
 
+function CameraController.isRightShoulder(): boolean
+	return rightShoulder
+end
+
 function CameraController.isLeaning(): boolean
 	return leanLeft ~= leanRight
 end

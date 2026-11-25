@@ -333,6 +333,10 @@ function QuestController.open(giverId: string?)
 	render()
 end
 
+function QuestController.isOpen(): boolean
+	return isOpen
+end
+
 function QuestController.close()
 	MenuController.close(MENU)
 end

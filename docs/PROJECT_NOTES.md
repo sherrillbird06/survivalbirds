@@ -52,6 +52,7 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
   `RobloxStudioBeta.exe -task StartServer -localProjectFile <place> -placeId 0 -universeId 0
   -creatorId 0 -creatorType 0 -port 53640 -numTestServerPlayersUponStartup 2`. The server starts
   both clients itself, and the Studio MCP reaches all three. The baked map needs about 7 GB free.
+- **Controller:** plug an Xbox or PlayStation pad into the PC; Roblox treats it the same as a console. The layout is in `Controllers/GamepadController.luau` and `Config/Input`.
 - **Phone:** Studio's device emulator (Test > Device). On any client, a `ForceTouchControls`
   attribute set on the player by the server builds the touch layout on a PC; Roblox's own
   thumbstick only appears on a touch device or the emulator.

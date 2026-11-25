@@ -97,12 +97,13 @@ local function rebuild(def: WeaponDef?)
 		model = nil
 		muzzle = nil
 	end
-	if def == nil then
-		return
+	if def == nil or def.melee then
+		return -- the aim view is for guns; a blade can't aim (and has no sight)
 	end
 	local built = WeaponModel.build(def, true)
 	local handle = built.PrimaryPart :: BasePart
-	sightOffset = (handle:FindFirstChild("Sight") :: Attachment).CFrame
+	local sight = handle:FindFirstChild("Sight")
+	sightOffset = if sight and sight:IsA("Attachment") then sight.CFrame else CFrame.identity
 	muzzle = handle:FindFirstChild("Muzzle") :: Attachment?
 	addArms(built, handle, def)
 	for _, descendant in built:GetDescendants() do

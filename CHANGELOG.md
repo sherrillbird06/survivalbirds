@@ -458,3 +458,13 @@
   - **Phone:** the touch layout builds on a PC client (`ForceTouchControls`), but nothing could be pressed: the PC was locked, which leaves the client's view 1 x 1.
 - **Release bake:** `build/release21.rbxl`, 859,474 parts, with all of the above. Published to "Aftergrowth test" on 2026-11-25. It's still private (only you and collaborators can join).
 - **Docs:** `docs/CLOUD_HANDOFF.md` is retired. Its standing rules, the release and test steps, what's still open and where things are now live in `docs/PROJECT_NOTES.md`.
+- **Controller (console):** the actions that only had keyboard keys now have controller buttons (`GamepadController`, `Config/Input` GAMEPAD).
+  - **R1** draws the next weapon (unarmed, primary, sidearm, melee, then round again).
+  - **Hold B** goes prone; a tap still crouches.
+  - **L1 with a gun drawn** leans toward the camera's shoulder, and R3 swaps it. With a knife or bare hands L1 is still the guard.
+  - **D-pad right:** a tap turns the flashlight on or off, and holding it opens (or closes) the quest log.
+  - **Y in the stash** stores the selected item (it was G only).
+  - Tested in a Studio playtest with gamepad key events: R1 went through carbine, pistol, knife and back to unarmed; L1 leaned right, and left after R3; the knife still guarded; hold B went prone from standing and from crouch; D-pad right turned the light on and held open the quest log. Not tried on a real controller or a TV.
+  - **Phones:** the MAP button is gone while the Manhunt season is off (it opened nothing).
+  - **Bug:** drawing the knife threw an error each time (the first-person aim view looked for a gun sight the knife hasn't got). The aim view is now only built for guns.
+  - Field crafting (K) still has no controller or touch button; the workbench prompt opens crafting on both.

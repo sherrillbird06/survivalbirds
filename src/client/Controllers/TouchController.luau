@@ -198,7 +198,6 @@ local function buildGameplay(parent: Instance): Frame
 	menus.Name = "Menus"
 	menus.AnchorPoint = Vector2.new(1, 0)
 	menus.Position = UDim2.new(1, -10, 0, 60)
-	menus.Size = UDim2.fromOffset(4 * 54, 40)
 	menus.BackgroundTransparency = 1
 	menus.Parent = frame
 	local entries: { { label: string, run: () -> () } } = {
@@ -217,14 +216,16 @@ local function buildGameplay(parent: Instance): Frame
 		{ label = "MAP", run = ManhuntController.open },
 		{ label = "LIGHT", run = FlashlightController.toggle },
 	}
-	if not Game.QUESTS then
-		-- no quest log or Manhunt board to open
-		for index = #entries, 1, -1 do
-			if entries[index].label == "QUESTS" or entries[index].label == "MAP" then
-				table.remove(entries, index)
-			end
+	for index = #entries, 1, -1 do
+		local label = entries[index].label
+		-- no quest log without quests, and no Manhunt board without the season
+		if
+			(label == "QUESTS" and not Game.QUESTS) or (label == "MAP" and not (Game.QUESTS and Game.SEASON))
+		then
+			table.remove(entries, index)
 		end
 	end
+	menus.Size = UDim2.fromOffset(#entries * 54, 40)
 	for index, entry in entries do
 		local button =
 			makeButton(menus, entry.label, Vector2.new(50, 38), at(25 + (index - 1) * 54, 20), false)

@@ -228,6 +228,7 @@ local MENU_KEYS = {
 	Enum.KeyCode.ButtonR1,
 	Enum.KeyCode.ButtonA,
 	Enum.KeyCode.ButtonX,
+	Enum.KeyCode.ButtonY,
 	Enum.KeyCode.ButtonB,
 }
 
@@ -238,7 +239,7 @@ local function onMenuKey(key: Enum.KeyCode)
 		setTab(tabIndex + 1)
 	elseif key == Enum.KeyCode.F or key == Enum.KeyCode.ButtonA then
 		act("Primary")
-	elseif key == Enum.KeyCode.G then
+	elseif key == Enum.KeyCode.G or key == Enum.KeyCode.ButtonY then
 		act("Store")
 	elseif key == Enum.KeyCode.X or key == Enum.KeyCode.ButtonX then
 		act("Discard")
