@@ -14,16 +14,106 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
 local Rarities = require(Shared.Config.Rarities)
+local Items = require(Shared.Config.Items)
+local Pickups = require(Shared.Config.Pickups)
+local Weapons = require(Shared.Config.Weapons)
+local MeshKit = require(Shared.Util.MeshKit)
+local WeaponModel = require(Shared.Util.WeaponModel)
 
 local BEAM_HEIGHT = { 2.5, 3.5, 5, 7, 9, 12 } -- by rarity rank
 local LABEL_DISTANCE = 45
 local SPIN_SPEED = 1.2 -- radians per second
 local PROMPT_DISTANCE = 7
+local MASK_SCALE = 8.5 -- MaskController's: a dropped respirator is the worn one, face up
+local MASK_SIZE = 1.1 -- studs across, lying on the ground
 
 local folder: Folder? = nil
-local markers: { [string]: { part: BasePart, base: CFrame } } = {}
+local markers: { [string]: { part: BasePart, base: CFrame, still: boolean } } = {}
 
 local LootController = { priority = 45 }
+
+-- The item itself to lie where it dropped, and how it lies; nil keeps the plain marker.
+local function pickupModel(itemId: string?): (Model?, CFrame)
+	if itemId == nil then
+		return nil, CFrame.identity
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local name = Pickups.model(itemId)
+	if name then
+		local kit = assets and assets:FindFirstChild("Pickups")
+		local source = kit and kit:FindFirstChild(name)
+		if source and source:IsA("Model") then
+			return source:Clone(), CFrame.identity
+		end
+	end
+	local template = Items.get(itemId)
+	if template == nil then
+		return nil, CFrame.identity
+	end
+	if template.weaponId then
+		local def = Weapons.get(template.weaponId)
+		local ok, model = pcall(function(): Model?
+			return if def then WeaponModel.build(def, true) else nil
+		end)
+		if ok and model then
+			return model, CFrame.Angles(0, 0, math.pi / 2) -- on its side
+		end
+	elseif template.slot == "Mask" then
+		local source = Shared.Models:FindFirstChild(Pickups.MASK_MODEL)
+		if source and source:IsA("ModuleScript") then
+			local model = MeshKit.build(require(source) :: any, MASK_SCALE)
+			if model then
+				local _, size = model:GetBoundingBox()
+				local biggest = math.max(size.X, size.Y, size.Z)
+				if biggest > 0 then
+					model:ScaleTo(model:GetScale() * MASK_SIZE / biggest)
+				end
+				return model, CFrame.Angles(-math.pi / 2, 0, 0) -- face up
+			end
+		end
+	elseif template.slot == "Backpack" then
+		local gear = assets and assets:FindFirstChild("Gear")
+		local source = gear and gear:FindFirstChild(Pickups.BACKPACK_MODEL)
+		if source and source:IsA("Model") then
+			return source:Clone(), CFrame.Angles(0, 0, math.pi / 2) -- on its side: the straps keep their worn shape
+		end
+	end
+	return nil, CFrame.identity
+end
+
+-- Puts a model down at `at`, turned by `lie` and a random heading, its lowest point on the ground.
+local function lay(model: Model, at: Vector3, lie: CFrame)
+	model:PivotTo(CFrame.new(at) * CFrame.Angles(0, math.random() * math.pi * 2, 0) * lie)
+	local lowest = math.huge
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			if part.Transparency < 1 then
+				local half = part.Size / 2
+				for _, corner in
+					{
+						Vector3.new(1, 1, 1),
+						Vector3.new(-1, 1, 1),
+						Vector3.new(1, -1, 1),
+						Vector3.new(1, 1, -1),
+						Vector3.new(-1, -1, 1),
+						Vector3.new(-1, 1, -1),
+						Vector3.new(1, -1, -1),
+						Vector3.new(-1, -1, -1),
+					}
+				do
+					lowest = math.min(lowest, part.CFrame:PointToWorldSpace(half * corner).Y)
+				end
+			end
+		end
+	end
+	if lowest < math.huge then
+		model:PivotTo(model:GetPivot() + Vector3.new(0, at.Y - lowest, 0))
+	end
+end
 
 local function addMarker(drop: Types.LootDrop)
 	if markers[drop.id] or folder == nil then
@@ -44,6 +134,15 @@ local function addMarker(drop: Types.LootDrop)
 	part.CastShadow = false
 	local base = CFrame.new(drop.position + Vector3.yAxis * 0.6)
 	part.CFrame = base
+	-- the item itself where there's a model for it: the marker stays, unseen, to carry the
+	-- beam, the label and the prompt
+	local model, lie = pickupModel(drop.itemId)
+	if model then
+		lay(model, drop.position, lie)
+		model.Name = "Item"
+		model.Parent = part
+		part.Transparency = 1
+	end
 
 	local bottom = Instance.new("Attachment")
 	bottom.Parent = part
@@ -104,7 +203,7 @@ local function addMarker(drop: Types.LootDrop)
 	prompt.Parent = part
 
 	part.Parent = folder
-	markers[drop.id] = { part = part, base = base }
+	markers[drop.id] = { part = part, base = base, still = model ~= nil }
 end
 
 local function removeMarker(id: string)
@@ -130,7 +229,11 @@ function LootController.start()
 		local angle = os.clock() * SPIN_SPEED
 		local bob = math.sin(os.clock() * 2) * 0.12
 		for _, marker in markers do
-			marker.part.CFrame = marker.base * CFrame.new(0, bob, 0) * CFrame.Angles(0, angle, math.rad(45))
+			if not marker.still then -- a real item lies still; only the plain marker spins
+				marker.part.CFrame = marker.base
+					* CFrame.new(0, bob, 0)
+					* CFrame.Angles(0, angle, math.rad(45))
+			end
 		end
 	end)
 	-- Drops outlive the owner's death, so markers are not cleared on respawn.

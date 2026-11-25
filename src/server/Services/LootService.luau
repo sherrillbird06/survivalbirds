@@ -120,6 +120,7 @@ local function dropFor(owner: Player?, roll: ItemRoll.Roll, center: Vector3, lif
 	local id = HttpService:GenerateGUID(false)
 	local payload: Types.LootDrop = {
 		id = id,
+		itemId = roll.itemId,
 		position = position,
 		label = template.displayName,
 		rarity = roll.rarity,

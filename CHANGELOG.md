@@ -468,3 +468,7 @@
   - **Phones:** the MAP button is gone while the Manhunt season is off (it opened nothing).
   - **Bug:** drawing the knife threw an error each time (the first-person aim view looked for a gun sight the knife hasn't got). The aim view is now only built for guns.
   - Field crafting (K) still has no controller or touch button; the workbench prompt opens crafting on both.
+- **Pickups and pack icons:** a modelled pickups kit (`assets/blender/Pickups_Kit.md`).
+  - **On the ground:** what drops is now the thing itself, not a spinning neon cube: 23 modelled items (filters, medkits, the oil tin, armor plates, chemicals, electronics, valuables, scrap, cloth, the creature parts, the keycard, three kinds of ammo, the medical crate, and gloves, boots, belt rigs and plate carriers). Weapons lie on their side as their own model, a dropped respirator is the mask itself and a dropped pack lies on its side. The rarity beam, the label and the prompt stay.
+  - **In the pack:** each of those items has a painted icon (rendered from its model) in place of its three-letter code. Weapons, the respirator and the pack keep their codes for now.
+  - Checked in a Studio playtest: 26 dropped items all showed their models and the bag showed the icons. The kit was also checked laid out under daylight.

@@ -58,6 +58,7 @@ export type InventoryAction = {
 -- A personal loot drop, sent only to the player who earned it.
 export type LootDrop = {
 	id: string,
+	itemId: string?, -- what it is, for its model on the ground (Config/Pickups)
 	position: Vector3,
 	label: string,
 	rarity: string,

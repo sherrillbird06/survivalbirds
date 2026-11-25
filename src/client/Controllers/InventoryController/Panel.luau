@@ -13,6 +13,7 @@ local Types = require(Shared.Types)
 local Motion = require(Shared.Util.Motion)
 local Theme = require(Shared.Config.Theme)
 local Items = require(Shared.Config.Items)
+local Pickups = require(Shared.Config.Pickups)
 local Rarities = require(Shared.Config.Rarities)
 local Weapons = require(Shared.Config.Weapons)
 local GearStats = require(Shared.Util.GearStats)
@@ -224,10 +225,22 @@ local function tile(parent: Instance, item: Item, selected: boolean, equipped: b
 		if selected then 2 else 1
 	)
 
-	local glyph = label(button, if template then template.icon else "?", 16, true, color)
-	glyph.AutomaticSize = Enum.AutomaticSize.None
-	glyph.Size = UDim2.fromScale(1, 1)
-	glyph.TextXAlignment = Enum.TextXAlignment.Center
+	local icon = Pickups.icon(item.itemId)
+	if icon then
+		local image = Instance.new("ImageLabel")
+		image.Name = "Icon"
+		image.BackgroundTransparency = 1
+		image.Image = icon
+		image.ScaleType = Enum.ScaleType.Fit
+		image.Position = UDim2.fromOffset(3, 2)
+		image.Size = UDim2.new(1, -6, 1, -8)
+		image.Parent = button
+	else
+		local glyph = label(button, if template then template.icon else "?", 16, true, color)
+		glyph.AutomaticSize = Enum.AutomaticSize.None
+		glyph.Size = UDim2.fromScale(1, 1)
+		glyph.TextXAlignment = Enum.TextXAlignment.Center
+	end
 
 	local bar = Instance.new("Frame")
 	bar.AnchorPoint = Vector2.new(0, 1)
