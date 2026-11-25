@@ -456,5 +456,5 @@
   - A death at the port: the other player sees the body and the dropped respirator and knife.
   - **Bug:** everyone spawns at the middle of the Undercroft spawn, so the second player stood on the first one's head (and the same at the hatch and the Vault 7 door). Arrivals now step aside to the nearest free spot with floor under it (`Util/Arrival`). Checked on release21: two players spawn, respawn together and enter Vault 7 side by side.
   - **Phone:** the touch layout builds on a PC client (`ForceTouchControls`), but nothing could be pressed: the PC was locked, which leaves the client's view 1 x 1.
-- **Release bake:** `build/release21.rbxl`, 859,474 parts, with all of the above. Not yet published: publishing needs the Studio window, and the PC was locked.
+- **Release bake:** `build/release21.rbxl`, 859,474 parts, with all of the above. Published to "Aftergrowth test" on 2026-11-25. It's still private (only you and collaborators can join).
 - **Docs:** `docs/CLOUD_HANDOFF.md` is retired. Its standing rules, the release and test steps, what's still open and where things are now live in `docs/PROJECT_NOTES.md`.

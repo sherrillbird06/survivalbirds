@@ -35,7 +35,7 @@ This replaces `docs/CLOUD_HANDOFF.md`, retired on 2026-11-20 once its work was d
 3. Test it (below), then publish from that file with **File > Publish to Roblox** to
    "Aftergrowth test" (placeId 108937878322735).
 
-The latest is `build/release21.rbxl`: 0.12.0, 859,474 parts, every kit in it (Town, Yard,
+The latest, published to "Aftergrowth test" on 2026-11-25 (still private), is `build/release21.rbxl`: 0.12.0, 859,474 parts, every kit in it (Town, Yard,
 Ridge, District, Landmarks, Military, Hub, Metro, Yards).
 
 Studio throttles to 15 fps when its window isn't in front, so measure frame rate with it in
@@ -58,8 +58,8 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 
 ## Still open
 
-- **Publish** `build/release21.rbxl`. It needs the Studio GUI (the PC was locked when it was
-  built), and the owner's go-ahead stands (2026-11-20).
+- **Try the published place for real** (release21, published 2026-11-25, still private): a phone,
+  two people on a live server, and saves (Studio has no data access, so leave and rejoin).
 - **Phone:** on release20 the touch layout builds (fire, jump, aim, reload, crouch, sprint,
   roll, swap; bag, quests, map, light), but nothing was pressed or seen at phone size.
 - **Looks in play** of the Rail Yard and Port kit: placed and walked by script, not yet seen.
