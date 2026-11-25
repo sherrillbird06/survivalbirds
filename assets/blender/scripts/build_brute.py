@@ -199,14 +199,33 @@ def actions(rig):
         rot = lib.merge(claws(60 * up, 35 * up, -20 * up), {"Body": (25 * up, 0, 0), "Head": (10 * up, 0, 0)})
         return rot, (0, 0.4 * up, 0.5 * up)
 
+    def dazed(t):
+        """Looped while it reels after charging into a wall (3 s): the body sways and turns, the
+        head lolls, the claws hang open and low, the legs stumble, and the abdomen lifts so the
+        glowing sacs on its back face whoever is behind it."""
+        p = t * tau
+        sway, turn = math.sin(p), math.sin(p + 0.9)
+        rot = lib.merge(
+            gait(p, 7, 9),
+            claws(-22 + 6 * math.sin(p * 2), 28 + 8 * sway, 22),
+            {
+                "Body": (-6, 14 * turn, 11 * sway),
+                "Head": (14 + 6 * math.sin(p * 2), 16 * math.sin(p + 1.7), 12 * sway),
+                "Abdomen": (-14 + 4 * math.sin(p * 2), -8 * turn, 0),
+                "Tail": (-18, -10 * turn, 0),
+            },
+        )
+        return rot, (0.22 * sway, 0, -0.16 + 0.05 * math.sin(p * 2))
+
     return [
         ("Idle", 60, idle), ("Walk", 32, walk), ("Run", 20, run), ("AttackSlam", 30, slam),
         ("AttackSwipe", 26, swipe), ("HitReact", 12, hit), ("Stagger", 30, stagger),
         ("DeathSide", 40, death_side), ("DeathForward", 40, death_forward), ("Rear", 40, rear),
+        ("Dazed", 48, dazed),
     ]
 
 
-lib.build(lib.Spec(
+SPEC = dict(
     name=NAME, joints=JOINTS, radii=RADII, edges=EDGES, root_joint="thorax", bones=BONES,
     materials=materials, details=details, actions=actions, budget=0.6, lumps=0.07,
     shots=[
@@ -216,5 +235,9 @@ lib.build(lib.Spec(
         ("Slam", (10.0, -9.0, 5.0), (0, -1.5, 2.5), "AttackSlam", 14),
         ("Rear", (9.0, -9.0, 4.5), (0, -1.0, 2.8), "Rear", 20),
         ("DeathSide", (9.0, -8.0, 6.0), (0, 0, 1.0), "DeathSide", 40),
+        ("Dazed", (-7.0, 9.0, 6.0), (0, 0.6, 2.0), "Dazed", 12),
     ],
-))
+)
+
+if __name__ == "__main__":  # importing it (add_creature_clips.py) only borrows the actions
+    lib.build(lib.Spec(**SPEC))

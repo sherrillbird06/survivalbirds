@@ -772,6 +772,7 @@ local function step(pack: Pack, now: number)
 			hunter.humanoid.WalkSpeed = def.walkSpeed
 			hunter.model:SetAttribute("DamageTaken", Creatures.DAZE_DAMAGE)
 			hunter.model:SetAttribute("Dazed", true)
+			hunter.model:SetAttribute("Pose", "Dazed") -- the reeling loop once the hit reaction ends
 			action(hunter, "HitReact")
 		elseif hunter.state == "Dazed" then
 			if now >= hunter.stateUntil then
@@ -779,6 +780,7 @@ local function step(pack: Pack, now: number)
 				hunter.stateUntil = now + def.recoverTime
 				hunter.model:SetAttribute("DamageTaken", nil)
 				hunter.model:SetAttribute("Dazed", nil)
+				hunter.model:SetAttribute("Pose", nil)
 			end
 		elseif hunter.state == "Lunge" then
 			-- Reach is horizontal from the head; the height window spans the body from root to
