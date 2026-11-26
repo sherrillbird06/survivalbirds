@@ -1,0 +1,660 @@
+"""The gameplay gear by tier (docs/DESIGN_AGENT_PROMPT.md section 2): what a Worn, Standard or
+High-End chest piece and pack look like on the body. Realistic, in the Metro spirit: Soviet surplus,
+hand repairs, grime. The Standard tier is the existing chest rig and rucksack
+(build_gear_chestrig.py, build_gear_backpack.py); this builds the rest on the same pipeline
+(weapon_lib: one mesh, one baked PBR set per asset).
+
+    blender -b --factory-startup --python assets/blender/scripts/build_gear_tiers.py -- . <Asset> [geo|mat|full]
+
+Assets, all in UpperTorso space (origin at the chest's centre, -Y forward, Z up, studs; the clothed
+chest is 2.24 x 1.24 x 1.72, its front face at -0.62 and back at +0.62):
+    PatchedVest   Worn chest: a quilted telogreika vest, patched with leather, canvas and wool,
+                  buttoned with cord loops, one sewn-on pocket
+    PlateCarrier  High-end chest: front and back plate bags, padded shoulders, a cummerbund, a
+                  triple magazine pouch, an admin pouch, a radio with its antenna, a drag handle
+    RopeSack      Worn pack: a canvas sidor (kit sack) gathered at the neck, its rope running over
+                  both shoulders to the bottom corners
+    FramePack     High-end pack: a big canvas pack on a steel tube frame, a blanket roll on top,
+                  an entrenching shovel and a kettle strapped on, a gas-mask bag at the side
+"""
+
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector
+from mathutils import noise as mnoise
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import weapon_lib as W  # noqa: E402
+
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ROOT = os.path.abspath(ARGS[0]) if ARGS else os.getcwd()
+NAME = ARGS[1] if len(ARGS) > 1 else "PatchedVest"
+STAGE = ARGS[2] if len(ARGS) > 2 else "full"
+
+FRONT = -0.63  # just in front of the clothed chest (-0.62)
+BACKF = 0.64  # just behind it
+SIDE = 1.135  # just outside its sides (1.12)
+TOP = 0.92  # the clothed shoulders
+
+
+# --------------------------------------------------------------------------------------------
+# extra recipes: quilting, rope
+# --------------------------------------------------------------------------------------------
+
+def recipe_quilted(nb, base="#3f443a", dark="#2a2e27", bleach="#5f6253", mud="#3b3024", channel=0.15,
+                   bottom=-0.86):
+    """Quilted cotton (a telogreika): the fabric recipe, sewn into vertical padded channels. The
+    channels run round the body: along X on the front and back, along Y on the sides."""
+    s = W.recipe_fabric(nb, base=base, dark=dark, bleach=bleach, mud=mud, weave=110.0, bottom=bottom,
+                        mud_amt=0.5)
+    tc = nb.node("ShaderNodeTexCoord")
+    obj = nb.out(tc, "Object")
+    geo = nb.node("ShaderNodeNewGeometry")
+    nsep = nb.node("ShaderNodeSeparateXYZ", {"Vector": nb.out(geo, "Normal")})
+    psep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+    wx = nb.math("POWER", nb.math("ABSOLUTE", nb.out(nsep, "Y")), 2.0)
+    wy = nb.math("POWER", nb.math("ABSOLUTE", nb.out(nsep, "X")), 2.0)
+
+    def channels(coord):
+        wave = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", coord, math.pi / channel)))
+        return nb.math("POWER", wave, 0.45)
+
+    bulge = nb.math("DIVIDE", nb.math("ADD", nb.math("MULTIPLY", channels(nb.out(psep, "X")), wx),
+                                      nb.math("MULTIPLY", channels(nb.out(psep, "Y")), wy)),
+                    nb.math("MAXIMUM", nb.math("ADD", wx, wy), 0.001))
+    seam = nb.maprange(bulge, 0.32, 0.05)
+    col = nb.mix(nb.math("MULTIPLY", seam, 0.55), s.color, W.srgb("#1d1f1a"))
+    col = nb.mix(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, bulge), 0.22), col, W.srgb("#22241e"))
+    height = nb.math("ADD", bulge, nb.math("MULTIPLY", s.height, 0.15))
+    return W.Surface(col, s.rough, 0.0, height, 0.018)
+
+
+def recipe_rope(nb, base="#8a7650", dark="#4a3c26", strands=3, lay=9.0):
+    """Hemp rope: three strands twisted round (from a RopeUV attribute: x studs along, y round
+    0..1), hairy, dirty."""
+    obj, ao, edge, convex, cavity = W._common(nb)
+    attr = nb.node("ShaderNodeAttribute", attribute_name="RopeUV", attribute_type="GEOMETRY")
+    sep = nb.node("ShaderNodeSeparateXYZ", {"Vector": nb.out(attr, "Vector")})
+    along, around = nb.out(sep, "X"), nb.out(sep, "Y")
+    phase = nb.math("ADD", nb.math("MULTIPLY", along, lay), nb.math("MULTIPLY", around, float(strands)))
+    strand = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", phase, math.pi)))
+    strand = nb.math("POWER", strand, 0.5)
+    fibre = nb.noise(nb.scale_vec(obj, (60, 60, 60)), 4, 4, 0.7)
+    col = nb.mix(nb.maprange(nb.noise(obj, 4, 3), 0.3, 0.7), W.srgb(dark), W.srgb(base))
+    col = nb.mix(nb.math("MULTIPLY", nb.maprange(strand, 0.4, 0.0), 0.7), col, W.srgb("#2a2116"))
+    col = nb.mix(nb.math("MULTIPLY", fibre, 0.25), col, W.srgb("#a08c64"))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.noise(obj, 7, 3)), 0.2, 0.6)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, W.srgb("#241c12"))
+    r = nb.maprange(fibre, 0.3, 0.7, 0.88, 0.98)
+    height = nb.math("ADD", strand, nb.math("MULTIPLY", fibre, 0.3))
+    return W.Surface(col, r, 0.0, height, 0.012)
+
+
+W.RECIPES["Quilted"] = recipe_quilted
+W.RECIPES["Rope"] = recipe_rope
+W.FLAT.update({"Quilted": "#3f443a", "Rope": "#8a7650"})
+
+
+# --------------------------------------------------------------------------------------------
+# shapes
+# --------------------------------------------------------------------------------------------
+
+def sheet(fn, nu, nv, thick, closed_u=False):
+    """A surface fn(u, v) -> point given a thickness inward (toward the body), as a solid."""
+    bm = bmesh.new()
+    cols = nu if closed_u else nu + 1
+    pts = [[Vector(fn(i / nu, j / nv)) for i in range(cols)] for j in range(nv + 1)]
+
+    def normal(i, j):
+        a = pts[j][(i + 1) % cols if closed_u else min(i + 1, cols - 1)] - \
+            pts[j][(i - 1) % cols if closed_u else max(i - 1, 0)]
+        b = pts[min(j + 1, nv)][i] - pts[max(j - 1, 0)][i]
+        n = a.cross(b)
+        return n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
+
+    outer = [[bm.verts.new(pts[j][i]) for i in range(cols)] for j in range(nv + 1)]
+    inner = [[bm.verts.new(pts[j][i] - normal(i, j) * thick) for i in range(cols)] for j in range(nv + 1)]
+    for j in range(nv):
+        for i in range(nu):
+            k = (i + 1) % cols
+            bm.faces.new((outer[j][i], outer[j][k], outer[j + 1][k], outer[j + 1][i]))
+            bm.faces.new((inner[j][i], inner[j + 1][i], inner[j + 1][k], inner[j][k]))
+
+    def rim(a, b):
+        for x in range(len(a) - 1):
+            bm.faces.new((a[x], a[x + 1], b[x + 1], b[x]))
+
+    wrap = (lambda row: row + [row[0]]) if closed_u else (lambda row: row)
+    rim(wrap(outer[0]), wrap(inner[0]))
+    rim(wrap(outer[nv]), wrap(inner[nv]))
+    if not closed_u:
+        rim([outer[j][0] for j in range(nv + 1)], [inner[j][0] for j in range(nv + 1)])
+        rim([outer[j][cols - 1] for j in range(nv + 1)], [inner[j][cols - 1] for j in range(nv + 1)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def rope(points, r, seg=8, closed=False):
+    """A round cord along a path, with a RopeUV attribute (x = studs along, y = 0..1 round)."""
+    bm = bmesh.new()
+    layer = bm.verts.layers.float_vector.new("RopeUV")
+    pts = [Vector(p) for p in points]
+    n = len(pts)
+    along = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        along.append(along[-1] + (b - a).length)
+    rings = []
+    prev_side = None
+    for i, p in enumerate(pts):
+        a = pts[(i - 1) % n] if closed else pts[max(i - 1, 0)]
+        b = pts[(i + 1) % n] if closed else pts[min(i + 1, n - 1)]
+        t = (b - a).normalized()
+        ref = prev_side if prev_side is not None else (Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0)))
+        side = (ref - t * ref.dot(t)).normalized()
+        prev_side = side
+        up = t.cross(side).normalized()
+        ring = []
+        for k in range(seg):
+            ang = 2 * math.pi * k / seg
+            v = bm.verts.new(p + (side * math.cos(ang) + up * math.sin(ang)) * r)
+            v[layer] = (along[i], k / seg, 0.0)
+            ring.append(v)
+        rings.append(ring)
+    pairs = list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else [])
+    for r0, r1 in pairs:
+        for k in range(seg):
+            j = (k + 1) % seg
+            bm.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    if not closed:
+        bm.faces.new(rings[0][::-1])
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def smooth_path(points, per=6):
+    """Catmull-Rom through the points, `per` samples a span."""
+    pts = [Vector(p) for p in points]
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for s in range(per):
+            t = s / per
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2
+                              + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    out.append(pts[-1])
+    return [tuple(p) for p in out]
+
+
+def round_box_ring(a, b, r, count, z, gap=0.0):
+    """Points round a rounded rectangle (half sizes a, b, corner radius r) at height z, evenly by
+    length, starting at the front centre and going round through +X; with `gap`, an open front
+    from x = +gap round to x = -gap."""
+    dense = []
+    corners = [(a - r, -b + r, -90), (a - r, b - r, 0), (-a + r, b - r, 90), (-a + r, -b + r, 180)]
+    dense.append(Vector((0, -b, z)))
+    for cx, cy, a0 in corners:
+        for k in range(13):
+            ang = math.radians(a0 + 90 * k / 12)
+            dense.append(Vector((cx + r * math.cos(ang), cy + r * math.sin(ang), z)))
+    dense.append(Vector((0, -b, z)))
+    if gap > 0:
+        dense[0] = Vector((gap, -b, z))
+        dense[-1] = Vector((-gap, -b, z))
+    lengths = [0.0]
+    for p, q in zip(dense, dense[1:]):
+        lengths.append(lengths[-1] + (q - p).length)
+    total = lengths[-1]
+    out = []
+    j = 0
+    for i in range(count + 1):
+        s = total * i / count
+        while j < len(lengths) - 2 and lengths[j + 1] < s:
+            j += 1
+        f = (s - lengths[j]) / max(lengths[j + 1] - lengths[j], 1e-9)
+        out.append(dense[j].lerp(dense[j + 1], f))
+    return out
+
+
+def stitch_ring(lo, hi, y, inset=0.025, face=-1):
+    """A closed stitch line just inside a patch's outline on a face at depth y (face -1 = front,
+    +1 = back); a thin Canvas ribbon whose dashed edge stitching reads as hand sewing."""
+    (x0, z0), (x1, z1) = lo, hi
+    x0, x1, z0, z1 = x0 + inset, x1 - inset, z0 + inset, z1 - inset
+    pts = [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)]
+    dense = []
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        for k in range(4):
+            dense.append(Vector(a).lerp(Vector(b), k / 4))
+    n = len(dense)
+    # each point's width lies in the patch's plane, across the stitch line
+    sides = [(dense[(i + 1) % n] - dense[i - 1]).normalized().cross(Vector((0, 1, 0))) for i in range(n)]
+    return W.ribbon([tuple(p) for p in dense], 0.03, 0.006, side=lambda i: tuple(sides[i]), closed=True)
+
+
+# --------------------------------------------------------------------------------------------
+# PatchedVest
+# --------------------------------------------------------------------------------------------
+
+def vest_materials():
+    return {
+        "Quilt": W.make_material("Vest_Quilt", "Quilted"),
+        "Leather": W.make_material("Vest_Leather", "Leather", base="#4b3221", dark="#26170d", light="#76553a"),
+        "Patch": W.make_material("Vest_Patch", "Fabric", base="#6d6244", dark="#4a422e", bleach="#857a5c",
+                                 bottom=-0.86, mud_amt=0.4),
+        "Wool": W.make_material("Vest_Wool", "Wool", base="#59504a", dark="#3c3631", stripe="#4a3a30",
+                                stripes=(9.0, 9.1)),
+        "Binding": W.make_material("Vest_Binding", "Canvas", base="#34362d", dark="#22241e"),
+        "Button": W.make_material("Vest_Button", "Bakelite", base="#2a1c14", light="#3e2a1c"),
+    }
+
+
+def build_vest(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    A, B, R = 1.2, 0.71, 0.3  # the shell's outer half sizes and corner radius
+    z_top, z_bot = 0.74, -0.9
+    gap = 0.06
+    rings = 64
+    rows = 12
+
+    def smoothstep(e0, e1, x):
+        t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+        return t * t * (3 - 2 * t)
+
+    def neckline(x, y):
+        """The top edge: a rounded neckline dipping at the front, a little at the back."""
+        if y < 0:
+            return 0.84 - 0.24 * smoothstep(0.58, 0.0, abs(x))
+        return 0.86 - 0.05 * smoothstep(0.5, 0.0, abs(x))
+
+    def shell(u, v):
+        # padding swells the middle a little; the hem flares
+        swell = 0.015 * math.sin(math.pi * v) + 0.03 * max(0.0, v - 0.75) / 0.25
+        top = round_box_ring(A, B, R, rings, 0.0, gap)[int(round(u * rings))]
+        z = neckline(top.x, top.y) + (z_bot - neckline(top.x, top.y)) * v
+        ring = round_box_ring(A + swell, B + swell * 0.8, R, rings, z, gap)
+        p = ring[int(round(u * rings))]
+        n = mnoise.noise(Vector((p.x * 2.2, p.y * 2.2, p.z * 1.7)))
+        return (p.x, p.y + n * 0.012, p.z + n * 0.01 * v)
+
+    add("Shell", sheet(shell, rings, rows, -0.07), M["Quilt"], bevel=0.0)
+
+    # shoulder yokes over the shoulders, between the head and the arms
+    for sx in (-1, 1):
+        def yoke(u, v, sx=sx):
+            x = sx * (0.6 + 0.5 * u)
+            ang = math.pi * v
+            y = -B * math.cos(ang)
+            z = 0.8 + (TOP + 0.09 - 0.8) * math.sin(ang) - 0.03 * u * math.sin(ang)
+            return (x, y, z)
+
+        add(f"Yoke{sx}", sheet(yoke, 6, 12, 0.07 * sx), M["Quilt"], bevel=0.0)
+
+    # bindings: hem, neckline and the two front edges
+    hem = round_box_ring(A + 0.035, B + 0.03, R, 64, z_bot + 0.02, gap)
+    add("Hem", W.ribbon([tuple(p) for p in hem], 0.07, 0.03, side=(0, 0, 1)), M["Binding"], bevel=0.0)
+    neck = [Vector((p.x * 1.01, p.y * 1.02, neckline(p.x, p.y) - 0.015)) for p in
+            round_box_ring(A, B, R, rings, 0.0, gap)]
+    nn = len(neck)
+    sides = [(neck[min(i + 1, nn - 1)] - neck[max(i - 1, 0)]).normalized().cross(
+        Vector((neck[i].x, neck[i].y, 0)).normalized()) for i in range(nn)]
+    add("Neck", W.ribbon([tuple(p) for p in neck], 0.06, 0.03, side=lambda i: tuple(sides[i])), M["Binding"],
+        bevel=0.0)
+    for sx in (-1, 1):
+        edge = [(sx * (gap + 0.015), -B - 0.02, z) for z in (0.6, 0.3, -0.2, z_bot + 0.02)]
+        add(f"Edge{sx}", W.ribbon(edge, 0.06, 0.025, side=(1, 0, 0)), M["Binding"], bevel=0.0)
+
+    # buttons on the right panel, cord loops from the left reaching over the gap to them
+    for i, z in enumerate((0.52, 0.18, -0.16, -0.5)):
+        add(f"Button{i}", W.tube(B + 0.02, B + 0.06, 0.045, v=z, xc=0.13, seg=14), M["Button"], bevel=0.006,
+            segments=1)
+        loop = [(-0.1, -B - 0.03, z + 0.03), (0.02, -B - 0.06, z + 0.035), (0.13, -B - 0.075, z + 0.03),
+                (0.17, -B - 0.07, z), (0.13, -B - 0.075, z - 0.03), (0.02, -B - 0.06, z - 0.035),
+                (-0.1, -B - 0.03, z - 0.03)]
+        add(f"Loop{i}", rope(smooth_path(loop, 3), 0.012, 6), M["Leather"], bevel=0.0)
+
+    # patches, each sewn on round its edge
+    def patch(name, lo, hi, face, mat, wobble):
+        y0 = face * (B + 0.022)
+        y1 = face * (B + 0.045)
+        pb = W.pillow_box((lo[0], min(y0, y1), lo[1]), (hi[0], max(y0, y1), hi[1]), cuts=3,
+                          bulge=(0.004, 0.006, 0.004), wrinkle=0.004, seed=wobble)
+        add(name, pb, mat, bevel=0.008, segments=1)
+        add(name + "Stitch", stitch_ring(lo, hi, face * (B + 0.05)), M["Binding"], bevel=0.0)
+
+    patch("LeatherPatch", (0.32, -0.12), (0.72, 0.3), -1, M["Leather"], 1.0)
+    patch("CanvasPatch", (-0.78, -0.72), (-0.36, -0.36), -1, M["Patch"], 2.0)
+    patch("WoolPatch", (0.18, 0.12), (0.7, 0.56), 1, M["Wool"], 3.0)
+    patch("BackPatch", (-0.66, -0.62), (-0.2, -0.22), 1, M["Patch"], 4.0)
+
+    # a sewn-on breast pocket with a flap, left chest
+    add("Pocket", W.pillow_box((-0.74, -B - 0.09, 0.04), (-0.3, -B - 0.02, 0.44), cuts=3,
+                                bulge=(0.01, 0.02, 0.01), wrinkle=0.005, seed=6.0), M["Patch"], bevel=0.014, segments=2)
+    add("PocketFlap", W.pillow_box((-0.76, -B - 0.105, 0.33), (-0.28, -B - 0.025, 0.47), cuts=2,
+                                    bulge=(0.004, 0.008, 0.012), seed=7.0), M["Patch"], bevel=0.012, segments=2)
+    add("PocketButton", W.tube(B + 0.1, B + 0.12, 0.03, v=0.38, xc=-0.52, seg=12), M["Button"], bevel=0.004,
+        segments=1)
+    return parts
+
+
+# --------------------------------------------------------------------------------------------
+# PlateCarrier
+# --------------------------------------------------------------------------------------------
+
+def carrier_materials():
+    return {
+        "Nylon": W.make_material("PC_Nylon", "Fabric", base="#545a41", dark="#393d2c", bleach="#71745c",
+                                 weave=140.0, bottom=-0.75, mud_amt=0.45),
+        "Webbing": W.make_material("PC_Webbing", "Canvas", base="#4b4f38", dark="#33362a"),
+        "Radio": W.make_material("PC_Radio", "Paint", base="#1d1f1c"),
+        "Steel": W.make_material("PC_Steel", "Parkerized"),
+        "Rubber": W.make_material("PC_Rubber", "Bakelite", base="#121212", light="#1c1c1c"),
+    }
+
+
+def build_carrier(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    # plate bags: the front one cut away at the top corners for the arms
+    add("FrontBag", W.pillow_box((-0.64, FRONT - 0.17, -0.66), (0.64, FRONT - 0.01, 0.58), cuts=5,
+                                 bulge=(0.012, 0.02, 0.012), taper_top=(0, 0.78), wrinkle=0.004, seed=1.0),
+        M["Nylon"], bevel=0.03, segments=2)
+    add("BackBag", W.pillow_box((-0.66, BACKF + 0.01, -0.62), (0.66, BACKF + 0.17, 0.66), cuts=5,
+                                bulge=(0.012, 0.02, 0.012), taper_top=(0, 0.82), wrinkle=0.004, seed=2.0),
+        M["Nylon"], bevel=0.03, segments=2)
+
+    # padded shoulder straps over the shoulders
+    for sx in (-1, 1):
+        path = [(sx * 0.62, FRONT - 0.09, 0.5), (sx * 0.64, FRONT - 0.06, 0.78), (sx * 0.66, -0.4, TOP + 0.06),
+                (sx * 0.66, 0.0, TOP + 0.1), (sx * 0.66, 0.4, TOP + 0.06), (sx * 0.64, BACKF + 0.06, 0.8),
+                (sx * 0.62, BACKF + 0.09, 0.56)]
+        add(f"Shoulder{sx}", W.ribbon(smooth_path(path, 4), 0.26, 0.06, side=(1, 0, 0)), M["Nylon"], bevel=0.0)
+
+    # the cummerbund round the sides, between the bags
+    for sx in (-1, 1):
+        cb = [(sx * 0.55, FRONT - 0.12, -0.3), (sx * 0.95, FRONT - 0.06, -0.3), (sx * (SIDE + 0.02), -0.3, -0.3),
+              (sx * (SIDE + 0.02), 0.3, -0.3), (sx * 0.95, BACKF + 0.06, -0.3), (sx * 0.55, BACKF + 0.12, -0.3)]
+        add(f"Cummer{sx}", W.ribbon(smooth_path(cb, 4), 0.5, 0.04, side=(0, 0, 1)), M["Nylon"], bevel=0.0)
+        for z in (-0.16, -0.3, -0.44):
+            row = [(x, y, z) for x, y, _ in smooth_path(cb, 4)]
+            row = [(x * 1.004 + sx * 0.002, y + (0.02 if y > 0 else -0.02) * (abs(x) < 0.97), z) for x, y, z in row]
+            add(f"CummerRow{sx}{z}", W.ribbon(row[2:-2], 0.045, 0.012, side=(0, 0, 1)), M["Webbing"], bevel=0.0)
+
+    # MOLLE rows across the front and back bags
+    for k, z in enumerate((-0.58, -0.44, -0.3, -0.16)):
+        add(f"FrontRow{k}", W.ribbon([(x, FRONT - 0.185, z) for x in (-0.56, 0.0, 0.56)], 0.05, 0.012,
+                                     side=(0, 0, 1)), M["Webbing"], bevel=0.0)
+    for k, z in enumerate((-0.5, -0.32, -0.14, 0.04, 0.22)):
+        add(f"BackRow{k}", W.ribbon([(x, BACKF + 0.185, z) for x in (-0.58, 0.0, 0.58)], 0.05, 0.012,
+                                    side=(0, 0, 1)), M["Webbing"], bevel=0.0)
+
+    # triple magazine pouch: open tops with a bungee and pull tab over each magazine
+    for i, x in enumerate((-0.38, 0.0, 0.38)):
+        add(f"Mag{i}", W.pillow_box((x - 0.16, FRONT - 0.39, -0.6), (x + 0.16, FRONT - 0.19, -0.08), cuts=3,
+                                    bulge=(0.01, 0.02, 0.006), wrinkle=0.003, seed=3.0 + i), M["Nylon"], bevel=0.02,
+            segments=2)
+        add(f"MagTop{i}", W.box((0.22, 0.12, 0.1), (x, FRONT - 0.29, -0.03)), M["Steel"], bevel=0.012, segments=2)
+        bungee = [(x - 0.13, FRONT - 0.36, -0.12), (x, FRONT - 0.4, 0.04), (x + 0.13, FRONT - 0.36, -0.12)]
+        add(f"Bungee{i}", rope(smooth_path(bungee, 4), 0.012, 6), M["Rubber"], bevel=0.0)
+        add(f"Tab{i}", W.box((0.06, 0.03, 0.08), (x, FRONT - 0.41, 0.06)), M["Rubber"], bevel=0.008, segments=1)
+
+    # admin pouch above, with a zip line
+    add("Admin", W.pillow_box((-0.26, FRONT - 0.28, 0.02), (0.4, FRONT - 0.17, 0.4), cuts=3, bulge=(0.008, 0.016, 0.008),
+                              wrinkle=0.003, seed=6.0), M["Nylon"], bevel=0.02, segments=2)
+    add("AdminZip", W.ribbon([(x, FRONT - 0.287, 0.35) for x in (-0.2, 0.07, 0.34)], 0.025, 0.008, side=(0, 0, 1)),
+        M["Rubber"], bevel=0.0)
+
+    # a radio in its pouch on the left of the chest, its whip antenna up past the shoulder
+    add("RadioPouch", W.pillow_box((-0.6, FRONT - 0.36, -0.02), (-0.32, FRONT - 0.17, 0.36), cuts=3,
+                                   bulge=(0.01, 0.02, 0.006), seed=7.0), M["Nylon"], bevel=0.02, segments=2)
+    add("Radio", W.box((0.22, 0.15, 0.2), (-0.46, FRONT - 0.27, 0.44)), M["Radio"], bevel=0.02, segments=2)
+    add("RadioKnob", W.rod((-0.4, FRONT - 0.27, 0.54), (-0.4, FRONT - 0.27, 0.6), 0.03, 10), M["Rubber"],
+        bevel=0.004, segments=1)
+    antenna = [(-0.52, FRONT - 0.27, 0.54), (-0.56, FRONT - 0.24, 0.85), (-0.64, -0.45, 1.15), (-0.68, -0.15, 1.42)]
+    add("Antenna", rope(smooth_path(antenna, 5), 0.014, 6), M["Rubber"], bevel=0.0)
+
+    # drag handle at the top of the back bag
+    handle = [(-0.22, BACKF + 0.17, 0.56), (-0.12, BACKF + 0.27, 0.66), (0.12, BACKF + 0.27, 0.66),
+              (0.22, BACKF + 0.17, 0.56)]
+    add("Handle", W.ribbon(smooth_path(handle, 4), 0.07, 0.03, side=(0, 0, 1)), M["Webbing"], bevel=0.0)
+    return parts
+
+
+# --------------------------------------------------------------------------------------------
+# RopeSack
+# --------------------------------------------------------------------------------------------
+
+def sack_materials():
+    return {
+        "Sack": W.make_material("Sack_Canvas", "Fabric", base="#6a5e41", dark="#463d2a", bleach="#857a5d",
+                                weave=60.0, bottom=-0.95, mud_amt=0.55),
+        "Rope": W.make_material("Sack_Rope", "Rope"),
+        "Patch": W.make_material("Sack_Patch", "Fabric", base="#4f4a3a", dark="#34302a", bleach="#6b6550",
+                                 weave=90.0, bottom=-0.95),
+        "Binding": W.make_material("Sack_Stitch", "Canvas", base="#3a362a", dark="#28251c"),
+    }
+
+
+def build_sack(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    cx, cy, cz = 0.0, BACKF + 0.34, -0.14
+    rx, ry, rz = 0.62, 0.34, 0.66
+    neck_z = cz + rz * 0.86
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=1.0)
+    for v in bm.verts:
+        x, y, z = v.co
+        # heavier at the bottom, gathered to a neck at the top, flat against the back
+        wide = 1.0 + 0.16 * max(0.0, -z) - 0.62 * max(0.0, z - 0.35) ** 1.3
+        px, py, pz = x * rx * wide, y * ry * wide, z * rz
+        if z > 0.7:
+            k = (z - 0.7) / 0.3
+            px *= 1.0 - 0.55 * k
+            py *= 1.0 - 0.55 * k
+        lump = mnoise.noise(Vector((x * 1.6 + 3, y * 1.6, z * 1.6))) * 0.05
+        lump += 0.06 * math.exp(-((x - 0.4) ** 2 + (z + 0.3) ** 2) * 6)  # something bulky inside
+        lump += 0.05 * math.exp(-((x + 0.35) ** 2 + (z - 0.1) ** 2) * 7)
+        p = Vector((px, py, pz)) + Vector((x, y * 0.6, z * 0.4)).normalized() * lump
+        p.y = max(p.y, -ry * 0.7)  # pressed against the back
+        v.co = Vector((cx + p.x, cy + p.y, cz + p.z))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    add("Sack", bm, M["Sack"], bevel=0.0)
+
+    # the gathered top above the tie: a ruffled cone of cloth
+    def ruffle(u, v):
+        ang = 2 * math.pi * u
+        r = 0.15 + 0.1 * v + 0.025 * math.sin(ang * 9) * v
+        return (cx + math.cos(ang) * r, cy + math.sin(ang) * r * 0.8, neck_z + 0.02 + 0.16 * v)
+
+    add("Ruffle", sheet(ruffle, 36, 4, 0.02, closed_u=True), M["Sack"], bevel=0.0)
+
+    # the tie round the neck and its knot
+    tie = [(cx + math.cos(a) * 0.17, cy + math.sin(a) * 0.1, neck_z) for a in
+           [2 * math.pi * k / 16 for k in range(16)]]
+    add("Tie", rope(tie, 0.026, 8, closed=True), M["Rope"], bevel=0.0)
+    add("Tie2", rope([(p[0] * 1.0, p[1], p[2] - 0.05) for p in tie], 0.026, 8, closed=True), M["Rope"], bevel=0.0)
+    add("Knot", W.sphere((cx + 0.02, cy - 0.12, neck_z - 0.02), 0.05, 10, 8, (1.3, 0.8, 1.0)), M["Rope"],
+        bevel=0.0)
+
+    # the rope runs from the neck over each shoulder, down the front, under the arm and round to
+    # the sack's bottom corner, where it is tied off round a bunched "ear" of cloth
+    for sx in (-1, 1):
+        path = [(cx + sx * 0.08, cy - 0.14, neck_z - 0.02), (sx * 0.5, BACKF + 0.08, 0.86),
+                (sx * 0.72, 0.3, TOP + 0.05), (sx * 0.74, -0.2, TOP + 0.04), (sx * 0.74, FRONT - 0.05, 0.6),
+                (sx * 0.8, FRONT - 0.06, 0.15), (sx * 1.0, FRONT - 0.02, -0.3), (sx * (SIDE + 0.03), -0.1, -0.52),
+                (sx * (SIDE - 0.02), BACKF - 0.04, -0.62), (sx * 0.62, cy - 0.1, cz - rz * 0.72)]
+        add(f"Strap{sx}", rope(smooth_path(path, 5), 0.026, 8), M["Rope"], bevel=0.0)
+        ear = (sx * 0.58, cy - 0.02, cz - rz * 0.76)
+        add(f"Ear{sx}", W.sphere(ear, 0.09, 10, 8, (0.9, 1.0, 1.1)), M["Sack"], bevel=0.0)
+        loop = [(ear[0] + math.cos(a) * 0.1, ear[1] + math.sin(a) * 0.1, ear[2] + 0.06)
+                for a in [2 * math.pi * k / 10 for k in range(10)]]
+        add(f"EarTie{sx}", rope(loop, 0.022, 6, closed=True), M["Rope"], bevel=0.0)
+
+    # a darker patch sewn over a tear on the outer face
+    py = cy + ry * 0.98
+    add("Patch", W.pillow_box((-0.36, py - 0.02, -0.42), (0.02, py + 0.02, -0.06), cuts=3, bulge=(0.004, 0.01, 0.004),
+                              wrinkle=0.004, seed=9.0), M["Patch"], bevel=0.008, segments=1)
+    add("PatchStitch", stitch_ring((-0.36, -0.42), (0.02, -0.06), py + 0.024, face=1), M["Binding"], bevel=0.0)
+    return parts
+
+
+# --------------------------------------------------------------------------------------------
+# FramePack
+# --------------------------------------------------------------------------------------------
+
+def frame_materials():
+    return {
+        "Canvas": W.make_material("FP_Canvas", "Fabric", base="#55573c", dark="#3a3b29", bleach="#737358",
+                                  bottom=-0.95, mud_amt=0.5),
+        "Webbing": W.make_material("FP_Webbing", "Canvas", base="#4d4b36", dark="#343226"),
+        "Leather": W.make_material("FP_Leather", "Leather"),
+        "Frame": W.make_material("FP_Frame", "Paint", base="#2b2e27"),
+        "Steel": W.make_material("FP_Steel", "Steel"),
+        "Wood": W.make_material("FP_Wood", "Wood", light="#8a6a44", dark="#3a2414", lacquer=0.6, ring_scale=30.0),
+        "Wool": W.make_material("FP_Wool", "Wool", base="#5a5f52", dark="#3d4038", stripe="#2a2a26",
+                                axis_center=(BACKF + 0.5, 0.86), stripes=(0.55, 0.62)),
+    }
+
+
+def build_frame(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    y0 = BACKF + 0.12  # the bag's back face, standing off the frame
+    # the frame: two uprights bent toward the body at the top, cross bars, a bottom shelf
+    for sx in (-1, 1):
+        up = [(sx * 0.7, BACKF + 0.06, -0.98), (sx * 0.72, BACKF + 0.08, -0.2), (sx * 0.72, BACKF + 0.08, 0.6),
+              (sx * 0.66, BACKF + 0.02, 0.86)]
+        add(f"Upright{sx}", rope(smooth_path(up, 4), 0.03, 8), M["Frame"], bevel=0.0)
+    for z in (-0.9, -0.3, 0.5):
+        add(f"Bar{z}", W.rod((-0.72, BACKF + 0.08, z), (0.72, BACKF + 0.08, z), 0.026, 8), M["Frame"], bevel=0.0)
+    add("Shelf", W.rod((-0.7, BACKF + 0.06, -0.98), (-0.7, BACKF + 0.6, -0.98), 0.024, 8), M["Frame"], bevel=0.0)
+    add("Shelf2", W.rod((0.7, BACKF + 0.06, -0.98), (0.7, BACKF + 0.6, -0.98), 0.024, 8), M["Frame"], bevel=0.0)
+
+    # the bag, a lid draping over the top, a big pocket, two side pockets
+    add("Bag", W.pillow_box((-0.62, y0, -0.94), (0.62, y0 + 0.62, 0.62), cuts=6, bulge=(0.05, 0.07, 0.03),
+                            wrinkle=0.012, seed=1.0), M["Canvas"], bevel=0.05, segments=2)
+    add("Lid", W.pillow_box((-0.66, y0 - 0.02, 0.5), (0.66, y0 + 0.7, 0.72), cuts=4, bulge=(0.02, 0.03, 0.04),
+                            taper_top=(1, 0.9), wrinkle=0.01, seed=2.0), M["Canvas"], bevel=0.05, segments=2)
+    add("Pocket", W.pillow_box((-0.42, y0 + 0.6, -0.72), (0.42, y0 + 0.82, -0.08), cuts=4, bulge=(0.02, 0.04, 0.02),
+                               wrinkle=0.01, seed=3.0), M["Canvas"], bevel=0.04, segments=2)
+    add("PocketFlap", W.pillow_box((-0.44, y0 + 0.62, -0.24), (0.44, y0 + 0.85, -0.04), cuts=3,
+                                   bulge=(0.01, 0.02, 0.02), seed=4.0), M["Canvas"], bevel=0.03, segments=2)
+    for sx in (-1, 1):
+        add(f"Side{sx}", W.pillow_box((sx * 0.62 + (0.0 if sx > 0 else -0.2), y0 + 0.12, -0.8),
+                                      (sx * 0.62 + (0.2 if sx > 0 else 0.0), y0 + 0.5, -0.2), cuts=3,
+                                      bulge=(0.03, 0.02, 0.02), wrinkle=0.008, seed=5.0 + sx), M["Canvas"],
+            bevel=0.03, segments=2)
+        # straps down the lid and pocket on steel buckles over leather tabs
+        x = sx * 0.3
+        strap = [(x, y0 + 0.2, 0.73), (x, y0 + 0.62, 0.74), (x, y0 + 0.74, 0.6), (x, y0 + 0.88, -0.1),
+                 (x, y0 + 0.84, -0.5)]
+        add(f"LidStrap{sx}", W.ribbon(smooth_path(strap, 4), 0.09, 0.016, side=(1, 0, 0)), M["Webbing"], bevel=0.0)
+        add(f"Buckle{sx}", W.rect_frame(0.13, 0.1, 0.018, 0.02, (x, y0 + 0.89, -0.2), rot=(math.radians(90), 0, 0)),
+            M["Steel"], bevel=0.003, segments=1)
+        add(f"Tab{sx}", W.box((0.1, 0.02, 0.16), (x, y0 + 0.86, -0.32)), M["Leather"], bevel=0.008, segments=1)
+        # padded shoulder straps from the frame top over the shoulders to the frame bottom
+        sh = [(sx * 0.6, BACKF + 0.04, 0.84), (sx * 0.72, 0.3, TOP + 0.08), (sx * 0.74, -0.2, TOP + 0.06),
+              (sx * 0.74, FRONT - 0.06, 0.58), (sx * 0.78, FRONT - 0.07, 0.0), (sx * 0.92, FRONT - 0.02, -0.4),
+              (sx * (SIDE + 0.02), -0.1, -0.62), (sx * 0.9, BACKF + 0.04, -0.86)]
+        add(f"Shoulder{sx}", W.ribbon(smooth_path(sh, 4), 0.17, 0.045, side=(1, 0, 0)), M["Webbing"], bevel=0.0)
+
+    # blanket roll across the top, strapped down
+    add("Roll", W.rod((-0.72, BACKF + 0.5, 0.86), (0.72, BACKF + 0.5, 0.86), 0.16, 20), M["Wool"], bevel=0.02,
+        segments=2)
+    for x in (-0.45, 0.45):
+        loop = [(x, BACKF + 0.5 + math.cos(a) * 0.175, 0.86 + math.sin(a) * 0.175) for a in
+                [2 * math.pi * k / 14 for k in range(14)]]
+        add(f"RollStrap{x}", W.ribbon(loop, 0.07, 0.012, side=(1, 0, 0), closed=True), M["Leather"], bevel=0.0)
+
+    # an entrenching shovel strapped to the right side, blade down
+    sx = 0.92
+    add("ShovelHandle", W.rod((sx, y0 + 0.3, 0.55), (sx, y0 + 0.3, -0.5), 0.035, 10), M["Wood"], bevel=0.0)
+    blade = W.pillow_box((sx - 0.02, y0 + 0.16, -0.88), (sx + 0.02, y0 + 0.44, -0.5), cuts=2, bulge=(0.01, 0.0, 0.0),
+                         taper_top=(1, 1.0))
+    add("ShovelBlade", blade, M["Steel"], bevel=0.008, segments=1)
+    for z in (0.2, -0.3):
+        add(f"ShovelStrap{z}", W.ribbon([(0.62, y0 + 0.24, z), (sx + 0.05, y0 + 0.26, z), (sx + 0.05, y0 + 0.36, z),
+                                         (0.62, y0 + 0.38, z)], 0.06, 0.014, side=(0, 0, 1)), M["Leather"], bevel=0.0)
+
+    # a soot-black kettle hanging off the left side on a cord
+    kx = -0.9
+    lathe = bmesh.new()
+    prof = [(0.001, -0.62), (0.12, -0.62), (0.15, -0.55), (0.15, -0.38), (0.12, -0.34), (0.06, -0.32),
+            (0.001, -0.32)]
+    rings = []
+    for r, z in prof:
+        rings.append([lathe.verts.new((kx + math.cos(2 * math.pi * i / 16) * r, y0 + 0.34 + math.sin(2 * math.pi * i / 16) * r, z))
+                      for i in range(16)])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(16):
+            j = (i + 1) % 16
+            lathe.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.remove_doubles(lathe, verts=lathe.verts, dist=1e-6)
+    holes = [e for e in lathe.edges if e.is_boundary]
+    if holes:
+        bmesh.ops.holes_fill(lathe, edges=holes, sides=0)
+    bmesh.ops.recalc_face_normals(lathe, faces=lathe.faces)
+    add("Kettle", lathe, M["Steel"], bevel=0.0)
+    add("Bail", rope(smooth_path([(kx - 0.14, y0 + 0.34, -0.36), (kx, y0 + 0.34, -0.2), (kx + 0.14, y0 + 0.34, -0.36)], 5),
+                     0.01, 6), M["Steel"], bevel=0.0)
+    add("KettleCord", rope([(kx, y0 + 0.34, -0.2), (kx + 0.12, y0 + 0.3, 0.05), (-0.64, y0 + 0.3, 0.2)], 0.012, 6),
+        M["Leather"], bevel=0.0)
+
+    # the gas-mask bag at the left hip of the frame
+    add("MaskBag", W.pillow_box((-0.98, y0 - 0.02, -0.98), (-0.66, y0 + 0.3, -0.62), cuts=3, bulge=(0.03, 0.03, 0.02),
+                                wrinkle=0.008, seed=8.0), M["Canvas"], bevel=0.03, segments=2)
+    add("MaskBagFlap", W.pillow_box((-1.0, y0 - 0.03, -0.72), (-0.64, y0 + 0.32, -0.6), cuts=2,
+                                    bulge=(0.01, 0.01, 0.02), seed=9.0), M["Canvas"], bevel=0.02, segments=2)
+    return parts
+
+
+BUILDERS = {
+    "PatchedVest": (vest_materials, build_vest),
+    "PlateCarrier": (carrier_materials, build_carrier),
+    "RopeSack": (sack_materials, build_sack),
+    "FramePack": (frame_materials, build_frame),
+}
+
+SHOTS = {
+    "front34": ((-2.8, -4.4, 1.3), (0, -0.4, -0.1), dict(lens=45), (1400, 1100)),
+    "back34": ((3.0, 4.6, 1.5), (0, 0.5, -0.1), dict(lens=45), (1400, 1100)),
+    "side": ((6.0, -0.2, 0.0), (0, 0.0, -0.1), dict(ortho=4.6), (1200, 1200)),
+}
+
+
+def main():
+    scene = W.reset_scene()
+    col = bpy.data.collections.new(NAME)
+    scene.collection.children.link(col)
+    rig_col = bpy.data.collections.new("FitRig")
+    scene.collection.children.link(rig_col)
+    W.r15_fit_rig(rig_col)
+    mats_fn, build_fn = BUILDERS[NAME]
+    M = mats_fn()
+    objs = [W.to_object(p, col) for p in build_fn(M)]
+    shots = [(k, *v) for k, v in SHOTS.items()]
+    W.finish(NAME, ROOT, STAGE, col, M, objs, ("Body",), {"Mount": Vector((0, 0, 0))}, shots, W.FLAT,
+             notes="UpperTorso space: weld at the UpperTorso centre with no offset (Mount).")
+
+
+if __name__ == "__main__":
+    main()

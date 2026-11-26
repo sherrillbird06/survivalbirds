@@ -15,6 +15,7 @@ local Guard = require(Shared.Util.Guard)
 local Look = require(Shared.Util.Look)
 local CatalogHair = require(Shared.Util.CatalogHair)
 local AppearanceConfig = require(Shared.Config.Appearance)
+local GearLooks = require(Shared.Config.GearLooks)
 local Items = require(Shared.Config.Items)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -33,7 +34,17 @@ local MASK_MODELS: { [string]: string } = {
 	Kessler = "Mask_GM41S_Bokovoy",
 }
 local MASK_FALLBACK = "Mask_GM41_Shakhta"
-local masked: { [Player]: string | boolean } = {} -- the mask item worn, or false
+local worn: { [Player]: string } = {} -- the gear each character was last dressed in (gearKey)
+
+-- Which items are in the slots that change the body: a character is redressed when this changes.
+local function gearKey(player: Player): string
+	local key = {}
+	for _, slot in GearLooks.ORDER do
+		local item = InventoryService.getEquipped(player, slot)
+		table.insert(key, if item then item.id else "-")
+	end
+	return table.concat(key, ",")
+end
 
 local function savedLook(player: Player): AppearanceConfig.Appearance
 	local profile = DataService.get(player)
@@ -56,7 +67,15 @@ local function dress(player: Player, character: Model)
 			look.gasMask = "None"
 			look.faceCover = "None"
 		end
-		masked[player] = if mask then mask.id else false
+		-- and the chest piece and pack you carry show as what they are, by rarity (Config/GearLooks)
+		for slot, entry in GearLooks.SLOTS do
+			local item = InventoryService.getEquipped(player, slot)
+			local style = item and GearLooks.style(slot, item.rarity)
+			if style then
+				look[entry.look] = style
+			end
+		end
+		worn[player] = gearKey(player)
 		Look.apply(character, look)
 		character:SetAttribute(
 			"MaskModel",
@@ -154,17 +173,15 @@ function AppearanceService.start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
-	-- putting a mask on or taking it off redresses the character
+	-- putting on or taking off a mask, chest piece or pack redresses the character
 	InventoryService.Changed:Connect(function(player: Player)
 		local character = player.Character
-		local mask = InventoryService.getEquipped(player, "Mask")
-		local now = if mask then mask.id else false
-		if character and masked[player] ~= nil and masked[player] ~= now then
+		if character and worn[player] ~= nil and worn[player] ~= gearKey(player) then
 			task.spawn(dress, player, character)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		masked[player] = nil
+		worn[player] = nil
 	end)
 	CollectionService:GetInstanceAddedSignal(WARDROBE_TAG):Connect(setupWardrobe)
 	for _, instance in CollectionService:GetTagged(WARDROBE_TAG) do

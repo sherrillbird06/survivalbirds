@@ -27,7 +27,8 @@
 --   "hour", h                  -> sets the time of day (19.5+ is night)
 --   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
 --   "wear", itemId, condition? -> sets a carried item's condition (Config/Upkeep); returns it and any jam
---   "equip", instanceId        -> puts a carried item on (holster, back, face)
+--   "equip", id                -> puts a carried item on (holster, back, face): its instance id,
+--                                 the short id "profile" prints, or an item id
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
 --   "swipe" / "enter"          -> Vault 7: swipe a card at the reader / go in through the open door
@@ -351,7 +352,20 @@ local function invoke(command: string, ...: any): any
 		end
 		return "not carried"
 	elseif command == "equip" then
-		InventoryService.equip(player, args[1])
+		-- a full instance id, the short one "profile" prints, or an item id (the first carried)
+		local wanted = tostring(args[1])
+		local profile = DataService.get(player)
+		local found = nil
+		for _, item in if profile then profile.inventory else {} do
+			if item.id == wanted or string.sub(item.id, 1, #wanted) == wanted or item.itemId == wanted then
+				found = item.id
+				break
+			end
+		end
+		if found == nil then
+			return "not carried"
+		end
+		InventoryService.equip(player, found)
 		return "equipped"
 	elseif command == "creature" then
 		local position = args[2]

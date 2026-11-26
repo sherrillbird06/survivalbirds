@@ -1,0 +1,36 @@
+{
+  "asset": "PatchedVest",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "PatchedVest_Body": {
+      "center": [
+        -0.0,
+        0.0475,
+        -0.0335
+      ],
+      "size": [
+        2.5,
+        1.925,
+        1.593
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "PatchedVest_Color.png",
+    "Roughness": "PatchedVest_Roughness.png",
+    "Metalness": "PatchedVest_Metalness.png",
+    "Normal": "PatchedVest_Normal.png"
+  },
+  "triangles": {
+    "PatchedVest_Body": 9032
+  },
+  "notes": "UpperTorso space: weld at the UpperTorso centre with no offset (Mount)."
+}

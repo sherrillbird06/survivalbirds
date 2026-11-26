@@ -100,6 +100,12 @@ local function boots(model: string): { Gear }
 	return join(both(model .. "Shaft", "LowerLeg"), both(model .. "Foot", "Foot"))
 end
 
+-- Tints for the baked, realistic gear (Config/GearLooks): it carries its colour in its texture,
+-- so white leaves it as it is and the others shade it.
+local AS_BAKED = c(255, 255, 255)
+local DUSTY = c(232, 222, 200)
+local BLACKED = c(118, 120, 124)
+
 local HAT = { hidesHair = true }
 local MASK = { hidesFace = true }
 
@@ -340,13 +346,37 @@ return table.freeze({
 			"chest rig",
 			{ on("ChestRig", "UpperTorso") },
 			{ { "Olive", P.Olive, P.Drab }, { "Black", P.Black, P.Charcoal }, { "Tan", P.Tan, P.Khaki } }
+		),
+		-- the gear tiers (Config/GearLooks), baked in assets/blender/scripts/build_gear_tiers.py
+		ways(
+			"PatchedVest",
+			"patched quilted vest",
+			{ on("PatchedVest", "UpperTorso") },
+			{ { "Field", AS_BAKED } }
+		),
+		ways("FieldRig", "canvas chest rig", { on("ChestRigTinted", "UpperTorso") }, { { "Dusty", DUSTY } }),
+		ways(
+			"PlateCarrier",
+			"plate carrier with radio",
+			{ on("PlateCarrier", "UpperTorso") },
+			{ { "Olive", AS_BAKED }, { "Dusty", DUSTY }, { "Black", BLACKED } }
 		)
 	),
-	backpack = all(ways("Pathfinder", "pathfinder pack", { on("Backpack", "UpperTorso") }, {
-		{ "Canvas", P.Drab, P.Brown, P.Fur },
-		{ "Olive", P.Olive, P.Black, P.DarkFur },
-		{ "Red", P.Rust, P.Brown, P.Cream },
-	})),
+	backpack = all(
+		ways("Pathfinder", "pathfinder pack", { on("Backpack", "UpperTorso") }, {
+			{ "Canvas", P.Drab, P.Brown, P.Fur },
+			{ "Olive", P.Olive, P.Black, P.DarkFur },
+			{ "Red", P.Rust, P.Brown, P.Cream },
+		}),
+		ways("RopeSack", "kit sack on a rope", { on("RopeSack", "UpperTorso") }, { { "Canvas", AS_BAKED } }),
+		ways("FieldPack", "canvas rucksack", { on("RucksackTinted", "UpperTorso") }, { { "Dusty", DUSTY } }),
+		ways(
+			"FramePack",
+			"frame pack",
+			{ on("FramePack", "UpperTorso") },
+			{ { "Olive", AS_BAKED }, { "Dusty", DUSTY }, { "Black", BLACKED } }
+		)
+	),
 	belt = all(
 		ways(
 			"Belt",
