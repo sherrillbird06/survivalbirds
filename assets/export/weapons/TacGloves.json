@@ -1,0 +1,36 @@
+{
+  "asset": "TacGloves",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "TacGloves_Body": {
+      "center": [
+        -1.5,
+        -1.433,
+        -0.0105
+      ],
+      "size": [
+        1.308,
+        0.506,
+        1.329
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "TacGloves_Color.png",
+    "Roughness": "TacGloves_Roughness.png",
+    "Metalness": "TacGloves_Metalness.png",
+    "Normal": "TacGloves_Normal.png"
+  },
+  "triangles": {
+    "TacGloves_Body": 3256
+  },
+  "notes": "Modelled in UpperTorso space; worn on Hand. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}

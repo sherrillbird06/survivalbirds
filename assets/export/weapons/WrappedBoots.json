@@ -1,0 +1,49 @@
+{
+  "asset": "WrappedBoots",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "WrappedBoots_Shaft": {
+      "center": [
+        -0.5,
+        -3.1103,
+        -0.0056
+      ],
+      "size": [
+        1.2277,
+        0.9916,
+        1.2389
+      ]
+    },
+    "WrappedBoots_Foot": {
+      "center": [
+        -0.5,
+        -3.7706,
+        -0.06
+      ],
+      "size": [
+        1.1263,
+        0.4487,
+        1.2895
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "WrappedBoots_Color.png",
+    "Roughness": "WrappedBoots_Roughness.png",
+    "Metalness": "WrappedBoots_Metalness.png",
+    "Normal": "WrappedBoots_Normal.png"
+  },
+  "triangles": {
+    "WrappedBoots_Shaft": 3956,
+    "WrappedBoots_Foot": 932
+  },
+  "notes": "Modelled in UpperTorso space; worn on LowerLeg/Foot. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}

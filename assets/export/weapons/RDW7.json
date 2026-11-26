@@ -1,0 +1,36 @@
+{
+  "asset": "RDW7",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "RDW7_Body": {
+      "center": [
+        -0.064,
+        -0.0295,
+        0.0
+      ],
+      "size": [
+        1.318,
+        0.641,
+        1.13
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "RDW7_Color.png",
+    "Roughness": "RDW7_Roughness.png",
+    "Metalness": "RDW7_Metalness.png",
+    "Normal": "RDW7_Normal.png"
+  },
+  "triangles": {
+    "RDW7_Body": 4920
+  },
+  "notes": "Forearm space: the strap centre on the arm's axis, 0.3 above the wrist. The dial faces +X (the arm's outside after import)."
+}

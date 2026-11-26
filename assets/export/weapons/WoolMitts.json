@@ -1,0 +1,36 @@
+{
+  "asset": "WoolMitts",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "WoolMitts_Body": {
+      "center": [
+        -1.5005,
+        -1.3629,
+        0.0025
+      ],
+      "size": [
+        1.301,
+        0.4545,
+        1.3006
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "WoolMitts_Color.png",
+    "Roughness": "WoolMitts_Roughness.png",
+    "Metalness": "WoolMitts_Metalness.png",
+    "Normal": "WoolMitts_Normal.png"
+  },
+  "triangles": {
+    "WoolMitts_Body": 1208
+  },
+  "notes": "Modelled in UpperTorso space; worn on Hand. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}

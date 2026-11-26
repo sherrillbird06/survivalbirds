@@ -1,0 +1,36 @@
+{
+  "asset": "WorkGloves",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "WorkGloves_Body": {
+      "center": [
+        -1.4994,
+        -1.3468,
+        -0.0
+      ],
+      "size": [
+        1.472,
+        0.6737,
+        1.4
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "WorkGloves_Color.png",
+    "Roughness": "WorkGloves_Roughness.png",
+    "Metalness": "WorkGloves_Metalness.png",
+    "Normal": "WorkGloves_Normal.png"
+  },
+  "triangles": {
+    "WorkGloves_Body": 1632
+  },
+  "notes": "Modelled in UpperTorso space; worn on Hand. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}
