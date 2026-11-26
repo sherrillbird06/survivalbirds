@@ -125,8 +125,9 @@ MASSES += [
 
 def materials():
     return {
-        "skin": lib.skin_material("Skin", (0.06, 0.05, 0.05), (0.34, 0.28, 0.26), roughness=(0.35, 0.68), mottle=5,
-                                  cells=22, bump=0.35, cavity=0.5),
+        # dark, blotched, hairless hide (linear values: these bake far lighter than they read here)
+        "skin": lib.skin_material("Skin", (0.018, 0.015, 0.014), (0.11, 0.08, 0.072), roughness=(0.35, 0.68), mottle=2.4,
+                                  cells=7, bump=0.35, cavity=0.4),
         "bone": lib.chitin_material("Bone", (0.32, 0.28, 0.22), (0.78, 0.72, 0.6), roughness=(0.35, 0.6), wear=0.6),
         "claw": lib.chitin_material("Claw", (0.05, 0.045, 0.04), (0.3, 0.27, 0.22), roughness=(0.2, 0.45), wear=0.5),
         "eye": lib.flat_material("Eye", (0.55, 0.58, 0.55), 0.15, emission=(0.4, 0.45, 0.42), strength=0.6),
