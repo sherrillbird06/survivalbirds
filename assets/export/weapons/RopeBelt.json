@@ -1,0 +1,36 @@
+{
+  "asset": "RopeBelt",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "RopeBelt_Body": {
+      "center": [
+        -0.0387,
+        -1.1611,
+        -0.0106
+      ],
+      "size": [
+        2.4373,
+        0.4778,
+        1.4611
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "RopeBelt_Color.png",
+    "Roughness": "RopeBelt_Roughness.png",
+    "Metalness": "RopeBelt_Metalness.png",
+    "Normal": "RopeBelt_Normal.png"
+  },
+  "triangles": {
+    "RopeBelt_Body": 3384
+  },
+  "notes": "Modelled in UpperTorso space; worn on LowerTorso. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}

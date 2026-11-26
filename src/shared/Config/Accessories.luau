@@ -378,6 +378,20 @@ return table.freeze({
 		)
 	),
 	belt = all(
+		-- the gear tiers (Config/GearLooks), baked in assets/blender/scripts/build_gear_tiers.py
+		ways("RopeBelt", "rope belt", { on("RopeBelt", "LowerTorso") }, { { "Hemp", AS_BAKED } }),
+		ways(
+			"LeatherBelt",
+			"leather belt and pouches",
+			{ on("LeatherBelt", "LowerTorso") },
+			{ { "Field", AS_BAKED }, { "Dusty", DUSTY } }
+		),
+		ways(
+			"BattleBelt",
+			"battle belt",
+			{ on("BattleBelt", "LowerTorso") },
+			{ { "Olive", AS_BAKED }, { "Dusty", DUSTY }, { "Black", BLACKED } }
+		),
 		ways(
 			"Belt",
 			"utility belt",
@@ -393,6 +407,14 @@ return table.freeze({
 		)
 	),
 	boots = all(
+		ways("WrappedBoots", "wrapped boots", boots("WrappedBoots"), { { "Rag", AS_BAKED } }),
+		ways("Kirza", "kirza boots", boots("Kirza"), { { "Black", AS_BAKED }, { "Dusty", DUSTY } }),
+		ways(
+			"AssaultBoots",
+			"assault boots with shin guards",
+			boots("CombatBoots"),
+			{ { "Brown", AS_BAKED }, { "Dusty", DUSTY }, { "Black", BLACKED } }
+		),
 		ways(
 			"WorkBoots",
 			"work boots",
@@ -419,6 +441,19 @@ return table.freeze({
 		)
 	),
 	gloves = all(
+		ways("WoolMitts", "knitted mitts", both("WoolMitts", "Hand"), { { "Grey", AS_BAKED } }),
+		ways(
+			"WorkGloves",
+			"leather work gloves",
+			both("WorkGloves", "Hand"),
+			{ { "Leather", AS_BAKED }, { "Dusty", DUSTY } }
+		),
+		ways(
+			"TacGloves",
+			"armoured gloves",
+			both("TacGloves", "Hand"),
+			{ { "Olive", AS_BAKED }, { "Dusty", DUSTY }, { "Black", BLACKED } }
+		),
 		ways(
 			"LeatherGloves",
 			"leather gloves",

@@ -2,7 +2,7 @@
 -- What the gameplay gear looks like on the body, by rarity (docs/DESIGN_AGENT_PROMPT.md section 2).
 -- Worn, Standard and High-End are different models; the rarities between are the same models
 -- tinted (dusty, or blacked out for Exotic). AppearanceService lays these over the saved look, so
--- the carrier or pack you have equipped is what everyone sees, whatever the customizer says for
+-- the gear you have equipped is what everyone sees, whatever the customizer says for
 -- that slot. Each entry is a Config/Appearance style id in the slot named by `look`.
 
 export type Slot = { look: string, styles: { [string]: string } }
@@ -32,10 +32,43 @@ GearLooks.SLOTS = table.freeze({
 			Exotic = "FramePackBlack",
 		},
 	},
+	Gloves = {
+		look = "gloves",
+		styles = {
+			Worn = "WoolMittsGrey", -- fingerless knitted mitts
+			Standard = "WorkGlovesLeather", -- leather work gloves, canvas gauntlets
+			Specialized = "WorkGlovesDusty",
+			Superior = "TacGlovesDusty",
+			HighEnd = "TacGlovesOlive", -- knuckle armour, a wrist strap
+			Exotic = "TacGlovesBlack",
+		},
+	},
+	Holster = { -- the Belt Rig
+		look = "belt",
+		styles = {
+			Worn = "RopeBeltHemp", -- rope, a bag and a tin mug
+			Standard = "LeatherBeltField", -- leather, two pouches, a canteen
+			Specialized = "LeatherBeltDusty",
+			Superior = "BattleBeltDusty",
+			HighEnd = "BattleBeltOlive", -- a padded MOLLE belt with pouches
+			Exotic = "BattleBeltBlack",
+		},
+	},
+	Boots = {
+		look = "boots",
+		styles = {
+			Worn = "WrappedBootsRag", -- old shoes, shins wound with cloth
+			Standard = "KirzaBlack", -- tall tarpaulin boots
+			Specialized = "KirzaDusty",
+			Superior = "AssaultBootsDusty",
+			HighEnd = "AssaultBootsBrown", -- laced, lug soles, a steel shin guard
+			Exotic = "AssaultBootsBlack",
+		},
+	},
 } :: { [string]: Slot })
 
 -- The gear slots that change the body, in a fixed order (the mask is AppearanceService's own).
-GearLooks.ORDER = table.freeze({ "Mask", "Chest", "Backpack" })
+GearLooks.ORDER = table.freeze({ "Mask", "Chest", "Backpack", "Gloves", "Holster", "Boots" })
 
 -- The style a piece of gear of this rarity shows as, or nil for a slot without looks.
 function GearLooks.style(slot: string, rarity: string): string?

@@ -356,10 +356,12 @@ local function invoke(command: string, ...: any): any
 		local wanted = tostring(args[1])
 		local profile = DataService.get(player)
 		local found = nil
-		for _, item in if profile then profile.inventory else {} do
-			if item.id == wanted or string.sub(item.id, 1, #wanted) == wanted or item.itemId == wanted then
-				found = item.id
-				break
+		if profile then
+			for _, item in profile.inventory do
+				if item.id == wanted or string.sub(item.id, 1, #wanted) == wanted or item.itemId == wanted then
+					found = item.id
+					break
+				end
 			end
 		end
 		if found == nil then

@@ -1,0 +1,36 @@
+{
+  "asset": "RopeSack",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "RopeSack_Body": {
+      "center": [
+        -0.0,
+        0.0818,
+        0.3371
+      ],
+      "size": [
+        2.406,
+        1.8759,
+        2.1645
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "RopeSack_Color.png",
+    "Roughness": "RopeSack_Roughness.png",
+    "Metalness": "RopeSack_Metalness.png",
+    "Normal": "RopeSack_Normal.png"
+  },
+  "triangles": {
+    "RopeSack_Body": 4572
+  },
+  "notes": "Modelled in UpperTorso space; worn on UpperTorso. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}

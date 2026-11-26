@@ -67,7 +67,7 @@ local function dress(player: Player, character: Model)
 			look.gasMask = "None"
 			look.faceCover = "None"
 		end
-		-- and the chest piece and pack you carry show as what they are, by rarity (Config/GearLooks)
+		-- and the rest of the gear you wear shows as what it is, by rarity (Config/GearLooks)
 		for slot, entry in GearLooks.SLOTS do
 			local item = InventoryService.getEquipped(player, slot)
 			local style = item and GearLooks.style(slot, item.rarity)
@@ -173,7 +173,7 @@ function AppearanceService.start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
-	-- putting on or taking off a mask, chest piece or pack redresses the character
+	-- putting gear on or taking it off redresses the character
 	InventoryService.Changed:Connect(function(player: Player)
 		local character = player.Character
 		if character and worn[player] ~= nil and worn[player] ~= gearKey(player) then

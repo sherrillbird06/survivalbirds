@@ -16,6 +16,18 @@ chest is 2.24 x 1.24 x 1.72, its front face at -0.62 and back at +0.62):
                   both shoulders to the bottom corners
     FramePack     High-end pack: a big canvas pack on a steel tube frame, a blanket roll on top,
                   an entrenching shovel and a kettle strapped on, a gas-mask bag at the side
+    RopeBelt      Worn belt: two turns of rope, a drawstring bag, a tin mug, a knife loop
+    LeatherBelt   Standard belt: leather, two canvas pouches, a canteen, a knife frog
+    BattleBelt    High-end belt: a padded MOLLE sleeve, magazine, medical and dump pouches
+    WoolMitts     Worn gloves: fingerless knitted mitts, darned
+    WorkGloves    Standard gloves: leather work gloves with canvas gauntlets
+    TacGloves     High-end gloves: nylon, a leather palm, rubber knuckle armour, a wrist strap
+    WrappedBoots  Worn boots: old shoes, the shins wound with cloth and tied with twine
+    Kirza         Standard boots: tall Soviet tarpaulin boots
+    CombatBoots   High-end boots: laced leather on lug soles, a steel shin guard strapped on
+
+Belts, gloves and boots are modelled on the fit rig in the same space and placed relative to the
+part they are worn on when imported (MOUNTS); boots are two meshes, the shaft and the foot.
 """
 
 import math
@@ -453,16 +465,18 @@ def build_sack(M):
     def add(name, bm, mat, **kw):
         parts.append(W.Part(name, bm, mat, **kw))
 
-    cx, cy, cz = 0.0, BACKF + 0.34, -0.14
-    rx, ry, rz = 0.62, 0.34, 0.66
+    cx, cy, cz = 0.0, BACKF + 0.36, -0.1
+    rx, ry, rz = 0.8, 0.38, 0.74
     neck_z = cz + rz * 0.86
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=1.0)
     for v in bm.verts:
         x, y, z = v.co
         # heavier at the bottom, gathered to a neck at the top, flat against the back
-        wide = 1.0 + 0.16 * max(0.0, -z) - 0.62 * max(0.0, z - 0.35) ** 1.3
-        px, py, pz = x * rx * wide, y * ry * wide, z * rz
+        wide = 1.0 + 0.12 * max(0.0, -z) - 0.62 * max(0.0, z - 0.45) ** 1.3
+        # a stuffed sack is squarer than a ball: push the sides and bottom out toward a box
+        sq = 1.0 + 0.22 * (1 - abs(z)) * (abs(x) ** 0.5)
+        px, py, pz = x * rx * wide * sq, y * ry * wide, z * rz * (1.0 + 0.12 * max(0.0, -z) * abs(x))
         if z > 0.7:
             k = (z - 0.7) / 0.3
             px *= 1.0 - 0.55 * k
@@ -498,19 +512,14 @@ def build_sack(M):
         path = [(cx + sx * 0.08, cy - 0.14, neck_z - 0.02), (sx * 0.5, BACKF + 0.08, 0.86),
                 (sx * 0.72, 0.3, TOP + 0.05), (sx * 0.74, -0.2, TOP + 0.04), (sx * 0.74, FRONT - 0.05, 0.6),
                 (sx * 0.8, FRONT - 0.06, 0.15), (sx * 1.0, FRONT - 0.02, -0.3), (sx * (SIDE + 0.03), -0.1, -0.52),
-                (sx * (SIDE - 0.02), BACKF - 0.04, -0.62), (sx * 0.62, cy - 0.1, cz - rz * 0.72)]
+                (sx * (SIDE - 0.02), BACKF - 0.04, -0.62), (sx * 0.72, cy - 0.12, cz - rz * 0.74)]
         add(f"Strap{sx}", rope(smooth_path(path, 5), 0.026, 8), M["Rope"], bevel=0.0)
-        ear = (sx * 0.58, cy - 0.02, cz - rz * 0.76)
+        ear = (sx * 0.74, cy - 0.04, cz - rz * 0.78)
         add(f"Ear{sx}", W.sphere(ear, 0.09, 10, 8, (0.9, 1.0, 1.1)), M["Sack"], bevel=0.0)
         loop = [(ear[0] + math.cos(a) * 0.1, ear[1] + math.sin(a) * 0.1, ear[2] + 0.06)
                 for a in [2 * math.pi * k / 10 for k in range(10)]]
         add(f"EarTie{sx}", rope(loop, 0.022, 6, closed=True), M["Rope"], bevel=0.0)
 
-    # a darker patch sewn over a tear on the outer face
-    py = cy + ry * 0.98
-    add("Patch", W.pillow_box((-0.36, py - 0.02, -0.42), (0.02, py + 0.02, -0.06), cuts=3, bulge=(0.004, 0.01, 0.004),
-                              wrinkle=0.004, seed=9.0), M["Patch"], bevel=0.008, segments=1)
-    add("PatchStitch", stitch_ring((-0.36, -0.42), (0.02, -0.06), py + 0.024, face=1), M["Binding"], bevel=0.0)
     return parts
 
 
@@ -627,17 +636,384 @@ def build_frame(M):
     return parts
 
 
-BUILDERS = {
-    "PatchedVest": (vest_materials, build_vest),
-    "PlateCarrier": (carrier_materials, build_carrier),
-    "RopeSack": (sack_materials, build_sack),
-    "FramePack": (frame_materials, build_frame),
-}
+# --------------------------------------------------------------------------------------------
+# belts (modelled round the fit rig's LowerTorso, centre z -1.0; imported relative to it)
+# --------------------------------------------------------------------------------------------
 
-SHOTS = {
+LT = -1.0  # the LowerTorso's centre in UpperTorso space
+
+
+def ring_pts(a, b, r, z, count=72, wobble=0.0, phase=0.0, cx=0.0):
+    pts = round_box_ring(a, b, r, count, z)[:-1]
+    return [(cx + p.x, p.y, p.z + wobble * math.sin(i * 0.9 + phase)) for i, p in enumerate(pts)]
+
+
+def belt_loop(width, thick, z, a=1.14, b=0.64, r=0.2, cx=0.0):
+    """A flat band round a body part (a belt, a cuff, a strap)."""
+    return W.ribbon(ring_pts(a, b, r, z, cx=cx), width, thick, side=lambda i: (0, 0, 1), closed=True)
+
+
+def belt_materials():
+    return {
+        "Rope": W.make_material("Belt_Rope", "Rope"),
+        "Sack": W.make_material("Belt_Sack", "Fabric", base="#6a5e41", dark="#463d2a", bleach="#857a5d", weave=60.0,
+                                bottom=-1.35, mud_amt=0.55),
+        "Canvas": W.make_material("Belt_Canvas", "Fabric", base="#5a573c", dark="#3d3b29", bleach="#777459",
+                                  bottom=-1.35, mud_amt=0.5),
+        "Nylon": W.make_material("Belt_Nylon", "Fabric", base="#545a41", dark="#393d2c", bleach="#71745c", weave=140.0,
+                                 bottom=-1.35, mud_amt=0.45),
+        "Webbing": W.make_material("Belt_Webbing", "Canvas", base="#4b4f38", dark="#33362a"),
+        "Leather": W.make_material("Belt_Leather", "Leather"),
+        "Steel": W.make_material("Belt_Steel", "Steel"),
+        "Rubber": W.make_material("Belt_Rubber", "Bakelite", base="#121212", light="#1c1c1c"),
+    }
+
+
+def mirrored(build):
+    """Roblox's importer mirrors X (Blender +X comes in on the character's left, as the fit rig's
+    labels say), so the belts, which carry the knife on the left hip, are built for the right and
+    flipped here."""
+    def wrapped(M):
+        parts = build(M)
+        for part in parts:
+            for v in part.bm.verts:
+                v.co.x = -v.co.x
+            bmesh.ops.recalc_face_normals(part.bm, faces=part.bm.faces)
+        return parts
+    return wrapped
+
+
+def build_rope_belt(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    for k, z in enumerate((LT + 0.04, LT - 0.03)):
+        add(f"Rope{k}", rope(ring_pts(1.15, 0.65, 0.22, z, wobble=0.008, phase=k * 1.7), 0.03, 8, closed=True),
+            M["Rope"], bevel=0.0)
+    knot = (-0.36, -0.69, LT)
+    add("Knot", W.sphere(knot, 0.055, 10, 8, (1.3, 0.8, 1.0)), M["Rope"], bevel=0.0)
+    for k, dx in enumerate((-0.03, 0.04)):
+        tail = [(knot[0] + dx, -0.7, LT - 0.02), (knot[0] + dx * 2, -0.72, LT - 0.17), (knot[0] + dx, -0.71, LT - 0.3)]
+        add(f"Tail{k}", rope(smooth_path(tail, 4), 0.024, 6), M["Rope"], bevel=0.0)
+    # a drawstring bag tied on at the right back hip
+    add("Bag", W.sphere((0.86, 0.5, LT - 0.2), 1.0, 14, 10, (0.17, 0.14, 0.2)), M["Sack"], bevel=0.0)
+    add("BagNeck", W.rod((0.86, 0.5, LT - 0.04), (0.86, 0.5, LT + 0.04), 0.05, 10, r1=0.08), M["Sack"], bevel=0.0)
+    add("BagTie", rope([(0.86 + math.cos(a) * 0.055, 0.5 + math.sin(a) * 0.055, LT - 0.02) for a in
+                        [2 * math.pi * i / 10 for i in range(10)]], 0.014, 6, closed=True), M["Rope"], bevel=0.0)
+    # a tin mug hung off the left back on a loop of cord
+    mx, my, mz = -0.82, 0.62, LT - 0.2
+    add("Mug", W.rod((mx, my, mz - 0.1), (mx, my, mz + 0.09), 0.1, 16), M["Steel"], bevel=0.0)
+    add("MugHandle", rope(smooth_path([(mx + 0.1, my, mz + 0.06), (mx + 0.17, my, mz), (mx + 0.1, my, mz - 0.06)], 4),
+                          0.012, 6), M["Steel"], bevel=0.0)
+    add("MugCord", rope([(mx + 0.1, my, mz + 0.06), (mx + 0.08, my + 0.02, LT - 0.02)], 0.012, 6), M["Rope"],
+        bevel=0.0)
+    # the knife loop at the left hip
+    add("KnifeLoop", rope([(-1.17 + math.cos(a) * 0.07, -0.1 + math.sin(a) * 0.07, LT - 0.08) for a in
+                           [2 * math.pi * i / 10 for i in range(10)]], 0.02, 6, closed=True), M["Rope"], bevel=0.0)
+    add("KnifeLoopTie", rope([(-1.16, -0.03, LT - 0.06), (-1.16, -0.02, LT + 0.02)], 0.018, 6), M["Rope"], bevel=0.0)
+    return parts
+
+
+def build_leather_belt(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    add("Belt", belt_loop(0.16, 0.03, LT), M["Leather"], bevel=0.0)
+    add("Buckle", W.rect_frame(0.2, 0.18, 0.026, 0.03, (0, -0.665, LT)), M["Steel"], bevel=0.004, segments=1)
+    add("Keeper", W.box((0.05, 0.035, 0.18), (0.16, -0.66, LT)), M["Leather"], bevel=0.006, segments=1)
+    for i, x in enumerate((-0.42, 0.42)):
+        add(f"Pouch{i}", W.pillow_box((x - 0.15, -0.86, LT - 0.22), (x + 0.15, -0.66, LT + 0.06), cuts=3,
+                                      bulge=(0.01, 0.02, 0.01), wrinkle=0.005, seed=1.0 + i), M["Canvas"], bevel=0.02,
+            segments=2)
+        add(f"Flap{i}", W.pillow_box((x - 0.16, -0.88, LT - 0.02), (x + 0.16, -0.665, LT + 0.09), cuts=2,
+                                     bulge=(0.004, 0.01, 0.012), seed=3.0 + i), M["Canvas"], bevel=0.016, segments=2)
+        add(f"Tab{i}", W.box((0.06, 0.02, 0.12), (x, -0.885, LT - 0.04)), M["Leather"], bevel=0.006, segments=1)
+        add(f"Stud{i}", W.tube(0.885, 0.9, 0.022, v=LT - 0.08, xc=x, seg=10), M["Steel"], bevel=0.003, segments=1)
+    # a canteen in a canvas cover at the right back, its steel cap on top
+    add("Canteen", W.pillow_box((0.6, 0.64, LT - 0.34), (0.98, 0.86, LT + 0.06), cuts=4, bulge=(0.03, 0.04, 0.02),
+                                wrinkle=0.005, seed=5.0), M["Canvas"], bevel=0.04, segments=2)
+    add("Cap", W.rod((0.79, 0.75, LT + 0.06), (0.79, 0.75, LT + 0.14), 0.05, 12), M["Steel"], bevel=0.0)
+    # the knife frog at the left hip
+    add("Frog", W.pillow_box((-1.22, -0.14, LT - 0.26), (-1.13, 0.1, LT + 0.09), cuts=2, bulge=(0.01, 0.004, 0.004),
+                             seed=6.0), M["Leather"], bevel=0.012, segments=1)
+    return parts
+
+
+def build_battle_belt(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    add("Sleeve", belt_loop(0.27, 0.06, LT, a=1.16, b=0.66, r=0.22), M["Nylon"], bevel=0.0)
+    for k, z in enumerate((LT + 0.06, LT - 0.06)):
+        add(f"Row{k}", belt_loop(0.045, 0.014, z, a=1.195, b=0.695, r=0.24), M["Webbing"], bevel=0.0)
+    add("Rigger", W.ribbon([(x, -0.7, LT) for x in (-0.36, -0.12, 0.12, 0.36)], 0.11, 0.02, side=(0, 0, 1)),
+        M["Webbing"], bevel=0.0)
+    add("Buckle", W.pillow_box((-0.1, -0.76, LT - 0.07), (0.1, -0.69, LT + 0.07), cuts=2, bulge=(0.004, 0.006, 0.004)),
+        M["Steel"], bevel=0.012, segments=2)
+    # two double magazine pouches at the front right
+    for i, x in enumerate((0.36, 0.62)):
+        add(f"Mag{i}", W.pillow_box((x - 0.12, -0.96, LT - 0.24), (x + 0.12, -0.72, LT + 0.06), cuts=3,
+                                    bulge=(0.008, 0.016, 0.006), wrinkle=0.003, seed=2.0 + i), M["Nylon"], bevel=0.018,
+            segments=2)
+        add(f"MagTop{i}", W.box((0.17, 0.14, 0.08), (x, -0.84, LT + 0.1)), M["Steel"], bevel=0.01, segments=2)
+        add(f"Bungee{i}", rope(smooth_path([(x - 0.1, -0.93, LT + 0.02), (x, -0.97, LT + 0.12),
+                                            (x + 0.1, -0.93, LT + 0.02)], 4), 0.011, 6), M["Rubber"], bevel=0.0)
+    # a medical pouch and a rolled dump pouch at the back, a canteen pouch at the left back
+    add("Med", W.pillow_box((0.24, 0.72, LT - 0.26), (0.7, 0.94, LT + 0.08), cuts=3, bulge=(0.01, 0.02, 0.01),
+                            wrinkle=0.004, seed=4.0), M["Nylon"], bevel=0.02, segments=2)
+    add("MedTab", W.box((0.08, 0.03, 0.1), (0.47, 0.95, LT + 0.1)), M["Webbing"], bevel=0.006, segments=1)
+    add("Dump", W.rod((-0.7, 0.8, LT - 0.02), (-0.24, 0.8, LT - 0.02), 0.09, 12), M["Nylon"], bevel=0.0)
+    add("Canteen", W.pillow_box((-1.1, 0.34, LT - 0.32), (-0.82, 0.66, LT + 0.06), cuts=3, bulge=(0.02, 0.02, 0.01),
+                                wrinkle=0.004, seed=5.0), M["Nylon"], bevel=0.02, segments=2)
+    add("CanteenCap", W.rod((-0.96, 0.5, LT + 0.06), (-0.96, 0.5, LT + 0.13), 0.045, 12), M["Rubber"], bevel=0.0)
+    # the knife sheath loop at the left hip
+    add("Frog", W.pillow_box((-1.24, -0.36, LT - 0.24), (-1.15, -0.12, LT + 0.1), cuts=2, bulge=(0.008, 0.004, 0.004),
+                             seed=6.0), M["Webbing"], bevel=0.01, segments=1)
+    return parts
+
+
+# --------------------------------------------------------------------------------------------
+# gloves (modelled on the fit rig's left hand, centre (1.5, 0, -1.48); symmetric, so the same
+# piece goes on either hand)
+# --------------------------------------------------------------------------------------------
+
+HX, HZ = 1.5, -1.48
+
+
+def glove_materials():
+    return {
+        "Wool": W.make_material("Glove_Wool", "Wool", base="#5c534a", dark="#3d3630", stripe="#4a3a30",
+                                stripes=(9.0, 9.1)),
+        "Darn": W.make_material("Glove_Darn", "Wool", base="#6a5b44", dark="#463c2e", stripe="#4a3a30",
+                                stripes=(9.0, 9.1)),
+        "Leather": W.make_material("Glove_Leather", "Leather", base="#5a3c24", dark="#2e1c10", light="#86603e"),
+        "Canvas": W.make_material("Glove_Canvas", "Fabric", base="#6e6448", dark="#4a432f", bleach="#8a8164",
+                                  bottom=-1.7, mud_amt=0.4),
+        "Nylon": W.make_material("Glove_Nylon", "Fabric", base="#3c4030", dark="#282b20", bleach="#555a46",
+                                 weave=160.0, bottom=-1.7, mud_amt=0.3),
+        "Rubber": W.make_material("Glove_Rubber", "Bakelite", base="#141414", light="#202020"),
+        "Webbing": W.make_material("Glove_Webbing", "Canvas", base="#33362a", dark="#22241c"),
+    }
+
+
+def build_wool_mitts(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    # fingerless: the knit stops short of the fingers' edge
+    add("Shell", W.pillow_box((HX - 0.54, -0.54, HZ - 0.1), (HX + 0.54, 0.54, HZ + 0.17), cuts=4,
+                              bulge=(0.015, 0.015, 0.01), wrinkle=0.008, seed=1.0), M["Wool"], bevel=0.03, segments=2)
+    add("Cuff", W.pillow_box((HX - 0.64, -0.64, HZ + 0.12), (HX + 0.64, 0.64, HZ + 0.34), cuts=3,
+                             bulge=(0.01, 0.01, 0.0), wrinkle=0.01, seed=2.0), M["Wool"], bevel=0.03, segments=2)
+    add("Darn", W.pillow_box((HX - 0.18, -0.57, HZ - 0.02), (HX + 0.14, -0.53, HZ + 0.12), cuts=2,
+                             bulge=(0.0, 0.006, 0.0), seed=3.0), M["Darn"], bevel=0.008, segments=1)
+    return parts
+
+
+def build_work_gloves(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    add("Shell", W.pillow_box((HX - 0.55, -0.55, HZ - 0.19), (HX + 0.55, 0.55, HZ + 0.17), cuts=4,
+                              bulge=(0.02, 0.02, 0.012), wrinkle=0.01, seed=1.0), M["Leather"], bevel=0.04, segments=2)
+    # finger seams along the front, a canvas gauntlet flaring round the wrist
+    for k in range(3):
+        x = HX - 0.27 + k * 0.27
+        add(f"Seam{k}", W.ribbon([(x, -0.565, HZ - 0.18), (x, -0.57, HZ - 0.02)], 0.02, 0.008, side=(1, 0, 0)),
+            M["Leather"], bevel=0.0)
+    add("Gauntlet", W.pillow_box((HX - 0.68, -0.68, HZ + 0.12), (HX + 0.68, 0.68, HZ + 0.46), cuts=3,
+                                 bulge=(0.02, 0.02, 0.0), taper_top=(0, 1.08), wrinkle=0.01, seed=2.0), M["Canvas"],
+        bevel=0.03, segments=2)
+    add("Binding", belt_loop(0.04, 0.02, HZ + 0.45, a=0.69, b=0.69, r=0.12, cx=HX), M["Leather"], bevel=0.0)
+    return parts
+
+
+def build_tac_gloves(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    add("Shell", W.pillow_box((HX - 0.54, -0.54, HZ - 0.18), (HX + 0.54, 0.54, HZ + 0.17), cuts=4,
+                              bulge=(0.012, 0.012, 0.01), wrinkle=0.006, seed=1.0), M["Nylon"], bevel=0.035, segments=2)
+    add("Palm", W.pillow_box((HX - 0.5, -0.5, HZ - 0.2), (HX + 0.5, 0.5, HZ - 0.12), cuts=3,
+                             bulge=(0.004, 0.004, 0.006), seed=2.0), M["Leather"], bevel=0.02, segments=2)
+    # moulded knuckle armour on the front, padded finger backs under it
+    add("Knuckles", W.pillow_box((HX - 0.4, -0.62, HZ - 0.02), (HX + 0.4, -0.54, HZ + 0.12), cuts=3,
+                                 bulge=(0.006, 0.02, 0.006), seed=3.0), M["Rubber"], bevel=0.02, segments=2)
+    for k in range(4):
+        x = HX - 0.33 + k * 0.22
+        add(f"Pad{k}", W.pillow_box((x - 0.08, -0.6, HZ - 0.17), (x + 0.08, -0.55, HZ - 0.05), cuts=2,
+                                    bulge=(0.004, 0.01, 0.004), seed=4.0 + k), M["Rubber"], bevel=0.012, segments=1)
+    add("Cuff", W.pillow_box((HX - 0.62, -0.62, HZ + 0.12), (HX + 0.62, 0.62, HZ + 0.3), cuts=3,
+                             bulge=(0.006, 0.006, 0.0), seed=8.0), M["Nylon"], bevel=0.02, segments=2)
+    add("Strap", belt_loop(0.07, 0.018, HZ + 0.2, a=0.645, b=0.645, r=0.1, cx=HX), M["Webbing"], bevel=0.0)
+    add("StrapTab", W.box((0.1, 0.03, 0.08), (HX, -0.66, HZ + 0.2)), M["Webbing"], bevel=0.006, segments=1)
+    return parts
+
+
+# --------------------------------------------------------------------------------------------
+# boots (modelled on the fit rig's left shin, centre (0.5, 0, -3.0); the foot below it, centre
+# z -3.745; two meshes: Shaft on the shin, Foot on the foot)
+# --------------------------------------------------------------------------------------------
+
+BX, SZ, FZ = 0.5, -3.0, -3.745
+
+
+def boot_materials():
+    return {
+        "Leather": W.make_material("Boot_Leather", "Leather", base="#3a281a", dark="#1e140c", light="#5e4430"),
+        "Kirza": W.make_material("Boot_Kirza", "Leather", base="#241c16", dark="#120d09", light="#3e3228"),
+        "Sole": W.make_material("Boot_Sole", "Bakelite", base="#161412", light="#22201c"),
+        "Wrap": W.make_material("Boot_Wrap", "Fabric", base="#6a604a", dark="#463f30", bleach="#857b62",
+                                bottom=-3.9, mud_amt=0.9),
+        "Wrap2": W.make_material("Boot_Wrap2", "Wool", base="#5a5048", dark="#3c3530", stripe="#4a3a30",
+                                 stripes=(9.0, 9.1)),
+        "Rope": W.make_material("Boot_Rope", "Rope"),
+        "Webbing": W.make_material("Boot_Webbing", "Canvas", base="#2e2a24", dark="#1e1b17"),
+        "Steel": W.make_material("Boot_Steel", "Steel"),
+        "Guard": W.make_material("Boot_Guard", "Paint", base="#2d3027"),
+    }
+
+
+def boot_foot(add, M, mat, toe=None, lug=False):
+    add("Foot", W.pillow_box((BX - 0.53, -0.66, FZ - 0.12), (BX + 0.53, 0.55, FZ + 0.17), cuts=4,
+                             bulge=(0.02, 0.03, 0.03), wrinkle=0.006, seed=11.0), mat, bevel=0.05, segments=2,
+        group="Foot")
+    add("Sole", W.pillow_box((BX - 0.56, -0.7, FZ - 0.2), (BX + 0.56, 0.58, FZ - 0.1), cuts=2,
+                             bulge=(0.004, 0.006, 0.0), seed=12.0), M["Sole"], bevel=0.02, segments=2, group="Foot")
+    add("Heel", W.box((1.08, 0.36, 0.06), (BX, 0.38, FZ - 0.22)), M["Sole"], bevel=0.015, segments=1, group="Foot")
+    if lug:
+        for k in range(6):
+            add(f"Lug{k}", W.box((1.06, 0.06, 0.03), (BX, -0.6 + k * 0.16, FZ - 0.215)), M["Sole"], bevel=0.008,
+                segments=1, group="Foot")
+    if toe:
+        add("Toe", W.pillow_box((BX - 0.5, -0.71, FZ - 0.1), (BX + 0.5, -0.5, FZ + 0.12), cuts=2,
+                                bulge=(0.01, 0.02, 0.02), seed=13.0), toe, bevel=0.04, segments=2, group="Foot")
+
+
+def build_wrapped_boots(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    boot_foot(add, M, M["Leather"])
+    # cloth wound round the shin in overlapping slanted turns, tied with twine
+    for k in range(7):
+        z = SZ - 0.52 + k * 0.14
+        mat = M["Wrap"] if k % 3 else M["Wrap2"]
+        pts = [(x, y, zz + 0.05 * (y / 0.56)) for x, y, zz in ring_pts(0.56, 0.56, 0.16, z, count=40, cx=BX)]
+        add(f"Turn{k}", W.ribbon(pts, 0.17, 0.035, side=lambda i: (0, 0, 1), closed=True), mat, bevel=0.0,
+            group="Shaft")
+    for k, z in enumerate((SZ - 0.42, SZ + 0.3)):
+        add(f"Twine{k}", rope(ring_pts(0.6, 0.6, 0.18, z, count=40, cx=BX), 0.016, 6, closed=True), M["Rope"],
+            bevel=0.0, group="Shaft")
+    cross = [(BX - 0.3, -0.6, SZ - 0.4), (BX + 0.3, -0.61, SZ - 0.05), (BX - 0.28, -0.61, SZ + 0.28)]
+    add("Cross", rope(smooth_path(cross, 4), 0.016, 6), M["Rope"], bevel=0.0, group="Shaft")
+    return parts
+
+
+def build_kirza(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    boot_foot(add, M, M["Kirza"], toe=M["Kirza"])
+    # the tall tarpaulin shaft, creased at the ankle, flaring a little at the top
+    add("Shaft", W.pillow_box((BX - 0.56, -0.56, SZ - 0.62), (BX + 0.56, 0.56, SZ + 0.52), cuts=5,
+                              bulge=(0.015, 0.015, 0.0), taper_top=(0, 1.05), wrinkle=0.012, seed=1.0), M["Kirza"],
+        bevel=0.04, segments=2, group="Shaft")
+    add("Top", belt_loop(0.05, 0.02, SZ + 0.5, a=0.6, b=0.6, r=0.14, cx=BX), M["Leather"], bevel=0.0, group="Shaft")
+    for k, z in enumerate((SZ - 0.48, SZ - 0.36)):
+        add(f"Crease{k}", belt_loop(0.03, 0.012, z, a=0.575, b=0.575, r=0.14, cx=BX), M["Kirza"], bevel=0.0,
+            group="Shaft")
+    return parts
+
+
+def build_combat_boots(M):
+    parts = []
+
+    def add(name, bm, mat, **kw):
+        parts.append(W.Part(name, bm, mat, **kw))
+
+    boot_foot(add, M, M["Leather"], toe=M["Leather"], lug=True)
+    add("Shaft", W.pillow_box((BX - 0.55, -0.56, SZ - 0.62), (BX + 0.55, 0.55, SZ + 0.12), cuts=4,
+                              bulge=(0.012, 0.012, 0.0), wrinkle=0.008, seed=1.0), M["Leather"], bevel=0.04,
+        segments=2, group="Shaft")
+    add("Collar", belt_loop(0.09, 0.04, SZ + 0.1, a=0.6, b=0.6, r=0.14, cx=BX), M["Webbing"], bevel=0.0,
+        group="Shaft")
+    # laces up the front, speed hooks either side
+    for k in range(6):
+        z = SZ - 0.52 + k * 0.12
+        for s in (-1, 1):
+            add(f"Lace{k}{s}", W.ribbon([(BX - 0.13, -0.575, z), (BX + 0.13, -0.58, z + s * 0.05)], 0.022, 0.01,
+                                        side=(0, 0, 1)), M["Webbing"], bevel=0.0, group="Shaft")
+            add(f"Hook{k}{s}", W.tube(0.56, 0.6, 0.018, v=z, xc=BX + s * 0.16, seg=8), M["Steel"], bevel=0.0,
+                group="Shaft")
+    # a steel shin guard strapped on over the boot
+    add("Guard", W.pillow_box((BX - 0.36, -0.68, SZ - 0.38), (BX + 0.36, -0.6, SZ + 0.46), cuts=3,
+                              bulge=(0.0, 0.04, 0.0), taper_top=(0, 0.85), seed=2.0), M["Guard"], bevel=0.02,
+        segments=2, group="Shaft")
+    for k, z in enumerate((SZ - 0.2, SZ + 0.28)):
+        add(f"GuardStrap{k}", belt_loop(0.07, 0.016, z, a=0.6, b=0.66, r=0.14, cx=BX), M["Webbing"], bevel=0.0,
+            group="Shaft")
+    return parts
+
+
+# asset: (materials, builder, mesh groups, the body part it is worn on, shots)
+TORSO_SHOTS = {
     "front34": ((-2.8, -4.4, 1.3), (0, -0.4, -0.1), dict(lens=45), (1400, 1100)),
     "back34": ((3.0, 4.6, 1.5), (0, 0.5, -0.1), dict(lens=45), (1400, 1100)),
     "side": ((6.0, -0.2, 0.0), (0, 0.0, -0.1), dict(ortho=4.6), (1200, 1200)),
+}
+BELT_SHOTS = {
+    "front34": ((-2.4, -3.8, 0.2), (0, -0.2, LT), dict(lens=45), (1400, 1100)),
+    "back34": ((2.6, 3.9, 0.3), (0, 0.3, LT), dict(lens=45), (1400, 1100)),
+}
+GLOVE_SHOTS = {
+    "front34": ((HX - 1.6, -2.6, HZ + 0.6), (HX, 0, HZ + 0.05), dict(lens=50), (1200, 1000)),
+    "side": ((HX + 2.6, -0.8, HZ + 0.4), (HX, 0, HZ + 0.05), dict(lens=50), (1200, 1000)),
+}
+BOOT_SHOTS = {
+    "front34": ((BX - 2.0, -3.4, SZ + 0.4), (BX, 0, SZ - 0.35), dict(lens=50), (1200, 1200)),
+    "side": ((BX + 3.6, -0.6, SZ + 0.2), (BX, 0, SZ - 0.35), dict(lens=50), (1200, 1200)),
+}
+BODY = ("Body",)
+BUILDERS = {
+    "PatchedVest": (vest_materials, build_vest, BODY, "UpperTorso", TORSO_SHOTS),
+    "PlateCarrier": (carrier_materials, build_carrier, BODY, "UpperTorso", TORSO_SHOTS),
+    "RopeSack": (sack_materials, build_sack, BODY, "UpperTorso", TORSO_SHOTS),
+    "FramePack": (frame_materials, build_frame, BODY, "UpperTorso", TORSO_SHOTS),
+    "RopeBelt": (belt_materials, mirrored(build_rope_belt), BODY, "LowerTorso", BELT_SHOTS),
+    "LeatherBelt": (belt_materials, mirrored(build_leather_belt), BODY, "LowerTorso", BELT_SHOTS),
+    "BattleBelt": (belt_materials, mirrored(build_battle_belt), BODY, "LowerTorso", BELT_SHOTS),
+    "WoolMitts": (glove_materials, build_wool_mitts, BODY, "Hand", GLOVE_SHOTS),
+    "WorkGloves": (glove_materials, build_work_gloves, BODY, "Hand", GLOVE_SHOTS),
+    "TacGloves": (glove_materials, build_tac_gloves, BODY, "Hand", GLOVE_SHOTS),
+    "WrappedBoots": (boot_materials, build_wrapped_boots, ("Shaft", "Foot"), "LowerLeg/Foot", BOOT_SHOTS),
+    "Kirza": (boot_materials, build_kirza, ("Shaft", "Foot"), "LowerLeg/Foot", BOOT_SHOTS),
+    "CombatBoots": (boot_materials, build_combat_boots, ("Shaft", "Foot"), "LowerLeg/Foot", BOOT_SHOTS),
+}
+# where each body part's centre sits in the modelling space (UpperTorso space, Blender axes): the
+# importer subtracts it so each mesh is placed relative to the part it is worn on
+MOUNTS = {
+    "UpperTorso": (0.0, 0.0, 0.0),
+    "LowerTorso": (0.0, 0.0, LT),
+    "Hand": (HX, 0.0, HZ),
+    "LowerLeg": (BX, 0.0, SZ),
+    "Foot": (BX, 0.0, FZ),
 }
 
 
@@ -648,12 +1024,14 @@ def main():
     rig_col = bpy.data.collections.new("FitRig")
     scene.collection.children.link(rig_col)
     W.r15_fit_rig(rig_col)
-    mats_fn, build_fn = BUILDERS[NAME]
+    mats_fn, build_fn, groups, mount, shots = BUILDERS[NAME]
     M = mats_fn()
     objs = [W.to_object(p, col) for p in build_fn(M)]
-    shots = [(k, *v) for k, v in SHOTS.items()]
-    W.finish(NAME, ROOT, STAGE, col, M, objs, ("Body",), {"Mount": Vector((0, 0, 0))}, shots, W.FLAT,
-             notes="UpperTorso space: weld at the UpperTorso centre with no offset (Mount).")
+    shots = [(k, *v) for k, v in shots.items()]
+    size = 1024 if mount == "UpperTorso" else 512
+    W.finish(NAME, ROOT, STAGE, col, M, objs, groups, {"Mount": Vector((0, 0, 0))}, shots, W.FLAT, tex=size,
+             notes=f"Modelled in UpperTorso space; worn on {mount}. Body-part centres in that space "
+                   "(Blender axes): " + ", ".join(f"{k} {v}" for k, v in MOUNTS.items()))
 
 
 if __name__ == "__main__":

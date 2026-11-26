@@ -7,16 +7,26 @@
 --                      (assets/ui/build_visor.py)
 --   no mask / spent    the edges pulse red, quicker as the air gets hotter
 --   the dose           as it climbs the world goes a sick green and loses its colour
+--   hot air            the hotter the district, the more the light sickens and flattens, and
+--                      faint green specks drift in it (the air you shouldn't be breathing)
 -- Down in the clean air of the Undercroft there's nothing at all.
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local ActionController = require(script.Parent.Parent.ActionController)
+local Life = require(ReplicatedStorage.Shared.Config.Life)
 
 local player = Players.LocalPlayer
 
 local Radiation = {}
+
+-- The air by the district's level (RadLevel 0-4): how far the light turns, loses colour and
+-- flattens, and how many specks drift round you each second.
+local HAZE_TINT = Color3.fromRGB(214, 228, 176)
+local HAZE_PER_LEVEL = { tint = 0.07, saturation = -0.07, contrast = -0.03, specks = 7 }
 
 local RIM = Color3.fromRGB(6, 7, 6)
 local DANGER = Color3.fromRGB(170, 18, 10)
@@ -101,6 +111,43 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 	tint.Name = "AG_Radiation"
 	tint.Parent = Lighting
 
+	-- the hot air: a cast over the light, and specks drifting through the air round the camera
+	local haze = Instance.new("ColorCorrectionEffect")
+	haze.Name = "AG_RadHaze"
+	haze.Parent = Lighting
+	local volume = Instance.new("Part")
+	volume.Name = "AG_Spores"
+	volume.Anchored = true
+	volume.CanCollide = false
+	volume.CanQuery = false
+	volume.CanTouch = false
+	volume.Transparency = 1
+	volume.Size = Vector3.new(36, 16, 36)
+	volume.Parent = Workspace.CurrentCamera
+	local spores = Instance.new("ParticleEmitter")
+	spores.Texture = Life.DOT
+	spores.Shape = Enum.ParticleEmitterShape.Box
+	spores.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	spores.Rate = 0
+	spores.Lifetime = NumberRange.new(5, 9)
+	spores.Speed = NumberRange.new(0.05, 0.3)
+	spores.SpreadAngle = Vector2.new(180, 180)
+	spores.Acceleration = Vector3.new(0, 0.05, 0)
+	spores.Drag = 2
+	spores.WindAffectsDrag = true
+	spores.Size = NumberSequence.new(0.05, 0.09)
+	spores.Color = ColorSequence.new(Color3.fromRGB(150, 220, 110))
+	spores.LightEmission = 0.8
+	spores.LightInfluence = 0.3
+	spores.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.35),
+		NumberSequenceKeypoint.new(0.75, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	spores.Parent = volume
+	local hot = 0 -- eases between districts
+
 	local masked = 0 -- eases the rim in and out as the mask goes on and off
 	local breath = 0
 	local pulse = 0
@@ -111,6 +158,8 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 			visor.Enabled = false
 			tint.TintColor = Color3.new(1, 1, 1)
 			tint.Saturation = 0
+			haze.Enabled = false
+			spores.Rate = 0
 			return
 		end
 		visor.Enabled = true
@@ -155,6 +204,15 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local sick = math.clamp((share - 0.15) / 0.85, 0, 1) * (0.85 + 0.15 * math.sin(pulse * 0.5))
 		tint.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(200, 235, 150), sick)
 		tint.Saturation = -0.35 * sick
+
+		-- the district's air: none in clean air, more with each level
+		hot += ((if clean then 0 else math.clamp(level, 0, 4)) - hot) * math.min(1, dt * 0.8)
+		haze.Enabled = hot > 0.02
+		haze.TintColor = Color3.new(1, 1, 1):Lerp(HAZE_TINT, math.min(1, hot * HAZE_PER_LEVEL.tint))
+		haze.Saturation = hot * HAZE_PER_LEVEL.saturation
+		haze.Contrast = hot * HAZE_PER_LEVEL.contrast
+		spores.Rate = hot * HAZE_PER_LEVEL.specks
+		volume.CFrame = Workspace.CurrentCamera.CFrame
 	end
 end
 

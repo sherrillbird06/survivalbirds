@@ -1,0 +1,36 @@
+{
+  "asset": "FramePack",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "FramePack_Body": {
+      "center": [
+        -0.0,
+        0.0218,
+        0.4743
+      ],
+      "size": [
+        2.48,
+        2.0515,
+        2.4515
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "FramePack_Color.png",
+    "Roughness": "FramePack_Roughness.png",
+    "Metalness": "FramePack_Metalness.png",
+    "Normal": "FramePack_Normal.png"
+  },
+  "triangles": {
+    "FramePack_Body": 7092
+  },
+  "notes": "UpperTorso space: weld at the UpperTorso centre with no offset (Mount)."
+}
