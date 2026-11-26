@@ -20,6 +20,7 @@ export type Roll = {
 	loaded: number?, -- rounds in a gun's magazine (Types.ItemInstance)
 	condition: number?, -- wear (Config/Upkeep)
 	jammed: boolean?,
+	issued: boolean?, -- the respawn kit (Types.ItemInstance)
 }
 
 local WEAPON_MINORS = { "headshotDamage", "creatureDamage", "reloadSpeed" }
@@ -71,12 +72,30 @@ local function statValue(
 end
 
 -- Rolls one non-stackable item (weapon or gear) at a base gear score.
+-- A piece of clothing at a rarity: each of its effects rolled in its range and scaled by the
+-- rarity's statScale. No gear score, brands or talents.
+function ItemRoll.clothing(template: Items.ItemTemplate, rarityId: string, rng: Random): Roll
+	local rarity = Rarities.get(rarityId)
+	local rolls: { [string]: number } = {}
+	local effects: { Items.Effect } = template.effects or {}
+	for _, effect in effects do
+		local value = (effect.min + (effect.max - effect.min) * rng:NextNumber()) * rarity.statScale
+		rolls[effect.stat] = if effect.stat == "armor" or effect.stat == "carry"
+			then math.floor(value + 0.5)
+			else math.floor(value * 1000 + 0.5) / 1000
+	end
+	return { itemId = template.id, rarity = rarity.id, level = 0, rolls = rolls }
+end
+
 function ItemRoll.equipment(
 	template: Items.ItemTemplate,
 	rarityId: string,
 	baseLevel: number,
 	rng: Random
 ): Roll
+	if template.kind == "Clothing" then
+		return ItemRoll.clothing(template, rarityId, rng)
+	end
 	local rarity = Rarities.get(if template.exoticTalent then "Exotic" else rarityId)
 	local level = baseLevel + rarity.levelBonus + rng:NextInteger(-LEVEL_SPREAD, LEVEL_SPREAD)
 	local rolls: { [string]: number } = {}
@@ -122,22 +141,26 @@ function ItemRoll.stack(template: Items.ItemTemplate, count: number): Roll
 	return { itemId = template.id, rarity = "Standard", level = 0, rolls = {}, count = count }
 end
 
--- Every item a loot table yields for one kill or crate.
--- `level` and `bias` are added to the table's gear score and rarity bias (a district's tier).
-function ItemRoll.loot(tableId: string, rng: Random, level: number?, bias: number?): { Roll }
-	local lootTable = LootTables.get(tableId)
+-- Every item one loot table yields (ItemRoll.loot, or a table built in a spec).
+function ItemRoll.rollTable(
+	lootTable: LootTables.LootTable,
+	rng: Random,
+	level: number?,
+	bias: number?
+): { Roll }
 	local results: { Roll } = {}
-	if lootTable == nil then
-		return results
-	end
 	for _ = 1, lootTable.rolls do
 		local entry = pickWeighted(rng, lootTable.entries, function(e: LootTables.Entry): number
 			return e.weight
 		end)
 		if entry and entry.item ~= "Nothing" then
 			local template: Items.ItemTemplate?
+			local pool = string.match(entry.item, "^Clothing:(.+)$")
 			if entry.item == "AnyGear" or entry.item == "AnyWeapon" then
 				local options = Items.ofKind(if entry.item == "AnyGear" then "Gear" else "Weapon")
+				template = if #options > 0 then options[rng:NextInteger(1, #options)] else nil
+			elseif pool then
+				local options = Items.clothingIn(pool)
 				template = if #options > 0 then options[rng:NextInteger(1, #options)] else nil
 			else
 				template = Items.get(entry.item)
@@ -157,6 +180,16 @@ function ItemRoll.loot(tableId: string, rng: Random, level: number?, bias: numbe
 		end
 	end
 	return results
+end
+
+-- Every item a loot table yields for one kill or crate.
+-- `level` and `bias` are added to the table's gear score and rarity bias (a district's tier).
+function ItemRoll.loot(tableId: string, rng: Random, level: number?, bias: number?): { Roll }
+	local lootTable = LootTables.get(tableId)
+	if lootTable == nil then
+		return {}
+	end
+	return ItemRoll.rollTable(lootTable, rng, level, bias)
 end
 
 return ItemRoll

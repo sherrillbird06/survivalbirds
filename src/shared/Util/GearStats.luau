@@ -6,6 +6,7 @@
 local Config = script.Parent.Parent.Config
 local Items = require(Config.Items)
 local Talents = require(Config.Talents)
+local Wearables = require(Config.Wearables)
 local Types = require(script.Parent.Parent.Types)
 
 local GearStats = {}
@@ -38,7 +39,12 @@ function GearStats.compute(gear: { Types.ItemInstance }): Types.PlayerStats
 	local stats = empty()
 	for _, item in gear do
 		local template = Items.get(item.itemId)
-		if template and template.kind == "Gear" then
+		if template and template.kind == "Clothing" then
+			-- clothing adds its effects: armour, pockets, radiation resistance, concealment
+			for statId, value in item.rolls do
+				add(stats, statId, value)
+			end
+		elseif template and template.kind == "Gear" then
 			for statId, value in item.rolls do
 				add(stats, statId, value)
 			end
@@ -72,6 +78,8 @@ function GearStats.compute(gear: { Types.ItemInstance }): Types.PlayerStats
 		end
 	end
 	stats.armor = math.floor(stats.armor * (1 + armorPct) + 0.5)
+	stats.radResist = math.min(stats.radResist, Wearables.RAD_RESIST_CAP)
+	stats.concealment = math.min(stats.concealment, Wearables.CONCEALMENT_CAP)
 	stats.health = math.floor(stats.health + 0.5)
 	return stats
 end
