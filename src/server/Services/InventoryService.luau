@@ -160,6 +160,7 @@ local function sendSnapshot(player: Player)
 		inventory = profile.inventory,
 		stash = profile.stash,
 		equipped = equippedMap(profile),
+		seen = profile.seen or {},
 		weight = GearStats.weight(profile.inventory),
 		maxWeight = current.carry,
 		stats = current,
@@ -243,6 +244,9 @@ function InventoryService.grant(
 				if roll.contaminated then
 					contaminated += 1
 				end
+				-- owned at least once: the pack stops tagging it NEW once it's been looked at
+				profile.seen = profile.seen or {}
+				profile.seen[roll.itemId] = true
 				local stacked = false
 				if template.maxStack and not roll.contaminated then
 					for _, item in profile.inventory do
@@ -747,8 +751,9 @@ end
 
 -- The issued kit (Config/Wearables): every piece you have no issued one of is handed out again,
 -- the P9 with a full magazine, and the pieces meant to be worn go on where their slots are free.
--- Runs on joining and on every respawn, so it's back after a death and never doubled.
-local function ensureIssuedKit(player: Player, profile: Types.Profile)
+-- Runs on joining and on every respawn, so it's back after a death and never doubled. `extra` (the
+-- knife) is granted with it, in one go, so the pack's first snapshot has the whole starting kit.
+local function ensureIssuedKit(player: Player, profile: Types.Profile, extra: { ItemRoll.Roll })
 	local function issuedOf(itemId: string): Item?
 		for _, item in profile.inventory do
 			if item.issued and item.itemId == itemId then
@@ -758,7 +763,7 @@ local function ensureIssuedKit(player: Player, profile: Types.Profile)
 		return nil
 	end
 	local rng = Random.new()
-	local rolls = {}
+	local rolls = table.clone(extra)
 	for _, entry in Wearables.KIT do
 		local template = Items.get(entry.item)
 		if template and issuedOf(entry.item) == nil then
@@ -794,11 +799,11 @@ local function ensureIssuedKit(player: Player, profile: Types.Profile)
 end
 
 -- Everyone always has a knife in their pack: given on joining and again on every respawn. It
--- goes in the pack, not the sheath; sheathing it is up to you.
-local function ensureKnife(player: Player, profile: Types.Profile)
+-- goes in the pack, not the sheath; sheathing it is up to you. The roll for one, if it's missing.
+local function knifeRoll(profile: Types.Profile): { ItemRoll.Roll }
 	local template = Items.get(KNIFE)
 	if template == nil or template.slot == nil then
-		return
+		return {}
 	end
 	local function find(): Item?
 		for _, item in profile.inventory do
@@ -808,9 +813,7 @@ local function ensureKnife(player: Player, profile: Types.Profile)
 		end
 		return nil
 	end
-	if find() == nil then
-		InventoryService.grant(player, { ItemRoll.equipment(template, "Standard", 100, Random.new()) }, false)
-	end
+	return if find() == nil then { ItemRoll.equipment(template, "Standard", 100, Random.new()) } else {}
 end
 
 local function promptOn(
@@ -863,8 +866,7 @@ end
 function InventoryService.start()
 	local function onProfile(player: Player, profile: Types.Profile)
 		refreshStats(player, true)
-		ensureIssuedKit(player, profile)
-		ensureKnife(player, profile)
+		ensureIssuedKit(player, profile, knifeRoll(profile))
 		refreshStats(player, true)
 		sendSnapshot(player)
 	end
@@ -881,8 +883,7 @@ function InventoryService.start()
 			character:WaitForChild("Humanoid")
 			local profile = DataService.get(player)
 			if profile then
-				ensureIssuedKit(player, profile)
-				ensureKnife(player, profile)
+				ensureIssuedKit(player, profile, knifeRoll(profile))
 			end
 			refreshStats(player, true) -- full health and armor on respawn
 			sendSnapshot(player)

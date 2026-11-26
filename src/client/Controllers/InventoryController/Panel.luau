@@ -31,12 +31,15 @@ export type ViewModel = {
 	canDiscard: boolean,
 	discardArmed: boolean,
 	isEquipped: (itemId: string) -> boolean,
+	isNew: (itemId: string) -> boolean, -- never owned before this look in the pack
 }
 
 export type Callbacks = {
 	onSelect: (item: Item) -> (),
 	onTab: (index: number) -> (),
 	onClose: () -> (),
+	-- a tapped or clicked key hint: the same as its key (touch has no keys)
+	onAction: (kind: "Primary" | "Store" | "Discard") -> (),
 }
 
 export type Panel = {
@@ -53,9 +56,31 @@ local GRID_ROWS = 4
 local PADDING = 20
 local REFERENCE_HEIGHT = 780 -- viewport height the layout is drawn for; UIScale fits others
 
-local LOADOUT_SLOTS =
-	{ "Primary", "Sidearm", "Melee", "Mask", "Chest", "Backpack", "Gloves", "Holster", "Boots" }
-local STAT_ORDER = { "armor", "health", "weaponDamage", "headshotDamage", "creatureDamage", "reloadSpeed" }
+-- the three weapons, then everything worn, in the pack's order (Config/Items WEAR_SLOTS)
+local LOADOUT_SLOTS = { "Primary", "Sidearm", "Melee" }
+for _, slot in Items.WEAR_SLOTS do
+	table.insert(LOADOUT_SLOTS, slot)
+end
+local LOADOUT_ROW = 30
+local STAT_ORDER = {
+	"armor",
+	"health",
+	"weaponDamage",
+	"headshotDamage",
+	"creatureDamage",
+	"reloadSpeed",
+	"radResist",
+	"concealment",
+	"carry",
+}
+-- the loadout's totals: clothing's stats read as what they are
+local TOTAL_NAMES: { [string]: string } = {
+	radResist = "RADIATION RESISTANCE",
+	concealment = "CONCEALMENT",
+	carry = "CARRY",
+}
+local PERCENT_TOTALS: { [string]: boolean } = { radResist = true, concealment = true }
+local RARE_RANK = 4 -- Superior and up (Config/Rarities)
 -- What the loadout calls each slot: weapons ride on your back, in your holster and in your sheath,
 -- and the number is the key that draws them (there's no hotbar on screen).
 local SLOT_LABELS: { [string]: string } = {
@@ -172,8 +197,10 @@ local function keycap(parent: Instance, key: string): Frame
 	return cap
 end
 
-local function hint(parent: Instance, key: string, text: string, order: number, color: Color3?): Frame
-	local row = Instance.new("Frame")
+local function hint(parent: Instance, key: string, text: string, order: number, color: Color3?): TextButton
+	local row = Instance.new("TextButton")
+	row.Text = ""
+	row.AutoButtonColor = false
 	row.BackgroundTransparency = 1
 	row.AutomaticSize = Enum.AutomaticSize.X
 	row.Size = UDim2.fromOffset(0, 20)
@@ -208,7 +235,34 @@ local function itemName(item: Item): string
 	return if template then template.displayName else item.itemId
 end
 
-local function tile(parent: Instance, item: Item, selected: boolean, equipped: boolean, onClick: () -> ())
+-- An item's tags, most telling first: NEW (never owned before), EVENT (an event reward), RARE
+-- (Superior and up), ISSUED (the respawn kit).
+local function tags(item: Item, isNew: boolean): { { text: string, color: Color3 } }
+	local template = Items.get(item.itemId)
+	local found = {}
+	if isNew then
+		table.insert(found, { text = "NEW", color = Theme.ACCENT })
+	end
+	if template and template.event then
+		table.insert(found, { text = "EVENT", color = Theme.TEXT })
+	end
+	if Rarities.rank(item.rarity) >= RARE_RANK then
+		table.insert(found, { text = "RARE", color = rarityColor(item) })
+	end
+	if item.issued then
+		table.insert(found, { text = "ISSUED", color = Theme.TEXT_DIM })
+	end
+	return found
+end
+
+local function tile(
+	parent: Instance,
+	item: Item,
+	selected: boolean,
+	equipped: boolean,
+	isNew: boolean,
+	onClick: () -> ()
+)
 	local template = Items.get(item.itemId)
 	local color = rarityColor(item)
 	local button = Instance.new("TextButton")
@@ -262,6 +316,13 @@ local function tile(parent: Instance, item: Item, selected: boolean, equipped: b
 	if equipped then
 		local badge = label(button, "E", 10, true, Theme.ACCENT)
 		badge.Position = UDim2.fromOffset(5, 3)
+	end
+	local first = tags(item, isNew)[1]
+	if first then
+		local tag = label(button, first.text, 8, true, first.color)
+		tag.Name = "Tag"
+		tag.AnchorPoint = Vector2.new(0.5, 0)
+		tag.Position = UDim2.new(0.5, 0, 0, 4)
 	end
 	if item.contaminated then
 		local hazard = Instance.new("Frame")
@@ -341,18 +402,46 @@ local function details(container: Frame, model: ViewModel)
 	local equipped = model.isEquipped(item.id)
 
 	line(container, string.upper(template.displayName), 22, rarity.color, true).LayoutOrder = 1
-	local kindText = if template.kind == "Gear" and template.slot
-		then string.upper(template.slot)
+	local slotNames = {}
+	for _, slot in Items.slotsOf(template) do
+		table.insert(slotNames, string.upper(Items.SLOT_NAMES[slot] or slot))
+	end
+	local kindText = if (template.kind == "Gear" or template.kind == "Clothing") and #slotNames > 0
+		then table.concat(slotNames, " + ")
 		else string.upper(template.kind)
 	local sub = if template.maxStack
 		then `{kindText}   ·   x{item.count or 1}   ·   {string.format(
 			"%.1f",
 			template.weight * (item.count or 1)
 		)} KG`
+		elseif
+			template.kind == "Clothing"
+		then `{string.upper(rarity.displayName)} {kindText}   ·   {string.format(
+			"%.1f",
+			template.weight
+		)} KG`
 		else `{string.upper(rarity.displayName)} {kindText}   ·   GEAR SCORE {item.level}`
 	line(container, if equipped then `{sub}   ·   EQUIPPED` else sub, 12, Theme.TEXT_DIM, true).LayoutOrder =
 		2
+	local itemTags = tags(item, model.isNew(item.itemId))
+	if #itemTags > 0 then
+		local texts = {}
+		for _, tag in itemTags do
+			table.insert(texts, tag.text)
+		end
+		line(container, table.concat(texts, "   ·   "), 11, itemTags[1].color, true).LayoutOrder = 2
+	end
 	line(container, template.description, 13, Theme.TEXT_DIM).LayoutOrder = 3
+	if item.issued then
+		line(
+			container,
+			"ISSUED KIT  ·  YOURS UNTIL YOU DIE: IT CAN'T BE STORED, DROPPED, SOLD OR TRADED",
+			11,
+			Theme.TEXT_DIM,
+			true
+		).LayoutOrder =
+			4
+	end
 	if item.contaminated then
 		line(
 			container,
@@ -400,7 +489,7 @@ local function details(container: Frame, model: ViewModel)
 	end
 end
 
-local function loadout(container: Frame, model: ViewModel, callbacks: Callbacks)
+local function loadout(container: GuiObject, model: ViewModel, callbacks: Callbacks)
 	clear(container)
 	local snapshot = model.snapshot
 	if snapshot == nil then
@@ -417,7 +506,7 @@ local function loadout(container: Frame, model: ViewModel, callbacks: Callbacks)
 		local row = Instance.new("TextButton")
 		row.Text = ""
 		row.AutoButtonColor = false
-		row.Size = UDim2.new(1, 0, 0, 34)
+		row.Size = UDim2.new(1, -6, 0, LOADOUT_ROW)
 		row.BackgroundColor3 = Theme.PANEL
 		row.BackgroundTransparency = if item and model.selected == item then 0.2 else 0.55
 		row.BorderSizePixel = 0
@@ -428,12 +517,18 @@ local function loadout(container: Frame, model: ViewModel, callbacks: Callbacks)
 		accent.BackgroundTransparency = if item then 0 else 0.85
 		accent.BorderSizePixel = 0
 		accent.Parent = row
-		local slotLabel = label(row, SLOT_LABELS[slot] or string.upper(slot), 9, true, Theme.TEXT_DIM)
-		slotLabel.Position = UDim2.fromOffset(12, 3)
+		local slotName = SLOT_LABELS[slot] or string.upper(Items.SLOT_NAMES[slot] or slot)
+		local slotLabel = label(row, slotName, 9, true, Theme.TEXT_DIM)
+		slotLabel.Position = UDim2.fromOffset(12, 2)
 		local name = label(row, if item then string.upper(itemName(item)) else "EMPTY", 12, true)
-		name.Position = UDim2.fromOffset(12, 15)
+		name.Position = UDim2.fromOffset(12, 13)
 		name.TextColor3 = if item then rarityColor(item) else Theme.TEXT_DIM
-		if item and item.level > 0 then
+		local rowTag = if item then tags(item, model.isNew(item.itemId))[1] else nil
+		if rowTag then
+			local tag = label(row, rowTag.text, 9, true, rowTag.color)
+			tag.AnchorPoint = Vector2.new(1, 0.5)
+			tag.Position = UDim2.new(1, -10, 0.5, 0)
+		elseif item and item.level > 0 then
 			local level = label(row, tostring(item.level), 12, true, Theme.TEXT_DIM)
 			level.AnchorPoint = Vector2.new(1, 0.5)
 			level.Position = UDim2.new(1, -10, 0.5, 0)
@@ -455,12 +550,13 @@ local function loadout(container: Frame, model: ViewModel, callbacks: Callbacks)
 		if type(value) == "number" then
 			order += 1
 			local stat = Items.STATS[statId]
-			local shown = if stat and stat.percent
+			local percent = (stat ~= nil and stat.percent) or PERCENT_TOTALS[statId] == true
+			local shown = if percent
 				then string.format("%.1f%%", value * 100)
 				else tostring(math.floor(value + 0.5))
 			local row = line(
 				container,
-				`{string.upper(stat and stat.displayName or statId)}`,
+				TOTAL_NAMES[statId] or string.upper(stat and stat.displayName or statId),
 				12,
 				Theme.TEXT_DIM,
 				true
@@ -523,12 +619,18 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 	gradient.Parent = backdrop
 	backdrop.Parent = gui
 
-	local left = Instance.new("Frame")
+	-- fourteen slots and the totals: it scrolls when the screen is short
+	local left = Instance.new("ScrollingFrame")
 	left.Name = "Loadout"
 	left.AnchorPoint = Vector2.new(0, 0.5)
 	left.Position = UDim2.new(0, MARGIN, 0.5, 0)
 	left.Size = UDim2.new(0, LOADOUT_WIDTH, 1, -2 * MARGIN - 40)
 	left.BackgroundTransparency = 1
+	left.BorderSizePixel = 0
+	left.ScrollBarThickness = 3
+	left.ScrollBarImageColor3 = Theme.LINE
+	left.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	left.CanvasSize = UDim2.new()
 	list(left, 4)
 	left.Parent = gui
 
@@ -650,9 +752,16 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 
 		clear(grid)
 		for index, item in model.items do
-			tile(grid, item, item == model.selected, model.isEquipped(item.id), function()
-				callbacks.onSelect(item)
-			end)
+			tile(
+				grid,
+				item,
+				item == model.selected,
+				model.isEquipped(item.id),
+				model.isNew(item.itemId),
+				function()
+					callbacks.onSelect(item)
+				end
+			)
 			local button = grid:FindFirstChild(item.id)
 			if button and button:IsA("GuiObject") then
 				button.LayoutOrder = index
@@ -664,9 +773,20 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 
 		clear(footer)
 		local order = 0
-		local function addHint(key: string, text: string, color: Color3?)
+		local function addHint(
+			key: string,
+			text: string,
+			color: Color3?,
+			kind: ("Primary" | "Store" | "Discard")?
+		)
 			order += 1
-			hint(footer, key, text, order, color)
+			local row = hint(footer, key, text, order, color)
+			if kind then
+				-- a hint is also a button: mouse and touch press it, controller and keys use the key
+				row.Activated:Connect(function()
+					callbacks.onAction(kind)
+				end)
+			end
 		end
 		if model.primary then
 			local selectedTemplate = if model.selected then Items.get(model.selected.itemId) else nil
@@ -675,16 +795,16 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 					and selectedTemplate.slot
 				then EQUIP_VERBS[selectedTemplate.slot]
 				else nil
-			addHint("F", verb or ACTION_LABELS[model.primary] or string.upper(model.primary))
+			addHint("F", verb or ACTION_LABELS[model.primary] or string.upper(model.primary), nil, "Primary")
 		end
 		if model.canStore then
-			addHint("G", "STORE")
+			addHint("G", "STORE", nil, "Store")
 		end
 		if model.canDiscard then
 			if model.discardArmed then
-				addHint("X", "CONFIRM DISCARD", Theme.DANGER)
+				addHint("X", "CONFIRM DISCARD", Theme.DANGER, "Discard")
 			else
-				addHint("X", "DISCARD")
+				addHint("X", "DISCARD", nil, "Discard")
 			end
 		end
 		addHint("TAB", "CLOSE")

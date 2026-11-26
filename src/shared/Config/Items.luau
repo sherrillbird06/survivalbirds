@@ -46,6 +46,7 @@ export type ItemTemplate = {
 	pool: string?, -- clothing: where it's found ("Civilian", "Military", "MilitaryRare", "Medical",
 	-- "Cult", "Raider"); loot tables name a pool as "Clothing:<pool>"
 	look: { [string]: string }?, -- clothing: Config/Appearance look slot -> style id
+	event: boolean?, -- an event reward: tagged EVENT in the pack
 }
 
 local STATS: { [string]: StatDef } = {

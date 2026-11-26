@@ -158,8 +158,15 @@ function GearStats.weight(items: { Types.ItemInstance }): number
 end
 
 -- "+12.4% Weapon Damage" / "+64 Armor"
+-- What clothing rolls (Config/Items Effect) are called, and whether they read as a percentage.
+local CLOTHING_STATS: { [string]: { displayName: string, percent: boolean } } = {
+	radResist = { displayName = "Radiation Resistance", percent = true },
+	concealment = { displayName = "Concealment", percent = true },
+	carry = { displayName = "Carry", percent = false },
+}
+
 function GearStats.formatStat(statId: string, value: number): string
-	local stat = Items.STATS[statId]
+	local stat = Items.STATS[statId] or CLOTHING_STATS[statId]
 	if stat == nil then
 		return `+{value} {statId}`
 	end

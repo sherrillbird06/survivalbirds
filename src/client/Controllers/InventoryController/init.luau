@@ -30,6 +30,8 @@ local TABS = { "Weapons", "Gear", "Supplies", "Stash" }
 local player = Players.LocalPlayer
 
 local snapshot: Types.InventorySnapshot? = nil
+-- item ids owned as of the last time the pack was closed: anything else is tagged NEW
+local known: { [string]: boolean }? = nil
 local isOpen = false
 local stashMode = false
 local tabIndex = 1
@@ -92,7 +94,7 @@ local function inTab(item: Item, tab: string): boolean
 	if tab == "Weapons" then
 		return template.kind == "Weapon"
 	elseif tab == "Gear" then
-		return template.kind == "Gear"
+		return template.kind == "Gear" or template.kind == "Clothing"
 	end
 	return template.kind == "Ammo"
 		or template.kind == "Consumable"
@@ -171,12 +173,19 @@ local function render()
 		items = items,
 		selected = selected,
 		primary = if selected then primaryAction(selected, stored) else nil,
-		canStore = stashMode and selected ~= nil and not stored and not isEquipped(selected.id),
-		canDiscard = selected ~= nil and not stored and not isEquipped(selected.id),
+		canStore = stashMode
+			and selected ~= nil
+			and not stored
+			and not isEquipped(selected.id)
+			and not selected.issued,
+		canDiscard = selected ~= nil and not stored and not isEquipped(selected.id) and not selected.issued,
 		discardArmed = selected ~= nil
 			and discardArmedId == selected.id
 			and os.clock() - discardArmedAt < DISCARD_CONFIRM_SECONDS,
 		isEquipped = isEquipped,
+		isNew = function(itemId: string): boolean
+			return known ~= nil and not known[itemId]
+		end,
 	})
 end
 
@@ -264,6 +273,10 @@ function InventoryController.open(stash: boolean)
 	MenuController.open(MENU, MENU_KEYS, onMenuKey, function()
 		isOpen = false
 		stashMode = false
+		-- seen now: nothing in the pack is NEW next time
+		if snapshot then
+			known = table.clone(snapshot.seen)
+		end
 		if panel then
 			panel.setVisible(false)
 		end
@@ -281,6 +294,9 @@ end
 function InventoryController.init()
 	Net.InventorySnapshot:onClient(function(next: Types.InventorySnapshot)
 		snapshot = next
+		if known == nil then
+			known = table.clone(next.seen) -- what you came in with isn't news
+		end
 		if isOpen and stashMode and not next.atStash then
 			stashMode = false -- walked away from the stash
 			tabIndex = math.min(tabIndex, #tabs())
@@ -312,6 +328,7 @@ function InventoryController.start()
 		end,
 		onTab = setTab,
 		onClose = InventoryController.close,
+		onAction = act,
 	})
 
 	ContextActionService:BindActionAtPriority(

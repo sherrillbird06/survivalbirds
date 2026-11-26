@@ -45,6 +45,7 @@ export type InventorySnapshot = {
 	inventory: { ItemInstance },
 	stash: { ItemInstance },
 	equipped: { [string]: string }, -- slot -> item id
+	seen: { [string]: boolean }, -- item ids ever owned (Profile.seen)
 	weight: number,
 	maxWeight: number,
 	stats: PlayerStats,
