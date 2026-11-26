@@ -31,8 +31,8 @@ for side, sx in (("L", 1), ("R", -1)):
     for i, (leg, y) in enumerate(zip(LEGS, (-0.7, 0.1, 0.9))):
         JOINTS.update({
             f"base{leg}{side}": (1.3 * sx, y, 2.0),
-            f"knee{leg}{side}": (2.5 * sx, y + (i - 1) * 0.4, 2.7),
-            f"foot{leg}{side}": (3.1 * sx, y + (i - 1) * 0.8, 0.12),
+            f"knee{leg}{side}": (2.5 * sx, y + (i - 1) * 0.5, 3.15),
+            f"foot{leg}{side}": (4.35 * sx, y + (i - 1) * 1.15, 0.12),
         })
     JOINTS.update({
         f"shoulder{side}": (1.0 * sx, -1.5, 2.4),
@@ -75,43 +75,103 @@ for side in "LR":
 
 def materials():
     return {
-        "skin": lib.skin_material("Skin", (0.05, 0.06, 0.07), (0.3, 0.33, 0.35), roughness=(0.3, 0.55), mottle=4, cells=14),
-        "chitin": lib.flat_material("Chitin", (0.11, 0.1, 0.09), 0.28),
+        "skin": lib.skin_material("Skin", (0.1, 0.11, 0.12), (0.44, 0.46, 0.46), roughness=(0.28, 0.5), mottle=4, cells=14,
+                                  bump=0.3, cavity=0.45),
+        "chitin": lib.chitin_material("Chitin", (0.055, 0.048, 0.042), (0.38, 0.31, 0.24), roughness=(0.16, 0.5), wear=0.55),
+        "tip": lib.chitin_material("ChitinTip", (0.03, 0.028, 0.026), (0.2, 0.17, 0.14), roughness=(0.12, 0.3), wear=0.4),
         "sac": lib.flat_material("Sac", (0.55, 0.25, 0.06), 0.3, emission=(0.95, 0.45, 0.1), strength=2.5),
         "eye": lib.flat_material("Eye", (0.02, 0.02, 0.02), 0.1, emission=(0.6, 0.55, 0.2), strength=1.0),
     }
 
 
+def along(material, bone, a, b, width, thickness, lift=0.0, dome=0.6, ridges=0, rim=0.0, seed=1, out=None):
+    """A shell laid along a limb segment from a to b, lifted off its centreline toward `out`."""
+    a, b = Vector(a), Vector(b)
+    direction = (b - a)
+    up = Vector(out) if out is not None else Vector((0, 0, 1))
+    side = direction.cross(up).normalized()
+    normal = side.cross(direction).normalized()
+    centre = (a + b) / 2 + normal * lift
+    rotation = direction.to_track_quat("Y", "Z")
+    matrix = rotation.to_matrix()
+    # make the shell's +z face `normal`
+    z_axis = matrix.col[2]
+    roll = math.atan2(z_axis.cross(normal).dot(direction.normalized()), z_axis.dot(normal))
+    from mathutils import Matrix
+    euler = (Matrix.Rotation(roll, 3, direction.normalized()) @ matrix).to_euler()
+    return lib.shell(material, bone, centre, (width, direction.length * 1.05, thickness), rotation=euler, dome=dome,
+                     ridges=ridges, rim=rim, seed=seed)
+
+
 def details(body, mats):
     parts = []
-    chitin = mats["chitin"]
-    # The frontal carapace: a heavy shield over the front and a dome over the thorax.
-    parts.append(lib.plate(chitin, "Body", (0, -1.95, 2.55), (2.9, 0.45, 1.3), rotation=(math.radians(-20), 0, 0), bevel=0.12))
-    parts.append(lib.plate(chitin, "Body", (0, -0.6, 3.25), (3.0, 1.9, 0.38), rotation=(math.radians(8), 0, 0), bevel=0.12))
+    chitin, tip = mats["chitin"], mats["tip"]
+    # The carapace: a broad domed back in three ridged bands over thorax and front, a heavy
+    # frontal shield standing up like a ram, and skirts over the leg roots. Ragged rims.
+    parts.append(lib.shell(chitin, "Body", (0, -0.75, 3.02), (3.5, 3.3, 1.15), rotation=(math.radians(5), 0, 0), dome=0.75,
+                           ridges=3, ridge_depth=0.06, rim=0.06, seed=3))
+    parts.append(lib.shell(chitin, "Body", (0, -2.2, 2.62), (3.2, 1.0, 1.75), rotation=(math.radians(-72), 0, 0), dome=0.6,
+                           ridges=2, ridge_depth=0.05, rim=0.08, seed=5))
     for sx in (1, -1):
-        parts.append(lib.plate(chitin, "Body", (1.35 * sx, -0.9, 2.75), (0.4, 1.8, 0.9),
-                               rotation=(0, math.radians(25 * sx), 0), bevel=0.1))
-    # Armour on the crusher claws.
+        parts.append(lib.shell(chitin, "Body", (1.48 * sx, -0.7, 2.55), (0.95, 2.9, 0.65),
+                               rotation=(0, math.radians(62 * sx), 0), dome=0.55, rim=0.1, seed=7 + sx))
+    parts.append(lib.shell(chitin, "Head", (0, -2.55, 2.3), (1.05, 0.8, 0.45), dome=0.7, seed=11))
+    # Abdomen: paired side plates in segments, leaving the back open where the sacs sit.
+    for k, y in enumerate((1.25, 1.8, 2.35)):
+        for sx in (1, -1):
+            parts.append(lib.shell(chitin, "Abdomen" if y < 2 else "Tail", (0.62 * sx, y, 2.28 - 0.08 * k),
+                                   (0.85 - 0.1 * k, 0.62, 0.5), rotation=(0, math.radians(38 * sx), 0), dome=0.6,
+                                   rim=0.06, seed=20 + k * 2 + (sx > 0)))
+    # Legs: each segment plated, a dark hooked point at the end.
     for side, sx in (("L", 1), ("R", -1)):
-        wrist, tip = Vector(JOINTS[f"wrist{side}"]), Vector(JOINTS[f"tip{side}"])
-        parts.append(lib.plate(chitin, f"Pincer{side}", wrist.lerp(tip, 0.35) + Vector((0, 0, 0.25)), (0.75, 1.0, 0.35),
-                               bevel=0.08))
-        # The moving finger of the pincer.
-        parts.append(lib.segment(chitin, f"Pincer{side}", wrist + Vector((-0.15 * sx, -0.2, -0.35)),
-                                 tip + Vector((-0.2 * sx, 0.1, -0.45)), 0.14, vertices=6, tip=0.03))
+        for leg in LEGS:
+            base, knee, foot = (JOINTS[f"{j}{leg}{side}"] for j in ("base", "knee", "foot"))
+            out = (sx, 0, 0.6)
+            parts.append(along(chitin, f"Leg{leg}{side}", base, knee, 0.42, 0.34, lift=0.08, dome=0.55, ridges=1, seed=30))
+            parts.append(along(chitin, f"Foot{leg}{side}", knee, Vector(foot) + Vector((0, 0, 0.35)), 0.3, 0.26, lift=0.05,
+                               dome=0.55, seed=31, out=out))
+            parts.append(lib.segment(tip, f"Foot{leg}{side}", Vector(foot) + Vector((0, 0, 0.42)), Vector(foot), 0.09,
+                                     vertices=8, tip=0.015))
+        # Crusher claws: plated arm and forearm, a swollen palm with a fixed finger and a hinged
+        # finger, blunt teeth along the bite.
+        shoulder, elbow, wrist, point = (Vector(JOINTS[f"{j}{side}"]) for j in ("shoulder", "elbow", "wrist", "tip"))
+        parts.append(along(chitin, f"ClawArm{side}", shoulder, elbow, 0.62, 0.5, lift=0.1, dome=0.6, ridges=1, seed=40))
+        parts.append(along(chitin, f"ClawFore{side}", elbow, wrist, 0.7, 0.55, lift=0.1, dome=0.6, ridges=1, seed=41))
+        palm_end = wrist.lerp(point, 0.45)
+        parts.append(along(chitin, f"Pincer{side}", wrist - (point - wrist) * 0.1, palm_end, 1.05, 0.8, lift=0.05,
+                           dome=0.72, rim=0.04, seed=42))
+        parts.append(lib.segment(tip, f"Pincer{side}", palm_end + Vector((0, 0, 0.12)), point + Vector((0, 0, 0.05)), 0.24,
+                                 vertices=10, tip=0.04))
+        parts.append(lib.segment(tip, f"Pincer{side}", palm_end + Vector((-0.1 * sx, 0.05, -0.28)),
+                                 point + Vector((-0.12 * sx, 0.2, -0.42)), 0.18, vertices=10, tip=0.03))
+        for k in range(3):
+            at = palm_end.lerp(point, 0.25 + k * 0.22)
+            parts.append(lib.segment(tip, f"Pincer{side}", at + Vector((0, 0, -0.05)), at + Vector((0, 0, -0.2)), 0.06,
+                                     vertices=6, tip=0.015))
         # Eyestalks.
         base = Vector((0.28 * sx, -2.3, 2.3))
         top = Vector((0.4 * sx, -2.55, 2.95))
-        parts.append(lib.segment(mats["chitin"], "Head", base, top, 0.06, vertices=6))
-        eye = lib.add_part(bpy.ops.mesh.primitive_uv_sphere_add, mats["eye"], segments=10, ring_count=6, radius=0.12,
+        parts.append(lib.segment(chitin, "Head", base, top, 0.06, vertices=8))
+        eye = lib.add_part(bpy.ops.mesh.primitive_uv_sphere_add, mats["eye"], segments=12, ring_count=8, radius=0.12,
                            location=top)
         parts.append(lib.bind(eye, "Head"))
-    # Weak spot: soft glowing sacs on the back of the abdomen.
-    for location, radius in (((0.45, 1.75, 2.75), 0.32), ((-0.45, 1.75, 2.75), 0.32), ((0, 2.3, 2.4), 0.28)):
-        sac = lib.add_part(bpy.ops.mesh.primitive_uv_sphere_add, mats["sac"], segments=12, ring_count=8,
-                           radius=radius, location=location)
-        parts.append(lib.bind(sac, "Abdomen" if location[1] < 2 else "Tail"))
+        # Mandibles under the shield.
+        parts.append(lib.segment(tip, "Head", Vector((0.22 * sx, -2.55, 1.95)), Vector((0.08 * sx, -2.95, 1.75)), 0.08,
+                                 vertices=6, tip=0.015))
+    # Weak spot: swollen glowing sacs on the back of the abdomen, between the plates.
+    for location, radii, bone, seed in (((0.42, 1.72, 2.72), (0.36, 0.42, 0.3), "Abdomen", 61),
+                                        ((-0.42, 1.72, 2.72), (0.36, 0.42, 0.3), "Abdomen", 62),
+                                        ((0, 2.3, 2.42), (0.32, 0.36, 0.28), "Tail", 63)):
+        parts.append(lib.blob(mats["sac"], bone, location, radii, rough=0.12, seed=seed))
     return parts
+
+
+MASSES = [
+    ((0, 1.25, 2.35), (1.15, 0.35, 0.75), 0.12),  # abdomen segments
+    ((0, 1.8, 2.3), (1.0, 0.32, 0.65), 0.1),
+    ((0, 2.35, 2.15), (0.8, 0.3, 0.55), 0.08),
+    ((0, -2.2, 1.9), (0.9, 0.6, 0.45), 0.1),  # mouthparts under the shield
+]
 
 
 def gait(phase, swing, lift):
@@ -227,7 +287,8 @@ def actions(rig):
 
 SPEC = dict(
     name=NAME, joints=JOINTS, radii=RADII, edges=EDGES, root_joint="thorax", bones=BONES,
-    materials=materials, details=details, actions=actions, budget=0.6, lumps=0.07,
+    materials=materials, details=details, actions=actions, budget=0.6, lumps=0.05, masses=MASSES, fine=0.025,
+    tris=11000,
     shots=[
         ("ThreeQuarter", (9.0, -10.0, 6.5), (0, -0.8, 2.0), "Idle", 0),
         ("Side", (13.0, 0.0, 3.5), (0, -0.5, 2.0), "Idle", 0),

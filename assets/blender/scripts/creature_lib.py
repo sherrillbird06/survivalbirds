@@ -12,6 +12,7 @@ Units are studs (1 Blender unit = 1 stud). Blender axes: -Y is forward, +Z is up
 
 import math
 import os
+import random
 import sys
 
 import bpy
@@ -44,6 +45,11 @@ class Spec:
         self.budget = fields.get("budget", 0.85)  # LOD0 decimate ratio
         self.lods = fields.get("lods", ((0.5, "LOD1"), (0.22, "LOD2")))
         self.texture_size = fields.get("texture_size", 1024)
+        # v2: muscle and bone masses pushed into the skin [(centre, (rx, ry, rz), height)], and the
+        # dense copy whose wrinkles and creases are baked into the game mesh's maps (0 = old path)
+        self.masses = fields.get("masses", [])
+        self.fine = fields.get("fine", 0.0)
+        self.tris = fields.get("tris")  # LOD0 triangle target; overrides `budget` when given
 
 
 # --- Helpers -----------------------------------------------------------------------
@@ -82,8 +88,9 @@ def lerp(a, b, t):
 # --- Materials ---------------------------------------------------------------------
 
 
-def skin_material(name, dark, light, roughness=(0.42, 0.7), mottle=5.0, cells=22.0, bump=0.45):
-    """Mottled organic surface: noise and voronoi blended into a two-tone ramp, with bump."""
+def skin_material(name, dark, light, roughness=(0.42, 0.7), mottle=5.0, cells=22.0, bump=0.45, cavity=0.0):
+    """Mottled organic surface: noise and voronoi blended into a two-tone ramp, with bump. With
+    `cavity`, creases go dark and ridges light (pointiness, read off the dense bake source)."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     tree = mat.node_tree
@@ -104,7 +111,23 @@ def skin_material(name, dark, light, roughness=(0.42, 0.7), mottle=5.0, cells=22
     ramp.color_ramp.elements[1].position = 0.85
     ramp.color_ramp.elements[1].color = (*light, 1)
     tree.links.new(blend.outputs[0], ramp.inputs[0])
-    tree.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    if cavity > 0:
+        geometry = node(tree, "ShaderNodeNewGeometry", (-900, 450))
+        curve = node(tree, "ShaderNodeMapRange", (-650, 450))
+        curve.inputs["From Min"].default_value = 0.47
+        curve.inputs["From Max"].default_value = 0.53
+        tree.links.new(geometry.outputs["Pointiness"], curve.inputs["Value"])
+        shade = node(tree, "ShaderNodeMapRange", (-420, 450))
+        shade.inputs["To Min"].default_value = 1 - cavity
+        shade.inputs["To Max"].default_value = 1 + cavity * 0.6
+        tree.links.new(curve.outputs["Result"], shade.inputs["Value"])
+        tint = node(tree, "ShaderNodeVectorMath", (-200, 300))
+        tint.operation = "SCALE"
+        tree.links.new(ramp.outputs["Color"], tint.inputs[0])
+        tree.links.new(shade.outputs["Result"], tint.inputs["Scale"])
+        tree.links.new(tint.outputs["Vector"], bsdf.inputs["Base Color"])
+    else:
+        tree.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
     rough = node(tree, "ShaderNodeMapRange", (-420, -120))
     rough.inputs["To Min"].default_value = roughness[0]
     rough.inputs["To Max"].default_value = roughness[1]
@@ -116,6 +139,45 @@ def skin_material(name, dark, light, roughness=(0.42, 0.7), mottle=5.0, cells=22
     bumper = node(tree, "ShaderNodeBump", (-300, -350))
     bumper.inputs["Strength"].default_value = bump
     tree.links.new(wrinkles.outputs["Fac"], bumper.inputs["Height"])
+    tree.links.new(bumper.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def chitin_material(name, dark, worn, roughness=(0.22, 0.5), wear=0.5):
+    """Lacquered shell: dark and glossy in the hollows, worn pale and dull along edges and ridges
+    (pointiness on the dense bake source), with a fine grain."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    tree = mat.node_tree
+    bsdf = tree.nodes["Principled BSDF"]
+    geometry = node(tree, "ShaderNodeNewGeometry", (-900, 300))
+    edges = node(tree, "ShaderNodeMapRange", (-650, 300))
+    edges.inputs["From Min"].default_value = 0.5
+    edges.inputs["From Max"].default_value = 0.5 + 0.06 / max(wear, 0.05)
+    tree.links.new(geometry.outputs["Pointiness"], edges.inputs["Value"])
+    grain = node(tree, "ShaderNodeTexNoise", (-900, 0))
+    grain.inputs["Scale"].default_value = 30.0
+    grain.inputs["Detail"].default_value = 8.0
+    mix = node(tree, "ShaderNodeMath", (-450, 200))
+    mix.operation = "MULTIPLY_ADD"
+    mix.inputs[1].default_value = 0.35
+    tree.links.new(grain.outputs["Fac"], mix.inputs[0])
+    tree.links.new(edges.outputs["Result"], mix.inputs[2])
+    ramp = node(tree, "ShaderNodeValToRGB", (-250, 200))
+    ramp.color_ramp.elements[0].position = 0.2
+    ramp.color_ramp.elements[0].color = (*dark, 1)
+    ramp.color_ramp.elements[1].position = 0.95
+    ramp.color_ramp.elements[1].color = (*worn, 1)
+    tree.links.new(mix.outputs[0], ramp.inputs[0])
+    tree.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    rough = node(tree, "ShaderNodeMapRange", (-250, -100))
+    rough.inputs["To Min"].default_value = roughness[0]
+    rough.inputs["To Max"].default_value = roughness[1]
+    tree.links.new(mix.outputs[0], rough.inputs["Value"])
+    tree.links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+    bumper = node(tree, "ShaderNodeBump", (-250, -350))
+    bumper.inputs["Strength"].default_value = 0.25
+    tree.links.new(grain.outputs["Fac"], bumper.inputs["Height"])
     tree.links.new(bumper.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
@@ -154,6 +216,9 @@ def build_body(spec, skin):
     subsurf = obj.modifiers.new("Subsurf", "SUBSURF")
     subsurf.levels = 2
     subsurf.render_levels = 2
+    if spec.masses:
+        apply_modifiers(obj)
+        sculpt_masses(obj, spec.masses)
     if spec.lumps > 0:
         noise = bpy.data.textures.new("SkinLumps", "CLOUDS")
         noise.noise_scale = 0.35
@@ -164,6 +229,26 @@ def build_body(spec, skin):
     apply_modifiers(obj)
     obj.data.materials.append(skin)
     return obj
+
+
+def sculpt_masses(obj, masses):
+    """Pushes the skin out over muscle and bone: each mass an ellipsoid (centre, radii, height)
+    that lifts the surface along its normal, smoothly to nothing at its edge."""
+    mesh = obj.data
+    mesh.update()
+    moved = []
+    for vertex in mesh.vertices:
+        p, n = vertex.co.copy(), vertex.normal.copy()
+        push = 0.0
+        for centre, radii, height in masses:
+            d = Vector(((p.x - centre[0]) / radii[0], (p.y - centre[1]) / radii[1], (p.z - centre[2]) / radii[2]))
+            k = d.length
+            if k < 1:
+                push += height * (1 - k * k) ** 2
+        moved.append(p + n * push)
+    for vertex, co in zip(mesh.vertices, moved):
+        vertex.co = co
+    mesh.update()
 
 
 def add_part(op, material, **kwargs):
@@ -215,6 +300,63 @@ def plate(material, bone, location, size, rotation=(0, 0, 0), bevel=0.06):
         modifier.width = bevel
         modifier.segments = 2
         apply_modifiers(part)
+    return bind(part, bone)
+
+
+def shell(material, bone, location, size, rotation=(0, 0, 0), dome=0.65, ridges=0, ridge_depth=0.05, rim=0.0,
+          seed=1, flat_under=True):
+    """A chitin plate shaped like one: a rounded dome (not a box), optionally ridged across its
+    length in segments, its rim a little ragged, its underside flattened to sit on the body."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    part = bpy.context.active_object
+    part.data.materials.append(material)
+    sub = part.modifiers.new("Sub", "SUBSURF")
+    sub.levels = 4
+    sub.subdivision_type = "SIMPLE"
+    cast = part.modifiers.new("Cast", "CAST")
+    cast.factor = dome
+    cast.cast_type = "SPHERE"
+    apply_modifiers(part)
+    r = random.Random(seed)
+    jitter = {}
+    for vertex in part.data.vertices:
+        x, y, z = vertex.co
+        if flat_under and z < 0:
+            z *= 0.35
+        if ridges and z > 0:
+            z += ridge_depth * (0.5 + 0.5 * math.cos((y + 0.5) * math.pi * 2 * ridges)) * min(1.0, z * 4)
+        if rim and abs(z) < 0.12:
+            key = round(math.atan2(y, x), 1)
+            jitter.setdefault(key, r.uniform(-rim, rim))
+            x *= 1 + jitter[key]
+            y *= 1 + jitter[key]
+        vertex.co = Vector((x * size[0], y * size[1], z * size[2]))
+    part.data.update()
+    part.location = location
+    part.rotation_euler = rotation
+    with ctx(part):
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    with ctx(part):
+        bpy.ops.object.shade_smooth()
+    return bind(part, bone)
+
+
+def blob(material, bone, location, radii, rough=0.08, seed=1, subdivisions=3):
+    """An organic lump (sacs, glands, swellings): an icosphere pushed about by noise, smooth."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdivisions, radius=1.0, location=(0, 0, 0))
+    part = bpy.context.active_object
+    part.data.materials.append(material)
+    r = random.Random(seed)
+    lobes = [(Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1))).normalized(), r.uniform(0.5, 1.0))
+             for _ in range(4)]
+    for vertex in part.data.vertices:
+        n = vertex.co.normalized()
+        bump = sum(w * max(0.0, n.dot(d)) ** 3 for d, w in lobes) * rough
+        vertex.co = Vector((n.x * radii[0], n.y * radii[1], n.z * radii[2])) * (1 + bump)
+    part.data.update()
+    part.location = location
+    with ctx(part):
+        bpy.ops.object.shade_smooth()
     return bind(part, bone)
 
 
@@ -282,11 +424,44 @@ def build_armature(spec, body):
 # --- Texture bake ------------------------------------------------------------------------
 
 
-def bake_textures(spec, body):
+def make_high(spec, body):
+    """The dense copy the maps are baked from: one more subdivision, then fine wrinkles and
+    creases as real displacement. Built before the budget decimate and the armature."""
+    high = body.copy()
+    high.data = body.data.copy()
+    high.name = f"{spec.name}_High"
+    bpy.context.collection.objects.link(high)
+    sub = high.modifiers.new("Sub", "SUBSURF")
+    sub.levels = 1
+    creases = bpy.data.textures.new("Creases", "VORONOI")
+    creases.noise_scale = 0.22
+    creases.distance_metric = "DISTANCE"
+    fold = high.modifiers.new("Creases", "DISPLACE")
+    fold.texture = creases
+    fold.strength = spec.fine
+    fold.mid_level = 0.6
+    pores = bpy.data.textures.new("Pores", "CLOUDS")
+    pores.noise_scale = 0.05
+    fine = high.modifiers.new("Pores", "DISPLACE")
+    fine.texture = pores
+    fine.strength = spec.fine * 0.35
+    apply_modifiers(high)
+    with ctx(high):
+        bpy.ops.object.shade_smooth()
+    return high
+
+
+def bake_textures(spec, body, high=None):
     activate(body)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.02)
+    if spec.fine > 0:
+        # fewer, bigger islands packed tight: the dense bake needs the texels
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004)
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(rotate=True, margin=0.004)
+    else:
+        bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.02)
     bpy.ops.object.mode_set(mode="OBJECT")
 
     scene = bpy.context.scene
@@ -310,6 +485,9 @@ def bake_textures(spec, body):
         tree.nodes.active = target
         targets.append(target)
 
+    selected = {}
+    if high is not None:
+        selected = {"use_selected_to_active": True, "cage_extrusion": 0.08, "max_ray_distance": 0.3}
     for pass_name, bake_type, extra in (
         ("Color", "DIFFUSE", {"pass_filter": {"COLOR"}}),
         ("Normal", "NORMAL", {"normal_space": "TANGENT"}),
@@ -317,8 +495,16 @@ def bake_textures(spec, body):
     ):
         for target in targets:
             target.image = images[pass_name]
-        with ctx(body):
-            bpy.ops.object.bake(type=bake_type, use_clear=True, **extra)
+        if high is not None:
+            # from the dense copy onto the game mesh
+            for other in bpy.context.view_layer.objects:
+                other.select_set(other in (high, body))
+            bpy.context.view_layer.objects.active = body
+            with ctx(body, [high, body]):
+                bpy.ops.object.bake(type=bake_type, use_clear=True, **extra, **selected)
+        else:
+            with ctx(body):
+                bpy.ops.object.bake(type=bake_type, use_clear=True, **extra)
         image = images[pass_name]
         image.filepath_raw = os.path.join(TEXTURE_DIR, f"{spec.name}_{pass_name}.png")
         image.file_format = "PNG"
@@ -486,11 +672,14 @@ def build(spec):
     body = build_body(spec, materials["skin"])
     if spec.details:
         body = join(body, spec.details(body, materials))
+    high = make_high(spec, body) if spec.fine > 0 else None
     budget = body.modifiers.new("Budget", "DECIMATE")
-    budget.ratio = spec.budget
+    budget.ratio = min(1.0, spec.tris / triangles(body)) if spec.tris else spec.budget
     apply_modifiers(body)
     rig = build_armature(spec, body)
-    bake_textures(spec, body)
+    bake_textures(spec, body, high)
+    if high is not None:
+        bpy.data.objects.remove(high)
     actions = [make_action(rig, name, length, fn) for name, length, fn in spec.actions(rig)]
     rig.animation_data.action = bpy.data.actions["Idle"]
 
