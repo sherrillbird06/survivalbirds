@@ -1,7 +1,7 @@
 --!strict
 -- Character looks (brief §3.2). Dresses every character from what it wears (Config/GearLooks)
--- when it spawns and whenever that changes, so all players see it; the body and face still come
--- from the saved appearance. Saves looks from the customizer (sanitized against Config/Appearance);
+-- when it spawns and whenever that changes, so all players see it; the face, skin and hair are the
+-- player's own Roblox avatar's (server/Util/AvatarLook), the body type the saved appearance's. Saves looks from the customizer (sanitized against Config/Appearance);
 -- opens the customizer at safehouse wardrobes; and publishes a bare R15 rig that clients dress for
 -- their previews (customizer, main menu scene).
 
@@ -19,6 +19,7 @@ local GearLooks = require(Shared.Config.GearLooks)
 local Items = require(Shared.Config.Items)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
+local AvatarLook = require(script.Parent.Parent.Util.AvatarLook)
 
 local WARDROBE_TAG = "WardrobeStation"
 local RIG_PARTS =
@@ -34,6 +35,8 @@ local MASK_MODELS: { [string]: string } = {
 	Kessler = "Mask_GM41S_Bokovoy",
 }
 local MASK_FALLBACK = "Mask_GM41_Shakhta"
+-- when the avatar can't be read: the classic Roblox face (Look's default), a mid skin tone, no hair
+local AVATAR_FALLBACK: AvatarLook.Body = { skin = AppearanceConfig.SKIN_TONES[3], hair = {} }
 local worn: { [Player]: string } = {} -- the gear each character was last dressed in (gearKey)
 
 -- Which items are worn, slot by slot: a character is redressed when this changes.
@@ -57,6 +60,7 @@ local function dress(player: Player, character: Model)
 			return
 		end
 	end
+	local avatar = AvatarLook.fetch(player.UserId) or AVATAR_FALLBACK
 	if player.Character == character then
 		-- the body and face from the saved look; every piece of kit from what's worn, nothing else
 		local look = savedLook(player)
@@ -83,7 +87,7 @@ local function dress(player: Player, character: Model)
 		local mask = InventoryService.getEquipped(player, "Mask")
 		local template = mask and Items.get(mask.itemId)
 		worn[player] = gearKey(player)
-		Look.apply(character, look)
+		Look.apply(character, look, avatar)
 		character:SetAttribute(
 			"MaskModel",
 			if template then MASK_MODELS[template.brand or ""] or MASK_FALLBACK else nil
@@ -189,6 +193,7 @@ function AppearanceService.start()
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		worn[player] = nil
+		AvatarLook.forget(player.UserId)
 	end)
 	CollectionService:GetInstanceAddedSignal(WARDROBE_TAG):Connect(setupWardrobe)
 	for _, instance in CollectionService:GetTagged(WARDROBE_TAG) do

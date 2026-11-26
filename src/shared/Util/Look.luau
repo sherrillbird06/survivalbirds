@@ -7,6 +7,8 @@
 -- characters and human NPCs (so everyone sees them) and the client dresses
 -- preview rigs. Pieces never collide or block raycasts, so hit detection
 -- still uses the body parts. Cloth detail stops drawing past CLOTH_DISTANCE.
+-- A player character also gets an `avatar` (server/Util/AvatarLook): their own Roblox face,
+-- skin and hair in place of the drawn face, the palette skin and the look's hair.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,6 +23,12 @@ type Stroke = AppearanceConfig.Stroke
 type Print = AppearanceConfig.Print
 type Face = AppearanceConfig.Face
 type FaceLayer = { id: string, name: string, image: string? }
+
+-- A player's own face (a decal image), skin and catalog hair ids, from their Roblox avatar.
+export type Avatar = { face: string?, skin: Color3?, hair: { number }? }
+
+-- what a head with no catalog face shows: the classic Roblox smile
+local CLASSIC_FACE = "rbxasset://textures/face.png"
 
 type Context = {
 	skin: Color3,
@@ -711,13 +719,9 @@ local function drawEmblem(
 	end
 end
 
--- Wears a catalog accessory on its matching attachment. Tints it flat when the chosen
--- colour isn't the one its texture was painted in.
-local function wearCatalogHair(rig: Model, style: Style, colorIndex: number, color: Color3): boolean
-	local accessory = style.catalog and CatalogHair.clone(style.catalog)
-	if accessory == nil then
-		return false
-	end
+-- Seats a catalog hair accessory on the head's matching attachment, `lift` studs lower on its
+-- mount (higher on the head). Returns its handle, or nil (and destroys it) if it can't be seated.
+local function seatHair(rig: Model, accessory: Accessory, lift: number): MeshPart?
 	local handle = accessory:FindFirstChild("Handle")
 	local mount = handle and handle:FindFirstChildOfClass("Attachment")
 	local head = bodyPart(rig, "Head")
@@ -731,29 +735,39 @@ local function wearCatalogHair(rig: Model, style: Style, colorIndex: number, col
 		or not target:IsA("Attachment")
 	then
 		accessory:Destroy()
-		return false
+		return nil
 	end
 	-- the avatar system re-seats hair by its attachment, so the lift goes on the attachment
-	mount.CFrame *= CFrame.new(0, -HAIR_LIFT, 0)
+	mount.CFrame *= CFrame.new(0, -lift, 0)
 	handle.CFrame = target.WorldCFrame * mount.CFrame:Inverse()
 	handle.CanCollide = false
 	handle.CanQuery = false
 	handle.CanTouch = false
 	handle.Massless = true
-	if
-		style.native ~= colorIndex
-		and handle:IsA("MeshPart")
-		and handle:FindFirstChildOfClass("SurfaceAppearance") == nil
-	then
-		handle.TextureID = ""
-		handle.Color = color
-		handle.Material = Enum.Material.SmoothPlastic
-	end
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = head
 	weld.Part1 = handle
 	weld.Parent = handle
 	accessory.Parent = rig
+	return if handle:IsA("MeshPart") then handle else nil
+end
+
+-- Wears a look's catalog hair, lifted so a fringe ends at the drawn brows. Tints it flat when the
+-- chosen colour isn't the one its texture was painted in.
+local function wearCatalogHair(rig: Model, style: Style, colorIndex: number, color: Color3): boolean
+	local accessory = style.catalog and CatalogHair.clone(style.catalog)
+	if accessory == nil then
+		return false
+	end
+	local handle = seatHair(rig, accessory, HAIR_LIFT)
+	if accessory.Parent ~= rig then
+		return false
+	end
+	if style.native ~= colorIndex and handle and handle:FindFirstChildOfClass("SurfaceAppearance") == nil then
+		handle.TextureID = ""
+		handle.Color = color
+		handle.Material = Enum.Material.SmoothPlastic
+	end
 	return true
 end
 
@@ -767,8 +781,9 @@ local function setScale(humanoid: Humanoid, name: string, value: number): boolea
 end
 
 -- Applies `raw` (sanitized first) to an R15 rig. Yields briefly when the body
--- type changes, so pieces are sized against the rescaled body.
-function Look.apply(rig: Model, raw: unknown)
+-- type changes, so pieces are sized against the rescaled body. With an `avatar`, the face, skin
+-- and hair are the player's own.
+function Look.apply(rig: Model, raw: unknown, avatar: Avatar?)
 	local appearance = AppearanceConfig.sanitize(raw)
 	local humanoid = rig:FindFirstChildOfClass("Humanoid")
 	local body = AppearanceConfig.find(AppearanceConfig.BODY_TYPES, appearance.body)
@@ -811,7 +826,9 @@ function Look.apply(rig: Model, raw: unknown)
 	end
 
 	local context: Context = {
-		skin = AppearanceConfig.SKIN_TONES[appearance.skin :: number] or AppearanceConfig.SKIN_TONES[1],
+		skin = if avatar and avatar.skin
+			then avatar.skin
+			else AppearanceConfig.SKIN_TONES[appearance.skin :: number] or AppearanceConfig.SKIN_TONES[1],
 		hair = AppearanceConfig.HAIR_COLORS[appearance.hairColor :: number]
 			or AppearanceConfig.HAIR_COLORS[1],
 		eye = AppearanceConfig.EYE_COLORS[appearance.eyeColor :: number] or AppearanceConfig.EYE_COLORS[1],
@@ -925,7 +942,16 @@ function Look.apply(rig: Model, raw: unknown)
 		end
 	end
 
-	if not hidesHair then
+	if not hidesHair and avatar then
+		-- the avatar's own hair, where the avatar system puts it, in its own colours
+		local ids: { number } = avatar.hair or {}
+		for _, id in ids do
+			local accessory = CatalogHair.clone(id)
+			if accessory then
+				seatHair(rig, accessory, 0)
+			end
+		end
+	elseif not hidesHair then
 		local hair = AppearanceConfig.find(AppearanceConfig.HAIR, appearance.hair)
 		local worn = hair ~= nil
 			and hair.catalog ~= nil
@@ -949,13 +975,28 @@ function Look.apply(rig: Model, raw: unknown)
 		if head:IsA("MeshPart") and head.TextureID ~= "" then
 			head.TextureID = ""
 		end
-		drawFace(
-			canvas(canvases, head, Enum.NormalId.Front, FACE_PIXELS, FACE_DISTANCE),
-			appearance,
-			context,
-			eyeBand,
-			hidesFace
-		)
+		if avatar then
+			-- the player's own Roblox face, unless a face cover hides it: drawn flat on the front like
+			-- the drawn faces, since a decal follows the stock head mesh's UVs and lands askew
+			if not hidesFace then
+				local c = canvas(canvases, head, Enum.NormalId.Front, FACE_PIXELS, FACE_DISTANCE)
+				local image = Instance.new("ImageLabel")
+				image.Name = "AvatarFace"
+				image.BackgroundTransparency = 1
+				image.Size = UDim2.fromScale(1, 1)
+				image.Image = avatar.face or CLASSIC_FACE
+				image.ZIndex = nextLayer(c)
+				image.Parent = c.gui
+			end
+		else
+			drawFace(
+				canvas(canvases, head, Enum.NormalId.Front, FACE_PIXELS, FACE_DISTANCE),
+				appearance,
+				context,
+				eyeBand,
+				hidesFace
+			)
+		end
 	end
 	if shirt == nil or shirt.shortSleeves then
 		drawTattoo(canvases, rig, appearance, context)

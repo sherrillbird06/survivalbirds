@@ -11,11 +11,16 @@ local FOLDER = "AG_CatalogHair"
 
 local CatalogHair = {}
 
--- Server only. Yields while it loads.
+-- Server only. Yields while it loads. Ids already loaded are skipped, so it can be called again
+-- (each player's own hair, AvatarLook).
 function CatalogHair.preload(ids: { number })
-	local folder = Instance.new("Folder")
+	local existing = ReplicatedStorage:FindFirstChild(FOLDER)
+	local folder = if existing and existing:IsA("Folder") then existing else Instance.new("Folder")
 	folder.Name = FOLDER
 	for _, id in ids do
+		if folder:FindFirstChild(tostring(id)) then
+			continue
+		end
 		local loaded, problem = pcall(function()
 			local description = Instance.new("HumanoidDescription")
 			description.HairAccessory = tostring(id)
