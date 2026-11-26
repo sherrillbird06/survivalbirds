@@ -45,7 +45,12 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 
 - **Scripted QA:** `ServerStorage.AG_DevQA:Invoke(command, ...)` in Studio; the commands are
   listed at the top of `Services/DevQaService.luau`. `"@Player2", command, ...` runs one as that
-  player.
+  player. Wearables: `grant`, id, rarity, `"issued"` makes a piece of issued kit; `roll`, id, stat,
+  value sets a rolled effect (radResist, concealment, armor, carry) on a carried item; `profile`
+  marks ISSUED stacks; `tests` runs the specs.
+- **Specs:** pure rules have specs in `src/server/Tests` (`*.spec.luau`, `Spec.luau` runner). In
+  Edit: sync (`scripts/studio/sync.luau`), then `scripts/studio/run_specs.luau` posts the result;
+  `tools/spec_result.py` reads it.
 - **Two players:** Studio's Test > Clients and Servers with 2 players. Without the GUI: copy the
   place over `%LOCALAPPDATA%\Roblox\server.rbxl` (the test server loads that file, whatever
   `-localProjectFile` says), then start
@@ -85,7 +90,8 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 | Kits in the game | `assets/roblox/*.rbxm`, served as `ReplicatedStorage.Assets` |
 | Studio import steps and uploaded texture ids | `scripts/studio/import_*.luau`, plus `default.project.json` MaterialVariants |
 | Texture painters | `assets/textures/` and `assets/clothing/build_clothing.py` |
-| Characters | `src/shared/Util/Look.luau`, `src/shared/Config/Appearance.luau`, `src/server/Services/AppearanceService.luau` |
+| Characters | `src/shared/Util/Look.luau`, `src/shared/Config/Appearance.luau`, `src/server/Services/AppearanceService.luau`, `src/server/Util/AvatarLook.luau` (face, skin, hair from the avatar) |
+| Wearables | slots and clothing in `src/shared/Config/Items.luau`, the issued kit and caps in `Config/Wearables.luau`, what shows in `Config/GearLooks.luau`, NPC outfits in `Config/Factions.luau` `wear` + `Util/Outfit.luau`; design `docs/superpowers/specs/2026-11-26-wearables-design.md` |
 | Undercroft and Haven | `src/server/Services/HubService.luau`, `src/shared/Config/Hub.luau` |
 | Vault 7 | `src/server/Services/BunkerService.luau`, `src/shared/Config/Bunker.luau` |
 | Spawns, hatches and doors (arrivals) | `src/server/Services/SessionService.luau`, `src/server/Util/Arrival.luau` |
