@@ -5,8 +5,10 @@
 --
 --   * Seen: awareness rises at GAIN per second, scaled by how far away you are (a fraction of
 --     the watcher's sight range), your stance, how fast you're moving, the light (the dark hides
---     you; your own flashlight gives you away) and the watcher's own eyes (`sight`).
---     Within CLOSE studs (less for a crouched or prone body) it fills almost at once.
+--     you; your own flashlight gives you away) and the watcher's own eyes (`sight`). What you
+--     wear can blend you in: its concealment (0..CONCEALMENT_CAP, Config/Wearables) takes that
+--     share off. Within CLOSE studs (less for a crouched or prone body) it fills almost at once,
+--     whatever you wear.
 --   * Heard: moving makes noise in a radius by stance and pace (sprinting is loud, a crouched
 --     walk is nearly silent, prone is silent). Inside it, a watcher's awareness rises even
 --     without line of sight, scaled by its ears (`hearing`); for people only up to HEARD_CAP, so
@@ -44,6 +46,7 @@ export type Body = {
 	stance: string,
 	speed: number, -- horizontal studs/s
 	lit: boolean, -- carrying a lit flashlight
+	concealment: number, -- 0..1, from what's worn (the character's Concealment attribute)
 }
 
 -- What a watcher can tell about a body from its character.
@@ -51,10 +54,12 @@ function Stealth.read(model: Model): Body
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local velocity = if root and root:IsA("BasePart") then root.AssemblyLinearVelocity else Vector3.zero
 	local stance = model:GetAttribute("Stance")
+	local concealment = model:GetAttribute("Concealment")
 	return {
 		stance = if type(stance) == "string" and Stealth.STANCE[stance] then stance else "Stand",
 		speed = Vector2.new(velocity.X, velocity.Z).Magnitude,
 		lit = model:GetAttribute("Flashlight") == true,
+		concealment = if type(concealment) == "number" then math.clamp(concealment, 0, 1) else 0,
 	}
 end
 
@@ -74,7 +79,13 @@ function Stealth.sightGain(body: Body, distance: number, range: number, sight: n
 	local x = math.clamp(distance / math.max(1, reach), 0, 1)
 	local falloff = (1 - x) ^ 1.5
 	local light = if body.lit then Stealth.FLASHLIGHT elseif night then Stealth.NIGHT else 1
-	local gain = Stealth.GAIN * falloff * Stealth.STANCE[body.stance] * motion(body.speed) * light * sight
+	local gain = Stealth.GAIN
+		* falloff
+		* Stealth.STANCE[body.stance]
+		* motion(body.speed)
+		* light
+		* sight
+		* (1 - body.concealment)
 	if distance <= Stealth.CLOSE * Stealth.STANCE[body.stance] then
 		gain = math.max(gain, Stealth.CLOSE_GAIN * sight)
 	end

@@ -30,6 +30,8 @@
 --   "hour", h                  -> sets the time of day (19.5+ is night)
 --   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
 --   "wear", itemId, condition? -> sets a carried item's condition (Config/Upkeep); returns it and any jam
+--   "roll", itemId, stat, value -> sets one rolled stat on a carried item (e.g. radResist on a shirt)
+--                                 and recomputes stats; returns the player's stats
 --   "equip", id                -> puts a carried item on (holster, back, face): its instance id,
 --                                 the short id "profile" prints, or an item id
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
@@ -349,6 +351,23 @@ local function invoke(command: string, ...: any): any
 	elseif command == "hour" then
 		WorldClockService.setHour(tonumber(args[1]) or 12)
 		return `hour {math.floor(WorldClockService.hour() * 10) / 10}`
+	elseif command == "roll" then
+		local profile = DataService.get(player)
+		local value = tonumber(args[3])
+		if profile == nil or type(args[2]) ~= "string" or value == nil then
+			return "usage: roll itemId stat value"
+		end
+		for _, item in profile.inventory do
+			if item.itemId == args[1] then
+				item.rolls[args[2]] = value
+				InventoryService.refresh(player)
+				local stats = InventoryService.getStats(player)
+				return if stats
+					then `armor={stats.armor} radResist={stats.radResist} concealment={stats.concealment} carry={stats.carry}`
+					else "no stats"
+			end
+		end
+		return "not carried"
 	elseif command == "wear" then
 		local profile = DataService.get(player)
 		if profile == nil then

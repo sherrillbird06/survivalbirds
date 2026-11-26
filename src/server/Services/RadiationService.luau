@@ -2,8 +2,9 @@
 -- The fallout (Config/Radiation). Once a second, for every living player: in clean air (the
 -- Undercroft) the dose bleeds away; outside, a mask with a filter keeps it from climbing and burns
 -- the filter down, putting in the next one from the pack when it runs out; with no mask or no
--- filter the dose climbs, and past SICK_AT it does damage. The character carries the state for
--- the HUD: RadDose (0..1), FilterLeft (seconds), Filters (spares), Masked, CleanAir.
+-- filter the dose climbs (slower in clothing with radiation resistance), and past SICK_AT it does
+-- damage. The character carries the state for the HUD: RadDose (0..1), FilterLeft (seconds),
+-- Filters (spares), Masked, CleanAir.
 -- The issued kit (Config/Wearables) gives every respawn a mask and a filter, so a fresh character
 -- isn't trapped underground.
 
@@ -80,7 +81,10 @@ local function step(player: Player)
 				)
 			end
 		else
-			dose = math.min(Radiation.MAX_DOSE, dose + Radiation.DOSE_PER_SECOND * scale)
+			-- what you wear keeps out a share of it (radResist, capped: Config/Wearables)
+			local stats = InventoryService.getStats(player)
+			local resist = if stats then stats.radResist else 0
+			dose = math.min(Radiation.MAX_DOSE, dose + Radiation.DOSE_PER_SECOND * scale * (1 - resist))
 		end
 	end
 	doses[player] = dose

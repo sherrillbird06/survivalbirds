@@ -206,6 +206,7 @@ local function refreshStats(player: Player, refill: boolean)
 			else math.floor(fill * computed.armor + 0.5)
 		character:SetAttribute("MaxArmor", computed.armor)
 		character:SetAttribute("Armor", current)
+		character:SetAttribute("Concealment", computed.concealment) -- read by watchers (Config/Stealth)
 	end
 end
 
@@ -452,7 +453,6 @@ function InventoryService.refresh(player: Player)
 	sendSnapshot(player)
 end
 
--- Puts an item from the pack in its slot (RadiationService puts a mask on a fresh character).
 -- The workbench service: every gun carried cleaned.
 function InventoryService.service(player: Player)
 	local profile = DataService.get(player)
@@ -470,6 +470,7 @@ function InventoryService.service(player: Player)
 	sendSnapshot(player)
 end
 
+-- Puts an item from the pack on, in every slot it fills (QA, the issued kit).
 function InventoryService.equip(player: Player, itemId: string)
 	local profile = DataService.get(player)
 	if profile == nil then
