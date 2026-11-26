@@ -15,6 +15,7 @@ local Look = require(Shared.Util.Look)
 local CatalogHair = require(Shared.Util.CatalogHair)
 local AppearanceConfig = require(Shared.Config.Appearance)
 local GearLooks = require(Shared.Config.GearLooks)
+local Coalesce = require(Shared.Util.Coalesce)
 local Items = require(Shared.Config.Items)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -60,6 +61,10 @@ local function dress(player: Player, character: Model)
 		end
 	end
 	local avatar = AvatarLook.fetch(player.UserId) or AVATAR_FALLBACK
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health <= 0 then
+		return -- a body being stripped as it falls isn't redressed
+	end
 	if player.Character == character then
 		-- the body and face from the saved look; every piece of kit from what's worn, nothing else
 		local look = savedLook(player)
@@ -93,6 +98,15 @@ local function dress(player: Player, character: Model)
 		)
 	end
 end
+
+-- Dress requests per player, one at a time: a burst of equips is one or two rebuilds, and a slow
+-- dress (Look.apply yields when the body scale changes) can't finish after a newer one.
+local redress = Coalesce.wrap(function(player: Player)
+	local character = player.Character
+	if character and character.Parent then
+		dress(player, character)
+	end
+end, 0.15)
 
 local function setupWardrobe(instance: Instance)
 	if not instance:IsA("BasePart") then
@@ -146,11 +160,11 @@ function AppearanceService.start()
 	end
 	CatalogHair.preload(hairIds)
 	local function onPlayer(player: Player)
-		player.CharacterAdded:Connect(function(character: Model)
-			dress(player, character)
+		player.CharacterAdded:Connect(function()
+			redress(player)
 		end)
 		if player.Character then
-			task.spawn(dress, player, player.Character)
+			redress(player)
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)
@@ -161,7 +175,7 @@ function AppearanceService.start()
 	InventoryService.Changed:Connect(function(player: Player)
 		local character = player.Character
 		if character and worn[player] ~= nil and worn[player] ~= gearKey(player) then
-			task.spawn(dress, player, character)
+			redress(player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)

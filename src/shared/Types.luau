@@ -181,6 +181,7 @@ export type Profile = {
 	filterSeconds: number, -- clean air left in the filter in the mask (Config/Radiation)
 	expedition: Expedition,
 	seen: { [string]: boolean }, -- item ids ever owned (the inventory's NEW tag)
+	kitDue: boolean, -- the issued kit goes out at the next spawn (new survivor, or after a death)
 }
 
 -- The slice of the profile replicated to the owning client.

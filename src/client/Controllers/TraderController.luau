@@ -158,6 +158,7 @@ local function render()
 					local title = template.displayName .. (if count > 1 then `  x{count}` else "")
 					local detail = if template.kind == "Weapon" or template.kind == "Gear"
 						then `{item.rarity}  ·  gear score {item.level}`
+						elseif template.kind == "Clothing" then `{item.rarity}  ·  clothing`
 						else template.kind
 					row(order, title, detail, `+{price}`, "SELL", true, function()
 						Net.TraderAction:fireServer({

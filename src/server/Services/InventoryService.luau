@@ -21,6 +21,8 @@ local Guard = require(Shared.Util.Guard)
 local GearStats = require(Shared.Util.GearStats)
 local WearSlots = require(Shared.Util.WearSlots)
 local ItemRoll = require(Shared.Util.ItemRoll)
+local Supplies = require(Shared.Util.Supplies)
+local Kit = require(Shared.Util.Kit)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
 local Wearables = require(Shared.Config.Wearables)
@@ -197,14 +199,14 @@ local function refreshStats(player: Player, refill: boolean)
 		-- except at a stash, where the safehouse tops it up.
 		local armor = character:GetAttribute("Armor")
 		local oldMax = character:GetAttribute("MaxArmor")
-		local fill = if type(armor) == "number"
-				and type(oldMax) == "number"
-				and oldMax > 0
-			then armor / oldMax
-			else 0
 		local current = if refill or nearTag(player, STASH_TAG)
 			then computed.armor
-			else math.floor(fill * computed.armor + 0.5)
+			elseif type(armor) == "number" and type(oldMax) == "number" then GearStats.armorAfterChange(
+				armor,
+				oldMax,
+				computed.armor
+			)
+			else 0
 		character:SetAttribute("MaxArmor", computed.armor)
 		character:SetAttribute("Armor", current)
 		character:SetAttribute("Concealment", computed.concealment) -- read by watchers (Config/Stealth)
@@ -394,6 +396,7 @@ function InventoryService.removeIssued(player: Player): number
 			removed += 1
 		end
 	end
+	profile.kitDue = true -- a fresh kit at the next spawn
 	if removed > 0 then
 		refreshStats(player, false)
 		sendSnapshot(player)
@@ -519,35 +522,50 @@ function InventoryService.removeInstance(player: Player, instanceId: string, cou
 	return taken
 end
 
-function InventoryService.countItem(player: Player, itemId: string): number
+-- Units of an item template carried. By default issued kit doesn't count (a quest or a recipe
+-- can't take it, Util/Supplies); "any" counts it too (the mask's spare filters).
+function InventoryService.countItem(player: Player, itemId: string, mode: Supplies.Mode?): number
 	local profile = DataService.get(player)
-	local total = 0
 	local items: { Types.ItemInstance } = if profile then profile.inventory else {}
-	for _, item in items do
-		if item.itemId == itemId then
-			total += item.count or 1
-		end
-	end
-	return total
+	return Supplies.count(items, itemId, mode or "found")
 end
 
--- Takes up to `amount` units of an item template from the inventory; returns how many.
-function InventoryService.takeItem(player: Player, itemId: string, amount: number): number
+-- Takes up to `amount` units of an item template from the inventory; returns how many. By default
+-- never issued kit; "issuedFirst" burns issued stacks before found ones (Util/Supplies).
+function InventoryService.takeItem(
+	player: Player,
+	itemId: string,
+	amount: number,
+	mode: Supplies.Mode?
+): number
 	local profile = DataService.get(player)
 	if profile == nil then
 		return 0
 	end
-	local taken = 0
-	for index = #profile.inventory, 1, -1 do
-		local item = profile.inventory[index]
-		if taken < amount and item.itemId == itemId and not isEquipped(profile, item.id) then
-			local use = math.min(item.count or 1, amount - taken)
-			item.count = (item.count or 1) - use
-			taken += use
-			if item.count <= 0 then
-				table.remove(profile.inventory, index)
-			end
+	local plan = Supplies.plan(
+		profile.inventory,
+		itemId,
+		amount,
+		mode or "found",
+		function(id: string): boolean
+			return isEquipped(profile, id)
 		end
+	)
+	local taken = 0
+	local emptied: { number } = {}
+	for _, take in plan do
+		local item = profile.inventory[take.index]
+		item.count = (item.count or 1) - take.units
+		taken += take.units
+		if item.count <= 0 then
+			table.insert(emptied, take.index)
+		end
+	end
+	table.sort(emptied, function(a: number, b: number): boolean
+		return a > b
+	end)
+	for _, index in emptied do
+		table.remove(profile.inventory, index)
 	end
 	if taken > 0 then
 		sendSnapshot(player)
@@ -764,9 +782,10 @@ local function ensureIssuedKit(player: Player, profile: Types.Profile, extra: { 
 	end
 	local rng = Random.new()
 	local rolls = table.clone(extra)
-	for _, entry in Wearables.KIT do
+	local due = Kit.toGrant(profile.inventory, profile.kitDue ~= false, Wearables.KIT)
+	for _, entry in due do
 		local template = Items.get(entry.item)
-		if template and issuedOf(entry.item) == nil then
+		if template then
 			local roll = if template.maxStack
 				then ItemRoll.stack(template, entry.count or 1)
 				else ItemRoll.equipment(template, entry.rarity or "Worn", ISSUED_LEVEL, rng)
@@ -779,9 +798,19 @@ local function ensureIssuedKit(player: Player, profile: Types.Profile, extra: { 
 		end
 	end
 	if #rolls > 0 then
-		InventoryService.grant(player, rolls, false)
+		local overflow = InventoryService.grant(player, rolls, false)
+		local short = false
+		for _, roll in overflow do
+			short = short or roll.issued == true
+		end
+		-- still due if some of it didn't fit: the rest goes out at the next spawn
+		profile.kitDue = short
+		if short then
+			InventoryService.notify(player, "NO ROOM FOR ALL YOUR ISSUED KIT", "Warning")
+		end
 	end
-	for _, entry in Wearables.KIT do
+	-- put on what was just handed out, where the slots are free (what you took off stays off)
+	for _, entry in due do
 		local item = if entry.wear then issuedOf(entry.item) else nil
 		local template = item and Items.get(item.itemId)
 		if item and template and not WearSlots.isWorn(equippedMap(profile), item.id) then

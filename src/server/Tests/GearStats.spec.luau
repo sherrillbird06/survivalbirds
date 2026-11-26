@@ -27,4 +27,13 @@ return function(t: Spec.T)
 		t.near(stats.concealment, Wearables.CONCEALMENT_CAP, 1e-9)
 		t.near(stats.radResist, Wearables.RAD_RESIST_CAP, 1e-9)
 	end)
+
+	t.test("a gear round trip never gains armour", function()
+		-- 36 of 61 after a hit; take the plate off (61 -> 1 max) and put it back on
+		local down = GearStats.armorAfterChange(36, 61, 1)
+		local back = GearStats.armorAfterChange(down, 1, 61)
+		t.truthy(back <= 36, `round trip ended at {back}`)
+		t.equal(GearStats.armorAfterChange(61, 61, 1), 1, "full stays full")
+		t.equal(GearStats.armorAfterChange(1, 1, 61), 61, "full stays full")
+	end)
 end

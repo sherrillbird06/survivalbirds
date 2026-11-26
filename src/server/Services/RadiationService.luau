@@ -56,14 +56,14 @@ local function step(player: Player)
 	local level = if clean or root == nil then 0 else levelAt(player, root)
 	local scale = Radiation.LEVEL_SCALE[level] or 1
 	local masked = InventoryService.getEquipped(player, "Mask") ~= nil
-	local spares = InventoryService.countItem(player, Radiation.FILTER_ITEM)
+	local spares = InventoryService.countItem(player, Radiation.FILTER_ITEM, "any")
 	local protected = false
 	if clean then
 		dose = math.max(0, dose - Radiation.DECAY_SAFE)
 	else
 		if masked and profile.filterSeconds <= 0 and spares > 0 then
 			-- the old one's spent: the next goes in
-			if InventoryService.takeItem(player, Radiation.FILTER_ITEM, 1) > 0 then
+			if InventoryService.takeItem(player, Radiation.FILTER_ITEM, 1, "issuedFirst") > 0 then
 				profile.filterSeconds = Radiation.FILTER_SECONDS
 				spares -= 1
 				InventoryService.notify(player, "NEW FILTER IN", "Info")

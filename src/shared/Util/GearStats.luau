@@ -158,6 +158,15 @@ function GearStats.weight(items: { Types.ItemInstance }): number
 end
 
 -- "+12.4% Weapon Damage" / "+64 Armor"
+-- Armour left after the max changes from `oldMax` to `newMax` (a gear swap): the same share of it,
+-- rounded down, so taking a piece off and putting it back can lose a point but never gains one.
+function GearStats.armorAfterChange(armor: number, oldMax: number, newMax: number): number
+	if oldMax <= 0 or newMax <= 0 then
+		return 0
+	end
+	return math.clamp(math.floor(armor / oldMax * newMax + 1e-6), 0, newMax)
+end
+
 -- What clothing rolls (Config/Items Effect) are called, and whether they read as a percentage.
 local CLOTHING_STATS: { [string]: { displayName: string, percent: boolean } } = {
 	radResist = { displayName = "Radiation Resistance", percent = true },

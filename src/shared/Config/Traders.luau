@@ -146,7 +146,7 @@ function Traders.sellPrice(itemId: string, kind: string, rarity: string, count: 
 	if each then
 		return each * count
 	end
-	if kind == "Weapon" or kind == "Gear" then
+	if kind == "Weapon" or kind == "Gear" or kind == "Clothing" then
 		local base = RARITY_PRICE[rarity] or RARITY_PRICE.Standard
 		return if kind == "Weapon" then base * 2 else base
 	end

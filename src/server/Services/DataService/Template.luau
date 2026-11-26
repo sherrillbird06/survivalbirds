@@ -38,6 +38,7 @@ local template: Types.Profile = {
 	filterSeconds = 0,
 	expedition = { doleAt = 0 },
 	seen = {},
+	kitDue = true, -- Reconcile gives existing profiles this too: their first spawn gets the kit
 }
 
 return template
