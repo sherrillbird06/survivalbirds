@@ -16,8 +16,8 @@ somewhat finished product, so this is about looking right as much as playing rig
 ## Goals
 
 - Nothing is picked: every wearable is an item you find, carry, store, trade and can lose.
-- A new survivor starts with worn clothes, a GM-41 gas mask, the P9 pistol and a knife.
-- Ten slots: Head, Face, Gas mask, Top, Bottom, Vest, Belt, Pack, Gloves, Boots.
+- Every survivor starts (and respawns) with worn clothes, a GM-41 gas mask, the P9 pistol and a knife.
+- Eleven slots: Head, Face, Gas mask, Top, Outerwear, Bottom, Vest, Belt, Pack, Gloves, Boots.
 - Clothes do something: armour, radiation resistance, concealment or pockets, scaled by rarity.
 - One consistent realistic look for every wearable, built on the gear kit's materials.
 - Performs well with a full server: wearables share meshes and maps, clothes are textures.
@@ -75,8 +75,15 @@ The owner picked A.
 
 - Every wearable is an item template in `Config/Items` with a slot, weight, rarity and effects.
   Rarities are the existing six (Worn, Standard, Specialized, Superior, HighEnd, Exotic).
-- Ten slots: Head, Face, Gas mask, Top, Bottom, Vest, Belt, Pack, Gloves, Boots. Face (balaclava,
-  bandana, goggles, scarf) and Gas mask are separate, so both can be worn at once.
+- Eleven slots: Head, Face, Gas mask, Top, Outerwear, Bottom, Vest, Belt, Pack, Gloves, Boots.
+  Face (balaclava, bandana, goggles, scarf) and Gas mask are separate, so both can be worn at once.
+  Outerwear (coats, ponchos, robes, padded jackets) layers over the Top, so a found shirt goes
+  under a found coat (owner agreed, 2026-11-26).
+- One-piece items fill several slots at once (owner agreed): a hazmat suit, a ghillie suit,
+  coveralls, a cult robe. Builder's call on which slots each fills (e.g. coveralls Top + Bottom,
+  ghillie Outerwear + Bottom + Head).
+- The brief's extra accessories fold into existing slots (builder's call): bandoliers into Vest,
+  hip flasks and map cases into Belt, tyre or plate shoulder pads into Outerwear.
 - Today's gear slots map in: Mask → Gas mask, Chest → Vest, Backpack → Pack, Holster (Belt Rig) →
   Belt, Gloves and Boots stay. The gear-by-rarity looks already built (patched vest, chest rig,
   plate carrier, rope sack, rucksack, frame pack, three belts, three gloves, three boots) become
@@ -105,7 +112,12 @@ The owner picked A.
 
 ### Finding and losing
 
-- New survivor: worn shirt and trousers (no effects), a GM-41 gas mask, the P9 and a knife.
+- Every respawn (and a new survivor) gets the starter kit: worn shirt and trousers (no effects), a
+  GM-41 gas mask with a filter, the P9 and a knife (owner agreed, 2026-11-26). Kit items are marked
+  issued: they can't be looted off your body, sold, traded or stashed, and they vanish when you
+  die, so respawning never feeds free kit into the economy. The kit replaces today's free respawn
+  mask and filter (`Config/Radiation` RESPAWN_MASK) and the free pistol dole (`Config/Expedition`
+  DOLE). Old Petra keeps selling masks.
 - Wearables come from containers (by place: wardrobes and dressers clothes, lockers and military
   crates military kit, hospitals hazmat), from named enemies' outfits, and sometimes off any enemy
   you kill: enemies drop pieces of what they are wearing.
