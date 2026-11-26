@@ -907,7 +907,8 @@ def boot_materials():
         "Sole": W.make_material("Boot_Sole", "Bakelite", base="#161412", light="#22201c"),
         "Wrap": W.make_material("Boot_Wrap", "Fabric", base="#6a604a", dark="#463f30", bleach="#857b62",
                                 bottom=-3.9, mud_amt=0.9),
-        "Wrap2": W.make_material("Boot_Wrap2", "Knit", base="#5a5048", dark="#3c3530", ribs=26.0),
+        "Wrap2": W.make_material("Boot_Wrap2", "Fabric", base="#5a5048", dark="#3c3530", bleach="#726a5f",
+                                 bottom=-3.9, mud_amt=0.9),
         "Rope": W.make_material("Boot_Rope", "Rope"),
         "Webbing": W.make_material("Boot_Webbing", "Canvas", base="#2e2a24", dark="#1e1b17"),
         "Steel": W.make_material("Boot_Steel", "Steel"),
@@ -938,13 +939,16 @@ def build_wrapped_boots(M):
         parts.append(W.Part(name, bm, mat, **kw))
 
     boot_foot(add, M, M["Leather"])
-    # cloth wound round the shin in overlapping slanted turns, tied with twine
-    for k in range(7):
-        z = SZ - 0.52 + k * 0.14
-        mat = M["Wrap"] if k % 3 else M["Wrap2"]
-        pts = [(x, y, zz + 0.05 * (y / 0.56)) for x, y, zz in ring_pts(0.56, 0.56, 0.16, z, count=40, cx=BX)]
-        add(f"Turn{k}", W.ribbon(pts, 0.24, 0.035, side=lambda i: (0, 0, 1), closed=True), mat, bevel=0.0,
-            group="Shaft")
+    # cloth wound round the shin: one padded wrap, the edge of each turn standing proud and
+    # slanting round the leg, tied off with twine
+    add("Wrap", W.pillow_box((BX - 0.565, -0.565, SZ - 0.6), (BX + 0.565, 0.565, SZ + 0.36), cuts=6,
+                             bulge=(0.02, 0.02, 0.0), wrinkle=0.012, seed=3.0), M["Wrap"], bevel=0.03, segments=2,
+        group="Shaft")
+    for k in range(6):
+        z = SZ - 0.5 + k * 0.16
+        pts = [(x, y, zz + 0.06 * (y / 0.58)) for x, y, zz in ring_pts(0.585, 0.585, 0.16, z, count=40, cx=BX)]
+        add(f"Turn{k}", W.ribbon(pts, 0.05, 0.022, side=lambda i: (0, 0, 1), closed=True),
+            M["Wrap"] if k % 2 else M["Wrap2"], bevel=0.0, group="Shaft")
     for k, z in enumerate((SZ - 0.42, SZ + 0.3)):
         add(f"Twine{k}", rope(ring_pts(0.6, 0.6, 0.18, z, count=40, cx=BX), 0.016, 6, closed=True), M["Rope"],
             bevel=0.0, group="Shaft")

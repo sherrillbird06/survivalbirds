@@ -7,7 +7,7 @@ strap round the forearm with a steel buckle on the inside of the wrist.
     blender -b --factory-startup --python assets/blender/scripts/build_watch.py -- . [geo|mat|full]
 
 Modelled in forearm space: the origin is the strap's centre on the arm's axis, 0.3 up from the
-wrist; the arm runs along Z. The forearm is a 1 x 1 square (inner strap 1.2 square). The dial
+wrist; the arm runs along Z. The forearm is a 1 x 1 square (inner strap 1.03 square, snug). The dial
 faces +X, which Roblox's importer mirrors to the arm's -X: the outside of the left forearm. 12
 o'clock is -Y (the arm's +Z after import), 3 o'clock -Z (toward the hand).
 
@@ -31,7 +31,7 @@ STAGE = ARGS[1] if len(ARGS) > 1 else "full"
 NAME = "RDW7"
 
 ARM = 0.5  # the forearm's half width
-STRAP_IN = 0.6  # the strap's inner half width
+STRAP_IN = 0.515  # the strap's inner half width: snug on the bare 1-stud forearm (clothes are flat textures)
 STRAP_T = 0.05
 STRAP_W = 0.24
 CASE_R = 0.28

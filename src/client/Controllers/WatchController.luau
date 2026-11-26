@@ -31,7 +31,7 @@ local NEEDLE_SWEEP = 200 -- degrees across the printed zones, safe (left) to dan
 -- .RDW7) is modelled round the forearm, 0.3 up from the wrist, its dial on the arm's outside this
 -- far from the arm's axis and this wide. Until it's in the place, the owner's older model
 -- (src/shared/Models/RadiationWatch, studs per metre and the centre of the wrist its strap wraps).
-local BAKED_DIAL_OUT = 0.795
+local BAKED_DIAL_OUT = 0.71
 local BAKED_DIAL_SIZE = 0.46
 local WATCH_SCALE = 17
 local WRIST_CENTRE = Vector3.new(0, 0.0365, -0.035)
