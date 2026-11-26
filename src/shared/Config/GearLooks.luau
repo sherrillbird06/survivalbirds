@@ -8,6 +8,8 @@
 local Items = require(script.Parent.Items)
 
 export type Slot = { look: string, styles: { [string]: string } }
+-- One worn item as the dresser sees it: its instance id, template and rolled rarity.
+export type WornPiece = { id: string, template: Items.ItemTemplate, rarity: string }
 
 local GearLooks = {}
 
@@ -87,6 +89,39 @@ function GearLooks.lookFor(template: Items.ItemTemplate, rarity: string): { [str
 	local entry = if template.slot then GearLooks.SLOTS[template.slot] else nil
 	local style = if template.slot then GearLooks.style(template.slot, rarity) else nil
 	return if entry and style then { [entry.look] = style } else {}
+end
+
+-- Wear slots from the skin out: what's dressed later covers what was dressed before, so a coat goes
+-- over the shirt and a one-piece suit (dressed at the first of its slots met here) over both.
+GearLooks.LAYERS = table.freeze({
+	"Top",
+	"Bottom",
+	"Outerwear",
+	"Boots",
+	"Gloves",
+	"Chest",
+	"Holster",
+	"Backpack",
+	"Face",
+	"Head",
+	"Mask",
+})
+
+-- The look keys every worn item sets (slot -> piece), outer layers over inner ones; each item once,
+-- however many slots it fills.
+function GearLooks.dress(worn: { [string]: WornPiece }): { [string]: string }
+	local look: { [string]: string } = {}
+	local dressed: { [string]: boolean } = {}
+	for _, slot in GearLooks.LAYERS do
+		local piece = worn[slot]
+		if piece and not dressed[piece.id] then
+			dressed[piece.id] = true
+			for key, style in GearLooks.lookFor(piece.template, piece.rarity) do
+				look[key] = style
+			end
+		end
+	end
+	return look
 end
 
 return GearLooks

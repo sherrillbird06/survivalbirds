@@ -66,16 +66,16 @@ local function dress(player: Player, character: Model)
 		for key in AppearanceConfig.GEAR do
 			look[key] = "None"
 		end
-		local dressed: { [string]: boolean } = {}
+		local pieces: { [string]: GearLooks.WornPiece } = {}
 		for _, slot in Items.WEAR_SLOTS do
 			local item = InventoryService.getEquipped(player, slot)
 			local itemTemplate = item and Items.get(item.itemId)
-			if item and itemTemplate and not dressed[item.id] then
-				dressed[item.id] = true -- a one-piece fills several slots; dress it once
-				for key, style in GearLooks.lookFor(itemTemplate, item.rarity) do
-					look[key] = style
-				end
+			if item and itemTemplate then
+				pieces[slot] = { id = item.id, template = itemTemplate, rarity = item.rarity }
 			end
+		end
+		for key, style in GearLooks.dress(pieces) do
+			look[key] = style
 		end
 		-- nothing on top: the plain T-shirt underneath, the base layer
 		if look.jacket == "None" then

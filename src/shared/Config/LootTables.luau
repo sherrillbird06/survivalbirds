@@ -6,7 +6,7 @@
 -- odds toward the top (0 = base weights, 1 = much better).
 
 export type Entry = {
-	item: string, -- template id, "AnyGear", "AnyWeapon" or "Nothing"
+	item: string, -- template id, "AnyGear", "AnyWeapon", "Clothing:<pool>" or "Nothing"
 	weight: number,
 	count: { min: number, max: number }?, -- stackables
 }
@@ -203,6 +203,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "ArmorKit", weight = 4, count = { min = 1, max = 1 } },
 			{ item = "AnyGear", weight = 7 },
 			{ item = "AnyWeapon", weight = 1 },
+			{ item = "Clothing:Civilian", weight = 8 },
 		},
 	},
 	HouseWardrobe = {
@@ -213,6 +214,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Nothing", weight = 22 },
 			{ item = "Cloth", weight = 26, count = { min = 1, max = 4 } },
 			{ item = "AnyGear", weight = 30 },
+			{ item = "Clothing:Civilian", weight = 34 }, -- a wardrobe is mostly clothes
 			{ item = "ArmorKit", weight = 7, count = { min = 1, max = 1 } },
 			{ item = "Scrap", weight = 7, count = { min = 1, max = 2 } },
 		},
@@ -244,6 +246,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "ArmorKit", weight = 6, count = { min = 1, max = 1 } },
 			{ item = "AnyGear", weight = 9 },
 			{ item = "AnyWeapon", weight = 1 },
+			{ item = "Clothing:Civilian", weight = 8 },
 		},
 	},
 	-- an office lobby's desks and filing cabinets: papers mostly, now and then a guard's kit
@@ -289,6 +292,7 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Cloth", weight = 16, count = { min = 1, max = 3 } },
 			{ item = "ArmorKit", weight = 5, count = { min = 1, max = 1 } },
 			{ item = "Electronics", weight = 7, count = { min = 1, max = 1 } },
+			{ item = "Clothing:Medical", weight = 10 },
 		},
 	},
 	Industrial = {
@@ -347,6 +351,8 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "K91Rifle", weight = 1 },
 			{ item = "BunkerKeycard", weight = 1, count = { min = 1, max = 1 } },
 			{ item = "GunOil", weight = 6, count = { min = 1, max = 2 } },
+			{ item = "Clothing:Military", weight = 14 },
+			{ item = "Clothing:MilitaryRare", weight = 1 }, -- the ghillie suit
 		},
 	},
 	-- Vault 7's lockers (BunkerService): the best guns and the most ammo on the map, behind a
@@ -365,6 +371,8 @@ local TABLES: { [string]: LootTable } = {
 			{ item = "Medkit", weight = 10, count = { min = 1, max = 2 } },
 			{ item = "ArmorKit", weight = 10, count = { min = 1, max = 2 } },
 			{ item = "Filter", weight = 10, count = { min = 1, max = 3 } },
+			{ item = "Clothing:Military", weight = 10 },
+			{ item = "Clothing:MilitaryRare", weight = 3 },
 			-- no keycard in here: a vault that hands out the card to open it again is a farm
 		},
 	},
@@ -410,6 +418,16 @@ local LootTables = {}
 
 function LootTables.get(id: string): LootTable?
 	return TABLES[id]
+end
+
+-- Every table id, sorted.
+function LootTables.ids(): { string }
+	local ids = {}
+	for id in TABLES do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	return ids
 end
 
 return table.freeze(LootTables)
