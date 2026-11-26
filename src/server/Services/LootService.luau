@@ -21,6 +21,8 @@ local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
+local LootTables = require(Shared.Config.LootTables)
+local Wearables = require(Shared.Config.Wearables)
 local Factions = require(Shared.Config.Factions)
 local Creatures = require(Shared.Config.Creatures)
 local NamedEnemies = require(Shared.Config.NamedEnemies)
@@ -151,6 +153,35 @@ function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3, lifet
 	end
 end
 
+-- What an NPC had on (its Wearing attribute, NpcFactory) that comes off it: each piece with
+-- Wearables.NPC_WEAR_DROP, at the loot table's rarity odds.
+local function wornRolls(victim: Model, tableId: string): { ItemRoll.Roll }
+	local raw = victim:GetAttribute("Wearing")
+	if type(raw) ~= "string" then
+		return {}
+	end
+	local ok, picks = pcall(function()
+		return HttpService:JSONDecode(raw)
+	end)
+	if not ok or type(picks) ~= "table" then
+		return {}
+	end
+	local lootTable = LootTables.get(tableId)
+	local bias = if lootTable then lootTable.rarityBias else 0
+	local rolls = {}
+	local seen: { [string]: boolean } = {}
+	for _, itemId in picks do
+		if type(itemId) == "string" and not seen[itemId] then
+			seen[itemId] = true -- a one-piece is listed under every slot it fills
+			local template = Items.get(itemId)
+			if template and template.kind == "Clothing" and rng:NextNumber() < Wearables.NPC_WEAR_DROP then
+				table.insert(rolls, ItemRoll.clothing(template, ItemRoll.rarity(rng, bias), rng))
+			end
+		end
+	end
+	return rolls
+end
+
 -- Every player credited with the kill gets their own roll.
 local function onDefeated(victim: Model, _: Model?, players: { Player })
 	local tableId = lootTableOf(victim)
@@ -161,6 +192,9 @@ local function onDefeated(victim: Model, _: Model?, players: { Player })
 	local center = root.Position
 	for _, player in players do
 		for _, roll in rollFor(tableId, center) do
+			dropFor(player, roll, center, DROP_LIFETIME)
+		end
+		for _, roll in wornRolls(victim, tableId) do
 			dropFor(player, roll, center, DROP_LIFETIME)
 		end
 	end

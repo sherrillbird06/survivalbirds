@@ -17,6 +17,9 @@ local Factions = require(Shared.Config.Factions)
 local Weapons = require(Shared.Config.Weapons)
 local Wardrobe = require(Shared.Config.Wardrobe)
 local Look = require(Shared.Util.Look)
+local Outfit = require(Shared.Util.Outfit)
+local GearLooks = require(Shared.Config.GearLooks)
+local Items = require(Shared.Config.Items)
 local WeaponModel = require(Shared.Util.WeaponModel)
 local NpcAnimator = require(script.Parent.NpcAnimator)
 local CollisionGroups = require(script.Parent.Parent.Parent.Util.CollisionGroups)
@@ -127,6 +130,19 @@ function NpcFactory.build(
 	humanoid.Health = faction.health
 	humanoid.AutoRotate = false
 	local look = rollLook(faction, rng)
+	-- real clothing over the rolled look: it shows, and it's what can drop (LootService)
+	local picks = Outfit.pick(faction.wear or {}, rng)
+	local pieces: { [string]: GearLooks.WornPiece } = {}
+	for slot, itemId in picks do
+		local template = Items.get(itemId)
+		if template then
+			pieces[slot] = { id = itemId, template = template, rarity = "Standard" }
+		end
+	end
+	for key, style in GearLooks.dress(pieces) do
+		look[key] = style
+	end
+	model:SetAttribute("Wearing", if next(picks) then HttpService:JSONEncode(picks) else nil)
 	Look.apply(model, look) -- average body, so this does not yield
 	-- kept so a named enemy can be re-dressed in its own look over this one (NamedEnemyService)
 	model:SetAttribute("LookJson", HttpService:JSONEncode(look))

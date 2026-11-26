@@ -24,6 +24,9 @@ export type Faction = {
 	-- Modelled layers over the outfit (Config.Appearance gear ids by slot): each slot is worn
 	-- `chance` of the time, one of `ids`. This is what gives a faction its silhouette.
 	layers: { [string]: { chance: number, ids: { string } } }?,
+	-- Clothing items worn over all that (Util/Outfit.Wear: per wear slot, a chance and item ids).
+	-- Unlike the look, these are real items: each can drop when the member dies.
+	wear: { [string]: { chance: number, ids: { string } } }?,
 	emblem: string,
 	accent1: number, -- Config.Appearance ACCENTS indices
 	accent2: number,
@@ -159,6 +162,14 @@ local FACTIONS: { [string]: Faction } = {
 		-- ordinary eyes and ears: easy enough to slip past in the dark
 		-- and no stomach for a losing fight: lose half the group and the rest scatter
 		ai = { reactionTime = 0.5, accuracy = 0.45, retreatAt = 0.15, breakAt = 0.5, breakFlee = true },
+		-- real clothing worn over the look (Util/Outfit): what can drop off the body (LootService)
+		wear = {
+			Head = { chance = 0.45, ids = { "Beanie_Charcoal", "Beanie_Olive", "Beanie_Rust", "Ushanka" } },
+			Face = { chance = 0.25, ids = { "Bandana", "Gaiter", "Goggles" } },
+			Top = { chance = 0.3, ids = { "Sweater_Wool" } },
+			Outerwear = { chance = 0.35, ids = { "Telogreika", "Raincoat" } },
+			Bottom = { chance = 0.4, ids = { "Trousers_Work", "Trousers_Cargo", "Trousers_Padded" } },
+		},
 		hostileTo = {},
 		lootTable = "Scavenger",
 	},
@@ -233,6 +244,14 @@ local FACTIONS: { [string]: Faction } = {
 			throwable = "Frag",
 			throwCooldown = 24,
 		},
+		-- real clothing worn over the look (Util/Outfit): what can drop off the body (LootService)
+		wear = {
+			Head = { chance = 0.6, ids = { "Helmet_Steel", "Boonie" } },
+			Face = { chance = 0.2, ids = { "Gaiter" } },
+			Top = { chance = 0.5, ids = { "FieldShirt" } },
+			Outerwear = { chance = 0.3, ids = { "Greatcoat", "OZK" } },
+			Bottom = { chance = 0.5, ids = { "Trousers_Field" } },
+		},
 		hostileTo = { "Scavengers", "Raiders", "Cultists" },
 		lootTable = "Militia",
 	},
@@ -282,6 +301,11 @@ local FACTIONS: { [string]: Faction } = {
 			throwable = "Firebomb",
 			throwCooldown = 16,
 			commands = { lurk = true },
+		},
+		-- real clothing worn over the look (Util/Outfit): what can drop off the body (LootService)
+		wear = {
+			Head = { chance = 0.6, ids = { "Hood_Cult" } },
+			Outerwear = { chance = 0.6, ids = { "Robe_Cult" } },
 		},
 		hostileTo = { "Scavengers", "Militia", "Raiders" },
 		lootTable = "Cultists",
@@ -356,6 +380,12 @@ local FACTIONS: { [string]: Faction } = {
 			accuracy = 0.65,
 			damageScale = 0.42,
 			retreatAt = 0.1,
+		},
+		-- real clothing worn over the look (Util/Outfit): what can drop off the body (LootService)
+		wear = {
+			Face = { chance = 0.7, ids = { "Balaclava" } },
+			Top = { chance = 0.5, ids = { "LeatherJacket" } },
+			Bottom = { chance = 0.3, ids = { "Trousers_Cargo" } },
 		},
 		hostileTo = { "Militia", "Scavengers", "Cultists" },
 		lootTable = "Raiders",

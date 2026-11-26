@@ -60,6 +60,7 @@ local function spawnAt(spot: BasePart, def: NamedEnemies.Named, squad: any?)
 			look[key] = value
 		end
 		Look.apply(named.model, look)
+		named.model:SetAttribute("Wearing", nil) -- dressed in its own look: no worn items to drop
 	end
 	named.model:SetAttribute("Named", def.id)
 	named.model.Name = def.displayName
