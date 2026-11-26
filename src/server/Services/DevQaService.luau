@@ -6,6 +6,7 @@
 -- outside Studio.
 --
 --   "@Name", command, ...      -> any command below, as that player (default: the first)
+--   "tests"                    -> runs the specs in src/server/Tests: "<n> passed, <n> failed" and failures
 --   "profile"                  -> inventory, stash and equipped summary
 --   "grant", itemId, rarity?   -> adds one rolled item (or a stack of `rarity` count for stackables)
 --   "drop", tableId            -> rolls a loot table as a personal drop at the player's feet
@@ -46,6 +47,7 @@ local Items = require(Shared.Config.Items)
 local CombatConfig = require(Shared.Config.Combat)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local DataService = require(script.Parent.DataService)
+local Spec = require(script.Parent.Parent.Tests.Spec)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
@@ -147,7 +149,13 @@ local function invoke(command: string, ...: any): any
 	if player == nil then
 		return "no player"
 	end
-	if command == "profile" then
+	if command == "tests" then
+		-- the pure-logic specs (src/server/Tests), run inside the playtest
+		local result = Spec.run(script.Parent.Parent.Tests)
+		local lines = { `{result.passed} passed, {result.failed} failed` }
+		table.move(result.failures, 1, #result.failures, 2, lines)
+		return table.concat(lines, "\n")
+	elseif command == "profile" then
 		return profileSummary(player)
 	elseif command == "grant" then
 		local template = Items.get(args[1])
@@ -358,7 +366,11 @@ local function invoke(command: string, ...: any): any
 		local found = nil
 		if profile then
 			for _, item in profile.inventory do
-				if item.id == wanted or string.sub(item.id, 1, #wanted) == wanted or item.itemId == wanted then
+				if
+					item.id == wanted
+					or string.sub(item.id, 1, #wanted) == wanted
+					or item.itemId == wanted
+				then
 					found = item.id
 					break
 				end

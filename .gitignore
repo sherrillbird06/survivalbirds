@@ -33,3 +33,4 @@ __pycache__/
 assets/export/houses_json/
 assets/export/Houses_Kit_*.fbx
 assets/export/yard_json/
+.superpowers/
