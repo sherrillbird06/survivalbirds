@@ -1,9 +1,10 @@
 --!strict
 -- The fallout on screen, Metro-style (Config/Radiation, RadiationService): no meters. You read the
 -- filter on your watch (HudController/Watch); the screen itself only tells you what the mask does.
---   mask on, outside   the rubber rim of the mask round the edge of your view, and your breath
---                      fogging the glass, more and more as the filter runs out, and grime
---                      building up on it until you wipe it (B)
+--   mask on, outside   the mask's own frame round your view (round eyepieces, or one panoramic
+--                      lens), your breath fogging the glass, more and more as the filter runs
+--                      out, and grime building up on it until you wipe it (B); all painted
+--                      (assets/ui/build_visor.py)
 --   no mask / spent    the edges pulse red, quicker as the air gets hotter
 --   the dose           as it climbs the world goes a sick green and loses its colour
 -- Down in the clean air of the Undercroft there's nothing at all.
@@ -19,6 +20,27 @@ local Radiation = {}
 
 local RIM = Color3.fromRGB(6, 7, 6)
 local DANGER = Color3.fromRGB(170, 18, 10)
+
+-- The painted glass (assets/ui/build_visor.py, 2048 x 1024): the mask's own frame, round
+-- eyepieces or one panoramic lens, then the breath and the grime on the glass.
+local VISOR = {
+	Round = "rbxassetid://75762367264359",
+	Panoramic = "rbxassetid://121103438282633",
+	Grime = "rbxassetid://107663165762805",
+	Condensation = "rbxassetid://92336974540510",
+}
+
+local function layer(parent: Instance, image: string, z: number): ImageLabel
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Image = image
+	label.ImageTransparency = 1
+	label.ScaleType = Enum.ScaleType.Stretch
+	label.ZIndex = z
+	label.Parent = parent
+	return label
+end
 
 -- One edge of the view: dark at the edge, clear toward the middle.
 local function edge(parent: Instance, anchor: Vector2, size: UDim2, rotation: number): (Frame, UIGradient)
@@ -54,22 +76,10 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 	visor.DisplayOrder = -5
 	visor.Parent = player:WaitForChild("PlayerGui")
 
-	-- the breath on the glass, under the rim
-	local fog = Instance.new("Frame")
-	fog.Size = UDim2.fromScale(1, 1)
-	fog.BorderSizePixel = 0
-	fog.BackgroundColor3 = Color3.fromRGB(196, 202, 198)
-	fog.BackgroundTransparency = 1
-	local fogShape = Instance.new("UIGradient")
-	fogShape.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.35, 0.7),
-		NumberSequenceKeypoint.new(0.6, 0.85),
-		NumberSequenceKeypoint.new(1, 0.25),
-	})
-	fogShape.Rotation = 90
-	fogShape.Parent = fog
-	fog.Parent = visor
+	-- the breath and the grime on the glass, under the mask's frame
+	local fog = layer(visor, VISOR.Condensation, 1)
+	local grime = layer(visor, VISOR.Grime, 2)
+	local rim = layer(visor, VISOR.Round, 3)
 
 	-- the rim: four strips, darkest where two meet so the view reads as round
 	local strips: { { frame: Frame, gradient: UIGradient } } = {}
@@ -82,6 +92,7 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 	}
 	for _, spec in specs do
 		local frame, gradient = edge(visor, spec.anchor, spec.size, spec.rotation)
+		frame.ZIndex = 4
 		table.insert(strips, { frame = frame, gradient = gradient })
 	end
 
@@ -119,14 +130,21 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		breath += dt * (1.6 + spent * 1.4 + share * 1.5)
 		local exhale = math.max(0, math.sin(breath)) ^ 2
 		-- grime on the glass builds up over a trip outside until you wipe it (B, ActionController)
-		local dirt = ActionController.grime() * 0.38
-		fog.BackgroundTransparency = 1 - masked * (0.04 + dirt + exhale * (0.1 + spent * 0.32))
+		local dirt = ActionController.grime()
+		fog.ImageTransparency = 1 - masked * math.clamp(0.06 + exhale * (0.22 + spent * 0.55), 0, 1)
+		grime.ImageTransparency = 1 - masked * math.clamp(dirt, 0, 1) * 0.9
+		local model = character:GetAttribute("MaskModel")
+		rim.Image = if type(model) == "string" and string.find(model, "Panorama")
+			then VISOR.Panoramic
+			else VISOR.Round
+		rim.ImageTransparency = 1 - masked
 
 		-- danger: red at the edges, quicker the hotter it is
 		pulse += dt * (2.5 + level * 1.4)
 		local alarm = if exposed then 0.55 + 0.45 * math.abs(math.sin(pulse)) else 0
-		local solid = math.max(masked * 0.96, alarm * 0.75)
-		local reach = math.max(masked * 0.8, alarm * 0.55)
+		-- the painted frame is the mask now; the strips only carry the alarm
+		local solid = alarm * 0.75
+		local reach = alarm * 0.55
 		local color = RIM:Lerp(DANGER, if exposed then 0.6 + 0.4 * alarm else 0)
 		for _, strip in strips do
 			strip.frame.BackgroundColor3 = color
