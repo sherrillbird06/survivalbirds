@@ -103,6 +103,7 @@ local function toRoll(item: Item, count: number?): ItemRoll.Roll
 		loaded = item.loaded,
 		condition = item.condition,
 		jammed = item.jammed,
+		issued = item.issued,
 	}
 end
 
@@ -242,7 +243,10 @@ function InventoryService.grant(
 				local stacked = false
 				if template.maxStack and not roll.contaminated then
 					for _, item in profile.inventory do
-						if item.itemId == template.id and (item.count or 0) + count <= template.maxStack then
+						if
+							ItemRoll.canMerge(item, roll)
+							and (item.count or 0) + count <= template.maxStack
+						then
 							item.count = (item.count or 0) + count
 							stacked = true
 							break
@@ -262,6 +266,7 @@ function InventoryService.grant(
 						loaded = roll.loaded,
 						condition = roll.condition,
 						jammed = roll.jammed,
+						issued = roll.issued,
 					}
 					table.insert(profile.inventory, entry)
 				end
@@ -293,12 +298,16 @@ function InventoryService.grant(
 end
 
 -- Puts rolled items straight into the stash (quest rewards that didn't fit), ignoring capacity.
+-- Issued kit never goes in a stash: such rolls are skipped.
 function InventoryService.toStash(player: Player, rolls: { ItemRoll.Roll })
 	local profile = DataService.get(player)
 	if profile == nil then
 		return
 	end
 	for _, roll in rolls do
+		if roll.issued then
+			continue
+		end
 		table.insert(profile.stash, {
 			id = HttpService:GenerateGUID(false),
 			itemId = roll.itemId,
@@ -615,7 +624,7 @@ local function moveStack(from: { Item }, index: number, to: { Item })
 	if template and template.maxStack then
 		for _, existing in to do
 			if
-				existing.itemId == item.itemId
+				ItemRoll.canMerge(existing, item)
 				and (existing.count or 0) + (item.count or 0) <= template.maxStack
 			then
 				existing.count = (existing.count or 0) + (item.count or 0)
@@ -666,6 +675,12 @@ local function handleAction(player: Player, request: Types.InventoryAction)
 	elseif action == "Unequip" and WearSlots.isWorn(equipped, item.id) then
 		takeOff(profile, item.id)
 		refreshStats(player, false)
+	elseif item.issued and (action == "Store" or action == "Discard") then
+		InventoryService.notify(
+			player,
+			if action == "Store" then "ISSUED KIT CAN'T BE STORED" else "ISSUED KIT CAN'T BE DROPPED",
+			"Warning"
+		)
 	elseif action == "Store" then
 		if not nearTag(player, STASH_TAG) then
 			InventoryService.notify(player, "GO TO A STASH", "Info")

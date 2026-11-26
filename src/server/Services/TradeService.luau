@@ -223,6 +223,10 @@ local function onAction(player: Player, request: Types.TradeAction)
 		if roll == nil or count >= MAX_LINES then
 			return
 		end
+		if roll.issued then
+			InventoryService.notify(player, "ISSUED KIT CAN'T BE TRADED", "Warning")
+			return
+		end
 		if InventoryService.isWorn(player, request.itemId) then
 			InventoryService.notify(player, "TAKE IT OFF FIRST", "Warning")
 			return

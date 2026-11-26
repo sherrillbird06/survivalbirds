@@ -112,6 +112,10 @@ local function sell(player: Player, trader: Traders.Trader, instanceId: string, 
 	if item == nil or template == nil then
 		return
 	end
+	if item.issued then
+		notify(player, "ISSUED KIT CAN'T BE SOLD", "Warning")
+		return
+	end
 	for _, held in profile.characters[1].equipped do
 		if held == item.id then
 			notify(player, "TAKE IT OFF FIRST", "Warning")

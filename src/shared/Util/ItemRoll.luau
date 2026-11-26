@@ -141,6 +141,17 @@ function ItemRoll.stack(template: Items.ItemTemplate, count: number): Roll
 	return { itemId = template.id, rarity = "Standard", level = 0, rolls = {}, count = count }
 end
 
+-- What decides whether two stacks are one: an item instance or a roll.
+export type Stackable = { itemId: string, issued: boolean?, contaminated: boolean? }
+
+-- Whether two stacks of a stackable may merge: the same item, both issued or both found (an
+-- issued Filter never swallows a found one, which stays yours to sell), both clean or both not.
+function ItemRoll.canMerge(a: Stackable, b: Stackable): boolean
+	return a.itemId == b.itemId
+		and (a.issued == true) == (b.issued == true)
+		and (a.contaminated == true) == (b.contaminated == true)
+end
+
 -- Every item one loot table yields (ItemRoll.loot, or a table built in a spec).
 function ItemRoll.rollTable(
 	lootTable: LootTables.LootTable,

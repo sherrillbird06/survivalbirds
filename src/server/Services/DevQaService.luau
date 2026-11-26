@@ -8,7 +8,9 @@
 --   "@Name", command, ...      -> any command below, as that player (default: the first)
 --   "tests"                    -> runs the specs in src/server/Tests: "<n> passed, <n> failed" and failures
 --   "profile"                  -> inventory, stash and equipped summary
---   "grant", itemId, rarity?   -> adds one rolled item (or a stack of `rarity` count for stackables)
+--   "grant", itemId, rarity?, "issued"?
+--                              -> adds one rolled item (or a stack of `rarity` count for stackables);
+--                                 "issued" marks it as respawn kit
 --   "drop", tableId            -> rolls a loot table as a personal drop at the player's feet
 --   "kill"                     -> kills the nearest enemy as if the player shot it
 --   "teleport", position       -> moves the player's character
@@ -83,7 +85,7 @@ local function profileSummary(player: Player): string
 			end
 			table.insert(
 				lines,
-				`  {item.itemId} {item.rarity} L{item.level} x{item.count or 1} {item.talent or ""} {table.concat(
+				`  {item.itemId}{if item.issued then " ISSUED" else ""} {item.rarity} L{item.level} x{item.count or 1} {item.talent or ""} {table.concat(
 					rolls,
 					" "
 				)} [{string.sub(item.id, 1, 8)}]`
@@ -165,6 +167,9 @@ local function invoke(command: string, ...: any): any
 		local roll = if template.maxStack
 			then ItemRoll.stack(template, tonumber(args[2]) or 1)
 			else ItemRoll.equipment(template, args[2] or "HighEnd", 100, Random.new())
+		if args[3] == "issued" then
+			roll.issued = true
+		end
 		local overflow = InventoryService.grant(player, { roll }, true)
 		return if #overflow == 0 then "granted" else "did not fit"
 	elseif command == "drop" then
