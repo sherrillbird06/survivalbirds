@@ -1,8 +1,6 @@
 --!strict
 -- The expedition loop between deaths and sessions (Config/Expedition):
 --   * after a death, once you're back on your feet, you're told where your pack lies;
---   * after a death, a survivor with no gun anywhere (pack or stash) is slipped an old pistol, now
---     and then;
 --   * leaving the game on the surface keeps your place there: you come back where you left;
 --   * leaving within moments of a fight drops your pack where you stood, as a death would.
 
@@ -11,11 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Expedition = require(Shared.Config.Expedition)
-local Items = require(Shared.Config.Items)
-local Weapons = require(Shared.Config.Weapons)
 local Map = require(Shared.Config.Map)
 local PvpConfig = require(Shared.Config.Pvp)
-local ItemRoll = require(Shared.Util.ItemRoll)
 
 local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
@@ -48,48 +43,6 @@ end
 local function placeName(position: Vector3): string
 	local district = Map.districtAt(position.X, position.Z)
 	return if district then string.upper(district.displayName) else "THE WASTE"
-end
-
-local function hasGun(items: { any }): boolean
-	for _, item in items do
-		local template = Items.get(item.itemId)
-		local weapon = template and template.weaponId and Weapons.get(template.weaponId)
-		if weapon and not weapon.melee then
-			return true
-		end
-	end
-	return false
-end
-
--- An old pistol for someone with no gun at all, now and then.
-local function dole(player: Player)
-	local profile = DataService.get(player)
-	if profile == nil or hasGun(profile.inventory) or hasGun(profile.stash) then
-		return
-	end
-	if os.time() - profile.expedition.doleAt < Expedition.DOLE_COOLDOWN then
-		return
-	end
-	local rng = Random.new()
-	local rolls = {}
-	for _, entry in Expedition.DOLE do
-		local template = Items.get(entry.item)
-		if template then
-			table.insert(
-				rolls,
-				if template.maxStack
-					then ItemRoll.stack(template, entry.count or 1)
-					else ItemRoll.equipment(template, entry.rarity or "Worn", 1, rng)
-			)
-		end
-	end
-	InventoryService.grant(player, rolls, false)
-	profile.expedition.doleAt = os.time()
-	InventoryService.notify(
-		player,
-		"PETRA SLIPPED AN OLD PISTOL IN YOUR PACK · DON'T MAKE A HABIT OF IT",
-		"Info"
-	)
 end
 
 local function onSpawned(player: Player, character: Model)
@@ -139,8 +92,6 @@ local function onSpawned(player: Player, character: Model)
 				`YOUR PACK LIES IN {placeName(fell)} · ABOUT {minutes} MIN BEFORE IT'S PICKED CLEAN`,
 				"Warning"
 			)
-			-- only after a death: a new survivor starts with a knife and finds the rest
-			dole(player)
 		end
 	end)
 end
@@ -179,6 +130,7 @@ local function onLeaving(player: Player)
 		if #dropped > 0 then
 			LootService.dropPublic(dropped, position, Expedition.DEATH_DROP_SECONDS)
 		end
+		InventoryService.removeIssued(player) -- as a death would: a fresh kit on coming back
 		profile.expedition.combatLogged = true
 	end
 	profile.expedition.logout = { x = position.X, y = position.Y, z = position.Z }

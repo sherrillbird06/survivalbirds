@@ -29,8 +29,4 @@ return table.freeze({
 	-- burns a filter faster and doses an open face faster; the Geiger counter and the watch read it.
 	LEVEL_SCALE = table.freeze({ [0] = 0, [1] = 1, [2] = 1.6, [3] = 2.5, [4] = 4 }) :: { [number]: number },
 	HOT_ZONES = table.freeze({ Bunker = 4 }) :: { [string]: number },
-
-	-- every respawn: if you have no mask, a worn one; if you have no filters, one
-	RESPAWN_MASK = "Gear_Lantern_Mask",
-	RESPAWN_FILTERS = 1,
 })

@@ -4,7 +4,7 @@
 -- the filter down, putting in the next one from the pack when it runs out; with no mask or no
 -- filter the dose climbs, and past SICK_AT it does damage. The character carries the state for
 -- the HUD: RadDose (0..1), FilterLeft (seconds), Filters (spares), Masked, CleanAir.
--- Every respawn hands out a worn mask and a filter if you have none, so a fresh character
+-- The issued kit (Config/Wearables) gives every respawn a mask and a filter, so a fresh character
 -- isn't trapped underground.
 
 local Players = game:GetService("Players")
@@ -12,9 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Radiation = require(Shared.Config.Radiation)
-local Items = require(Shared.Config.Items)
 local Map = require(Shared.Config.Map)
-local ItemRoll = require(Shared.Util.ItemRoll)
 
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -42,46 +40,6 @@ local function inCleanAir(player: Player): boolean
 		end
 	end
 	return false
-end
-
--- A worn mask and a filter for anyone who has neither, so nobody is stuck underground.
-local function kitOut(player: Player)
-	local profile = DataService.get(player)
-	if profile == nil then
-		return
-	end
-	local rolls = {}
-	if InventoryService.getEquipped(player, "Mask") == nil then
-		local hasMask = false
-		for _, item in profile.inventory do
-			local template = Items.get(item.itemId)
-			if template and template.slot == "Mask" then
-				hasMask = true
-				break
-			end
-		end
-		local mask = Items.get(Radiation.RESPAWN_MASK)
-		if not hasMask and mask then
-			table.insert(rolls, ItemRoll.equipment(mask, "Worn", 60, Random.new()))
-		end
-	end
-	local filter = Items.get(Radiation.FILTER_ITEM)
-	if filter and profile.filterSeconds <= 0 and InventoryService.countItem(player, filter.id) <= 0 then
-		table.insert(rolls, ItemRoll.stack(filter, Radiation.RESPAWN_FILTERS))
-	end
-	if #rolls > 0 then
-		InventoryService.grant(player, rolls, false)
-	end
-	-- put the mask on if it isn't
-	if InventoryService.getEquipped(player, "Mask") == nil then
-		for _, item in profile.inventory do
-			local template = Items.get(item.itemId)
-			if template and template.slot == "Mask" then
-				InventoryService.equip(player, item.id)
-				break
-			end
-		end
-	end
 end
 
 local function step(player: Player)
@@ -142,7 +100,6 @@ function RadiationService.start()
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function()
 			doses[player] = 0
-			task.delay(1, kitOut, player)
 		end)
 	end
 	Players.PlayerAdded:Connect(onPlayer)

@@ -169,9 +169,9 @@ local function payBounty(killer: Player, bounty: number)
 	DataService.replicate(killer)
 end
 
--- What a death costs: contaminated gear always falls, a rogue also loses a
--- share of what they carry; a rogue's killer claims the bounty, and a rogue
--- killing an innocent raises their own. Runs once per character.
+-- What a death costs: everything carried and worn falls (but the knife), the issued kit is gone;
+-- a rogue's killer claims the bounty, and a rogue killing an innocent raises their own. Runs once
+-- per character.
 local function settle(player: Player, character: Model, killer: Model?)
 	if settled[character] then
 		return
@@ -187,8 +187,9 @@ local function settle(player: Player, character: Model, killer: Model?)
 	local bounty = profile.rogueStatus.bounty
 	local dropped = InventoryService.strip(player, function(item, _template): number
 		local have = item.count or 1
-		return have -- everything falls where you die; only the knife stays
+		return have -- everything falls where you die; the knife and the issued kit never do (strip)
 	end, true)
+	InventoryService.removeIssued(player)
 	if #dropped > 0 then
 		-- it lies there a good while: there's a chance to go back for it (Config/Expedition)
 		LootService.dropPublic(dropped, root.Position, Expedition.DEATH_DROP_SECONDS)

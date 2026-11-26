@@ -23,6 +23,8 @@ local WearSlots = require(Shared.Util.WearSlots)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
+local Wearables = require(Shared.Config.Wearables)
+local Weapons = require(Shared.Config.Weapons)
 local PvpConfig = require(Shared.Config.Pvp)
 local DataService = require(script.Parent.DataService)
 
@@ -34,9 +36,9 @@ local AMMO_TAG = "AmmoStation"
 local STATION_RANGE = 14 -- studs from a station to use it
 -- a safehouse ammo box only tops you up to a magazine or so: rounds are scarce
 local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 12, Ammo762 = 5 }
--- A new survivor has a knife and nothing else; guns and ammunition are found.
-local STARTER_KIT: { { item: string, rarity: string?, count: number? } } = {}
 local KNIFE = "Knife"
+-- the issued kit is old and tired: rolled at a low gear score
+local ISSUED_LEVEL = 60
 
 local stats: { [Player]: Types.PlayerStats } = {}
 
@@ -329,7 +331,8 @@ end
 
 -- Removes carried, unequipped items: `share` says how many units of each to
 -- take (0 keeps it). Returns what was taken, as rolls for dropping.
--- With `everything`, what is equipped falls too (all but the knife), not only what is carried.
+-- With `everything`, what is equipped falls too, not only what is carried.
+-- The knife and the issued kit never come out: they can't be looted (removeIssued takes the kit).
 function InventoryService.strip(
 	player: Player,
 	share: (item: Item, template: Items.ItemTemplate) -> number,
@@ -344,11 +347,12 @@ function InventoryService.strip(
 		local item = profile.inventory[index]
 		local template = Items.get(item.itemId)
 		local worn = isEquipped(profile, item.id)
-		if template and worn and everything and item.itemId ~= KNIFE and template.slot then
+		local keeps = item.itemId == KNIFE or item.issued == true
+		if template and worn and everything and not keeps and template.slot then
 			takeOff(profile, item.id)
 			worn = false
 		end
-		if template and not worn then
+		if template and not worn and not keeps then
 			local have = item.count or 1
 			local units = math.clamp(math.floor(share(item, template)), 0, have)
 			if units > 0 then
@@ -368,6 +372,28 @@ function InventoryService.strip(
 		sendSnapshot(player)
 	end
 	return taken
+end
+
+-- A death: every piece of issued kit is gone, worn or carried. Returns how many went.
+function InventoryService.removeIssued(player: Player): number
+	local profile = DataService.get(player)
+	if profile == nil then
+		return 0
+	end
+	local removed = 0
+	for index = #profile.inventory, 1, -1 do
+		local item = profile.inventory[index]
+		if item.issued then
+			takeOff(profile, item.id)
+			table.remove(profile.inventory, index)
+			removed += 1
+		end
+	end
+	if removed > 0 then
+		refreshStats(player, false)
+		sendSnapshot(player)
+	end
+	return removed
 end
 
 -- Extraction: every contaminated item carried moves to the stash, clean.
@@ -718,26 +744,52 @@ local function validateAction(payload: unknown): Types.InventoryAction?
 	return { action = action :: any, itemId = itemId }
 end
 
-local function grantStarterKit(player: Player, profile: Types.Profile)
-	if profile.grants.starterKit then
-		return
+-- The issued kit (Config/Wearables): every piece you have no issued one of is handed out again,
+-- the P9 with a full magazine, and the pieces meant to be worn go on where their slots are free.
+-- Runs on joining and on every respawn, so it's back after a death and never doubled.
+local function ensureIssuedKit(player: Player, profile: Types.Profile)
+	local function issuedOf(itemId: string): Item?
+		for _, item in profile.inventory do
+			if item.issued and item.itemId == itemId then
+				return item
+			end
+		end
+		return nil
 	end
 	local rng = Random.new()
 	local rolls = {}
-	for _, entry in STARTER_KIT do
+	for _, entry in Wearables.KIT do
 		local template = Items.get(entry.item)
-		if template then
-			table.insert(
-				rolls,
-				if template.maxStack
-					then ItemRoll.stack(template, entry.count or 1)
-					else ItemRoll.equipment(template, entry.rarity or "Standard", 100, rng)
-			)
+		if template and issuedOf(entry.item) == nil then
+			local roll = if template.maxStack
+				then ItemRoll.stack(template, entry.count or 1)
+				else ItemRoll.equipment(template, entry.rarity or "Worn", ISSUED_LEVEL, rng)
+			roll.issued = true
+			local weapon = if template.weaponId then Weapons.get(template.weaponId) else nil
+			if weapon and not weapon.melee then
+				roll.loaded = weapon.magSize
+			end
+			table.insert(rolls, roll)
 		end
 	end
-	-- into the pack only: you put weapons on your back, in your holster and sheath yourself
-	InventoryService.grant(player, rolls, false)
-	profile.grants.starterKit = true
+	if #rolls > 0 then
+		InventoryService.grant(player, rolls, false)
+	end
+	for _, entry in Wearables.KIT do
+		local item = if entry.wear then issuedOf(entry.item) else nil
+		local template = item and Items.get(item.itemId)
+		if item and template and not WearSlots.isWorn(equippedMap(profile), item.id) then
+			local free = true
+			for _, slot in Items.slotsOf(template) do
+				if equippedMap(profile)[slot] ~= nil then
+					free = false
+				end
+			end
+			if free then
+				wear(profile, item, template)
+			end
+		end
+	end
 end
 
 -- Everyone always has a knife in their pack: given on joining and again on every respawn. It
@@ -810,7 +862,7 @@ end
 function InventoryService.start()
 	local function onProfile(player: Player, profile: Types.Profile)
 		refreshStats(player, true)
-		grantStarterKit(player, profile)
+		ensureIssuedKit(player, profile)
 		ensureKnife(player, profile)
 		refreshStats(player, true)
 		sendSnapshot(player)
@@ -828,6 +880,7 @@ function InventoryService.start()
 			character:WaitForChild("Humanoid")
 			local profile = DataService.get(player)
 			if profile then
+				ensureIssuedKit(player, profile)
 				ensureKnife(player, profile)
 			end
 			refreshStats(player, true) -- full health and armor on respawn
