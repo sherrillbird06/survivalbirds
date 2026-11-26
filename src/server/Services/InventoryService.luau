@@ -19,6 +19,7 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local GearStats = require(Shared.Util.GearStats)
+local WearSlots = require(Shared.Util.WearSlots)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
@@ -51,6 +52,15 @@ local InventoryService = {
 
 local function equippedMap(profile: Types.Profile): { [string]: string }
 	return profile.characters[1].equipped
+end
+
+-- Puts an item on in every slot it fills, taking off whatever held those slots (WearSlots).
+local function wear(profile: Types.Profile, item: Item, template: Items.ItemTemplate)
+	profile.characters[1].equipped = WearSlots.occupy(equippedMap(profile), item.id, Items.slotsOf(template))
+end
+
+local function takeOff(profile: Types.Profile, instanceId: string)
+	profile.characters[1].equipped = WearSlots.release(equippedMap(profile), instanceId)
 end
 
 local function findIn(list: { Item }, itemId: string): (Item?, number?)
@@ -161,10 +171,11 @@ local function refreshStats(player: Player, refill: boolean)
 	if profile == nil then
 		return
 	end
+	-- everything worn, a one-piece counted once however many slots it fills
 	local gear = {}
-	for _, slot in Items.GEAR_SLOTS do
+	for _, slot in Items.WEAR_SLOTS do
 		local item = InventoryService.getEquipped(player, slot)
-		if item then
+		if item and not table.find(gear, item) then
 			table.insert(gear, item)
 		end
 	end
@@ -325,7 +336,7 @@ function InventoryService.strip(
 		local template = Items.get(item.itemId)
 		local worn = isEquipped(profile, item.id)
 		if template and worn and everything and item.itemId ~= KNIFE and template.slot then
-			equippedMap(profile)[template.slot] = nil
+			takeOff(profile, item.id)
 			worn = false
 		end
 		if template and not worn then
@@ -434,7 +445,7 @@ function InventoryService.equip(player: Player, itemId: string)
 	if item == nil or template == nil or template.slot == nil or item.contaminated then
 		return
 	end
-	equippedMap(profile)[template.slot] = item.id
+	wear(profile, item, template)
 	refreshStats(player, false)
 	sendSnapshot(player)
 end
@@ -650,10 +661,10 @@ local function handleAction(player: Player, request: Types.InventoryAction)
 	if item.contaminated and (action == "Equip" or action == "Store") then
 		InventoryService.notify(player, "CONTAMINATED: EXTRACT IT FIRST", "Warning")
 	elseif action == "Equip" and template.slot then
-		equipped[template.slot] = item.id
+		wear(profile, item, template)
 		refreshStats(player, false)
-	elseif action == "Unequip" and template.slot and equipped[template.slot] == item.id then
-		equipped[template.slot] = nil
+	elseif action == "Unequip" and WearSlots.isWorn(equipped, item.id) then
+		takeOff(profile, item.id)
 		refreshStats(player, false)
 	elseif action == "Store" then
 		if not nearTag(player, STASH_TAG) then
