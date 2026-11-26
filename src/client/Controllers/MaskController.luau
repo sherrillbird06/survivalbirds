@@ -17,6 +17,8 @@ local SCALE = 8.5
 -- where the eye lenses sit on the head (head space, -z forward); masks without lenses centre on it
 local EYES_AT = Vector3.new(0, 0.1, -0.66)
 
+local RETRY_SECONDS = 5
+
 local worn: { [Model]: { name: string, model: Model } } = setmetatable({}, { __mode = "k" }) :: any
 
 local MaskController = { priority = 74 }
@@ -47,6 +49,12 @@ local function fit(character: Model)
 	local data = require(source) :: any
 	local model = MeshKit.build(data, SCALE)
 	if model == nil or model.PrimaryPart == nil then
+		return
+	end
+	if model:FindFirstChild("Mesh") == nil then
+		-- the client's mesh budget was full: try again in a while
+		model:Destroy()
+		task.delay(RETRY_SECONDS, fit, character)
 		return
 	end
 	-- the model faces +z; turn it to face the head's -z, and put its eyes where the head's are

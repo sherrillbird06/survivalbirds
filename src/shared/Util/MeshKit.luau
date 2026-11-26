@@ -193,8 +193,10 @@ function MeshKit.build(data: MeshData, scale: number): Model?
 			weld.Part1 = part
 			weld.Parent = part
 			part.Parent = model
+			templates[key] = model
 		end
-		templates[key] = model
+		-- a build that failed (the client's mesh budget was full) isn't kept, so the next
+		-- character to need it tries again
 		template = model
 	end
 	return (template :: Model):Clone()

@@ -1,0 +1,36 @@
+{
+  "asset": "BattleBelt",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "BattleBelt_Body": {
+      "center": [
+        -0.0222,
+        -1.0903,
+        -0.0079
+      ],
+      "size": [
+        2.4483,
+        0.4806,
+        1.9458
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "BattleBelt_Color.png",
+    "Roughness": "BattleBelt_Roughness.png",
+    "Metalness": "BattleBelt_Metalness.png",
+    "Normal": "BattleBelt_Normal.png"
+  },
+  "triangles": {
+    "BattleBelt_Body": 4528
+  },
+  "notes": "Modelled in UpperTorso space; worn on LowerTorso. Body-part centres in that space (Blender axes): UpperTorso (0.0, 0.0, 0.0), LowerTorso (0.0, 0.0, -1.0), Hand (1.5, 0.0, -1.48), LowerLeg (0.5, 0.0, -3.0), Foot (0.5, 0.0, -3.745)"
+}
