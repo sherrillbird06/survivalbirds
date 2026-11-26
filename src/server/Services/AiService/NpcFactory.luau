@@ -5,6 +5,7 @@
 -- rest of the game reads (Faction, Role, Stance).
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -125,7 +126,10 @@ function NpcFactory.build(
 	humanoid.MaxHealth = faction.health
 	humanoid.Health = faction.health
 	humanoid.AutoRotate = false
-	Look.apply(model, rollLook(faction, rng)) -- average body, so this does not yield
+	local look = rollLook(faction, rng)
+	Look.apply(model, look) -- average body, so this does not yield
+	-- kept so a named enemy can be re-dressed in its own look over this one (NamedEnemyService)
+	model:SetAttribute("LookJson", HttpService:JSONEncode(look))
 
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 	local head = model:FindFirstChild("Head") :: BasePart

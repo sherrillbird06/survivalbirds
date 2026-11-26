@@ -16,6 +16,9 @@ export type Named = {
 	lootTable: string,
 	ai: { [string]: any }?, -- per-spawn AI overrides
 	site: string, -- Config.Map.SITES key of their hideout, for map markers
+	-- their own look over the faction's (Config.Appearance ids by slot): a boss must read as one
+	-- from across a street, not as another grunt in a rolled outfit
+	look: { [string]: string }?,
 }
 
 local NAMED: { [string]: Named } = {
@@ -31,6 +34,23 @@ local NAMED: { [string]: Named } = {
 		lootTable = "Named",
 		ai = { accuracy = 0.55, behavior = "Guard", sightRange = 90 }, -- only engages the yard and its approaches
 		site = "RustYard",
+		-- the scrapper king: a welded scrap mask, plate and shoulder pads over a long duster
+		look = {
+			body = "Broad",
+			jacket = "SurvivorCoat",
+			pants = "Cargo",
+			coat = "DusterBrown",
+			neck = "NeckWrapRust",
+			headwear = "BeanieRust",
+			faceCover = "ScrapMaskRusted",
+			gasMask = "None",
+			armor = "PadsOlive",
+			chestRig = "CarrierCoyote",
+			belt = "BeltOlive",
+			gloves = "Work",
+			boots = "WorkBootsBlack",
+			backpack = "Satchel",
+		},
 	},
 	Hask = {
 		id = "Hask",
@@ -44,6 +64,24 @@ local NAMED: { [string]: Named } = {
 		lootTable = "Named",
 		ai = { behavior = "Guard", guardRadius = 40, accuracy = 0.6, throwCooldown = 14 },
 		site = "MilitiaPost",
+		-- an officer: long olive greatcoat, patrol cap, gold aviators, tall boots, no webbing
+		look = {
+			body = "Tall",
+			jacket = "FieldJacket",
+			pants = "Fatigues",
+			coat = "LongcoatOlive",
+			headwear = "PatrolCapOlive",
+			eyewear = "AviatorsGold",
+			faceCover = "None",
+			gasMask = "None",
+			neck = "None",
+			armor = "None",
+			chestRig = "None",
+			belt = "BeltOlive",
+			gloves = "Tactical",
+			boots = "TallBootsBlack",
+			backpack = "None",
+		},
 	},
 	LanternMother = {
 		id = "LanternMother",
@@ -57,6 +95,21 @@ local NAMED: { [string]: Named } = {
 		lootTable = "Named",
 		ai = { behavior = "Guard", guardRadius = 50, throwCooldown = 7, commands = { lurk = false } },
 		site = "CultShrine",
+		-- the matriarch: robe under a black longcoat, a fur mantle, hood up, the charred bone mask,
+		-- a lantern at the belt and a satchel of firebombs
+		look = {
+			body = "Tall",
+			jacket = "Robe",
+			coat = "LongcoatBlack",
+			neck = "FurMantleDark",
+			headwear = "HoodUpBlack",
+			faceCover = "BoneMaskCharred",
+			gasMask = "None",
+			belt = "LanternBrass",
+			gloves = "None",
+			boots = "TallBootsBlack",
+			backpack = "Satchel",
+		},
 	},
 	Nightjar = {
 		id = "Nightjar",
@@ -70,6 +123,23 @@ local NAMED: { [string]: Named } = {
 		lootTable = "Named",
 		ai = { behavior = "Guard", guardRadius = 50, accuracy = 0.7 },
 		site = "RaiderDen",
+		-- the night hunter: all black, lean, balaclava and goggles under a helmet, a trench coat
+		look = {
+			body = "Lean",
+			jacket = "Tactical",
+			pants = "Tactical",
+			coat = "TrenchBlack",
+			neck = "GaiterBlack",
+			headwear = "HelmetBlack",
+			faceCover = "KnitBalaclavaBlack",
+			eyewear = "GogglesBlack",
+			gasMask = "None",
+			armor = "None",
+			chestRig = "None",
+			gloves = "Tactical",
+			boots = "CombatBootsBlack",
+			backpack = "None",
+		},
 	},
 }
 

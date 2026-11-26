@@ -6,10 +6,12 @@
 -- kill events and loot.
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NamedEnemies = require(ReplicatedStorage.Shared.Config.NamedEnemies)
 local AiRoles = require(ReplicatedStorage.Shared.Config.AiRoles)
+local Look = require(ReplicatedStorage.Shared.Util.Look)
 local AiService = require(script.Parent.AiService)
 
 local NamedEnemyService = { priority = 70 }
@@ -43,6 +45,21 @@ local function spawnAt(spot: BasePart, def: NamedEnemies.Named, squad: any?)
 	end
 	if named == nil then
 		return
+	end
+	if def.look then
+		-- the boss's own look over the rolled one: its face and skin stay, the outfit is theirs
+		local look: { [string]: any } = {}
+		local raw = named.model:GetAttribute("LookJson")
+		if type(raw) == "string" then
+			local ok, decoded = pcall(HttpService.JSONDecode, HttpService, raw)
+			if ok and type(decoded) == "table" then
+				look = decoded
+			end
+		end
+		for key, value in def.look do
+			look[key] = value
+		end
+		Look.apply(named.model, look)
 	end
 	named.model:SetAttribute("Named", def.id)
 	named.model.Name = def.displayName
