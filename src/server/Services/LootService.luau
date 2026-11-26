@@ -214,6 +214,44 @@ local function containerRoll(crate: BasePart): ({ ItemRoll.Roll }, string)
 	return rolls, pool
 end
 
+-- A searched container gets a chalk cross on its front, the way scavengers mark what they've
+-- been through, so everyone can see it's been done from across the room. It goes when the
+-- container fills again.
+local CHALK = "AG_Chalk"
+local CHALK_COLOR = Color3.fromRGB(226, 222, 208)
+
+local function unmark(crate: Instance)
+	local old = crate:FindFirstChild(CHALK)
+	if old then
+		old:Destroy()
+	end
+end
+
+local function mark(crate: BasePart)
+	unmark(crate)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = CHALK
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 1
+	gui.MaxDistance = 120
+	local scrawl = Instance.new("TextLabel")
+	scrawl.BackgroundTransparency = 1
+	scrawl.AnchorPoint = Vector2.new(0.5, 0.5)
+	scrawl.Position = UDim2.fromScale(0.5 + rng:NextNumber(-0.12, 0.12), 0.45 + rng:NextNumber(-0.1, 0.1))
+	scrawl.Size = UDim2.fromScale(0.5, 0.5)
+	scrawl.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	scrawl.Rotation = rng:NextNumber(-14, 14)
+	scrawl.Text = "X"
+	scrawl.Font = Enum.Font.PermanentMarker
+	scrawl.TextScaled = true
+	scrawl.TextColor3 = CHALK_COLOR
+	scrawl.TextTransparency = 0.18
+	scrawl.Parent = gui
+	gui.Parent = crate
+end
+
 -- Searching a container: it's shared and finite. Whoever searches first takes what's in it (as
 -- their own drop at its front), and it stays empty for everyone until it refills.
 function LootService.search(crate: BasePart, player: Player)
@@ -232,6 +270,15 @@ function LootService.search(crate: BasePart, player: Player)
 		then math.huge
 		else rng:NextNumber(LootConfig.RESPAWN.min, LootConfig.RESPAWN.max)
 	containers[crate] = { readyAt = now + refill, by = player }
+	mark(crate)
+	if refill < math.huge then
+		task.delay(refill, function()
+			local current = containers[crate]
+			if current == nil or os.clock() >= current.readyAt then
+				unmark(crate)
+			end
+		end)
+	end
 	if #rolls == 0 then
 		InventoryService.notify(player, "NOTHING USEFUL", "Info")
 		return
@@ -245,6 +292,7 @@ end
 -- A container fills again (BunkerService, when a card opens Vault 7).
 function LootService.restock(crate: Instance)
 	containers[crate] = nil
+	unmark(crate)
 end
 
 local function setupCrate(instance: Instance)

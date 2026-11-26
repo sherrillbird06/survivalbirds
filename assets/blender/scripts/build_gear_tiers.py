@@ -106,9 +106,41 @@ def recipe_rope(nb, base="#8a7650", dark="#4a3c26", strands=3, lay=9.0):
     return W.Surface(col, r, 0.0, height, 0.012)
 
 
+def recipe_knit(nb, base="#5c534a", dark="#3a332d", fleck="#7a6e60", ribs=34.0, rows=60.0):
+    """Hand-knitted wool: rib columns running down the piece (along X on the front and back faces,
+    along Y on the sides), each a stack of little V stitches, fuzzy, flecked, grubby."""
+    obj, ao, edge, convex, cavity = W._common(nb)
+    geo = nb.node("ShaderNodeNewGeometry")
+    nsep = nb.node("ShaderNodeSeparateXYZ", {"Vector": nb.out(geo, "Normal")})
+    psep = nb.node("ShaderNodeSeparateXYZ", {"Vector": obj})
+    wx = nb.math("POWER", nb.math("ABSOLUTE", nb.out(nsep, "Y")), 2.0)
+    wy = nb.math("POWER", nb.math("ABSOLUTE", nb.out(nsep, "X")), 2.0)
+    across = nb.math("DIVIDE", nb.math("ADD", nb.math("MULTIPLY", nb.out(psep, "X"), wx),
+                                       nb.math("MULTIPLY", nb.out(psep, "Y"), wy)),
+                     nb.math("MAXIMUM", nb.math("ADD", wx, wy), 0.001))
+    cell = nb.math("FRACT", nb.math("MULTIPLY", across, ribs))
+    lean = nb.math("ABSOLUTE", nb.math("SUBTRACT", cell, 0.5))  # 0 mid-column, 0.5 at its edge
+    # each stitch is a V: the row phase shifts with distance from the column's middle
+    phase = nb.math("ADD", nb.math("MULTIPLY", nb.out(psep, "Z"), rows), nb.math("MULTIPLY", lean, 2.0))
+    stitch = nb.math("ABSOLUTE", nb.math("SINE", nb.math("MULTIPLY", phase, math.pi)))
+    column = nb.maprange(lean, 0.5, 0.15)
+    height = nb.math("MULTIPLY", column, nb.maprange(stitch, 0.0, 1.0, 0.55, 1.0))
+    fuzz = nb.noise(obj, 180, 3, 0.7)
+    col = nb.mix(nb.maprange(nb.noise(obj, 6, 4, 0.6), 0.3, 0.75), W.srgb(dark), W.srgb(base))
+    col = nb.mix(nb.math("MULTIPLY", nb.math("SUBTRACT", 1.0, height), 0.55), col, W.srgb("#221d19"))
+    flecks = nb.maprange(nb.noise(obj, 90, 2), 0.68, 0.74)
+    col = nb.mix(nb.math("MULTIPLY", flecks, 0.5), col, W.srgb(fleck))
+    dirt = nb.maprange(nb.math("MULTIPLY", cavity, nb.noise(obj, 7, 3)), 0.2, 0.6)
+    col = nb.mix(nb.math("MULTIPLY", dirt, 0.6), col, W.srgb("#241e18"))
+    r = nb.maprange(fuzz, 0.3, 0.7, 0.9, 1.0)
+    height = nb.math("ADD", height, nb.math("MULTIPLY", fuzz, 0.25))
+    return W.Surface(col, r, 0.0, height, 0.01)
+
+
 W.RECIPES["Quilted"] = recipe_quilted
+W.RECIPES["Knit"] = recipe_knit
 W.RECIPES["Rope"] = recipe_rope
-W.FLAT.update({"Quilted": "#3f443a", "Rope": "#8a7650"})
+W.FLAT.update({"Quilted": "#3f443a", "Rope": "#8a7650", "Knit": "#5c534a"})
 
 
 # --------------------------------------------------------------------------------------------
@@ -788,10 +820,8 @@ HX, HZ = 1.5, -1.48
 
 def glove_materials():
     return {
-        "Wool": W.make_material("Glove_Wool", "Wool", base="#5c534a", dark="#3d3630", stripe="#4a3a30",
-                                stripes=(9.0, 9.1)),
-        "Darn": W.make_material("Glove_Darn", "Wool", base="#6a5b44", dark="#463c2e", stripe="#4a3a30",
-                                stripes=(9.0, 9.1)),
+        "Wool": W.make_material("Glove_Wool", "Knit"),
+        "Darn": W.make_material("Glove_Darn", "Knit", base="#6e5e45", dark="#46392a", fleck="#8a7a5c", ribs=48.0),
         "Leather": W.make_material("Glove_Leather", "Leather", base="#5a3c24", dark="#2e1c10", light="#86603e"),
         "Canvas": W.make_material("Glove_Canvas", "Fabric", base="#6e6448", dark="#4a432f", bleach="#8a8164",
                                   bottom=-1.7, mud_amt=0.4),
@@ -877,8 +907,7 @@ def boot_materials():
         "Sole": W.make_material("Boot_Sole", "Bakelite", base="#161412", light="#22201c"),
         "Wrap": W.make_material("Boot_Wrap", "Fabric", base="#6a604a", dark="#463f30", bleach="#857b62",
                                 bottom=-3.9, mud_amt=0.9),
-        "Wrap2": W.make_material("Boot_Wrap2", "Wool", base="#5a5048", dark="#3c3530", stripe="#4a3a30",
-                                 stripes=(9.0, 9.1)),
+        "Wrap2": W.make_material("Boot_Wrap2", "Knit", base="#5a5048", dark="#3c3530", ribs=26.0),
         "Rope": W.make_material("Boot_Rope", "Rope"),
         "Webbing": W.make_material("Boot_Webbing", "Canvas", base="#2e2a24", dark="#1e1b17"),
         "Steel": W.make_material("Boot_Steel", "Steel"),
