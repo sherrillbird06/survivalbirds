@@ -943,7 +943,7 @@ def build_wrapped_boots(M):
         z = SZ - 0.52 + k * 0.14
         mat = M["Wrap"] if k % 3 else M["Wrap2"]
         pts = [(x, y, zz + 0.05 * (y / 0.56)) for x, y, zz in ring_pts(0.56, 0.56, 0.16, z, count=40, cx=BX)]
-        add(f"Turn{k}", W.ribbon(pts, 0.17, 0.035, side=lambda i: (0, 0, 1), closed=True), mat, bevel=0.0,
+        add(f"Turn{k}", W.ribbon(pts, 0.24, 0.035, side=lambda i: (0, 0, 1), closed=True), mat, bevel=0.0,
             group="Shaft")
     for k, z in enumerate((SZ - 0.42, SZ + 0.3)):
         add(f"Twine{k}", rope(ring_pts(0.6, 0.6, 0.18, z, count=40, cx=BX), 0.016, 6, closed=True), M["Rope"],
@@ -995,9 +995,12 @@ def build_combat_boots(M):
     add("Guard", W.pillow_box((BX - 0.36, -0.68, SZ - 0.38), (BX + 0.36, -0.6, SZ + 0.46), cuts=3,
                               bulge=(0.0, 0.04, 0.0), taper_top=(0, 0.85), seed=2.0), M["Guard"], bevel=0.02,
         segments=2, group="Shaft")
+    # its two straps run across its face and round to the sides of the shaft
     for k, z in enumerate((SZ - 0.2, SZ + 0.28)):
-        add(f"GuardStrap{k}", belt_loop(0.07, 0.016, z, a=0.6, b=0.66, r=0.14, cx=BX), M["Webbing"], bevel=0.0,
-            group="Shaft")
+        path = [(BX - 0.565, -0.2, z), (BX - 0.5, -0.6, z), (BX - 0.3, -0.69, z), (BX + 0.3, -0.69, z),
+                (BX + 0.5, -0.6, z), (BX + 0.565, -0.2, z)]
+        add(f"GuardStrap{k}", W.ribbon(smooth_path(path, 3), 0.07, 0.016, side=(0, 0, 1)), M["Webbing"],
+            bevel=0.0, group="Shaft")
     return parts
 
 
@@ -1057,7 +1060,7 @@ def main():
     M = mats_fn()
     objs = [W.to_object(p, col) for p in build_fn(M)]
     shots = [(k, *v) for k, v in shots.items()]
-    size = 1024 if mount == "UpperTorso" else 512
+    size = 1024  # Roblox's largest map size; every piece gets it
     W.finish(NAME, ROOT, STAGE, col, M, objs, groups, {"Mount": Vector((0, 0, 0))}, shots, W.FLAT, tex=size,
              notes=f"Modelled in UpperTorso space; worn on {mount}. Body-part centres in that space "
                    "(Blender axes): " + ", ".join(f"{k} {v}" for k, v in MOUNTS.items()))

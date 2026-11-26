@@ -21,6 +21,7 @@ local PART = {
 	Hand = Vector3.new(1.5, -1.48, 0),
 	LowerLeg = Vector3.new(0.5, -3, 0),
 	Foot = Vector3.new(0.5, -3.745, 0),
+	Wrist = Vector3.zero, -- the watch: modelled round the forearm at the wrist point
 }
 
 -- asset -> { model upload, Color, Normal, Roughness, Metalness, mount }
@@ -32,6 +33,9 @@ local TIERS: { [string]: { string } } = {
 	RopeBelt = { "140327871572412", "132960807729294", "94745211771280", "109214274545993", "75249443307639", "LowerTorso" },
 	LeatherBelt = { "108994778099323", "74424016288036", "99676484903127", "121368836766594", "126872006617372", "LowerTorso" },
 	BattleBelt = { "131712723745478", "79000630453818", "108468337746264", "99791269861185", "98687112659810", "LowerTorso" },
+	WorkGloves = { "135107829157514", "139824708032026", "136943698781045", "103652442465744", "106247240122370", "Hand" },
+	TacGloves = { "73542440107853", "135970971128728", "112629248882941", "127254860714847", "120274473156813", "Hand" },
+	Kirza = { "125882907130001", "88246395930233", "122828940147836", "135193524284412", "125892025009055", "LowerLeg" },
 }
 
 local function surface(maps: { string }): SurfaceAppearance

@@ -27,11 +27,18 @@ local AMBER = Color3.fromRGB(255, 168, 40)
 local RED = Color3.fromRGB(255, 50, 40)
 local CLICKS_PER_SECOND = { [0] = 0, [1] = 1.4, [2] = 4, [3] = 9, [4] = 16 } :: { [number]: number }
 local NEEDLE_SWEEP = 200 -- degrees across the printed zones, safe (left) to danger (right)
--- the RDW-7 model: studs per metre, the centre of the wrist its strap wraps, the dial's width
+-- The RDW-7: the baked model (assets/blender/scripts/build_watch.py, ReplicatedStorage.Assets.Gear
+-- .RDW7) is modelled round the forearm, 0.3 up from the wrist, its dial on the arm's outside this
+-- far from the arm's axis and this wide. Until it's in the place, the owner's older model
+-- (src/shared/Models/RadiationWatch, studs per metre and the centre of the wrist its strap wraps).
+local BAKED_DIAL_OUT = 0.795
+local BAKED_DIAL_SIZE = 0.46
 local WATCH_SCALE = 17
 local WRIST_CENTRE = Vector3.new(0, 0.0365, -0.035)
-local DIAL_SIZE = 0.04 * 17
+local OLD_DIAL_SIZE = 0.04 * 17
 local PIXELS_PER_STUD = 520
+-- the printed scale under the needle: ticks every 10 degrees, green, then amber, then red
+local ZONES = { { upTo = -20, color = GREEN }, { upTo = 40, color = AMBER }, { upTo = 180, color = RED } }
 
 type Watch = {
 	character: Model,
@@ -119,6 +126,76 @@ local function hand(parent: GuiObject, length: number, width: number, color: Col
 	return pivot, bar
 end
 
+-- A short mark at the dial's edge, `degrees` round from 12 o'clock.
+local function tick(
+	parent: GuiObject,
+	radius: number,
+	length: number,
+	width: number,
+	degrees: number,
+	color: Color3
+)
+	local pivot = Instance.new("Frame")
+	pivot.AnchorPoint = Vector2.new(0.5, 0.5)
+	pivot.Position = UDim2.fromScale(0.5, 0.5)
+	pivot.Size = UDim2.fromOffset(width, radius * 2)
+	pivot.BackgroundTransparency = 1
+	pivot.Rotation = degrees
+	pivot.Parent = parent
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.fromScale(1, length / (radius * 2))
+	bar.BackgroundColor3 = color
+	bar.BorderSizePixel = 0
+	bar.Parent = pivot
+end
+
+-- The watch's mesh on the forearm: the baked RDW-7 if the place has it, else the older model.
+-- Returns where the dial's centre is in the arm's wrist frame, how wide the dial is, and the model.
+local function wear(arm: BasePart, wrist: CFrame, folder: Folder): (Vector3, number, Model?)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local gear = assets and assets:FindFirstChild("Gear")
+	local baked = gear and gear:FindFirstChild("RDW7")
+	if baked and baked:IsA("Model") then
+		local model = baked:Clone()
+		model:PivotTo(arm.CFrame * wrist)
+		for _, piece in model:GetDescendants() do
+			if piece:IsA("BasePart") then
+				piece.Anchored = false
+				piece.CanCollide = false
+				piece.CanQuery = false
+				piece.CanTouch = false
+				piece.Massless = true
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = arm
+				w.Part1 = piece
+				w.Parent = piece
+			end
+		end
+		model.Name = "RDW7"
+		model.Parent = folder
+		-- the dial looks out of the arm's -x (the outside of the left forearm)
+		return Vector3.new(-BAKED_DIAL_OUT, 0, 0), BAKED_DIAL_SIZE, model
+	end
+	-- The owner's model: its strap wraps the source's x axis, its dial looks along +z with 12
+	-- o'clock at +y. On the forearm: the source's x runs along the arm (-y), the dial looks out of
+	-- the arm's -x, 12 o'clock toward the arm's +z.
+	local data = require(Models.RadiationWatch) :: any
+	local onArm = CFrame.fromMatrix(Vector3.zero, -Vector3.yAxis, Vector3.zAxis, -Vector3.xAxis)
+	local model = MeshKit.build(data, WATCH_SCALE)
+	if model and model.PrimaryPart then
+		local wristCentre = WRIST_CENTRE * WATCH_SCALE
+		model:PivotTo(arm.CFrame * wrist * onArm * CFrame.new(-wristCentre))
+		local weldOn = Instance.new("WeldConstraint")
+		weldOn.Part0 = arm
+		weldOn.Part1 = model.PrimaryPart
+		weldOn.Parent = model.PrimaryPart
+		model.Name = "RDW7"
+		model.Parent = folder
+	end
+	local dialCentre = ((data.anchor or WRIST_CENTRE) - WRIST_CENTRE) * WATCH_SCALE
+	return (onArm * CFrame.new(dialCentre + Vector3.new(0, 0, 0.012))).Position, OLD_DIAL_SIZE, model
+end
+
 local function build(character: Model): Watch?
 	local arm = character:WaitForChild("LeftLowerArm", 10)
 	if arm == nil or not arm:IsA("BasePart") or character.Parent == nil then
@@ -127,36 +204,19 @@ local function build(character: Model): Watch?
 	local size = arm.Size
 	local folder = Instance.new("Folder")
 	folder.Name = "AG_Watch"
-	local wristY = -size.Y / 2 + 0.3
+	local wrist = CFrame.new(0, -size.Y / 2 + 0.3, 0)
+	local dialAt, dialSize, model = wear(arm, wrist, folder)
 
-	-- The RDW-7 (the owner's model, src/shared/Models/RadiationWatch): its strap wraps the source's
-	-- x axis, its dial looks along +z with 12 o'clock at +y. On the forearm: the source's x runs
-	-- along the arm (-y), the dial looks out of the arm's -x, 12 o'clock toward the arm's +z.
-	local data = require(Models.RadiationWatch) :: any
-	local onArm = CFrame.fromMatrix(Vector3.zero, -Vector3.yAxis, Vector3.zAxis, -Vector3.xAxis)
-	local model = MeshKit.build(data, WATCH_SCALE)
-	if model and model.PrimaryPart then
-		local wristCentre = WRIST_CENTRE * WATCH_SCALE
-		model:PivotTo(arm.CFrame * CFrame.new(0, wristY, 0) * onArm * CFrame.new(-wristCentre))
-		local weldOn = Instance.new("WeldConstraint")
-		weldOn.Part0 = arm
-		weldOn.Part1 = model.PrimaryPart
-		weldOn.Parent = model.PrimaryPart
-		model.Name = "RDW7"
-		model.Parent = folder
-	end
-	-- the live face: a clear disc just over the printed dial (centre `data.anchor`)
+	-- the live face: a clear disc just over the dial, 12 o'clock toward the arm's +z
 	local facing = CFrame.fromMatrix(Vector3.zero, -Vector3.xAxis, Vector3.zAxis, Vector3.yAxis)
-	local dialCentre = ((data.anchor or WRIST_CENTRE) - WRIST_CENTRE) * WATCH_SCALE
-	local dialOnArm = onArm * CFrame.new(dialCentre + Vector3.new(0, 0, 0.012))
 	local case =
-		part("Case", Vector3.new(0.02, DIAL_SIZE, DIAL_SIZE), Color3.new(), Enum.Material.SmoothPlastic)
+		part("Case", Vector3.new(0.02, dialSize, dialSize), Color3.new(), Enum.Material.SmoothPlastic)
 	case.Transparency = 1
-	weld(case, arm, CFrame.new(0, wristY, 0) * CFrame.new(dialOnArm.Position) * facing)
+	weld(case, arm, wrist * CFrame.new(dialAt) * facing)
 	case.Parent = folder
-	local led = part("Lamp", Vector3.new(0.05, 0.05, 0.05), GREEN, Enum.Material.Neon)
+	local led = part("Lamp", Vector3.new(0.045, 0.045, 0.045), GREEN, Enum.Material.Neon)
 	led.Shape = Enum.PartType.Ball
-	weld(led, case, CFrame.new(0.02, DIAL_SIZE * 0.36, -DIAL_SIZE * 0.36))
+	weld(led, case, CFrame.new(0.02, dialSize * 0.34, -dialSize * 0.34))
 	led.Parent = folder
 	local light = Instance.new("PointLight")
 	light.Range = 2.5
@@ -170,8 +230,38 @@ local function build(character: Model): Watch?
 	dial.Size = UDim2.fromScale(1, 1)
 	dial.BackgroundTransparency = 1
 	dial.Parent = faceGui
+	-- the printed scale: ticks round the top, coloured by zone, longer every 50 degrees, the name
+	local radius = dialSize * PIXELS_PER_STUD * 0.46
+	for degrees = -NEEDLE_SWEEP / 2, NEEDLE_SWEEP / 2, 10 do
+		local color = GREEN
+		for _, zone in ZONES do
+			if degrees <= zone.upTo then
+				color = zone.color
+				break
+			end
+		end
+		local major = degrees % 50 == 0
+		tick(
+			dial,
+			radius,
+			if major then radius * 0.2 else radius * 0.11,
+			if major then 5 else 3,
+			degrees,
+			color
+		)
+	end
+	local name = Instance.new("TextLabel")
+	name.AnchorPoint = Vector2.new(0.5, 0.5)
+	name.Position = UDim2.fromScale(0.5, 0.7)
+	name.Size = UDim2.fromScale(0.34, 0.08)
+	name.BackgroundTransparency = 1
+	name.Font = Enum.Font.SourceSansSemibold
+	name.TextScaled = true
+	name.TextColor3 = Color3.fromRGB(196, 190, 170)
+	name.Text = "RDW-7"
+	name.Parent = dial
 	-- the needle sweeps the printed zones: green at the left, through amber, to red at the right
-	local needle = hand(dial, DIAL_SIZE * PIXELS_PER_STUD * 0.36, 4, Color3.fromRGB(226, 214, 176))
+	local needle = hand(dial, dialSize * PIXELS_PER_STUD * 0.36, 4, Color3.fromRGB(226, 214, 176))
 	-- the readout window: filter time left
 	local digits = Instance.new("TextLabel")
 	digits.AnchorPoint = Vector2.new(0.5, 0.5)
