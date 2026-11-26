@@ -179,12 +179,13 @@ export type Profile = {
 	grants: { [string]: boolean }, -- one-time grants already given (starter kit, event rewards)
 	filterSeconds: number, -- clean air left in the filter in the mask (Config/Radiation)
 	expedition: Expedition,
+	seen: { [string]: boolean }, -- item ids ever owned (the inventory's NEW tag)
 }
 
 -- The slice of the profile replicated to the owning client.
 export type PublicProfile = {
 	appearance: { [string]: string | number },
-	created: boolean, -- false until the character creator has been completed
+	created: boolean, -- always true now that nothing is picked in a creator
 	level: number,
 	xp: number,
 	skills: { [string]: number },

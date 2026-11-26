@@ -1,10 +1,10 @@
 --!strict
 -- Main menu (brief §7.1): shown on join over the live key-art scene. Large
 -- distressed logo top-left; a left-aligned, grouped text menu in white caps
--- (CONTINUE / LOAD · TUTORIAL / PLAY / JOIN SQUAD · CUSTOMIZE / OPTIONS / STORE ·
--- QUIT) with an orange underline that slides in on hover; music credit
--- top-right; version and DETAILS bottom-right. PLAY opens the creator for a new
--- survivor, then deploys; CONTINUE deploys straight away.
+-- (CONTINUE / LOAD · TUTORIAL / PLAY / JOIN SQUAD · OPTIONS / STORE · QUIT) with
+-- an orange underline that slides in on hover; music credit top-right; version
+-- and DETAILS bottom-right. PLAY and CONTINUE deploy straight away: nothing is
+-- picked in a creator, a survivor starts in the issued kit and their own face.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +19,6 @@ local SettingsConfig = require(Shared.Config.Settings)
 local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
 local ProfileController = require(script.Parent.ProfileController)
-local CustomizerController = require(script.Parent.CustomizerController)
 local KeyArt = require(script.KeyArt)
 
 type Item = { id: string, text: string, enabled: () -> boolean, soon: boolean? }
@@ -270,7 +269,7 @@ local function hide()
 		gui.Enabled = false
 	end
 	if scene then
-		scene.destroy() -- the customizer has its own scene and camera
+		scene.destroy()
 		scene = nil
 	end
 end
@@ -312,26 +311,8 @@ local function activate(item: Item)
 	if not item.enabled() then
 		return
 	end
-	if item.id == "Continue" then
+	if item.id == "Continue" or item.id == "Play" then
 		task.spawn(deploy)
-	elseif item.id == "Play" then
-		if created() then
-			task.spawn(deploy)
-		else
-			hide()
-			CustomizerController.open("Create", function(saved: boolean)
-				if saved then
-					task.spawn(deploy)
-				else
-					open()
-				end
-			end)
-		end
-	elseif item.id == "Customize" then
-		hide()
-		CustomizerController.open("Menu", function()
-			open()
-		end)
 	elseif item.id == "Options" then
 		showOptions()
 	elseif item.id == "Load" then
@@ -458,7 +439,6 @@ local function buildGui()
 			{ id = "Play", text = "PLAY", enabled = always },
 		},
 		{
-			{ id = "Customize", text = "CUSTOMIZE", enabled = created },
 			{ id = "Options", text = "OPTIONS", enabled = always },
 		},
 		{ { id = "Quit", text = "QUIT", enabled = always } },
@@ -573,7 +553,7 @@ end
 
 function MainMenuController.start()
 	buildGui()
-	-- wait for the profile so CONTINUE / CUSTOMIZE know whether a survivor exists
+	-- wait for the profile so CONTINUE knows whether a survivor exists
 	while ProfileController.get() == nil do
 		ProfileController.Changed:Wait()
 	end

@@ -16,6 +16,32 @@ local MIGRATIONS: { (data: Data) -> () } = {
 		end
 		data.grants = data.grants or {}
 	end,
+	-- v2 -> v3 (wearables): nothing is picked in a customizer any more. The saved look goes (a
+	-- character shows what it wears, and its owner's own face), every survivor counts as created,
+	-- and everything already owned counts as seen, so none of it is tagged NEW.
+	[2] = function(data: Data)
+		if type(data.characters) ~= "table" then
+			data.characters = {}
+		end
+		local slot = data.characters[1]
+		if type(slot) ~= "table" then
+			slot = { equipped = {} }
+			data.characters[1] = slot
+		end
+		slot.appearance = {}
+		slot.created = true
+		local seen: { [string]: boolean } = if type(data.seen) == "table" then data.seen else {}
+		for _, list in { data.inventory, data.stash } do
+			if type(list) == "table" then
+				for _, item in list do
+					if type(item) == "table" and type(item.itemId) == "string" then
+						seen[item.itemId] = true
+					end
+				end
+			end
+		end
+		data.seen = seen
+	end,
 }
 
 local Migrations = {}
