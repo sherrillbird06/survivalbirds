@@ -1768,6 +1768,8 @@ for _, slot in { "coat", "neck", "eyewear", "armor", "belt" } do
 		GEAR[slot] = { { id = "None", name = "None" } }
 	end
 end
+-- no trousers on: bare legs (a character is dressed from what it wears, AppearanceService)
+table.insert(GEAR.pants, { id = "None", name = "None" })
 local EXTRA_SLOTS: { [string]: string } = { extraBackpack = "backpack", extraFaceCover = "faceCover" }
 for key, styles in Accessories :: { [string]: { Accessories.Accessory } } do
 	local slot = EXTRA_SLOTS[key] or key

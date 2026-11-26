@@ -1,8 +1,8 @@
 --!strict
--- Character looks (brief §3.2). Dresses every character from its saved
--- appearance when it spawns, so all players see it; saves looks from the
--- customizer (sanitized against Config/Appearance); opens the customizer at
--- safehouse wardrobes; and publishes a bare R15 rig that clients dress for
+-- Character looks (brief §3.2). Dresses every character from what it wears (Config/GearLooks)
+-- when it spawns and whenever that changes, so all players see it; the body and face still come
+-- from the saved appearance. Saves looks from the customizer (sanitized against Config/Appearance);
+-- opens the customizer at safehouse wardrobes; and publishes a bare R15 rig that clients dress for
 -- their previews (customizer, main menu scene).
 
 local CollectionService = game:GetService("CollectionService")
@@ -36,10 +36,10 @@ local MASK_MODELS: { [string]: string } = {
 local MASK_FALLBACK = "Mask_GM41_Shakhta"
 local worn: { [Player]: string } = {} -- the gear each character was last dressed in (gearKey)
 
--- Which items are in the slots that change the body: a character is redressed when this changes.
+-- Which items are worn, slot by slot: a character is redressed when this changes.
 local function gearKey(player: Player): string
 	local key = {}
-	for _, slot in GearLooks.ORDER do
+	for _, slot in Items.WEAR_SLOTS do
 		local item = InventoryService.getEquipped(player, slot)
 		table.insert(key, if item then item.id else "-")
 	end
@@ -58,23 +58,30 @@ local function dress(player: Player, character: Model)
 		end
 	end
 	if player.Character == character then
+		-- the body and face from the saved look; every piece of kit from what's worn, nothing else
 		local look = savedLook(player)
-		-- the fallout: whoever has a mask in the Mask slot wears it, whatever their saved look: the
-		-- owner's mask model for its brand, put on by every client (MaskController)
-		local mask = InventoryService.getEquipped(player, "Mask")
-		local template = mask and Items.get(mask.itemId)
-		if mask then
-			look.gasMask = "None"
-			look.faceCover = "None"
+		for key in AppearanceConfig.GEAR do
+			look[key] = "None"
 		end
-		-- and the rest of the gear you wear shows as what it is, by rarity (Config/GearLooks)
-		for slot, entry in GearLooks.SLOTS do
+		local dressed: { [string]: boolean } = {}
+		for _, slot in Items.WEAR_SLOTS do
 			local item = InventoryService.getEquipped(player, slot)
-			local style = item and GearLooks.style(slot, item.rarity)
-			if style then
-				look[entry.look] = style
+			local itemTemplate = item and Items.get(item.itemId)
+			if item and itemTemplate and not dressed[item.id] then
+				dressed[item.id] = true -- a one-piece fills several slots; dress it once
+				for key, style in GearLooks.lookFor(itemTemplate, item.rarity) do
+					look[key] = style
+				end
 			end
 		end
+		-- nothing on top: the plain T-shirt underneath, the base layer
+		if look.jacket == "None" then
+			look.jacket = "Undershirt"
+		end
+		-- the gas mask is the owner's mask model for its brand, put on by every client
+		-- (MaskController); a face cover worn under it stays
+		local mask = InventoryService.getEquipped(player, "Mask")
+		local template = mask and Items.get(mask.itemId)
 		worn[player] = gearKey(player)
 		Look.apply(character, look)
 		character:SetAttribute(
