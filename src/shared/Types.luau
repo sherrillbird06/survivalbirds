@@ -23,6 +23,7 @@ export type ItemInstance = {
 	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, dropped and traded with it
 	condition: number?, -- wear on a gun or a mask, 0..1 (nil: new) (Config/Upkeep)
 	jammed: boolean?, -- a gun that jammed and hasn't been cleared
+	issued: boolean?, -- the respawn kit: can't be looted, sold, traded or stashed; gone on death
 }
 
 -- Totals from equipped gear (weapon rolls apply only while that weapon is in hand).
@@ -34,6 +35,8 @@ export type PlayerStats = {
 	creatureDamage: number,
 	reloadSpeed: number,
 	carry: number,
+	radResist: number, -- share of radiation dose clothing keeps out (Config/Wearables caps it)
+	concealment: number, -- share by which clothing slows enemies spotting you (capped)
 	talents: { string },
 	brands: { [string]: number }, -- pieces worn per brand
 }

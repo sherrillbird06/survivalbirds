@@ -19,6 +19,8 @@ local function empty(): Types.PlayerStats
 		creatureDamage = 0,
 		reloadSpeed = 0,
 		carry = Items.BASE_CARRY,
+		radResist = 0,
+		concealment = 0,
 		talents = {},
 		brands = {},
 	}

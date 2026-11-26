@@ -4,7 +4,7 @@
 -- Stat ranges are for gear score 100 and scale linearly with gear score and
 -- the rarity's statScale (Util/ItemRoll).
 
-export type Kind = "Weapon" | "Gear" | "Ammo" | "Material" | "Consumable" | "Quest"
+export type Kind = "Weapon" | "Gear" | "Clothing" | "Ammo" | "Material" | "Consumable" | "Quest"
 export type StatId = "armor" | "health" | "weaponDamage" | "headshotDamage" | "creatureDamage" | "reloadSpeed"
 
 export type StatDef = {
@@ -22,6 +22,10 @@ export type Brand = {
 	bonuses: { [number]: { [string]: number } },
 }
 
+-- One effect a piece of clothing can roll (docs/superpowers/specs/2026-11-26-wearables-design.md):
+-- the range is at a statScale of 1 and scales with the rolled rarity (Util/ItemRoll).
+export type Effect = { stat: "armor" | "radResist" | "concealment" | "carry", min: number, max: number }
+
 export type ItemTemplate = {
 	id: string,
 	displayName: string,
@@ -37,6 +41,10 @@ export type ItemTemplate = {
 	caliber: string?, -- ammo
 	use: "Heal" | "Armor" | "Clean" | nil, -- consumables (Clean: the gun in hand)
 	amount: number?, -- consumable strength
+	slots: { string }?, -- every slot a one-piece fills (absent: just `slot`)
+	effects: { Effect }?, -- clothing
+	pool: string?, -- clothing: where it's found ("Civilian", "Military", "Medical", "Cult", "Raider")
+	look: { [string]: string }?, -- clothing: Config/Appearance look slot -> style id
 }
 
 local STATS: { [string]: StatDef } = {
@@ -347,6 +355,63 @@ for _, brand in BRANDS do
 	end
 end
 
+-- Clothing (the wearables design): found like everything else. The catalog grows in Config/Items'
+-- clothing section; looks point at Config/Appearance styles until the clothing art replaces them.
+local CLOTHING: { ItemTemplate } = {
+	{
+		id = "Shirt_Worn",
+		displayName = "Worn Shirt",
+		kind = "Clothing",
+		description = "A thin, much-mended shirt.",
+		icon = "SHT",
+		weight = 0.6,
+		slot = "Top",
+		pool = "Civilian",
+		look = { jacket = "Rags" },
+	},
+	{
+		id = "Trousers_Worn",
+		displayName = "Worn Trousers",
+		kind = "Clothing",
+		description = "Patched trousers, frayed at the hem.",
+		icon = "TRS",
+		weight = 0.8,
+		slot = "Bottom",
+		pool = "Civilian",
+		look = { pants = "RagsPants" },
+	},
+}
+table.move(CLOTHING, 1, #CLOTHING, #TEMPLATES + 1, TEMPLATES)
+
+-- Every slot something can be worn in, in the order the pack lists them. The saved ids of the gear
+-- slots stay as they were; SLOT_NAMES is what players see.
+local WEAR_SLOTS = {
+	"Head",
+	"Face",
+	"Mask",
+	"Top",
+	"Outerwear",
+	"Bottom",
+	"Chest",
+	"Holster",
+	"Backpack",
+	"Gloves",
+	"Boots",
+}
+local SLOT_NAMES: { [string]: string } = {
+	Head = "Head",
+	Face = "Face",
+	Mask = "Gas mask",
+	Top = "Top",
+	Outerwear = "Outerwear",
+	Bottom = "Bottom",
+	Chest = "Vest",
+	Holster = "Belt",
+	Backpack = "Pack",
+	Gloves = "Gloves",
+	Boots = "Boots",
+}
+
 local BY_ID: { [string]: ItemTemplate } = {}
 for _, template in TEMPLATES do
 	BY_ID[template.id] = template
@@ -357,6 +422,8 @@ local Items = {}
 Items.STATS = STATS
 Items.BRANDS = BRANDS
 Items.GEAR_SLOTS = GEAR_SLOTS
+Items.WEAR_SLOTS = table.freeze(WEAR_SLOTS)
+Items.SLOT_NAMES = table.freeze(SLOT_NAMES)
 Items.WEAPON_SLOTS = { "Primary", "Sidearm", "Melee" }
 Items.HOTBAR_SLOTS = { [1] = "Primary", [2] = "Sidearm", [3] = "Melee" } :: { [number]: string }
 Items.BASE_CARRY = 60 -- carry weight without a backpack
@@ -372,6 +439,25 @@ function Items.ofKind(kind: Kind): { ItemTemplate }
 	local list = {}
 	for _, template in TEMPLATES do
 		if template.kind == kind and template.exoticTalent == nil then
+			table.insert(list, template)
+		end
+	end
+	return list
+end
+
+-- Every slot an item fills: a one-piece's `slots`, else its one `slot`.
+function Items.slotsOf(template: ItemTemplate): { string }
+	if template.slots then
+		return template.slots
+	end
+	return if template.slot then { template.slot } else {}
+end
+
+-- Clothing found in one loot pool.
+function Items.clothingIn(pool: string): { ItemTemplate }
+	local list = {}
+	for _, template in TEMPLATES do
+		if template.kind == "Clothing" and template.pool == pool then
 			table.insert(list, template)
 		end
 	end

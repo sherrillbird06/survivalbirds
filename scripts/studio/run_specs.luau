@@ -6,8 +6,17 @@
 local Http = game:GetService("HttpService")
 local RECEIVER = "http://127.0.0.1:8766/specs.txt"
 
-local tests = game.ServerScriptService.Server.Tests
-local Spec = require(tests.Spec) :: any
+-- `require` caches by instance for as long as Studio is open, so specs would keep testing the code
+-- from their first run. Swap in fresh copies of the shared modules and the specs before each run.
+local function fresh(folder: Instance): Instance
+	local copy = folder:Clone()
+	copy.Parent = folder.Parent
+	folder:Destroy()
+	return copy
+end
+fresh(game.ReplicatedStorage.Shared)
+local tests = fresh(game.ServerScriptService.Server.Tests)
+local Spec = require(tests:FindFirstChild("Spec") :: ModuleScript) :: any
 local result = Spec.run(tests)
 local lines = { `{result.passed} passed, {result.failed} failed` }
 for _, failure in result.failures do
