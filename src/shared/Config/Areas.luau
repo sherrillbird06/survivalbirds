@@ -6,7 +6,7 @@
 --   gates    the ways between the hub and an area: metro stations (Map.METRO) and hatches; the
 --            first is the area's main station, where anyone with nowhere better to be arrives
 --   shelter  where you come round after a death in the area, in the same server
---   placeId  the place that holds the area (nil until it's published; Studio uses Map.AREA)
+--   placeId  the place in the "Aftergrowth test" game that holds the area (Studio uses Map.AREA)
 
 local RunService = game:GetService("RunService")
 
@@ -54,6 +54,7 @@ local LIST: { [AreaId]: Area } = {
 			hatch("RadioTowerHatch", "Radio Tower hatch", Vector3.new(-5300, 0, -3900)),
 		},
 		shelter = Map.SITES.Shelter.position, -- by Uptown station, clear of the mall
+		placeId = 140179572641435,
 	},
 	Suburbs = {
 		id = "Suburbs",
@@ -65,6 +66,7 @@ local LIST: { [AreaId]: Area } = {
 			hatch("HavenHatch", "Haven hatch", Map.SITES.Haven.position + Hub.SURFACE_HATCH),
 		},
 		shelter = Map.SITES.Haven.position,
+		placeId = 98189781351839,
 	},
 	SouthEast = {
 		id = "SouthEast",
@@ -73,6 +75,7 @@ local LIST: { [AreaId]: Area } = {
 		rect = { x0 = -3072, z0 = -1024, x1 = 7168, z1 = 7168 },
 		gates = { station("Central"), station("Eastside"), station("Medical") },
 		shelter = Map.SITES.Clinic.position,
+		placeId = 122622400293596,
 	},
 }
 
