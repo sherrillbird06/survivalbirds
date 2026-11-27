@@ -28,17 +28,35 @@ This replaces `docs/CLOUD_HANDOFF.md`, retired on 2026-11-20 once its work was d
 
 ## Making a release
 
-1. `rojo build -o build/releaseN.rbxl` (binary: the baked map is too big for .rbxlx).
-2. Open it in Studio and run `scripts/studio/bake_map.luau` in the command bar (about 65-80 s),
-   then save. Rebake after any change to `Config/Map`, `Config/Wild`, `Config/Fill` or anything
-   in `Services/MapService`: a server trusts a baked map and never rebuilds it.
-3. Test it (below), then publish from that file with **File > Publish to Roblox** to
-   "Aftergrowth test" (placeId 108937878322735).
+The game is four places in one universe, "Aftergrowth test" (10774291668), sharing one save
+(`Config/Areas`): the Undercroft hub is the root place everyone joins, and each surface area is
+its own place, because the whole world (1.29M instances) is too big for one Roblox server.
 
-The latest, published to "Aftergrowth test" on 2026-11-27 (still private: you, collaborators and
-invited early testers), is `build/release22.rbxl`: 0.13.0, 859,474 parts, wearables, gear tiers and
-the six gas masks. Opening the baked release takes ~7.7 GB in Studio, so on this 15 GB PC it can't
-also be played there: test it live instead (Studio's Publish dialog offers "Playtest").
+| Place | Id | File | Bake |
+|---|---|---|---|
+| Undercroft (root) | 108937878322735 | `build/releaseN_Hub.rbxl` | none (no surface) |
+| North | 140179572641435 | `build/releaseN_North.rbxl` | `Map.AREA = "North"` |
+| Suburbs | 98189781351839 | `build/releaseN_Suburbs.rbxl` | `Map.AREA = "Suburbs"` |
+| South-east | 122622400293596 | `build/releaseN_SouthEast.rbxl` | `Map.AREA = "SouthEast"` |
+
+1. `rojo build -o build/releaseN_<Area>.rbxl` once per place (binary).
+2. For each area: open its file in a **fresh** Studio session, set `Map.AREA` in
+   `ReplicatedStorage.Shared.Config.Map`'s source to the area *before anything requires Map*
+   (Studio caches modules per session: a reused session bakes stale code), run
+   `scripts/studio/bake_map.luau` (~2 min: it builds the whole world, crops it to the area and
+   closes its borders), check `Workspace.Map`'s `Area` attribute and the area's shelter spawn, save.
+3. Publish each file over its place: **File > Publish As** → Aftergrowth test → the place (they're
+   named "GIMMEYOCHAIN's Place: 11272026_1/2/3" = North/Suburbs/South-east until renamed) →
+   Overwrite. Then restart the game's servers so nobody is sent from a new build to an old one.
+4. Rebake every area after any change to `Config/Map`, `Config/Wild`, `Config/Fill`,
+   `Config/Areas` or `Services/MapService`: a server trusts a baked map and never rebuilds it.
+
+Travel in Studio can't teleport: a train or gate says "WOULD TRAVEL TO …". The QA hook's `board`,
+`climb`, `down` and `travelling` drive it (Studio's synthetic key presses don't trigger prompts).
+
+The latest, published on 2026-11-27 (still private: you, collaborators and invited early testers),
+is release 23 (0.14.0): Undercroft, North (288k instances), Suburbs (565k), South-east (425k). The
+hub was joined live from this PC; the trips between places still need a live run by a player.
 
 Studio throttles to 15 fps when its window isn't in front, so measure frame rate with it in
 front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scripts keep running.
@@ -66,7 +84,7 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 
 ## Still open
 
-- **Try the published place for real** (release22, published 2026-11-27, still private): a phone,
+- **Try the published game for real** (release 23, published 2026-11-27, still private): the trains and gates between places, a phone,
   two people on a live server, and saves (Studio has no data access, so leave and rejoin).
 - **Phone:** on release20 the touch layout builds (fire, jump, aim, reload, crouch, sprint,
   roll, swap; bag, quests, map, light), but nothing was pressed or seen at phone size.
