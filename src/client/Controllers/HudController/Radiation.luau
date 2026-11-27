@@ -179,12 +179,15 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local spent = 1 - math.clamp(seconds / 60, 0, 1) -- the last minute fogs it up
 		breath += dt * (1.6 + spent * 1.4 + share * 1.5)
 		local exhale = math.max(0, math.sin(breath)) ^ 2
-		-- grime on the glass builds up over a trip outside until you wipe it (B, ActionController)
-		local dirt = ActionController.grime()
-		fog.ImageTransparency = 1 - masked * math.clamp(0.06 + exhale * (0.22 + spent * 0.55), 0, 1)
-		grime.ImageTransparency = 1 - masked * math.clamp(dirt, 0, 1) * 0.9
 		local model = character:GetAttribute("MaskModel")
-		local frame = Masks.visorOf(if type(model) == "string" then model else nil)
+		local asset = if type(model) == "string" then model else nil
+		local frame = Masks.visorOf(asset)
+		-- breath fog, and grime that builds up over a trip outside until you wipe it (B,
+		-- ActionController), on the glass: a mask without any (the IMP Savan) shows neither
+		local glass = if Masks.hasGlass(asset) then masked else 0
+		local dirt = ActionController.grime()
+		fog.ImageTransparency = 1 - glass * math.clamp(0.06 + exhale * (0.22 + spent * 0.55), 0, 1)
+		grime.ImageTransparency = 1 - glass * math.clamp(dirt, 0, 1) * 0.9
 		rim.Image = if frame == "Panoramic" then VISOR.Panoramic else VISOR.Round
 		-- a mask without glass (the IMP Savan's shroud) has no frame to draw
 		rim.ImageTransparency = if frame == "None" then 1 else 1 - masked

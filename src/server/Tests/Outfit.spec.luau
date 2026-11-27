@@ -64,6 +64,19 @@ return function(t: Spec.T)
 		t.equal(dressed.Top.rarity, nil, "a slot without rarities has none")
 	end)
 
+	t.test("a masked NPC wears its rarity's mask model", function()
+		t.equal(
+			Outfit.maskModel({ Mask = { item = "Gear_Ridgeback_Mask", rarity = "HighEnd" } }),
+			"MaskPV12Dvoyka"
+		)
+		t.equal(Outfit.maskModel({ Top = { item = "FieldShirt" } }), nil, "no gas mask, no model")
+		t.equal(
+			Outfit.maskModel({ Mask = { item = "Gear_Lantern_Mask" } }),
+			"MaskGM41SBokovoy",
+			"no rarity: the Standard mask, as its look is dressed"
+		)
+	end)
+
 	t.test("a one-piece has one rarity", function()
 		local wear: Outfit.Wear = {
 			Outerwear = { chance = 1, ids = { "OZK" }, rarities = { "Worn", "Superior", "Exotic" } },

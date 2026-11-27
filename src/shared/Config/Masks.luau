@@ -40,4 +40,10 @@ function Masks.visorOf(asset: string?): Visor
 	return if mask then mask.visor else "None"
 end
 
+-- Whether a worn mask asset has glass to fog, dirty and wipe (the IMP Savan's shroud has none; nor
+-- does a mask whose model hasn't arrived yet).
+function Masks.hasGlass(asset: string?): boolean
+	return Masks.visorOf(asset) ~= "None"
+end
+
 return table.freeze(Masks)

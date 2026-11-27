@@ -36,4 +36,11 @@ return function(t: Spec.T)
 			t.equal(mask.hood, imp, mask.asset)
 		end
 	end)
+
+	t.test("a mask without glass has nothing to fog or wipe", function()
+		t.equal(Masks.hasGlass("MaskIMPSavan"), false, "the Savan's shroud")
+		t.equal(Masks.hasGlass("MaskGM41Shakhta"), true)
+		t.equal(Masks.hasGlass("MaskPV9Panorama"), true)
+		t.equal(Masks.hasGlass(nil), false, "no mask model yet")
+	end)
 end

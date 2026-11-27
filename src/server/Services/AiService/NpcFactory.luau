@@ -145,6 +145,8 @@ function NpcFactory.build(
 	end
 	-- slot -> { item, rarity? }: a piece drops at the rarity it was worn, or rolls one (LootService)
 	model:SetAttribute("Wearing", if next(dressed) then HttpService:JSONEncode(dressed) else nil)
+	-- which mask it has on, as a player's: its breath comes out of the mask's valve
+	model:SetAttribute("MaskModel", Outfit.maskModel(dressed))
 	Look.apply(model, look) -- average body, so this does not yield
 	-- kept so a named enemy can be re-dressed in its own look over this one (NamedEnemyService)
 	model:SetAttribute("LookJson", HttpService:JSONEncode(look))

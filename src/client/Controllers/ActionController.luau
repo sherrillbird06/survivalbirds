@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Actions = require(Shared.Config.Actions)
+local Masks = require(Shared.Config.Masks)
 local Weapons = require(Shared.Config.Weapons)
 local InputController = require(script.Parent.InputController)
 local WeaponController = require(script.Parent.WeaponController)
@@ -77,10 +78,16 @@ local function alive(): (Model?, Humanoid?)
 	return character, humanoid
 end
 
+-- Whether the mask you have on has glass to dirty and wipe (not the IMP Savan's shroud).
+local function glassOn(character: Model): boolean
+	local model = character:GetAttribute("MaskModel")
+	return Masks.hasGlass(if type(model) == "string" then model else nil)
+end
+
 function ActionController.start()
 	InputController.on("WipeMask", function(pressed: boolean): boolean?
 		local character = alive()
-		if pressed and character and character:GetAttribute("Masked") == true then
+		if pressed and character and character:GetAttribute("Masked") == true and glassOn(character) then
 			if ActionController.play("WipeMask") then
 				wipedAt = os.clock()
 			end
@@ -126,7 +133,9 @@ function ActionController.start()
 		end
 		lastHealth = humanoid.Health
 		-- grime on the glass while the mask is in use; the wipe takes it off
-		local inUse = character:GetAttribute("Masked") == true and character:GetAttribute("CleanAir") ~= true
+		local inUse = character:GetAttribute("Masked") == true
+			and character:GetAttribute("CleanAir") ~= true
+			and glassOn(character)
 		if inUse then
 			grime = math.min(1, grime + dt / GRIME_SECONDS)
 		end

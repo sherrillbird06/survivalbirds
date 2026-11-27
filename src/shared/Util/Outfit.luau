@@ -3,6 +3,7 @@
 -- (Config/Factions), so what you see on a body is what can drop off it (LootService).
 
 local Items = require(script.Parent.Parent.Config.Items)
+local Masks = require(script.Parent.Parent.Config.Masks)
 
 -- Per wear slot: worn `chance` of the time, one of `ids` (item ids), at one of `rarities` when
 -- listed (a gas mask's rarity picks which mask it is, Config/Masks); without them a piece rolls its
@@ -72,6 +73,14 @@ function Outfit.dressed(picks: { [string]: string }, wear: Wear, rng: Random): {
 		end
 	end
 	return dressed
+end
+
+-- Which mask model a dressed body has on (Config/Masks), or nil without a gas mask: its MaskModel,
+-- which puts its breath at the mask's valve (BreathController). A mask with no rarity is dressed
+-- at Standard (NpcFactory), so it is the Standard mask here too.
+function Outfit.maskModel(dressed: { [string]: Worn }): string?
+	local mask = dressed.Mask
+	return if mask then Masks.forRarity(mask.rarity or "Standard").asset else nil
 end
 
 return Outfit

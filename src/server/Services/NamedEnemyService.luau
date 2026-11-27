@@ -61,6 +61,7 @@ local function spawnAt(spot: BasePart, def: NamedEnemies.Named, squad: any?)
 		end
 		Look.apply(named.model, look)
 		named.model:SetAttribute("Wearing", nil) -- dressed in its own look: no worn items to drop
+		named.model:SetAttribute("MaskModel", nil) -- nor the gas mask it was rolled
 	end
 	named.model:SetAttribute("Named", def.id)
 	named.model.Name = def.displayName
