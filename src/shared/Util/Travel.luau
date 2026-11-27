@@ -1,0 +1,85 @@
+--!strict
+-- Travel between the places (pure): where an arriving player is put, who leaves together, the
+-- nearest gate down, and the hour every place shows (docs/superpowers/specs/
+-- 2026-11-27-world-split-design.md). TravelService and the arriving server act on these.
+
+local Areas = require(script.Parent.Parent.Config.Areas)
+local GameConfig = require(script.Parent.Parent.Config.Game)
+local Types = require(script.Parent.Parent.Types)
+
+type AreaId = Types.AreaId
+
+export type Arrival = { kind: "Gate" | "Logout" | "Main", at: Vector3 }
+
+local SECONDS_PER_HOUR = GameConfig.DAY_CYCLE.dayMinutes * 60 / 24
+
+local Travel = {}
+
+-- How long a travel record (written by the server before a teleport) stays good: a teleport that
+-- lands later than this was a different trip.
+Travel.RECORD_SECONDS = 300
+
+-- Where a player arriving in `area` goes: the gate their fresh travel record names, else the spot
+-- they logged out at if it's in this area, else the area's main station.
+function Travel.arrival(
+	area: AreaId,
+	record: Types.TravelRecord?,
+	logout: Types.Logout?,
+	now: number
+): Arrival
+	local def = Areas.LIST[area]
+	local main = def.gates[1]
+	local mainAt = if main then main.at else (def.shelter or Vector3.zero)
+	if record and record.area == area and now - record.at <= Travel.RECORD_SECONDS then
+		for _, gate in def.gates do
+			if gate.id == record.gate then
+				return { kind = "Gate", at = gate.at }
+			end
+		end
+		return { kind = "Gate", at = mainAt }
+	end
+	if logout then
+		local at = Vector3.new(logout.x, logout.y, logout.z)
+		-- a spot saved before areas existed carries none: read it from where it is
+		if (logout.area or Areas.areaAt(at)) == area then
+			return { kind = "Logout", at = at }
+		end
+	end
+	return { kind = "Main", at = mainAt }
+end
+
+-- Who leaves together: everyone boarding the same area's train, one group per area.
+function Travel.depart(boarders: { [Player]: AreaId }): { [AreaId]: { Player } }
+	local groups: { [AreaId]: { Player } } = {}
+	for player, area in boarders do
+		local group = groups[area]
+		if group == nil then
+			group = {}
+			groups[area] = group
+		end
+		table.insert(group, player)
+	end
+	return groups
+end
+
+-- The gate down closest to `position` in `area` (along the ground), or nil for the hub.
+function Travel.nearestGate(area: AreaId, position: Vector3): Areas.Gate?
+	local best: Areas.Gate? = nil
+	local bestDistance = math.huge
+	for _, gate in Areas.LIST[area].gates do
+		local offset = gate.at - position
+		local distance = offset.X * offset.X + offset.Z * offset.Z
+		if distance < bestDistance then
+			best, bestDistance = gate, distance
+		end
+	end
+	return best
+end
+
+-- The hour of the day at a real time, the same in every place (GameConfig.DAY_CYCLE: a day every
+-- dayMinutes); `offsetHours` is the QA shift.
+function Travel.hourAt(unixTime: number, offsetHours: number): number
+	return (GameConfig.DAY_CYCLE.startHour + unixTime / SECONDS_PER_HOUR + offsetHours) % 24
+end
+
+return table.freeze(Travel)

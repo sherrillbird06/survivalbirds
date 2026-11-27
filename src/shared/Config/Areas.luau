@@ -1,0 +1,117 @@
+--!strict
+-- The world split into places (docs/superpowers/specs/2026-11-27-world-split-design.md): one game,
+-- four places sharing one save. The Undercroft is the hub everyone joins; the surface is cut into
+-- three areas along the district edges, each its own place, small enough for one server. Trains
+-- from the hub's platform go up to an area's gates; any gate comes back down.
+--   gates    the ways between the hub and an area: metro stations (Map.METRO) and hatches; the
+--            first is the area's main station, where anyone with nowhere better to be arrives
+--   shelter  where you come round after a death in the area, in the same server
+--   placeId  the place that holds the area (nil until it's published; Studio uses Map.AREA)
+
+local RunService = game:GetService("RunService")
+
+local Map = require(script.Parent.Map)
+local Hub = require(script.Parent.Hub)
+local Types = require(script.Parent.Parent.Types)
+
+export type AreaId = Types.AreaId
+export type Gate = { id: string, kind: "Station" | "Hatch", at: Vector3 }
+export type Area = {
+	id: AreaId,
+	displayName: string,
+	districts: { string },
+	rect: Map.Rect?,
+	gates: { Gate },
+	shelter: Vector3?,
+	placeId: number?,
+}
+
+local function station(id: string): Gate
+	return { id = id, kind = "Station", at = Map.METRO.stations[id] }
+end
+
+local function hatch(id: string, at: Vector3): Gate
+	return { id = id, kind = "Hatch", at = at }
+end
+
+local LIST: { [AreaId]: Area } = {
+	Hub = {
+		id = "Hub",
+		displayName = "The Undercroft",
+		districts = {},
+		gates = {},
+		placeId = 108937878322735, -- the game's root place: everyone joins here
+	},
+	North = {
+		id = "North",
+		displayName = "The North",
+		districts = { "Ridge", "Reservoir", "Financial", "RailYard" },
+		rect = { x0 = -7168, z0 = -7168, x1 = 7168, z1 = -1024 },
+		gates = {
+			station("Uptown"),
+			-- the North is 4 km across: hatches at its far ends so nobody walks it twice
+			hatch("RailYardHatch", Vector3.new(5000, 0, -3600)),
+			hatch("RadioTowerHatch", Vector3.new(-5300, 0, -3900)),
+		},
+		shelter = Vector3.new(-1700, 0, -3300), -- by Uptown station, clear of the mall
+	},
+	Suburbs = {
+		id = "Suburbs",
+		displayName = "The Suburbs",
+		districts = { "Suburbs" },
+		rect = { x0 = -7168, z0 = -1024, x1 = -3072, z1 = 7168 },
+		gates = {
+			station("Haven"),
+			hatch("HavenHatch", Map.SITES.Haven.position + Hub.SURFACE_HATCH),
+		},
+		shelter = Map.SITES.Haven.position,
+	},
+	SouthEast = {
+		id = "SouthEast",
+		displayName = "The South-east",
+		districts = { "Downtown", "Hospital", "Contested", "Industrial", "Port" },
+		rect = { x0 = -3072, z0 = -1024, x1 = 7168, z1 = 7168 },
+		gates = { station("Central"), station("Eastside"), station("Medical") },
+		shelter = Map.SITES.Clinic.position,
+	},
+}
+
+local BY_DISTRICT: { [string]: AreaId } = {}
+local BY_PLACE: { [number]: AreaId } = {}
+for id, area in LIST do
+	for _, district in area.districts do
+		BY_DISTRICT[district] = id
+	end
+	if area.placeId then
+		BY_PLACE[area.placeId] = id
+	end
+end
+
+local Areas = {}
+
+Areas.LIST = LIST
+Areas.SURFACE = table.freeze({ "North", "Suburbs", "SouthEast" } :: { AreaId })
+
+-- The area a surface position is in (by its district), or nil off the districts.
+function Areas.areaAt(position: Vector3): AreaId?
+	local district = Map.districtAt(position.X, position.Z)
+	return if district then BY_DISTRICT[district.id] else nil
+end
+
+function Areas.contains(area: AreaId, position: Vector3): boolean
+	return Areas.areaAt(position) == area
+end
+
+-- The area this server holds: the place it runs in, or in Studio (no real places) Map.AREA.
+function Areas.current(): AreaId
+	if RunService:IsStudio() then
+		return Map.AREA
+	end
+	return BY_PLACE[game.PlaceId] or "Hub"
+end
+
+function Areas.placeIdOf(area: AreaId): number?
+	return LIST[area].placeId
+end
+
+return table.freeze(Areas)

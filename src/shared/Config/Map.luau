@@ -230,6 +230,9 @@ Map.HALF = HALF
 Map.SEED = 20261029
 -- "Greybox" builds this map; "DevRange" keeps the small M1–M5 test range (Studio only).
 Map.WORLD = "Greybox" :: "Greybox" | "DevRange"
+-- Studio only (live servers know their place, Config/Areas): which area a Studio session builds and
+-- runs, as if it were that place. "Hub" is the Undercroft alone.
+Map.AREA = "SouthEast" :: "Hub" | "North" | "Suburbs" | "SouthEast"
 Map.GROUND_DEPTH = 8 -- terrain slab thickness under y = 0
 Map.DISTRICTS = DISTRICTS
 Map.CITY = CITY

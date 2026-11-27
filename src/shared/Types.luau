@@ -154,11 +154,23 @@ export type Settings = {
 	toggleCrouch: boolean,
 }
 
+-- The places the world is split into (Config/Areas): the Undercroft hub and three surface areas.
+-- "Hub" | "North" | "Suburbs" | "SouthEast" (kept a plain string: Luau can't key maps by a union)
+export type AreaId = string
+
+-- Where a player left the game on the surface; `area` is missing on spots saved before the split.
+export type Logout = { x: number, y: number, z: number, area: AreaId? }
+
+-- A trip the server sent a player on (TravelService): written before the teleport, read by the
+-- server they arrive in (Util/Travel.arrival). Never taken from the client.
+export type TravelRecord = { area: AreaId, gate: string?, at: number }
+
 -- Where an expedition stands between sessions (Config/Expedition, ExpeditionService).
 export type Expedition = {
 	doleAt: number, -- os.time() of the last pistol handed to a survivor with none
-	logout: { x: number, y: number, z: number }?, -- left the game here, on the surface
+	logout: Logout?, -- left the game here, on the surface
 	combatLogged: boolean?, -- left mid-fight: the pack was dropped where they stood
+	travel: TravelRecord?, -- on the way to another place
 }
 
 -- Persistent player profile (brief §10). Bump via Migrations, never by editing in place.
