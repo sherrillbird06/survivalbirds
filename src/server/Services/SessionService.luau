@@ -10,6 +10,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Guard = require(ReplicatedStorage.Shared.Util.Guard)
 local CorpseService = require(script.Parent.CorpseService)
 local DataService = require(script.Parent.DataService)
+local TravelService = require(script.Parent.TravelService)
 local Arrival = require(script.Parent.Parent.Util.Arrival)
 
 local RESPAWN_SECONDS = 6
@@ -39,6 +40,9 @@ end
 function SessionService.deploy(player: Player): boolean
 	if DataService.get(player) == nil or alive(player) or deployed[player] then
 		return false
+	end
+	if TravelService.resume(player) then
+		return true -- logged out out in an area: going straight back there (TravelService)
 	end
 	deployed[player] = true
 	spawnCharacter(player)

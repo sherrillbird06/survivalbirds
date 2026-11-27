@@ -21,6 +21,7 @@ local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local ZoneService = require(script.Parent.ZoneService)
+local TravelService = require(script.Parent.TravelService)
 
 local NOTICE_DELAY = 2.5 -- seconds after spawning, so the message isn't lost in the fade-in
 
@@ -144,6 +145,9 @@ end
 
 -- Leaving the game: on the surface, keep the place; mid-fight, the pack stays behind.
 local function onLeaving(player: Player)
+	if TravelService.isTravelling(player) then
+		return -- off to another place by train or gate: not a quit (Util/Travel.leaveKind)
+	end
 	local profile = DataService.get(player)
 	local character = player.Character
 	local root = rootOf(character)

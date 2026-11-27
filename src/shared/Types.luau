@@ -165,6 +165,12 @@ export type Logout = { x: number, y: number, z: number, area: AreaId? }
 -- server they arrive in (Util/Travel.arrival). Never taken from the client.
 export type TravelRecord = { area: AreaId, gate: string?, at: number }
 
+-- client -> server: the area (and station) a player picked on the Undercroft platform's board.
+export type BoardRequest = { area: AreaId, gate: string? }
+
+-- server -> riders: a train or gate group waiting to leave (`leavesAt` in server time; 0 clears it).
+export type DepartureState = { label: string, leavesAt: number, riders: number }
+
 -- Where an expedition stands between sessions (Config/Expedition, ExpeditionService).
 export type Expedition = {
 	doleAt: number, -- os.time() of the last pistol handed to a survivor with none

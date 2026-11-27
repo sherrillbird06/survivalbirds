@@ -15,7 +15,7 @@ local Hub = require(script.Parent.Hub)
 local Types = require(script.Parent.Parent.Types)
 
 export type AreaId = Types.AreaId
-export type Gate = { id: string, kind: "Station" | "Hatch", at: Vector3 }
+export type Gate = { id: string, name: string, kind: "Station" | "Hatch", at: Vector3 }
 export type Area = {
 	id: AreaId,
 	displayName: string,
@@ -27,11 +27,11 @@ export type Area = {
 }
 
 local function station(id: string): Gate
-	return { id = id, kind = "Station", at = Map.METRO.stations[id] }
+	return { id = id, name = `{id} station`, kind = "Station", at = Map.METRO.stations[id] }
 end
 
-local function hatch(id: string, at: Vector3): Gate
-	return { id = id, kind = "Hatch", at = at }
+local function hatch(id: string, name: string, at: Vector3): Gate
+	return { id = id, name = name, kind = "Hatch", at = at }
 end
 
 local LIST: { [AreaId]: Area } = {
@@ -50,8 +50,8 @@ local LIST: { [AreaId]: Area } = {
 		gates = {
 			station("Uptown"),
 			-- the North is 4 km across: hatches at its far ends so nobody walks it twice
-			hatch("RailYardHatch", Vector3.new(5000, 0, -3600)),
-			hatch("RadioTowerHatch", Vector3.new(-5300, 0, -3900)),
+			hatch("RailYardHatch", "Rail Yard hatch", Vector3.new(5000, 0, -3600)),
+			hatch("RadioTowerHatch", "Radio Tower hatch", Vector3.new(-5300, 0, -3900)),
 		},
 		shelter = Map.SITES.Shelter.position, -- by Uptown station, clear of the mall
 	},
@@ -62,7 +62,7 @@ local LIST: { [AreaId]: Area } = {
 		rect = { x0 = -7168, z0 = -1024, x1 = -3072, z1 = 7168 },
 		gates = {
 			station("Haven"),
-			hatch("HavenHatch", Map.SITES.Haven.position + Hub.SURFACE_HATCH),
+			hatch("HavenHatch", "Haven hatch", Map.SITES.Haven.position + Hub.SURFACE_HATCH),
 		},
 		shelter = Map.SITES.Haven.position,
 	},

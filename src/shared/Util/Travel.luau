@@ -18,9 +18,13 @@ local Travel = {}
 -- How long a travel record (written by the server before a teleport) stays good: a teleport that
 -- lands later than this was a different trip.
 Travel.RECORD_SECONDS = 300
+-- How long a train waits on the platform after its first rider boards, and a gate after its first.
+Travel.DEPART_SECONDS = 10
+Travel.GATE_SECONDS = 4
 
 -- Where a player arriving in `area` goes: the gate their fresh travel record names, else the spot
--- they logged out at if it's in this area, else the area's main station.
+-- they logged out at if it's in this area (a trip with no gate is a rejoin going back there), else
+-- the area's main station.
 function Travel.arrival(
 	area: AreaId,
 	record: Types.TravelRecord?,
@@ -30,13 +34,12 @@ function Travel.arrival(
 	local def = Areas.LIST[area]
 	local main = def.gates[1]
 	local mainAt = if main then main.at else (def.shelter or Vector3.zero)
-	if record and record.area == area and now - record.at <= Travel.RECORD_SECONDS then
+	if record and record.area == area and record.gate and now - record.at <= Travel.RECORD_SECONDS then
 		for _, gate in def.gates do
 			if gate.id == record.gate then
 				return { kind = "Gate", at = gate.at }
 			end
 		end
-		return { kind = "Gate", at = mainAt }
 	end
 	if logout then
 		local at = Vector3.new(logout.x, logout.y, logout.z)
@@ -48,10 +51,17 @@ function Travel.arrival(
 	return { kind = "Main", at = mainAt }
 end
 
--- Who leaves together: everyone boarding the same area's train, one group per area.
-function Travel.depart(boarders: { [Player]: AreaId }): { [AreaId]: { Player } }
+-- Who leaves together: everyone boarding the same area's train, one group per area, leaving out
+-- anyone `stillThere` says has walked off (or died) since boarding.
+function Travel.depart(
+	boarders: { [Player]: AreaId },
+	stillThere: ((Player) -> boolean)?
+): { [AreaId]: { Player } }
 	local groups: { [AreaId]: { Player } } = {}
 	for player, area in boarders do
+		if stillThere and not stillThere(player) then
+			continue
+		end
 		local group = groups[area]
 		if group == nil then
 			group = {}
@@ -60,6 +70,32 @@ function Travel.depart(boarders: { [Player]: AreaId }): { [AreaId]: { Player } }
 		table.insert(group, player)
 	end
 	return groups
+end
+
+-- What a player leaving the server is doing: travelling (a train or a gate) is never a combat-log.
+function Travel.leaveKind(travelling: boolean, inCombat: boolean): "Travel" | "CombatLog" | "Quit"
+	if travelling then
+		return "Travel"
+	end
+	return if inCombat then "CombatLog" else "Quit"
+end
+
+-- Whether a client's choice on the platform's board is a real trip: up to a surface area, to one
+-- of its own gates (or its main station when none is named).
+function Travel.validBoard(area: string, gate: string?): boolean
+	local def = Areas.LIST[area]
+	if def == nil or def.rect == nil then
+		return false
+	end
+	if gate == nil then
+		return true
+	end
+	for _, g in def.gates do
+		if g.id == gate then
+			return true
+		end
+	end
+	return false
 end
 
 -- The gate down closest to `position` in `area` (along the ground), or nil for the hub.

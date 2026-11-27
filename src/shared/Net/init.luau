@@ -163,6 +163,12 @@ return table.freeze({
 	QuestAction = define("QuestAction", { rate = 4, burst = 8 }) :: Remote<Types.QuestAction>,
 	-- client -> server: enter the world from the main menu (spawns the character)
 	Deploy = define("Deploy", { rate = 1, burst = 3 }) :: Remote<boolean>,
+	-- server -> owner: open the Undercroft platform's board (after its prompt)
+	OpenBoard = define("OpenBoard", {}) :: Remote<boolean>,
+	-- client -> server: board a train to an area (and station) from the board
+	Board = define("Board", { rate = 1, burst = 3 }) :: Remote<Types.BoardRequest>,
+	-- server -> riders: the train or gate group they're in, counting down (TravelService)
+	Departure = define("Departure", {}) :: Remote<Types.DepartureState>,
 	-- server -> players at an activity: progress for the event banner
 	ActivityState = define("ActivityState", {}) :: Remote<Types.ActivityState>,
 	-- server -> owner: rogue status, bounty, zone and contaminated load, after every change

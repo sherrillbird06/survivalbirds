@@ -7,6 +7,7 @@
 -- picked in a creator, a survivor starts in the issued kit and their own face.
 
 local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -15,6 +16,8 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
 local GameConfig = require(Shared.Config.Game)
+local Map = require(Shared.Config.Map)
+local Areas = require(Shared.Config.Areas)
 local SettingsConfig = require(Shared.Config.Settings)
 local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
@@ -551,6 +554,21 @@ open = function()
 	highlight(if created() then 1 else 3)
 end
 
+-- Whether this client came here by train or gate (TravelService), or is in an area's place at all:
+-- the menu is the Undercroft's front door, not something to pass through on every trip.
+local function arrivedByTravel(): boolean
+	if Map.WORLD ~= "Greybox" then
+		return false
+	end
+	if Areas.current() ~= "Hub" then
+		return true
+	end
+	local ok, data = pcall(function()
+		return TeleportService:GetLocalPlayerTeleportData()
+	end)
+	return ok and type(data) == "table" and (data :: any).travelled == true
+end
+
 function MainMenuController.start()
 	buildGui()
 	-- wait for the profile so CONTINUE knows whether a survivor exists
@@ -558,7 +576,11 @@ function MainMenuController.start()
 		ProfileController.Changed:Wait()
 	end
 	if player.Character == nil then
-		open()
+		if arrivedByTravel() then
+			task.spawn(deploy) -- off the train or up a gate: straight in, no menu
+		else
+			open()
+		end
 	end
 	ProfileController.Changed:Connect(function()
 		if showing then

@@ -51,6 +51,43 @@ return function(t: Spec.T)
 		t.equal(groups.SouthEast, nil)
 	end)
 
+	t.test("whoever walked off the platform stays behind", function()
+		local a, b = {} :: any, {} :: any
+		local groups = Travel.depart({ [a] = "North", [b] = "North" }, function(player: Player): boolean
+			return player == a
+		end)
+		t.equal(#groups.North, 1)
+		t.equal(groups.North[1], a)
+		local none = Travel.depart({ [b] = "Suburbs" }, function(): boolean
+			return false
+		end)
+		t.equal(none.Suburbs, nil, "an empty train doesn't leave")
+	end)
+
+	t.test("travel is never a combat-log", function()
+		t.equal(Travel.leaveKind(true, true), "Travel")
+		t.equal(Travel.leaveKind(true, false), "Travel")
+		t.equal(Travel.leaveKind(false, true), "CombatLog")
+		t.equal(Travel.leaveKind(false, false), "Quit")
+	end)
+
+	t.test("a trip with no gate goes to the logout spot in this area", function()
+		local logout = { x = -5000, y = 4, z = -4200, area = "North" }
+		local rejoin = { area = "North", at = NOW - 5 }
+		local arrival = Travel.arrival("North", rejoin, logout, NOW)
+		t.equal(arrival.kind, "Logout")
+		t.equal(arrival.at, Vector3.new(-5000, 4, -4200))
+		t.equal(Travel.arrival("North", rejoin, nil, NOW).kind, "Main", "no spot: the main station")
+	end)
+
+	t.test("only real areas and their own gates can be boarded", function()
+		t.truthy(Travel.validBoard("North", nil))
+		t.truthy(Travel.validBoard("North", "RailYardHatch"))
+		t.truthy(not Travel.validBoard("North", "Medical"), "another area's station")
+		t.truthy(not Travel.validBoard("Hub", nil), "the train goes up, not to the hub")
+		t.truthy(not Travel.validBoard("Atlantis", nil))
+	end)
+
 	t.test("the nearest gate is the closest one in the area", function()
 		local nearRail = Travel.nearestGate("North", Vector3.new(5100, 0, -3500))
 		t.equal(nearRail and nearRail.id, "RailYardHatch")

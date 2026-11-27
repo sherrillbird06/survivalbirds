@@ -14,7 +14,7 @@ local Shared = ReplicatedStorage.Shared
 local Hub = require(Shared.Config.Hub)
 local Map = require(Shared.Config.Map)
 local Areas = require(Shared.Config.Areas)
-local Arrival = require(script.Parent.Parent.Util.Arrival)
+local TravelService = require(script.Parent.TravelService)
 
 local HubService = { priority = 30 }
 
@@ -408,8 +408,6 @@ local function prompt(part: BasePart, action: string, object: string, triggered:
 	p.Triggered:Connect(triggered)
 end
 
-local moveTo = Arrival.moveTo
-
 local function surfacePoint(): CFrame
 	local haven = Map.SITES.Haven.position + Hub.SURFACE_HATCH
 	local hit = Workspace:Raycast(haven + Vector3.new(0, 300, 0), Vector3.new(0, -600, 0))
@@ -706,9 +704,26 @@ local function build()
 	local upLight =
 		light(Vector3.new(L / 2 - 4, 16, -W / 2 + 9), Color3.fromRGB(190, 210, 255), 14, 0.8, false)
 	upLight.Name = "DaylightFromAbove"
-	prompt(exit, "Climb to the surface", "Stairwell", function(player: Player)
-		moveTo(player, surfacePoint())
+	prompt(exit, "Climb to the surface", "Stairwell · Haven", function(player: Player)
+		TravelService.climb(player)
 	end)
+	TravelService.setStairwell(exit.Position)
+
+	-- the board on the platform by the dead train: pick an area and a station, and ride up
+	local boardAt = origin * CFrame.new(-20, 4, 12)
+	local board =
+		box("TrainBoard", Vector3.new(7, 4, 0.4), Vector3.new(-20, 4, 12.5), WOOD_DARK, Enum.Material.Wood)
+	boardText(
+		CFrame.lookAt(boardAt.Position + Vector3.new(0, 0, -0.25), boardAt.Position + Vector3.new(0, 0, -5)),
+		Vector2.new(6.4, 1.2),
+		"TRAINS · UP TOP",
+		Color3.fromRGB(230, 214, 180),
+		Enum.Font.SpecialElite
+	)
+	prompt(board, "Board a train", "The Undercroft line", function(player: Player)
+		TravelService.openBoard(player)
+	end)
+	TravelService.setPlatform(board.Position)
 
 	-- spawn, clean air, no fighting
 	local spawn = Instance.new("SpawnLocation")
@@ -726,7 +741,20 @@ local function build()
 
 	folder.Parent = Workspace
 
-	-- the way down, at Haven
+	-- the old surface spawn is retired: everyone comes up from below
+	for _, instance in Workspace:GetDescendants() do
+		if instance:IsA("SpawnLocation") and instance ~= spawn then
+			instance.Enabled = false
+		end
+	end
+end
+
+-- The way down at Haven, in the Suburbs' place: the hatch and its shed (a gate, TravelService).
+local function buildHatch()
+	folder = Instance.new("Folder")
+	folder.Name = "HavenHatch"
+	origin = CFrame.new(Hub.ORIGIN)
+	folder.Parent = Workspace
 	local hatchAt = surfacePoint()
 	local hatch = Instance.new("Part")
 	hatch.Name = "UndercroftHatch"
@@ -745,7 +773,7 @@ local function build()
 	frame.Material = Enum.Material.CorrodedMetal
 	frame.Parent = folder
 	prompt(hatch, "Go down", "The Undercroft", function(player: Player)
-		moveTo(player, origin * CFrame.new(Hub.SPAWN))
+		TravelService.havenHatch(player)
 	end)
 	-- the shed over it, open toward the compound's middle, with its lamp and board
 	local haven = Map.SITES.Haven.position
@@ -788,23 +816,19 @@ local function build()
 			Enum.Font.SpecialElite
 		)
 	end
-
-	-- the old surface spawn is retired: everyone comes up from below
-	for _, instance in Workspace:GetDescendants() do
-		if instance:IsA("SpawnLocation") and instance ~= spawn then
-			instance.Enabled = false
-		end
-	end
 end
 
 function HubService.start()
 	if Map.WORLD ~= "Greybox" then
 		return -- the dev range has its own stand-in
 	end
-	if Areas.current() ~= "Hub" then
-		return -- the Undercroft is its own place (Config/Areas)
+	-- the Undercroft is its own place; its hatch at Haven is in the Suburbs' (Config/Areas)
+	local area = Areas.current()
+	if area == "Hub" then
+		build()
+	elseif area == "Suburbs" then
+		buildHatch()
 	end
-	build()
 end
 
 return HubService

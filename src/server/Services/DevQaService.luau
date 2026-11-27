@@ -37,6 +37,10 @@
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
 --   "swipe" / "enter"          -> Vault 7: swipe a card at the reader / go in through the open door
+--   "board", area, gate?       -> boards the platform's train as the board would (stand by it first)
+--   "climb"                    -> takes the Undercroft's stairwell up
+--   "down", gateId             -> takes a gate down to the Undercroft
+--   "travelling"               -> whether the player is on their way to another place
 --   "leave"                    -> runs what leaving the game does to the profile (logout place,
 --                                 combat-log drop) without leaving; returns the expedition state
 
@@ -65,6 +69,9 @@ local WorldClockService = require(script.Parent.WorldClockService)
 local ApexService = require(script.Parent.ApexService)
 local CreatureService = require(script.Parent.CreatureService)
 local BunkerService = require(script.Parent.BunkerService)
+local TravelService = require(script.Parent.TravelService)
+local Travel = require(ReplicatedStorage.Shared.Util.Travel)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 
 local DevQaService = { priority = 90 }
 
@@ -424,6 +431,30 @@ local function invoke(command: string, ...: any): any
 		return "swiped"
 	elseif command == "enter" then
 		return if BunkerService.enter(player) then "went in" else "the door is shut"
+	elseif command == "board" then
+		local area, gate = args[1], args[2]
+		if
+			type(area) ~= "string"
+			or not Travel.validBoard(area, if type(gate) == "string" then gate else nil)
+		then
+			return "no such stop"
+		end
+		local ok =
+			TravelService.board(player, { area = area, gate = if type(gate) == "string" then gate else nil })
+		return if ok then "boarded" else "not by the board"
+	elseif command == "climb" then
+		TravelService.climb(player)
+		return "climbing"
+	elseif command == "down" then
+		for _, gate in Areas.LIST[Areas.current()].gates do
+			if gate.id == args[1] then
+				TravelService.goDown(player, gate)
+				return "going down"
+			end
+		end
+		return "no such gate here"
+	elseif command == "travelling" then
+		return tostring(TravelService.isTravelling(player))
 	elseif command == "leave" then
 		DataService.Leaving:Fire(player)
 		DataService.settleHold(player) -- as if the server stayed up through the grace
