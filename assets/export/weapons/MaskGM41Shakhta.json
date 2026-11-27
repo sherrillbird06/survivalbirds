@@ -1,0 +1,62 @@
+{
+  "asset": "MaskGM41Shakhta",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "MaskGM41Shakhta_Body": {
+      "center": [
+        -0.0,
+        1.3842,
+        -0.4248
+      ],
+      "size": [
+        1.2612,
+        1.2877,
+        2.1496
+      ]
+    },
+    "MaskGM41Shakhta_Lens": {
+      "center": [
+        -0.0,
+        1.5,
+        -1.2074
+      ],
+      "size": [
+        0.7825,
+        0.2609,
+        0.1063
+      ]
+    },
+    "MaskGM41Shakhta_Filter": {
+      "center": [
+        -0.0014,
+        0.6791,
+        -1.1121
+      ],
+      "size": [
+        0.6489,
+        0.7696,
+        0.7762
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "MaskGM41Shakhta_Color.png",
+    "Roughness": "MaskGM41Shakhta_Roughness.png",
+    "Metalness": "MaskGM41Shakhta_Metalness.png",
+    "Normal": "MaskGM41Shakhta_Normal.png"
+  },
+  "triangles": {
+    "MaskGM41Shakhta_Body": 6687,
+    "MaskGM41Shakhta_Lens": 96,
+    "MaskGM41Shakhta_Filter": 1714
+  },
+  "notes": "Modelled in UpperTorso space; worn on the Head (centre (0.0, 0.0, 1.399999976158142)). FIT face=1.100x1.279 strapGap=0.028 strapInside=0.006 hoodGap=0.000 tris=8497"
+}
