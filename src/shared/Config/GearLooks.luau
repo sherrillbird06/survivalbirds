@@ -132,14 +132,10 @@ function GearLooks.dress(worn: { [string]: WornPiece }): { [string]: string }
 	end
 	if worn.Mask then
 		-- a face cover or goggles under a gas mask would poke through it: they stay worn (and
-		-- count), they just don't show
-		local shown: { [string]: string } = {}
-		for key, style in look do
-			if key ~= "faceCover" and key ~= "eyewear" then
-				shown[key] = style
-			end
-		end
-		return shown
+		-- count), they just don't show. "None" rather than left out, so it also takes off the one
+		-- an NPC's outfit gave it
+		look.faceCover = "None"
+		look.eyewear = "None"
 	end
 	return look
 end

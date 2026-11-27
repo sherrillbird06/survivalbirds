@@ -21,6 +21,7 @@ local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
+local Rarities = require(Shared.Config.Rarities)
 local LootTables = require(Shared.Config.LootTables)
 local Wearables = require(Shared.Config.Wearables)
 local Factions = require(Shared.Config.Factions)
@@ -153,8 +154,9 @@ function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3, lifet
 	end
 end
 
--- What an NPC had on (its Wearing attribute, NpcFactory) that comes off it: each piece with
--- Wearables.NPC_WEAR_DROP, at the loot table's rarity odds.
+-- What an NPC had on (its Wearing attribute, NpcFactory: slot -> { item, rarity }) that comes off
+-- it: each piece with Wearables.NPC_WEAR_DROP, at the rarity it was worn (a gas mask's rarity is
+-- which mask it is, so the one that drops is the one you saw), else at the loot table's odds.
 local function wornRolls(victim: Model, tableId: string): { ItemRoll.Roll }
 	local raw = victim:GetAttribute("Wearing")
 	if type(raw) ~= "string" then
@@ -168,14 +170,20 @@ local function wornRolls(victim: Model, tableId: string): { ItemRoll.Roll }
 	end
 	local lootTable = LootTables.get(tableId)
 	local bias = if lootTable then lootTable.rarityBias else 0
+	local level = if lootTable then lootTable.level else 100
 	local rolls = {}
 	local seen: { [string]: boolean } = {}
-	for _, itemId in picks do
+	for _, worn in picks do
+		local itemId = if type(worn) == "table" then worn.item else worn
 		if type(itemId) == "string" and not seen[itemId] then
 			seen[itemId] = true -- a one-piece is listed under every slot it fills
 			local template = Items.get(itemId)
-			if template and template.kind == "Clothing" and rng:NextNumber() < Wearables.NPC_WEAR_DROP then
-				table.insert(rolls, ItemRoll.clothing(template, ItemRoll.rarity(rng, bias), rng))
+			local wearable = template and (template.kind == "Clothing" or template.kind == "Gear")
+			if template and wearable and rng:NextNumber() < Wearables.NPC_WEAR_DROP then
+				local rarity = if type(worn) == "table" and type(worn.rarity) == "string"
+					then Rarities.get(worn.rarity).id
+					else ItemRoll.rarity(rng, bias)
+				table.insert(rolls, ItemRoll.equipment(template, rarity, level, rng))
 			end
 		end
 	end

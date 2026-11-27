@@ -24,9 +24,10 @@ export type Faction = {
 	-- Modelled layers over the outfit (Config.Appearance gear ids by slot): each slot is worn
 	-- `chance` of the time, one of `ids`. This is what gives a faction its silhouette.
 	layers: { [string]: { chance: number, ids: { string } } }?,
-	-- Clothing items worn over all that (Util/Outfit.Wear: per wear slot, a chance and item ids).
-	-- Unlike the look, these are real items: each can drop when the member dies.
-	wear: { [string]: { chance: number, ids: { string } } }?,
+	-- Clothing and gear worn over all that (Util/Outfit.Wear: per wear slot, a chance, item ids and
+	-- the rarities they come in). Unlike the look, these are real items: each can drop when the
+	-- member dies, at the rarity it was worn (a gas mask's rarity is which mask it is).
+	wear: { [string]: { chance: number, ids: { string }, rarities: { string }? } }?,
 	emblem: string,
 	accent1: number, -- Config.Appearance ACCENTS indices
 	accent2: number,
@@ -106,7 +107,6 @@ local FACTIONS: { [string]: Faction } = {
 				jacket = "Parka",
 				pants = "Fatigues",
 				boots = "Combat",
-				gasMask = "Respirator",
 				backpack = "Rucksack",
 			},
 			{
@@ -166,6 +166,8 @@ local FACTIONS: { [string]: Faction } = {
 		wear = {
 			Head = { chance = 0.45, ids = { "Beanie_Charcoal", "Beanie_Olive", "Beanie_Rust", "Ushanka" } },
 			Face = { chance = 0.25, ids = { "Bandana", "Gaiter", "Goggles" } },
+			-- scrounged civilian masks: the GM-41, or the side-canister GM-41S
+			Mask = { chance = 0.2, ids = { "Gear_Lantern_Mask" }, rarities = { "Worn", "Worn", "Standard" } },
 			Top = { chance = 0.3, ids = { "Sweater_Wool" } },
 			Outerwear = { chance = 0.35, ids = { "Telogreika", "Raincoat" } },
 			Bottom = { chance = 0.4, ids = { "Trousers_Work", "Trousers_Cargo", "Trousers_Padded" } },
@@ -248,6 +250,8 @@ local FACTIONS: { [string]: Faction } = {
 		wear = {
 			Head = { chance = 0.6, ids = { "Helmet_Steel", "Boonie" } },
 			Face = { chance = 0.2, ids = { "Gaiter" } },
+			-- issued military masks: the PV-12's panoramic visor
+			Mask = { chance = 0.25, ids = { "Gear_Ridgeback_Mask" }, rarities = { "HighEnd" } },
 			Top = { chance = 0.5, ids = { "FieldShirt" } },
 			Outerwear = { chance = 0.3, ids = { "Greatcoat", "OZK" } },
 			Bottom = { chance = 0.5, ids = { "Trousers_Field" } },
@@ -305,6 +309,8 @@ local FACTIONS: { [string]: Faction } = {
 		-- real clothing worn over the look (Util/Outfit): what can drop off the body (LootService)
 		wear = {
 			Head = { chance = 0.6, ids = { "Hood_Cult" } },
+			-- the IMP Savan's eyeless shroud
+			Mask = { chance = 0.3, ids = { "Gear_Lantern_Mask" }, rarities = { "Specialized" } },
 			Outerwear = { chance = 0.6, ids = { "Robe_Cult" } },
 		},
 		hostileTo = { "Scavengers", "Militia", "Raiders" },
@@ -340,7 +346,6 @@ local FACTIONS: { [string]: Faction } = {
 				faceCover = "Balaclava",
 				chestRig = "ChestRig",
 				backpack = "None",
-				gasMask = "Respirator",
 			},
 		},
 		layers = {
@@ -384,6 +389,8 @@ local FACTIONS: { [string]: Faction } = {
 		-- real clothing worn over the look (Util/Outfit): what can drop off the body (LootService)
 		wear = {
 			Face = { chance = 0.7, ids = { "Balaclava" } },
+			-- the IMP Strannik: hood, goggles and canister
+			Mask = { chance = 0.3, ids = { "Gear_Kessler_Mask" }, rarities = { "Superior" } },
 			Top = { chance = 0.5, ids = { "LeatherJacket" } },
 			Bottom = { chance = 0.3, ids = { "Trousers_Cargo" } },
 		},

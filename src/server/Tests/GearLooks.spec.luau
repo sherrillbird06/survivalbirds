@@ -47,8 +47,9 @@ return function(t: Spec.T)
 			Face = piece("b", "Balaclava"),
 			Mask = piece("m", "Gear_Lantern_Mask", "Worn"),
 		})
-		t.equal(masked.faceCover, nil)
-		t.equal(masked.eyewear, nil)
+		-- "None", not left out: an NPC's look has its outfit's face cover to take off too
+		t.equal(masked.faceCover, "None")
+		t.equal(masked.eyewear, "None")
 		t.equal(masked.gasMask, "MaskGM41ShakhtaBaked")
 	end)
 end

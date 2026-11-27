@@ -131,18 +131,20 @@ function NpcFactory.build(
 	humanoid.AutoRotate = false
 	local look = rollLook(faction, rng)
 	-- real clothing over the rolled look: it shows, and it's what can drop (LootService)
-	local picks = Outfit.pick(faction.wear or {}, rng)
+	local wear = faction.wear or {}
+	local dressed = Outfit.dressed(Outfit.pick(wear, rng), wear, rng)
 	local pieces: { [string]: GearLooks.WornPiece } = {}
-	for slot, itemId in picks do
-		local template = Items.get(itemId)
+	for slot, worn in dressed do
+		local template = Items.get(worn.item)
 		if template then
-			pieces[slot] = { id = itemId, template = template, rarity = "Standard" }
+			pieces[slot] = { id = worn.item, template = template, rarity = worn.rarity }
 		end
 	end
 	for key, style in GearLooks.dress(pieces) do
 		look[key] = style
 	end
-	model:SetAttribute("Wearing", if next(picks) then HttpService:JSONEncode(picks) else nil)
+	-- slot -> { item, rarity }: a piece drops at the rarity it was worn (LootService)
+	model:SetAttribute("Wearing", if next(dressed) then HttpService:JSONEncode(dressed) else nil)
 	Look.apply(model, look) -- average body, so this does not yield
 	-- kept so a named enemy can be re-dressed in its own look over this one (NamedEnemyService)
 	model:SetAttribute("LookJson", HttpService:JSONEncode(look))

@@ -49,4 +49,34 @@ return function(t: Spec.T)
 			t.equal(capped.Outerwear, nil, "the hazmat suit needs the head free")
 		end
 	end)
+
+	t.test("a worn piece keeps its faction rarity", function()
+		local wear: Outfit.Wear = {
+			Mask = { chance = 1, ids = { "Gear_Lantern_Mask" }, rarities = { "HighEnd" } },
+			Top = { chance = 1, ids = { "FieldShirt" } },
+		}
+		local rng = Random.new(3)
+		local dressed = Outfit.dressed(Outfit.pick(wear, rng), wear, rng)
+		t.equal(dressed.Mask.item, "Gear_Lantern_Mask")
+		t.equal(dressed.Mask.rarity, "HighEnd")
+		t.equal(dressed.Top.item, "FieldShirt")
+		t.equal(dressed.Top.rarity, "Standard", "a slot without rarities is Standard")
+	end)
+
+	t.test("a one-piece has one rarity", function()
+		local wear: Outfit.Wear = {
+			Outerwear = { chance = 1, ids = { "OZK" }, rarities = { "Worn", "Superior", "Exotic" } },
+			Bottom = { chance = 0, ids = { "Trousers_Work" }, rarities = { "Standard" } },
+		}
+		local rng = Random.new(9)
+		local seen: { [string]: boolean } = {}
+		for _ = 1, 100 do
+			local dressed = Outfit.dressed(Outfit.pick(wear, rng), wear, rng)
+			t.equal(dressed.Bottom.item, "OZK")
+			t.equal(dressed.Bottom.rarity, dressed.Outerwear.rarity, "the suit's trousers are the suit's")
+			t.truthy(dressed.Outerwear.rarity ~= "Standard", "the suit's rarity comes from its own entry")
+			seen[dressed.Outerwear.rarity] = true
+		end
+		t.truthy(seen.Worn and seen.Superior and seen.Exotic, "each listed rarity turns up")
+	end)
 end
