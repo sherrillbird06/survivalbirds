@@ -71,7 +71,9 @@ HOOD_OFF, HOOD_T = 0.035, 0.025  # hood cowl
 CLUSTER_PAD = 0.012  # metres (the OBJ's units): parts this close are one assembly
 BUDGET = int(os.environ.get("MASK_BUDGET", "8500"))  # triangles in all, in line with the gear tiers (3-9k)
 
-BODY = re.compile(r"^(facepiece|seal_rim|brow_ridge|nose_bulge|oronasal|tape|visor_frame|visor_gasket)")
+BODY = re.compile(r"^(facepiece|seal_rim|brow_ridge|nose_bulge|oronasal|tape|visor_frame|visor_gasket|visor_screw)")
+VISOR = re.compile(r"^visor_")  # a panoramic visor is shaped to the face: its glass squashes with it
+DROP = re.compile(r"^(hood_fold|hood_hem|wrap_fold|wrap_tail|neck_cord)")  # drape detail the cowl can't keep
 FILTER = re.compile(r"^(filter_body|filter_bottom|filter_label|filter_rib|filter_top_cap|pancake_|intake_hole)")
 WRAP = re.compile(r"^(strap_|rear_pad|goggle_band)")
 LAYER = re.compile(r"^(balaclava|face_wrap|wrap_fold|wrap_tail)")
@@ -167,6 +169,9 @@ def import_obj(source):
         o.data.transform(o.matrix_world)  # work in world space throughout
         o.matrix_world = Matrix.Identity(4)
         o["kind"] = kind_of(o)
+    for o in [o for o in objs if DROP.match(o.name)]:
+        objs.remove(o)
+        bpy.data.objects.remove(o)
     return objs
 
 
@@ -229,14 +234,14 @@ def place(objs):
 
     rigid_scale = sx
     # rigid assemblies: even scale about their own centre, the centre moved with the squash
-    stiff = [o for o in objs if o["kind"] in ("rigid", "filter", "lens")]
+    stiff = [o for o in objs if o["kind"] in ("rigid", "filter", "lens") and not VISOR.match(o.name)]
     for group in clusters(stiff, CLUSTER_PAD):
         c = sum((centroid(o) for o in group), Vector()) / len(group)
         moved = squash(c)
         for o in group:
             transform(o, lambda p, c=c, m=moved: m + (p - c) * rigid_scale)
     for o in objs:
-        if o["kind"] not in ("rigid", "filter", "lens"):
+        if o not in stiff:
             transform(o, squash)
 
     # onto the head: centred across, eyes (the lenses, else the face piece) at eye height, the back
@@ -253,6 +258,12 @@ def place(objs):
     else:
         dy = FRONT_Y - shi.y
     shift = Vector((-(lo.x + hi.x) / 2, dy, dz))
+    cover = [o for o in objs if o["kind"] in ("hood", "layer")]
+    if NAME in HOODED and cover:
+        # a hooded mask is placed by its hood: centred on the head, its crown just over the top
+        clo, chi = bbox(verts_of(cover))
+        shift = Vector((HEAD_C.x - (clo.x + chi.x) / 2, HEAD_C.y - (clo.y + chi.y) / 2,
+                        HEAD_C.z + HEAD_HALF + 0.04 - chi.z))
     for o in objs:
         transform(o, lambda p: p + shift)
     return rigid_scale
@@ -485,8 +496,93 @@ def straps(objs, proxy):
     return objs + new
 
 
+def shell(name, sources, proxy, offset, thickness, below):
+    """A hood, balaclava or scarf as a close shell of the head: the rounded head grown by
+    `offset`, kept only where the owner's piece covers it (seen from the head's centre), cut at
+    `below`, `thickness` thick. Keeps the owner's coverage (face opening, eye holes) and material;
+    the folds go to the baked cloth."""
+    from mathutils.bvhtree import BVHTree
+    deps = bpy.context.evaluated_depsgraph_get()
+    trees = [BVHTree.FromObject(o, deps) for o in sources]
+    mesh = shell_base()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.normal_update()
+    covered = {}
+    for v in bm.verts:
+        d = v.co - HEAD_C
+        reach = d.length * 1.8
+        hit = False
+        for t in trees:
+            loc, _, _, dist = t.ray_cast(HEAD_C, d.normalized(), reach)
+            if loc is not None:
+                hit = True
+                break
+        covered[v.index] = hit
+        v.co = v.co + v.normal * offset
+    # uncovered faces go, and the head's underside (it sits on the neck; nothing shows there)
+    gone = [f for f in bm.faces if not all(covered[v.index] for v in f.verts) or f.normal.z < -0.6]
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(mesh)
+    bm.free()
+    mat = sources[0].material_slots[0].material if sources[0].material_slots else None
+    if mat:
+        mesh.materials.append(mat)
+    sol = obj.modifiers.new("Thick", "SOLIDIFY")
+    sol.thickness = thickness
+    sol.offset = 1.0
+    sol.use_rim = True
+    W.apply_modifiers(obj)
+    return obj
+
+
+def shell_base():
+    """A coarser rounded head than the fitting proxy: shells are whole surfaces, not points."""
+    bpy.ops.mesh.primitive_cube_add(size=2 * HEAD_HALF, location=HEAD_C)
+    base = bpy.context.active_object
+    bev = base.modifiers.new("Bevel", "BEVEL")
+    bev.width = 0.1
+    bev.segments = 3
+    sub = base.modifiers.new("Sub", "SUBSURF")
+    sub.levels = 1
+    sub.subdivision_type = "SIMPLE"
+    W.apply_modifiers(base)
+    base.data.transform(base.matrix_world)
+    mesh = base.data
+    bpy.data.objects.remove(base)
+    return mesh
+
+
+def shells(objs, proxy):
+    """The IMP masks' hood, balaclava and scarf, each refitted as a shell (`shell`)."""
+    plan = [
+        ("hood", "hood_canvas", ("hood_", "shroud_"), HOOD_OFF, HOOD_T),
+        ("layer", "balaclava", ("balaclava",), LAYER_OFF, LAYER_T),
+        ("layer", "scarf", ("face_wrap",), LAYER_OFF + LAYER_T + 0.004, LAYER_T),
+    ]
+    for kind, name, prefixes, off, thick in plan:
+        sources = [o for o in objs if o.name.startswith(prefixes) and o["kind"] in ("hood", "layer")]
+        if not sources:
+            continue
+        made = shell(name, sources, proxy, off, thick, JAW_Z)
+        made["kind"] = kind
+        for o in sources:
+            objs.remove(o)
+            bpy.data.objects.remove(o)
+        if len(made.data.polygons):
+            objs.append(made)
+        else:
+            bpy.data.objects.remove(made)
+    return objs
+
+
 def fit(objs, proxy):
     objs = straps(objs, proxy)
+    objs = shells(objs, proxy)
     kept = []
     for o in objs:
         k = o["kind"]
@@ -498,10 +594,8 @@ def fit(objs, proxy):
             ok = fit_to_head(o, proxy, STRAP_OFF + STRAP_T, STRAP_T)
         elif k == "wrap" and not o.name.startswith(("strap_", "crown")):
             ok = fit_to_head(o, proxy, STRAP_OFF, STRAP_T)
-        elif k == "layer":
-            ok = fit_to_head(o, proxy, LAYER_OFF, LAYER_T, below=JAW_Z)
-        elif k == "hood":
-            ok = fit_to_head(o, proxy, HOOD_OFF, HOOD_T, below=JAW_Z)
+        elif k in ("layer", "hood"):
+            ok = True  # shells, made in shells()
         if ok:
             kept.append(o)
         else:
@@ -510,6 +604,31 @@ def fit(objs, proxy):
         if o["kind"] == "rider":
             ride(o, proxy, STRAP_OFF + STRAP_T + 0.01)
     return kept
+
+
+def seat_hooded(objs):
+    """A hooded mask's goggles and filter, seated on the blocky head: the owner's are placed round
+    a taller real head, so they'd sit low. Each assembly keeps its shape and its bearing round the
+    head; goggles go to eye height, a filter to the mouth, and each is pressed onto the cloth."""
+    stiff = [o for o in objs if o["kind"] in ("rigid", "filter", "lens")]
+    for group in clusters(stiff, 0.04):
+        pts = verts_of(group)
+        c = sum(pts, Vector()) / len(pts)
+        has_glass = any(o["kind"] == "lens" for o in group)
+        lift = Vector((0.0, 0.0, (EYES_Z if has_glass else HEAD_C.z - 0.22) - c.z))
+        for o in group:
+            transform(o, lambda p, d=lift: p + d)
+        if has_glass:  # the goggles' band goes up with them
+            for o in objs:
+                if o.name.startswith("goggle_band"):
+                    transform(o, lambda p, d=lift: p + d)
+        pts = verts_of(group)
+        c = sum(pts, Vector()) / len(pts)
+        out = Vector((c.x - HEAD_C.x, c.y - HEAD_C.y, 0.0)).normalized()
+        gap = min(head_distance(p) for p in pts)
+        push = out * ((HOOD_OFF + HOOD_T + 0.01) - gap)
+        for o in group:
+            transform(o, lambda p, d=push: p + d)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -642,6 +761,8 @@ def main():
     proxy = head_proxy()
     objs = join_segments(objs)
     objs = fit(objs, proxy)
+    if NAME in HOODED:
+        seat_hooded(objs)
     if NAME == "MaskIMPStrannik":
         objs = strannik_filter(objs, scale)
     reduce(objs)

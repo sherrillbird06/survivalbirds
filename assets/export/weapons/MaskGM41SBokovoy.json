@@ -1,0 +1,62 @@
+{
+  "asset": "MaskGM41SBokovoy",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "MaskGM41SBokovoy_Body": {
+      "center": [
+        -0.0675,
+        1.384,
+        -0.3802
+      ],
+      "size": [
+        1.3962,
+        1.2879,
+        2.0603
+      ]
+    },
+    "MaskGM41SBokovoy_Lens": {
+      "center": [
+        -0.2181,
+        1.5,
+        -1.2074
+      ],
+      "size": [
+        0.7825,
+        0.2609,
+        0.1063
+      ]
+    },
+    "MaskGM41SBokovoy_Filter": {
+      "center": [
+        0.4913,
+        0.9911,
+        -1.1017
+      ],
+      "size": [
+        0.7592,
+        0.7267,
+        0.7589
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "MaskGM41SBokovoy_Color.png",
+    "Roughness": "MaskGM41SBokovoy_Roughness.png",
+    "Metalness": "MaskGM41SBokovoy_Metalness.png",
+    "Normal": "MaskGM41SBokovoy_Normal.png"
+  },
+  "triangles": {
+    "MaskGM41SBokovoy_Body": 6685,
+    "MaskGM41SBokovoy_Lens": 96,
+    "MaskGM41SBokovoy_Filter": 1714
+  },
+  "notes": "Modelled in UpperTorso space; worn on the Head (centre (0.0, 0.0, 1.399999976158142)). FIT face=1.100x1.280 strapGap=0.028 strapInside=0.006 hoodGap=0.000 tris=8495"
+}

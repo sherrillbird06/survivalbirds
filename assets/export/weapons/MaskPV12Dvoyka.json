@@ -1,0 +1,75 @@
+{
+  "asset": "MaskPV12Dvoyka",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "MaskPV12Dvoyka_Body": {
+      "center": [
+        -0.0,
+        1.3643,
+        -0.4092
+      ],
+      "size": [
+        1.2617,
+        1.3273,
+        2.1183
+      ]
+    },
+    "MaskPV12Dvoyka_Lens": {
+      "center": [
+        -0.0,
+        1.5,
+        -1.1728
+      ],
+      "size": [
+        0.96,
+        0.2995,
+        0.2047
+      ]
+    },
+    "MaskPV12Dvoyka_Filter": {
+      "center": [
+        0.0292,
+        0.9085,
+        -1.085
+      ],
+      "size": [
+        1.6423,
+        0.6663,
+        0.659
+      ]
+    },
+    "MaskPV12Dvoyka_Filter2": {
+      "center": [
+        -0.0292,
+        0.9085,
+        -1.085
+      ],
+      "size": [
+        1.6423,
+        0.6663,
+        0.659
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "MaskPV12Dvoyka_Color.png",
+    "Roughness": "MaskPV12Dvoyka_Roughness.png",
+    "Metalness": "MaskPV12Dvoyka_Metalness.png",
+    "Normal": "MaskPV12Dvoyka_Normal.png"
+  },
+  "triangles": {
+    "MaskPV12Dvoyka_Body": 10399,
+    "MaskPV12Dvoyka_Lens": 128,
+    "MaskPV12Dvoyka_Filter": 665,
+    "MaskPV12Dvoyka_Filter2": 665
+  },
+  "notes": "Modelled in UpperTorso space; worn on the Head (centre (0.0, 0.0, 1.399999976158142)). FIT face=1.099x1.280 strapGap=0.028 strapInside=0.006 hoodGap=0.000 tris=11857"
+}

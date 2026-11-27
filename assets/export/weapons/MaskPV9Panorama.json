@@ -1,0 +1,62 @@
+{
+  "asset": "MaskPV9Panorama",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "MaskPV9Panorama_Body": {
+      "center": [
+        0.0082,
+        1.3693,
+        -0.3781
+      ],
+      "size": [
+        1.278,
+        1.3174,
+        2.0561
+      ]
+    },
+    "MaskPV9Panorama_Lens": {
+      "center": [
+        0.0973,
+        1.5,
+        -1.1012
+      ],
+      "size": [
+        0.998,
+        0.3793,
+        0.261
+      ]
+    },
+    "MaskPV9Panorama_Filter": {
+      "center": [
+        -0.4501,
+        0.9606,
+        -1.0142
+      ],
+      "size": [
+        0.5209,
+        0.633,
+        0.6083
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "MaskPV9Panorama_Color.png",
+    "Roughness": "MaskPV9Panorama_Roughness.png",
+    "Metalness": "MaskPV9Panorama_Metalness.png",
+    "Normal": "MaskPV9Panorama_Normal.png"
+  },
+  "triangles": {
+    "MaskPV9Panorama_Body": 9553,
+    "MaskPV9Panorama_Lens": 128,
+    "MaskPV9Panorama_Filter": 665
+  },
+  "notes": "Modelled in UpperTorso space; worn on the Head (centre (0.0, 0.0, 1.399999976158142)). FIT face=1.100x1.280 strapGap=0.028 strapInside=0.006 hoodGap=0.000 tris=10346"
+}

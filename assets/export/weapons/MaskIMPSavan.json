@@ -1,0 +1,49 @@
+{
+  "asset": "MaskIMPSavan",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "MaskIMPSavan_Body": {
+      "center": [
+        -0.0,
+        1.4215,
+        -0.134
+      ],
+      "size": [
+        1.32,
+        1.2749,
+        1.5879
+      ]
+    },
+    "MaskIMPSavan_Filter": {
+      "center": [
+        -0.4567,
+        1.1702,
+        -1.0092
+      ],
+      "size": [
+        0.677,
+        0.6879,
+        0.6906
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "MaskIMPSavan_Color.png",
+    "Roughness": "MaskIMPSavan_Roughness.png",
+    "Metalness": "MaskIMPSavan_Metalness.png",
+    "Normal": "MaskIMPSavan_Normal.png"
+  },
+  "triangles": {
+    "MaskIMPSavan_Body": 2956,
+    "MaskIMPSavan_Filter": 4128
+  },
+  "notes": "Modelled in UpperTorso space; worn on the Head (centre (0.0, 0.0, 1.399999976158142)). FIT face=n/a strapGap=0.000 strapInside=0.000 hoodGap=0.035 tris=7084"
+}

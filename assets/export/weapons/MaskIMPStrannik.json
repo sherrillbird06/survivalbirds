@@ -1,0 +1,62 @@
+{
+  "asset": "MaskIMPStrannik",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "MaskIMPStrannik_Body": {
+      "center": [
+        -0.0,
+        1.422,
+        -0.3497
+      ],
+      "size": [
+        1.32,
+        1.276,
+        2.0195
+      ]
+    },
+    "MaskIMPStrannik_Lens": {
+      "center": [
+        -0.0003,
+        1.5004,
+        -0.8178
+      ],
+      "size": [
+        0.6539,
+        0.204,
+        0.0698
+      ]
+    },
+    "MaskIMPStrannik_Filter": {
+      "center": [
+        -0.0012,
+        1.1544,
+        -1.012
+      ],
+      "size": [
+        0.5819,
+        0.6902,
+        0.6961
+      ]
+    }
+  },
+  "attachments": {
+    "Mount": [
+      -0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "textures": {
+    "Color": "MaskIMPStrannik_Color.png",
+    "Roughness": "MaskIMPStrannik_Roughness.png",
+    "Metalness": "MaskIMPStrannik_Metalness.png",
+    "Normal": "MaskIMPStrannik_Normal.png"
+  },
+  "triangles": {
+    "MaskIMPStrannik_Body": 5903,
+    "MaskIMPStrannik_Lens": 80,
+    "MaskIMPStrannik_Filter": 2506
+  },
+  "notes": "Modelled in UpperTorso space; worn on the Head (centre (0.0, 0.0, 1.399999976158142)). FIT face=n/a strapGap=0.019 strapInside=-0.002 hoodGap=0.035 tris=8489"
+}
