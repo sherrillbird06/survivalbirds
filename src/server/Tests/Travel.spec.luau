@@ -88,6 +88,24 @@ return function(t: Spec.T)
 		t.truthy(not Travel.validBoard("Atlantis", nil))
 	end)
 
+	t.test("a target in another area points at a gate", function()
+		local Hub = require(ReplicatedStorage.Shared.Config.Hub)
+		local radioTower = Map.SITES.RadioTower.position
+		-- in the same area: straight at it
+		local at, note = Travel.waypoint("North", Vector3.new(-1500, 0, -3000), radioTower)
+		t.equal(at, radioTower)
+		t.equal(note, nil)
+		-- from the South-east: the nearest gate down, saying where it's for
+		local fromClinic = Map.SITES.Clinic.position
+		local gateAt, gateNote = Travel.waypoint("SouthEast", fromClinic, radioTower)
+		t.equal(gateAt, (Travel.nearestGate("SouthEast", fromClinic) :: any).at)
+		t.truthy(gateNote and string.find(gateNote, "NORTH") ~= nil, "it names the area")
+		-- from the Undercroft: the platform's board
+		local boardAt, boardNote = Travel.waypoint("Hub", Hub.ORIGIN, radioTower)
+		t.equal(boardAt, Hub.ORIGIN + Hub.BOARD)
+		t.truthy(boardNote and string.find(boardNote, "NORTH") ~= nil)
+	end)
+
 	t.test("the nearest gate is the closest one in the area", function()
 		local nearRail = Travel.nearestGate("North", Vector3.new(5100, 0, -3500))
 		t.equal(nearRail and nearRail.id, "RailYardHatch")

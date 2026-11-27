@@ -710,9 +710,8 @@ local function build()
 	TravelService.setStairwell(exit.Position)
 
 	-- the board on the platform by the dead train: pick an area and a station, and ride up
-	local boardAt = origin * CFrame.new(-20, 4, 12)
-	local board =
-		box("TrainBoard", Vector3.new(7, 4, 0.4), Vector3.new(-20, 4, 12.5), WOOD_DARK, Enum.Material.Wood)
+	local boardAt = origin * CFrame.new(Hub.BOARD - Vector3.new(0, 0, 0.5))
+	local board = box("TrainBoard", Vector3.new(7, 4, 0.4), Hub.BOARD, WOOD_DARK, Enum.Material.Wood)
 	boardText(
 		CFrame.lookAt(boardAt.Position + Vector3.new(0, 0, -0.25), boardAt.Position + Vector3.new(0, 0, -5)),
 		Vector2.new(6.4, 1.2),

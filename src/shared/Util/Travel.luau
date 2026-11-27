@@ -4,6 +4,7 @@
 -- 2026-11-27-world-split-design.md). TravelService and the arriving server act on these.
 
 local Areas = require(script.Parent.Parent.Config.Areas)
+local Hub = require(script.Parent.Parent.Config.Hub)
 local GameConfig = require(script.Parent.Parent.Config.Game)
 local Types = require(script.Parent.Parent.Types)
 
@@ -96,6 +97,31 @@ function Travel.validBoard(area: string, gate: string?): boolean
 		end
 	end
 	return false
+end
+
+-- Where a marker for `target` points from `me` in `current`, and what it says: straight at it in
+-- the same area; else the train board (from the Undercroft) or the nearest gate down (from an area),
+-- naming where it leads. `targetArea` when the target's area isn't its position's (a giver: the hub).
+function Travel.waypoint(
+	current: AreaId,
+	me: Vector3,
+	target: Vector3,
+	targetArea: AreaId?
+): (Vector3, string?)
+	local area = targetArea or Areas.areaAt(target)
+	if area == nil or area == current then
+		return target, nil
+	end
+	local name = string.upper(Areas.LIST[area].displayName)
+	if current == "Hub" then
+		return Hub.ORIGIN + Hub.BOARD, `TRAIN TO {name}`
+	end
+	local gate = Travel.nearestGate(current, me)
+	if gate == nil then
+		return target, nil
+	end
+	local via = if area == "Hub" then `DOWN TO {name}` else `VIA THE UNDERCROFT TO {name}`
+	return gate.at, `{string.upper(gate.name)} · {via}`
 end
 
 -- The gate down closest to `position` in `area` (along the ground), or nil for the hub.

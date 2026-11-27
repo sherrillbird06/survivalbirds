@@ -19,6 +19,8 @@ return table.freeze({
 	SURFACE_HATCH = Vector3.new(30, 0, -40),
 	-- where you come out of the stairwell, relative to ORIGIN
 	SPAWN = Vector3.new(70, 0, -18),
+	-- the trains' board on the platform by the dead train car, relative to ORIGIN (TravelService)
+	BOARD = Vector3.new(-20, 4, 12.5),
 
 	-- traders behind their counters on the north platform (Config/Traders)
 	TRADERS = {

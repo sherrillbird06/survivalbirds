@@ -22,6 +22,9 @@ local Theme = require(Shared.Config.Theme)
 local InputConfig = require(Shared.Config.Input)
 local Quests = require(Shared.Config.Quests)
 local QuestGivers = require(Shared.Config.QuestGivers)
+local Map = require(Shared.Config.Map)
+local Areas = require(Shared.Config.Areas)
+local Travel = require(Shared.Util.Travel)
 local QuestMatch = require(Shared.Util.QuestMatch)
 local MenuController = require(script.Parent.MenuController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -132,6 +135,12 @@ function QuestController.getSnapshot(): Types.QuestSnapshot?
 	return snapshot
 end
 
+local function myPosition(): Vector3
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if root then root.Position else Vector3.zero
+end
+
 -- Where the tracked quest wants the player next, and what to call it.
 function QuestController.getWaypoint(): (Vector3?, string?)
 	local quest, state = QuestController.getTracked()
@@ -146,7 +155,13 @@ function QuestController.getWaypoint(): (Vector3?, string?)
 	if giverId then
 		local model = giverModel(giverId)
 		local giver = QuestGivers.get(giverId)
-		return if model then model:GetPivot().Position else nil, if giver then giver.displayName else giverId
+		local name = if giver then giver.displayName else giverId
+		if model == nil and Map.WORLD == "Greybox" and Areas.current() ~= "Hub" then
+			-- the givers are in the Undercroft's place: point at the way down
+			local at, note = Travel.waypoint(Areas.current(), myPosition(), Vector3.zero, "Hub")
+			return at, note or name
+		end
+		return if model then model:GetPivot().Position else nil, name
 	end
 	if objective == nil then
 		return nil, nil
@@ -159,6 +174,11 @@ function QuestController.getWaypoint(): (Vector3?, string?)
 	end
 	if part == nil and objective.zone then
 		part = taggedWith("Zone", "ZoneId", objective.zone)
+	end
+	if part == nil and Map.WORLD == "Greybox" and objective.zone and Map.SITES[objective.zone] then
+		-- in another area's place: the way there (Util/Travel.waypoint)
+		local at, note = Travel.waypoint(Areas.current(), myPosition(), Map.SITES[objective.zone].position)
+		return at, note or objective.text
 	end
 	return if part then part.Position else nil, objective.text
 end
