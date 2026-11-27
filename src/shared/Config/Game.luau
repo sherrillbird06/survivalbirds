@@ -10,9 +10,10 @@ return table.freeze({
 	QUESTS = true,
 	-- The weekly Manhunt board. Off: the only jobs are the Undercroft's fetch-and-carry work.
 	SEASON = false,
-	VERSION = "0.12.0",
+	VERSION = "0.13.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.13.0  Everything you wear is found: clothing with real effects, gear by rarity, six real gas masks; rebuilt Ashjaw and Shellback, boss looks, controller buttons.",
 		"0.12.0  The fallout: radiation and gas masks, the Undercroft, traders, open PvP; Vault 7, the metro, the yards and the port rebuilt.",
 		"0.11.2  Town houses rebuilt inside and out; new fences and garden walls.",
 		"0.11.1  Real grass and plants, moving in the wind.",

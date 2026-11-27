@@ -502,3 +502,9 @@
   - Built by `assets/blender/scripts/build_masks.py`, imported by `scripts/studio/import_masks.luau` into `Assets.Gear`; the table is `Config/Masks`.
   - **Follow-ups:** masked NPCs breathe out of the mask's valve like players; the IMP Savan, having no glass, shows no breath fog or grime and B doesn't wipe it.
   - **Playtested in Studio:** specs (48); every mask on a stand-in front, side and back; Worn→Exotic swapping the model and the frame; the Savan with no frame hiding a balaclava; first person (aiming) hiding your own mask; Exotic masks dropped off Scavengers showing as the PV-9; one of each faction dressed with its mask.
+- **Launch fixes (save safety):**
+  - Falling out of the world is a death like any other: the pack is lost to the void (before, the death penalty was skipped and you kept everything).
+  - Leaving the game now remembers where you stood, so you come back there; before, the body was already gone when the leave ran and the spot was never kept. The same fix lets the combat-log rule work.
+  - Leaving mid-fight still leaves your pack behind, but the rule waits 5 seconds and doesn't apply when the server is shutting down: an update no longer costs anyone their pack. (So on a server you're alone on, which closes when you leave, quitting mid-fight isn't punished.)
+  - Checked in Studio: a void death; on a two-player server, a quit mid-fight (spot kept, pack dropped) while the other player stayed; a shutdown mid-fight (no penalty).
+- **Version 0.13.0:** the menu's version and patch notes (wearables, gear tiers, gas masks, creature rebuilds, boss looks, controller).
