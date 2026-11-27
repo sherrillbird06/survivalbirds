@@ -92,6 +92,7 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 | Texture painters | `assets/textures/` and `assets/clothing/build_clothing.py` |
 | Characters | `src/shared/Util/Look.luau`, `src/shared/Config/Appearance.luau`, `src/server/Services/AppearanceService.luau`, `src/server/Util/AvatarLook.luau` (face, skin, hair from the avatar) |
 | Wearables | slots and clothing in `src/shared/Config/Items.luau`, the issued kit and caps in `Config/Wearables.luau`, what shows in `Config/GearLooks.luau`, NPC outfits in `Config/Factions.luau` `wear` + `Util/Outfit.luau`; design `docs/superpowers/specs/2026-11-26-wearables-design.md` |
+| Gas masks | the rarity table `src/shared/Config/Masks.luau`; built by `assets/blender/scripts/build_masks.py` (owner's OBJs in `assets/models`), uploaded, then `scripts/studio/import_masks.luau` (model and map ids) makes `Assets.Gear.<Mask…>`; design `docs/superpowers/specs/2026-11-26-gas-masks-design.md` |
 | Undercroft and Haven | `src/server/Services/HubService.luau`, `src/shared/Config/Hub.luau` |
 | Vault 7 | `src/server/Services/BunkerService.luau`, `src/shared/Config/Bunker.luau` |
 | Spawns, hatches and doors (arrivals) | `src/server/Services/SessionService.luau`, `src/server/Util/Arrival.luau` |
