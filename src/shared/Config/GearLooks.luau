@@ -6,6 +6,8 @@
 -- Config/Appearance style id in the look key named by `look`.
 
 local Items = require(script.Parent.Items)
+local Masks = require(script.Parent.Masks)
+local Rarities = require(script.Parent.Rarities)
 
 export type Slot = { look: string, styles: { [string]: string } }
 -- One worn item as the dresser sees it: its instance id, template and rolled rarity.
@@ -13,7 +15,14 @@ export type WornPiece = { id: string, template: Items.ItemTemplate, rarity: stri
 
 local GearLooks = {}
 
+-- The gas mask: which of the owner's six a rarity wears (Config/Masks), as its baked style.
+local maskStyles: { [string]: string } = {}
+for _, rarity in Rarities.LIST do
+	maskStyles[rarity.id] = Masks.forRarity(rarity.id).asset .. "Baked"
+end
+
 GearLooks.SLOTS = table.freeze({
+	Mask = { look = "gasMask", styles = maskStyles },
 	Chest = {
 		look = "chestRig",
 		styles = {
@@ -120,6 +129,17 @@ function GearLooks.dress(worn: { [string]: WornPiece }): { [string]: string }
 				look[key] = style
 			end
 		end
+	end
+	if worn.Mask then
+		-- a face cover or goggles under a gas mask would poke through it: they stay worn (and
+		-- count), they just don't show
+		local shown: { [string]: string } = {}
+		for key, style in look do
+			if key ~= "faceCover" and key ~= "eyewear" then
+				shown[key] = style
+			end
+		end
+		return shown
 	end
 	return look
 end

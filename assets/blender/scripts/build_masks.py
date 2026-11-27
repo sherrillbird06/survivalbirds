@@ -736,9 +736,16 @@ def assign(objs, M):
         if o["kind"] == "lens":
             o["group"] = "Lens"
         elif o["kind"] == "filter":
-            o["group"] = "Filter2" if o.name.endswith(".001") or re.search(r"\.001$", o.name) else "Filter"
+            o["group"] = "Filter"
         else:
             o["group"] = "Body"
+    # two canisters (the PV-12): one part each, split by side (Blender's .001 suffixes don't
+    # follow the sides)
+    filters = [o for o in objs if o["kind"] == "filter"]
+    xs = [centroid(o).x for o in filters]
+    if xs and min(xs) < -0.1 and max(xs) > 0.1:
+        for o, x in zip(filters, xs):
+            o["group"] = "Filter" if x > 0 else "Filter2"
 
 
 SHOTS = {

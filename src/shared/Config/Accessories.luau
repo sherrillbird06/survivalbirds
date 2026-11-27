@@ -468,6 +468,52 @@ return table.freeze({
 		)
 	),
 	gasMask = all(
+		-- the owner's six masks, baked (assets/blender/scripts/build_masks.py): worn by rarity
+		-- (Config/Masks); the IMP masks are hooded
+		ways(
+			"MaskGM41Shakhta",
+			"GM-41 Shakhta",
+			{ on("MaskGM41Shakhta", "Head") },
+			{ { "Baked", AS_BAKED } },
+			{
+				hidesFace = true,
+			}
+		),
+		ways(
+			"MaskGM41SBokovoy",
+			"GM-41S Bokovoy",
+			{ on("MaskGM41SBokovoy", "Head") },
+			{ { "Baked", AS_BAKED } },
+			{
+				hidesFace = true,
+			}
+		),
+		ways("MaskIMPSavan", "IMP Savan", { on("MaskIMPSavan", "Head") }, { { "Baked", AS_BAKED } }, {
+			hidesFace = true,
+			hidesHair = true,
+		}),
+		ways(
+			"MaskIMPStrannik",
+			"IMP Strannik",
+			{ on("MaskIMPStrannik", "Head") },
+			{ { "Baked", AS_BAKED } },
+			{
+				hidesFace = true,
+				hidesHair = true,
+			}
+		),
+		ways("MaskPV12Dvoyka", "PV-12 Dvoyka", { on("MaskPV12Dvoyka", "Head") }, { { "Baked", AS_BAKED } }, {
+			hidesFace = true,
+		}),
+		ways(
+			"MaskPV9Panorama",
+			"PV-9 Panorama",
+			{ on("MaskPV9Panorama", "Head") },
+			{ { "Baked", AS_BAKED } },
+			{
+				hidesFace = true,
+			}
+		),
 		ways(
 			"GasMask",
 			"gas mask",

@@ -15,6 +15,7 @@ local Look = require(Shared.Util.Look)
 local CatalogHair = require(Shared.Util.CatalogHair)
 local AppearanceConfig = require(Shared.Config.Appearance)
 local GearLooks = require(Shared.Config.GearLooks)
+local Masks = require(Shared.Config.Masks)
 local Coalesce = require(Shared.Util.Coalesce)
 local Items = require(Shared.Config.Items)
 local DataService = require(script.Parent.DataService)
@@ -27,14 +28,6 @@ local RIG_PARTS =
 
 local AppearanceService = { priority = 15 }
 
--- the gas mask drawn on anyone wearing one (Config/Radiation), unless their look has its own
--- Which of the owner's gas mask models (src/shared/Models, MaskController) each brand's mask is.
-local MASK_MODELS: { [string]: string } = {
-	Lantern = "Mask_GM41_Shakhta",
-	Ridgeback = "Mask_PV9_Panorama",
-	Kessler = "Mask_GM41S_Bokovoy",
-}
-local MASK_FALLBACK = "Mask_GM41_Shakhta"
 -- when the avatar can't be read: the classic Roblox face (Look's default), a mid skin tone, no hair
 local AVATAR_FALLBACK: AvatarLook.Body = { skin = AppearanceConfig.SKIN_TONES[3], hair = {} }
 local worn: { [Player]: string } = {} -- the gear each character was last dressed in (gearKey)
@@ -86,16 +79,12 @@ local function dress(player: Player, character: Model)
 		if look.jacket == "None" then
 			look.jacket = "Undershirt"
 		end
-		-- the gas mask is the owner's mask model for its brand, put on by every client
-		-- (MaskController); a face cover worn under it stays
+		-- the gas mask is worn like the other gear (by rarity, Config/Masks); the HUD's visor frame
+		-- reads which one it is
 		local mask = InventoryService.getEquipped(player, "Mask")
-		local template = mask and Items.get(mask.itemId)
 		worn[player] = gearKey(player)
 		Look.apply(character, look, avatar)
-		character:SetAttribute(
-			"MaskModel",
-			if template then MASK_MODELS[template.brand or ""] or MASK_FALLBACK else nil
-		)
+		character:SetAttribute("MaskModel", if mask then Masks.forRarity(mask.rarity).asset else nil)
 	end
 end
 

@@ -68,8 +68,7 @@ local ICONS: { [string]: string } = {
 
 local Pickups = {}
 
--- the mask (Shared/Models) a dropped respirator is shown as, and the pack in Assets.Gear
-Pickups.MASK_MODEL = "Mask_GM41_Shakhta"
+-- the pack in Assets.Gear a dropped backpack is shown as (a dropped mask is its rarity's, Config/Masks)
 Pickups.BACKPACK_MODEL = "Backpack"
 
 -- The item's model in Assets.Pickups, if it has one.

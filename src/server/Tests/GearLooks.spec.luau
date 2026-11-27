@@ -6,8 +6,8 @@ local Spec = require(script.Parent.Spec)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local GearLooks = require(ReplicatedStorage.Shared.Config.GearLooks)
 
-local function piece(id: string, itemId: string): GearLooks.WornPiece
-	return { id = id, template = Items.get(itemId) :: Items.ItemTemplate, rarity = "Standard" }
+local function piece(id: string, itemId: string, rarity: string?): GearLooks.WornPiece
+	return { id = id, template = Items.get(itemId) :: Items.ItemTemplate, rarity = rarity or "Standard" }
 end
 
 return function(t: Spec.T)
@@ -27,5 +27,28 @@ return function(t: Spec.T)
 		t.equal(look.jacket, "Hazmat")
 		t.equal(look.pants, "HazmatPants")
 		t.equal(look.headwear, "HoodUpOlive")
+	end)
+
+	t.test("the mask follows its rarity", function()
+		t.equal(
+			GearLooks.dress({ Mask = piece("m", "Gear_Lantern_Mask", "Worn") }).gasMask,
+			"MaskGM41ShakhtaBaked"
+		)
+		t.equal(
+			GearLooks.dress({ Mask = piece("m", "Gear_Lantern_Mask", "Exotic") }).gasMask,
+			"MaskPV9PanoramaBaked"
+		)
+	end)
+
+	t.test("a gas mask hides the face pieces under it", function()
+		local bare = GearLooks.dress({ Face = piece("b", "Balaclava") })
+		t.equal(bare.faceCover, "KnitBalaclavaBlack", "without a mask the balaclava shows")
+		local masked = GearLooks.dress({
+			Face = piece("b", "Balaclava"),
+			Mask = piece("m", "Gear_Lantern_Mask", "Worn"),
+		})
+		t.equal(masked.faceCover, nil)
+		t.equal(masked.eyewear, nil)
+		t.equal(masked.gasMask, "MaskGM41ShakhtaBaked")
 	end)
 end

@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local ActionController = require(script.Parent.Parent.ActionController)
 local Life = require(ReplicatedStorage.Shared.Config.Life)
+local Masks = require(ReplicatedStorage.Shared.Config.Masks)
 
 local player = Players.LocalPlayer
 
@@ -183,10 +184,10 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		fog.ImageTransparency = 1 - masked * math.clamp(0.06 + exhale * (0.22 + spent * 0.55), 0, 1)
 		grime.ImageTransparency = 1 - masked * math.clamp(dirt, 0, 1) * 0.9
 		local model = character:GetAttribute("MaskModel")
-		rim.Image = if type(model) == "string" and string.find(model, "Panorama")
-			then VISOR.Panoramic
-			else VISOR.Round
-		rim.ImageTransparency = 1 - masked
+		local frame = Masks.visorOf(if type(model) == "string" then model else nil)
+		rim.Image = if frame == "Panoramic" then VISOR.Panoramic else VISOR.Round
+		-- a mask without glass (the IMP Savan's shroud) has no frame to draw
+		rim.ImageTransparency = if frame == "None" then 1 else 1 - masked
 
 		-- danger: red at the edges, quicker the hotter it is
 		pulse += dt * (2.5 + level * 1.4)

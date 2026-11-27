@@ -17,14 +17,13 @@ local Rarities = require(Shared.Config.Rarities)
 local Items = require(Shared.Config.Items)
 local Pickups = require(Shared.Config.Pickups)
 local Weapons = require(Shared.Config.Weapons)
-local MeshKit = require(Shared.Util.MeshKit)
+local Masks = require(Shared.Config.Masks)
 local WeaponModel = require(Shared.Util.WeaponModel)
 
 local BEAM_HEIGHT = { 2.5, 3.5, 5, 7, 9, 12 } -- by rarity rank
 local LABEL_DISTANCE = 45
 local SPIN_SPEED = 1.2 -- radians per second
 local PROMPT_DISTANCE = 7
-local MASK_SCALE = 8.5 -- MaskController's: a dropped respirator is the worn one, face up
 local MASK_SIZE = 1.1 -- studs across, lying on the ground
 
 local folder: Folder? = nil
@@ -33,7 +32,7 @@ local markers: { [string]: { part: BasePart, base: CFrame, still: boolean } } = 
 local LootController = { priority = 45 }
 
 -- The item itself to lie where it dropped, and how it lies; nil keeps the plain marker.
-local function pickupModel(itemId: string?): (Model?, CFrame)
+local function pickupModel(itemId: string?, rarity: string?): (Model?, CFrame)
 	if itemId == nil then
 		return nil, CFrame.identity
 	end
@@ -59,17 +58,17 @@ local function pickupModel(itemId: string?): (Model?, CFrame)
 			return model, CFrame.Angles(0, 0, math.pi / 2) -- on its side
 		end
 	elseif template.slot == "Mask" then
-		local source = Shared.Models:FindFirstChild(Pickups.MASK_MODEL)
-		if source and source:IsA("ModuleScript") then
-			local model = MeshKit.build(require(source) :: any, MASK_SCALE)
-			if model then
-				local _, size = model:GetBoundingBox()
-				local biggest = math.max(size.X, size.Y, size.Z)
-				if biggest > 0 then
-					model:ScaleTo(model:GetScale() * MASK_SIZE / biggest)
-				end
-				return model, CFrame.Angles(-math.pi / 2, 0, 0) -- face up
+		-- the mask its rarity wears (Config/Masks), face up, shrunk to lie on the ground
+		local gear = assets and assets:FindFirstChild("Gear")
+		local source = gear and gear:FindFirstChild(Masks.forRarity(rarity or "Worn").asset)
+		if source and source:IsA("Model") then
+			local model = source:Clone()
+			local _, size = model:GetBoundingBox()
+			local biggest = math.max(size.X, size.Y, size.Z)
+			if biggest > 0 then
+				model:ScaleTo(model:GetScale() * MASK_SIZE / biggest)
 			end
+			return model, CFrame.Angles(-math.pi / 2, 0, 0)
 		end
 	elseif template.slot == "Backpack" then
 		local gear = assets and assets:FindFirstChild("Gear")
@@ -136,7 +135,7 @@ local function addMarker(drop: Types.LootDrop)
 	part.CFrame = base
 	-- the item itself where there's a model for it: the marker stays, unseen, to carry the
 	-- beam, the label and the prompt
-	local model, lie = pickupModel(drop.itemId)
+	local model, lie = pickupModel(drop.itemId, drop.rarity)
 	if model then
 		lay(model, drop.position, lie)
 		model.Name = "Item"
