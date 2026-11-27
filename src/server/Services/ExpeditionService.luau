@@ -31,6 +31,12 @@ local function rootOf(model: Model?): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- A leaving player's body as it was taken away: the engine removes the character before
+-- PlayerRemoving, so where they stood and whether they were alive is kept from CharacterRemoving.
+type Body = { position: Vector3, alive: boolean, at: number }
+local lastBody: { [Player]: Body } = {}
+local BODY_FRESH = 2 -- seconds: only a body removed just now is the one they left in
+
 local function isSafe(position: Vector3): boolean
 	for _, zoneId in PvpConfig.SAFE_ZONES do
 		if ZoneService.contains(zoneId, position) then
@@ -114,24 +120,37 @@ local function onLeaving(player: Player)
 	local character = player.Character
 	local root = rootOf(character)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if profile == nil or root == nil or humanoid == nil or humanoid.Health <= 0 then
+	local position: Vector3? = nil
+	local alive = false
+	if root and humanoid then
+		position, alive = root.Position, humanoid.Health > 0
+	else
+		local body = lastBody[player]
+		if body and os.clock() - body.at < BODY_FRESH then
+			position, alive = body.position, body.alive
+		end
+	end
+	if profile == nil or position == nil or not alive then
 		return
 	end
-	local position = root.Position
 	if isSafe(position) then
 		profile.expedition.logout = nil
 		return
 	end
 	local fought = lastCombatAt[player]
 	if fought and os.clock() - fought < Expedition.COMBAT_LOG_SECONDS then
-		local dropped = InventoryService.strip(player, function(item, _template): number
-			return item.count or 1
-		end, true)
-		if #dropped > 0 then
-			LootService.dropPublic(dropped, position, Expedition.DEATH_DROP_SECONDS)
-		end
-		InventoryService.removeIssued(player) -- as a death would: a fresh kit on coming back
-		profile.expedition.combatLogged = true
+		-- the pack stays behind, but only for a real exit: a server shutting down removes everyone
+		-- before it says so, so this waits a moment first (DataService.holdLeave)
+		DataService.holdLeave(player, Expedition.COMBAT_LOG_GRACE, function()
+			local dropped = InventoryService.strip(player, function(item, _template): number
+				return item.count or 1
+			end, true)
+			if #dropped > 0 then
+				LootService.dropPublic(dropped, position, Expedition.DEATH_DROP_SECONDS)
+			end
+			InventoryService.removeIssued(player) -- as a death would: a fresh kit on coming back
+			profile.expedition.combatLogged = true
+		end)
 	end
 	profile.expedition.logout = { x = position.X, y = position.Y, z = position.Z }
 end
@@ -151,7 +170,19 @@ function ExpeditionService.start()
 	DataService.Leaving:Connect(onLeaving)
 
 	local function onPlayer(player: Player)
+		player.CharacterRemoving:Connect(function(character: Model)
+			local root = rootOf(character)
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if root then
+				lastBody[player] = {
+					position = root.Position,
+					alive = humanoid ~= nil and humanoid.Health > 0,
+					at = os.clock(),
+				}
+			end
+		end)
 		player.CharacterAdded:Connect(function(character: Model)
+			lastBody[player] = nil
 			local humanoid = character:WaitForChild("Humanoid", 10)
 			if humanoid and humanoid:IsA("Humanoid") then
 				humanoid.Died:Once(function()
@@ -168,6 +199,7 @@ function ExpeditionService.start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		task.defer(function()
 			lastCombatAt[player] = nil
+			lastBody[player] = nil
 			diedAt[player] = nil
 			spawnedThisSession[player] = nil
 		end)

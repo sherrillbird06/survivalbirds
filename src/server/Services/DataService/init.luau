@@ -44,6 +44,14 @@ local DataService = {
 	Leaving = Signal.new(),
 }
 
+-- Set once the server starts shutting down. A shutdown removes every player first (PlayerRemoving
+-- runs before BindToClose, seen in Studio), so a leave can't tell it from a real exit at the time.
+local closing = false
+
+-- A leave whose last change waits to see whether the server is closing (DataService.holdLeave).
+type Hold = { seconds: number, after: () -> () }
+local holds: { [Player]: Hold } = {}
+
 local function toPublic(profile: Profile): Types.PublicProfile
 	return {
 		appearance = profile.characters[1].appearance,
@@ -56,6 +64,22 @@ local function toPublic(profile: Profile): Types.PublicProfile
 		rogueStatus = profile.rogueStatus,
 		settings = profile.settings,
 	}
+end
+
+-- From a Leaving handler: keep the profile open `seconds` more, then run `after` (a last change to
+-- it) and save; if the server starts shutting down meanwhile, `after` is skipped and the profile
+-- is saved as it is. For what only a real exit should cost (ExpeditionService's combat-log).
+function DataService.holdLeave(player: Player, seconds: number, after: () -> ())
+	holds[player] = { seconds = seconds, after = after }
+end
+
+-- Runs a held leave's change now (the QA hook's "leave", which doesn't really leave).
+function DataService.settleHold(player: Player)
+	local hold = holds[player]
+	holds[player] = nil
+	if hold then
+		hold.after()
+	end
 end
 
 -- Returns the loaded profile, or nil while loading / after the player left.
@@ -175,14 +199,33 @@ function DataService.start()
 		task.spawn(loadProfile, player)
 	end
 
+	game:BindToClose(function()
+		closing = true
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local session = sessions[player]
 		if session then
 			DataService.Leaving:Fire(player) -- handlers run synchronously, before the save
 		end
-		sessions[player] = nil
-		if session then
-			session:EndSession()
+		local hold = holds[player]
+		holds[player] = nil
+		local function finish()
+			sessions[player] = nil
+			if session then
+				session:EndSession()
+			end
+		end
+		if session and hold then
+			task.delay(hold.seconds, function()
+				if not closing then
+					xpcall(hold.after, function(err: unknown)
+						warn(`[DataService] last change for {player.UserId} failed: {err}`)
+					end)
+				end
+				finish()
+			end)
+		else
+			finish()
 		end
 	end)
 end

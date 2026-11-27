@@ -13,5 +13,8 @@ local Expedition = {}
 
 Expedition.DEATH_DROP_SECONDS = 900
 Expedition.COMBAT_LOG_SECONDS = 15
+-- how long a combat-log waits before the pack is left behind: a server shutting down removes every
+-- player before it says it's closing, and that isn't a combat-log (DataService.holdLeave)
+Expedition.COMBAT_LOG_GRACE = 5
 
 return table.freeze(Expedition)

@@ -178,10 +178,12 @@ local function settle(player: Player, character: Model, killer: Model?)
 	end
 	settled[character] = true
 	local profile = DataService.get(player)
-	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if profile == nil or root == nil then
+	if profile == nil then
 		return
 	end
+	-- a body that fell out of the world has no root left: it still dies with everything on it,
+	-- which is lost to the void
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local victimSide = sideOf(player)
 	local rogue = profile.rogueStatus.active
 	local bounty = profile.rogueStatus.bounty
@@ -190,10 +192,12 @@ local function settle(player: Player, character: Model, killer: Model?)
 		return have -- everything falls where you die; the knife and the issued kit never do (strip)
 	end, true)
 	InventoryService.removeIssued(player)
-	if #dropped > 0 then
+	if #dropped > 0 and root then
 		-- it lies there a good while: there's a chance to go back for it (Config/Expedition)
 		LootService.dropPublic(dropped, root.Position, Expedition.DEATH_DROP_SECONDS)
 		InventoryService.notify(player, "YOU DROPPED EVERYTHING YOU CARRIED", "Warning")
+	elseif #dropped > 0 then
+		InventoryService.notify(player, "EVERYTHING YOU CARRIED IS LOST", "Warning")
 	end
 
 	local killerPlayer = if killer then Players:GetPlayerFromCharacter(killer) else nil

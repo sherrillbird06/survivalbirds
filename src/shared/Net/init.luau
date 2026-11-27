@@ -59,6 +59,9 @@ local function define(name: string, options: Options): any
 	local remote = { name = name }
 
 	function remote.fireClient(_, player: Player, payload: unknown)
+		if player.Parent == nil then
+			return -- gone (a leave's last change can run after the player is removed)
+		end
 		instance:FireClient(player, payload)
 	end
 

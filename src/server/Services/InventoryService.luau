@@ -174,8 +174,8 @@ end
 -- Recomputes gear stats and applies armor and max health to the character.
 local function refreshStats(player: Player, refill: boolean)
 	local profile = DataService.get(player)
-	if profile == nil then
-		return
+	if profile == nil or player.Parent == nil then
+		return -- not after they've gone (a combat-log's strip runs then): stats[player] is cleared
 	end
 	-- everything worn, a one-piece counted once however many slots it fills
 	local gear = {}

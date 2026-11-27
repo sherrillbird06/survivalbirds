@@ -426,6 +426,7 @@ local function invoke(command: string, ...: any): any
 		return if BunkerService.enter(player) then "went in" else "the door is shut"
 	elseif command == "leave" then
 		DataService.Leaving:Fire(player)
+		DataService.settleHold(player) -- as if the server stayed up through the grace
 		local profile = DataService.get(player)
 		if profile == nil then
 			return "no profile"
