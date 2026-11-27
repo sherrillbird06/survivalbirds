@@ -60,7 +60,8 @@ return function(t: Spec.T)
 		t.equal(dressed.Mask.item, "Gear_Lantern_Mask")
 		t.equal(dressed.Mask.rarity, "HighEnd")
 		t.equal(dressed.Top.item, "FieldShirt")
-		t.equal(dressed.Top.rarity, "Standard", "a slot without rarities is Standard")
+		-- no rarity recorded: it rolls its rarity when it drops, as clothing always has
+		t.equal(dressed.Top.rarity, nil, "a slot without rarities has none")
 	end)
 
 	t.test("a one-piece has one rarity", function()
@@ -74,8 +75,9 @@ return function(t: Spec.T)
 			local dressed = Outfit.dressed(Outfit.pick(wear, rng), wear, rng)
 			t.equal(dressed.Bottom.item, "OZK")
 			t.equal(dressed.Bottom.rarity, dressed.Outerwear.rarity, "the suit's trousers are the suit's")
-			t.truthy(dressed.Outerwear.rarity ~= "Standard", "the suit's rarity comes from its own entry")
-			seen[dressed.Outerwear.rarity] = true
+			local rarity = dressed.Outerwear.rarity
+			t.truthy(rarity ~= nil and rarity ~= "Standard", "the suit's rarity comes from its own entry")
+			seen[rarity or "none"] = true
 		end
 		t.truthy(seen.Worn and seen.Superior and seen.Exotic, "each listed rarity turns up")
 	end)

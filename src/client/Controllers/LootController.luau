@@ -68,7 +68,8 @@ local function pickupModel(itemId: string?, rarity: string?): (Model?, CFrame)
 			if biggest > 0 then
 				model:ScaleTo(model:GetScale() * MASK_SIZE / biggest)
 			end
-			return model, CFrame.Angles(-math.pi / 2, 0, 0)
+			-- worn, a mask faces -Z (the head's front): tipped back, the glass looks at the sky
+			return model, CFrame.Angles(math.pi / 2, 0, 0)
 		end
 	elseif template.slot == "Backpack" then
 		local gear = assets and assets:FindFirstChild("Gear")

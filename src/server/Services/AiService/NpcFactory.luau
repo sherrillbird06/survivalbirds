@@ -137,13 +137,13 @@ function NpcFactory.build(
 	for slot, worn in dressed do
 		local template = Items.get(worn.item)
 		if template then
-			pieces[slot] = { id = worn.item, template = template, rarity = worn.rarity }
+			pieces[slot] = { id = worn.item, template = template, rarity = worn.rarity or "Standard" }
 		end
 	end
 	for key, style in GearLooks.dress(pieces) do
 		look[key] = style
 	end
-	-- slot -> { item, rarity }: a piece drops at the rarity it was worn (LootService)
+	-- slot -> { item, rarity? }: a piece drops at the rarity it was worn, or rolls one (LootService)
 	model:SetAttribute("Wearing", if next(dressed) then HttpService:JSONEncode(dressed) else nil)
 	Look.apply(model, look) -- average body, so this does not yield
 	-- kept so a named enemy can be re-dressed in its own look over this one (NamedEnemyService)

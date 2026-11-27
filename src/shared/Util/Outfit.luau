@@ -4,12 +4,14 @@
 
 local Items = require(script.Parent.Parent.Config.Items)
 
--- Per wear slot: worn `chance` of the time, one of `ids` (item ids), at one of `rarities`
--- (Standard when there are none). A gas mask's rarity picks which mask it is (Config/Masks).
+-- Per wear slot: worn `chance` of the time, one of `ids` (item ids), at one of `rarities` when
+-- listed (a gas mask's rarity picks which mask it is, Config/Masks); without them a piece rolls its
+-- rarity when it drops, at the loot table's odds.
 export type Wear = { [string]: { chance: number, ids: { string }, rarities: { string }? } }
 
--- A worn piece and its rarity: what the body shows and what can drop off it (LootService).
-export type Worn = { item: string, rarity: string }
+-- A worn piece and its rarity, if its entry set one: what the body shows and what can drop off it
+-- (LootService).
+export type Worn = { item: string, rarity: string? }
 
 local Outfit = {}
 
@@ -41,16 +43,17 @@ function Outfit.pick(wear: Wear, rng: Random): { [string]: string }
 	return picks
 end
 
--- The picks with a rarity each, rolled from the `rarities` of the entry that listed the piece. A
--- one-piece is one item: every slot it fills has the same rarity.
+-- The picks, each with a rarity rolled from the `rarities` of the entry that listed it (none when
+-- it lists none). A one-piece is one item: every slot it fills has the same rarity.
 function Outfit.dressed(picks: { [string]: string }, wear: Wear, rng: Random): { [string]: Worn }
+	local rolled: { [string]: boolean } = {} -- one roll per item, so a one-piece has one rarity
 	local rarityOf: { [string]: string } = {}
 	local dressed: { [string]: Worn } = {}
 	for _, slot in Items.WEAR_SLOTS do
 		local itemId = picks[slot]
 		if itemId then
-			local rarity = rarityOf[itemId]
-			if rarity == nil then
+			if not rolled[itemId] then
+				rolled[itemId] = true
 				local template = Items.get(itemId)
 				local options: { string }? = nil
 				local slots: { string } = if template then Items.slotsOf(template) else { slot }
@@ -61,12 +64,11 @@ function Outfit.dressed(picks: { [string]: string }, wear: Wear, rng: Random): {
 						break
 					end
 				end
-				rarity = if options and #options > 0
-					then options[rng:NextInteger(1, #options)]
-					else "Standard"
-				rarityOf[itemId] = rarity
+				if options and #options > 0 then
+					rarityOf[itemId] = options[rng:NextInteger(1, #options)]
+				end
 			end
-			dressed[slot] = { item = itemId, rarity = rarity :: string }
+			dressed[slot] = { item = itemId, rarity = rarityOf[itemId] }
 		end
 	end
 	return dressed
