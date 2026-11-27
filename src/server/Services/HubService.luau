@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Hub = require(Shared.Config.Hub)
 local Map = require(Shared.Config.Map)
+local Areas = require(Shared.Config.Areas)
 local Arrival = require(script.Parent.Parent.Util.Arrival)
 
 local HubService = { priority = 30 }
@@ -799,6 +800,9 @@ end
 function HubService.start()
 	if Map.WORLD ~= "Greybox" then
 		return -- the dev range has its own stand-in
+	end
+	if Areas.current() ~= "Hub" then
+		return -- the Undercroft is its own place (Config/Areas)
 	end
 	build()
 end

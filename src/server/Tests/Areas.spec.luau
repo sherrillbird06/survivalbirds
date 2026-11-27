@@ -59,6 +59,16 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("the North shelter is safe", function()
+		local Pvp = require(ReplicatedStorage.Shared.Config.Pvp)
+		local shelter = Map.SITES.Shelter
+		t.truthy(shelter ~= nil, "the North has a shelter site")
+		t.equal(Areas.LIST.North.shelter, shelter and shelter.position)
+		t.truthy(table.find(Pvp.SAFE_ZONES, "Shelter") ~= nil, "its zone is a safe zone")
+		t.equal(Areas.LIST.Suburbs.shelter, Map.SITES.Haven.position)
+		t.equal(Areas.LIST.SouthEast.shelter, Map.SITES.Clinic.position)
+	end)
+
 	t.test("a crop keeps only what is in the area", function()
 		local keep = Areas.keeps("SouthEast")
 		t.truthy(keep(Map.SITES.Clinic.position), "the Clinic stays in the South-east")

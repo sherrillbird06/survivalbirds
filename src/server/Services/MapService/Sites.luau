@@ -283,7 +283,42 @@ local function clinic(parent: Instance, zones: Instance)
 		Kit.WHITE,
 		Enum.Material.SmoothPlastic
 	)
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "ClinicSpawn" -- where a death in the South-east comes round (Config/Areas)
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.Position = center + Vector3.new(-10, 0.5, -10)
+	spawn.Neutral = true
+	spawn.Transparency = 0.7
+	spawn.Duration = 8
+	spawn.Parent = parent
 	zone(zones, "Clinic", center + Vector3.yAxis * 20, Vector3.new(140, 60, 140))
+end
+
+-- The North's shelter by Uptown station (Config/Areas): a walled yard with a hut where a death in
+-- the North comes round, safe like the others.
+local function shelter(parent: Instance, zones: Instance)
+	local center = Map.SITES.Shelter.position
+	compound(parent, center, 90, 8, Kit.CONCRETE)
+	Kit.hollow(
+		parent,
+		Vector3.new(30, 14, 22),
+		center.X + 18,
+		center.Z + 18,
+		math.pi,
+		Kit.CONCRETE,
+		Enum.Material.Concrete
+	)
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "ShelterSpawn"
+	spawn.Anchored = true
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.Position = center + Vector3.new(-12, 0.5, -12)
+	spawn.Neutral = true
+	spawn.Transparency = 0.7
+	spawn.Duration = 8
+	spawn.Parent = parent
+	zone(zones, "Shelter", center + Vector3.yAxis * 20, Vector3.new(100, 60, 100))
 end
 
 -- The Ridge's modelled set pieces (assets/blender/scripts/build_ridge.py, Assets.Ridge), placed
@@ -990,6 +1025,7 @@ function Sites.build(
 	end
 	haven(parent, zones)
 	clinic(parent, zones)
+	shelter(parent, zones)
 	radioTower(parent, zones)
 	purifier(parent, zones)
 	fuelDepot(parent, zones, rng)

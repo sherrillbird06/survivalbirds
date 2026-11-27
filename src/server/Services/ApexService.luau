@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local Creatures = require(ReplicatedStorage.Shared.Config.Creatures)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local MapService = require(script.Parent.MapService)
@@ -98,6 +99,9 @@ end
 local function findRoosts()
 	groundParams.FilterDescendantsInstances = {}
 	for _, point in Map.APEX_ROOSTS do
+		if not Areas.isHere(point) then
+			continue -- another place's roost (Config/Areas)
+		end
 		local hit = Workspace:Raycast(Vector3.new(point.X, 900, point.Z), Vector3.yAxis * -1200, groundParams)
 		table.insert(roosts, if hit then hit.Position else point)
 	end

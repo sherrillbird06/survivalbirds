@@ -6,25 +6,24 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local GameConfig = require(ReplicatedStorage.Shared.Config.Game)
+local Workspace = game:GetService("Workspace")
+
+local Travel = require(ReplicatedStorage.Shared.Util.Travel)
 
 local TICK = 0.5
 
-local cycle = GameConfig.DAY_CYCLE
-local secondsPerHour = cycle.dayMinutes * 60 / 24
-local startedAt = os.clock()
-local startHour = cycle.startHour
+-- the hour runs on real (server) time, so every place in the game shows the same one; QA shifts it
+local offset = 0
 
 local WorldClockService = { priority = -15 }
 
 function WorldClockService.hour(): number
-	return (startHour + (os.clock() - startedAt) / secondsPerHour) % 24
+	return Travel.hourAt(Workspace:GetServerTimeNow(), offset)
 end
 
 -- Jumps the clock to `hour` (QA, events).
 function WorldClockService.setHour(hour: number)
-	startHour = hour
-	startedAt = os.clock()
+	offset = (hour - Travel.hourAt(Workspace:GetServerTimeNow(), 0)) % 24
 	Lighting.ClockTime = WorldClockService.hour()
 end
 

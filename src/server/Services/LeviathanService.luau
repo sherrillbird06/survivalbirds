@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Creatures = require(ReplicatedStorage.Shared.Config.Creatures)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local MapService = require(script.Parent.MapService)
@@ -180,7 +181,10 @@ function LeviathanService.start()
 	end
 	folder.Parent = Workspace
 	for _, reach in Map.RIVER do
-		spawnIn(reach)
+		local middle = Vector3.new((reach.x0 + reach.x1) / 2, 0, (reach.z0 + reach.z1) / 2)
+		if Areas.isHere(middle) then
+			spawnIn(reach) -- each place keeps the reaches of its own river (Config/Areas)
+		end
 	end
 	local thinkAt = 0
 	RunService.Heartbeat:Connect(function(dt: number)

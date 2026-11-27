@@ -6,10 +6,14 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Types = require(Shared.Types)
 local Expedition = require(Shared.Config.Expedition)
 local Map = require(Shared.Config.Map)
+local Areas = require(Shared.Config.Areas)
+local Travel = require(Shared.Util.Travel)
 local PvpConfig = require(Shared.Config.Pvp)
 
 local CombatService = require(script.Parent.CombatService)
@@ -37,6 +41,9 @@ type Body = { position: Vector3, alive: boolean, at: number }
 local lastBody: { [Player]: Body } = {}
 local BODY_FRESH = 2 -- seconds: only a body removed just now is the one they left in
 
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+
 local function isSafe(position: Vector3): boolean
 	for _, zoneId in PvpConfig.SAFE_ZONES do
 		if ZoneService.contains(zoneId, position) then
@@ -59,20 +66,41 @@ local function onSpawned(player: Player, character: Model)
 	local first = not spawnedThisSession[player]
 	spawnedThisSession[player] = true
 
-	-- back where they left the game, on the surface
-	local logout = profile.expedition.logout
-	if first and logout then
-		profile.expedition.logout = nil
-		local position = Vector3.new(logout.x, logout.y, logout.z)
+	-- arriving in an area's place (Config/Areas): at the gate the train brought them to, back where
+	-- they left the game, or at the area's main station (Util/Travel.arrival). In the dev range,
+	-- just back where they left.
+	local expedition = profile.expedition
+	local area = Areas.current()
+	local arrival: Travel.Arrival? = nil
+	if first and Map.WORLD == "Greybox" and Areas.LIST[area].rect then
+		arrival = Travel.arrival(area, expedition.travel, expedition.logout, os.time())
+	elseif first and Map.WORLD ~= "Greybox" and expedition.logout then
+		local logout = expedition.logout :: Types.Logout
+		arrival = { kind = "Logout", at = Vector3.new(logout.x, logout.y, logout.z) }
+	end
+	if first then
+		expedition.travel = nil
+		expedition.logout = nil
+	end
+	if arrival then
+		local position = arrival.at
+		local headline = if arrival.kind == "Logout"
+			then "BACK WHERE YOU LEFT OFF"
+			else string.upper(Areas.LIST[area].displayName)
 		task.spawn(function()
 			pcall(function()
 				player:RequestStreamAroundAsync(position)
 			end)
 			local root = rootOf(character)
 			if root and character.Parent then
-				character:PivotTo(CFrame.new(position + Vector3.yAxis * 2))
+				-- stations and gates are kept at ground level (y 0): stand on whatever is there
+				groundParams.FilterDescendantsInstances = { character }
+				local hit =
+					Workspace:Raycast(position + Vector3.yAxis * 600, Vector3.yAxis * -1200, groundParams)
+				local ground = if arrival.kind == "Logout" or hit == nil then position else hit.Position
+				character:PivotTo(CFrame.new(ground + Vector3.yAxis * 3))
 				task.wait(NOTICE_DELAY)
-				InventoryService.notify(player, `BACK WHERE YOU LEFT OFF · {placeName(position)}`, "Info")
+				InventoryService.notify(player, `{headline} · {placeName(ground)}`, "Info")
 			end
 		end)
 	end
@@ -152,7 +180,12 @@ local function onLeaving(player: Player)
 			profile.expedition.combatLogged = true
 		end)
 	end
-	profile.expedition.logout = { x = position.X, y = position.Y, z = position.Z }
+	profile.expedition.logout = {
+		x = position.X,
+		y = position.Y,
+		z = position.Z,
+		area = if Map.WORLD == "Greybox" then Areas.current() else nil,
+	}
 end
 
 function ExpeditionService.start()

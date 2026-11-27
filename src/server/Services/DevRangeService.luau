@@ -20,6 +20,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatConfig = require(ReplicatedStorage.Shared.Config.Combat)
+local Map = require(ReplicatedStorage.Shared.Config.Map)
 local AiService = require(script.Parent.AiService)
 local CreatureService = require(script.Parent.CreatureService)
 
@@ -216,7 +217,8 @@ local function buildQuestSites(range: Model)
 end
 
 function DevRangeService.init()
-	if not RunService:IsStudio() or Workspace:FindFirstChild("Map") then
+	-- Studio only, and only when Config/Map says so: the Undercroft's own place has no map either
+	if not RunService:IsStudio() or Map.WORLD ~= "DevRange" or Workspace:FindFirstChild("Map") then
 		return
 	end
 

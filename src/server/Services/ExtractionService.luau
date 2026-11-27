@@ -19,6 +19,7 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Map = require(Shared.Config.Map)
+local Areas = require(Shared.Config.Areas)
 local PvpConfig = require(Shared.Config.Pvp)
 local AiService = require(script.Parent.AiService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -235,6 +236,9 @@ end
 
 function ExtractionService.start()
 	for _, entry in Map.EXTRACTIONS do
+		if not Areas.isHere(Map.SITES[entry.site].position) then
+			continue -- the landings are in the South-east's place (Config/Areas)
+		end
 		local landing: Landing = {
 			id = entry.id,
 			name = entry.name,

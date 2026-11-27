@@ -271,6 +271,7 @@ Map.METRO = {
 Map.SITES = {
 	Haven = { position = Vector3.new(-3500, 0, 260), radius = 120 }, -- main safehouse, player spawn, Quartermaster
 	Clinic = { position = Vector3.new(-1700, 0, 1700), radius = 80 }, -- Dr. Brandt's safehouse
+	Shelter = { position = Vector3.new(-1700, 0, -3300), radius = 60 }, -- the North's shelter by Uptown station
 	RadioTower = { position = Vector3.new(-5600, 0, -4200), radius = 380 }, -- on the ridge
 	Purifier = { position = Vector3.new(420, 0, -300), radius = 110 }, -- water treatment on the east bank
 	FuelDepot = { position = Vector3.new(4300, 0, -200), radius = 190 }, -- control point (ScavCamp)

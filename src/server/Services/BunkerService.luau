@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Bunker = require(Shared.Config.Bunker)
 local Map = require(Shared.Config.Map)
+local Areas = require(Shared.Config.Areas)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local Kit = require(script.Parent.MapService.Kit)
@@ -38,6 +39,7 @@ local EMERGENCY = Color3.fromRGB(255, 60, 40)
 local STENCIL = Color3.fromRGB(220, 210, 180)
 
 local folder: Folder
+local present = false -- false in a place without Vault 7 (Config/Areas)
 local outside: CFrame -- at the door, facing out of the bunker
 local inside: CFrame -- the vault's floor centre
 local leaves: { { part: Part, closed: CFrame, open: CFrame } } = {}
@@ -775,7 +777,7 @@ end
 
 -- Through the open door and down to the vault (the doorway's prompt).
 function BunkerService.enter(player: Player): boolean
-	if os.clock() >= openUntil then
+	if not present or os.clock() >= openUntil then
 		return false
 	end
 	moveTo(
@@ -789,6 +791,9 @@ end
 
 -- A player at the reader: takes one card and opens the door.
 function BunkerService.swipe(player: Player)
+	if not present then
+		return
+	end
 	local now = os.clock()
 	if now < openUntil then
 		InventoryService.notify(player, "THE DOOR IS ALREADY OPEN", "Info")
@@ -836,9 +841,13 @@ local function groundAt(position: Vector3): CFrame
 end
 
 function BunkerService.start()
+	local dev = Map.WORLD ~= "Greybox"
+	if not dev and not Areas.isHere(Bunker.ENTRANCE) then
+		return -- Vault 7 is in the South-east's place (Config/Areas)
+	end
+	present = true
 	folder = Instance.new("Folder")
 	folder.Name = "Vault7"
-	local dev = Map.WORLD ~= "Greybox"
 	outside = groundAt(if dev then Bunker.DEV_ENTRANCE else Bunker.ENTRANCE)
 	inside = CFrame.new(if dev then Bunker.DEV_INSIDE else Bunker.INSIDE)
 	if not dev then

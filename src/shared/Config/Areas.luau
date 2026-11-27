@@ -53,7 +53,7 @@ local LIST: { [AreaId]: Area } = {
 			hatch("RailYardHatch", Vector3.new(5000, 0, -3600)),
 			hatch("RadioTowerHatch", Vector3.new(-5300, 0, -3900)),
 		},
-		shelter = Vector3.new(-1700, 0, -3300), -- by Uptown station, clear of the mall
+		shelter = Map.SITES.Shelter.position, -- by Uptown station, clear of the mall
 	},
 	Suburbs = {
 		id = "Suburbs",
@@ -125,6 +125,12 @@ function Areas.keeps(area: AreaId): (position: Vector3) -> boolean
 			and position.Z >= rect.z0 - m
 			and position.Z < rect.z1 + m
 	end
+end
+
+-- Whether something at `position` runs in this server: the dev range runs everything it has; the
+-- world's places run only what's in their own area.
+function Areas.isHere(position: Vector3): boolean
+	return Map.WORLD ~= "Greybox" or Areas.contains(Areas.current(), position)
 end
 
 function Areas.placeIdOf(area: AreaId): number?
