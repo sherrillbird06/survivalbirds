@@ -508,3 +508,4 @@
   - Leaving mid-fight still leaves your pack behind, but the rule waits 5 seconds and doesn't apply when the server is shutting down: an update no longer costs anyone their pack. (So on a server you're alone on, which closes when you leave, quitting mid-fight isn't punished.)
   - Checked in Studio: a void death; on a two-player server, a quit mid-fight (spot kept, pack dropped) while the other player stayed; a shutdown mid-fight (no penalty).
 - **Version 0.13.0:** the menu's version and patch notes (wearables, gear tiers, gas masks, creature rebuilds, boss looks, controller).
+- **Release bake:** `build/release22.rbxl` (0.13.0), 859,474 parts, specs 50/0 inside it. Published to "Aftergrowth test" on 2026-11-27; still private (you, collaborators and invited early testers). Main is on GitHub (`sherrillbird06/survivalbirds`) for the first time.

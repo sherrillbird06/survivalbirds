@@ -35,8 +35,10 @@ This replaces `docs/CLOUD_HANDOFF.md`, retired on 2026-11-20 once its work was d
 3. Test it (below), then publish from that file with **File > Publish to Roblox** to
    "Aftergrowth test" (placeId 108937878322735).
 
-The latest, published to "Aftergrowth test" on 2026-11-25 (still private), is `build/release21.rbxl`: 0.12.0, 859,474 parts, every kit in it (Town, Yard,
-Ridge, District, Landmarks, Military, Hub, Metro, Yards).
+The latest, published to "Aftergrowth test" on 2026-11-27 (still private: you, collaborators and
+invited early testers), is `build/release22.rbxl`: 0.13.0, 859,474 parts, wearables, gear tiers and
+the six gas masks. Opening the baked release takes ~7.7 GB in Studio, so on this 15 GB PC it can't
+also be played there: test it live instead (Studio's Publish dialog offers "Playtest").
 
 Studio throttles to 15 fps when its window isn't in front, so measure frame rate with it in
 front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scripts keep running.
@@ -64,7 +66,7 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 
 ## Still open
 
-- **Try the published place for real** (release21, published 2026-11-25, still private): a phone,
+- **Try the published place for real** (release22, published 2026-11-27, still private): a phone,
   two people on a live server, and saves (Studio has no data access, so leave and rejoin).
 - **Phone:** on release20 the touch layout builds (fire, jump, aim, reload, crouch, sprint,
   roll, swap; bag, quests, map, light), but nothing was pressed or seen at phone size.
