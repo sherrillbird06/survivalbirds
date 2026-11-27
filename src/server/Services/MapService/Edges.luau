@@ -1,0 +1,154 @@
+--!strict
+-- One area of the world per place (Config/Areas): the whole world is built as it always was, then
+-- cut down to the area and its borders closed off, so every district looks exactly as before.
+--   cropTo  removes what was built outside the area (Areas.keeps) and the terrain past a wider
+--           margin, so the ground runs on into the fog instead of ending at the wall
+--   close   along each border the area shares with another one: a broken rock ridge you can't
+--           climb, with a wall on its crest from below the metro to the sky
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
+
+local TERRAIN_MARGIN = 600 -- studs of ground kept past a border, for the view
+local BIG_MODEL = 400 -- a model wider than this is judged piece by piece, not by its pivot
+local CHUNK = 1024 -- terrain is cleared in blocks this wide
+local LOW, HIGH = -260, 520 -- the height terrain and walls span (the metro floor is at -64)
+
+local Edges = {}
+
+local function crop(container: Instance, keep: (Vector3) -> boolean)
+	for _, child in container:GetChildren() do
+		if child:IsA("Folder") then
+			crop(child, keep)
+			if #child:GetChildren() == 0 then
+				child:Destroy()
+			end
+		elseif child:IsA("Model") then
+			local size = child:GetExtentsSize()
+			if math.max(size.X, size.Z) > BIG_MODEL then
+				crop(child, keep)
+			elseif not keep(child:GetPivot().Position) then
+				child:Destroy()
+			end
+		elseif child:IsA("BasePart") then
+			if not keep(child.Position) then
+				child:Destroy()
+			end
+		end
+	end
+end
+
+local function clearTerrain(x0: number, z0: number, x1: number, z1: number)
+	local terrain = Workspace.Terrain
+	local x = x0
+	while x < x1 do
+		local z = z0
+		local w = math.min(CHUNK, x1 - x)
+		while z < z1 do
+			local d = math.min(CHUNK, z1 - z)
+			terrain:FillBlock(
+				CFrame.new(x + w / 2, (LOW + HIGH) / 2, z + d / 2),
+				Vector3.new(w, HIGH - LOW, d),
+				Enum.Material.Air
+			)
+			z += d
+		end
+		x += w
+	end
+end
+
+-- Cuts the built world (Workspace.Map, Workspace.MapZones and the terrain) down to `area`.
+function Edges.cropTo(area: Areas.AreaId, map: Instance, zones: Instance)
+	local keep = Areas.keeps(area)
+	crop(map, keep)
+	crop(zones, keep)
+	local rect = Areas.LIST[area].rect
+	if rect == nil then
+		return
+	end
+	local edge = Map.HALF + 512
+	local m = TERRAIN_MARGIN
+	local x0, x1, z0, z1 = rect.x0 - m, rect.x1 + m, rect.z0 - m, rect.z1 + m
+	if x0 > -edge then
+		clearTerrain(-edge, -edge, x0, edge)
+	end
+	if x1 < edge then
+		clearTerrain(x1, -edge, edge, edge)
+	end
+	if z0 > -edge then
+		clearTerrain(math.max(x0, -edge), -edge, math.min(x1, edge), z0)
+	end
+	if z1 < edge then
+		clearTerrain(math.max(x0, -edge), z1, math.min(x1, edge), edge)
+	end
+end
+
+-- The sides of `area` that meet another area (not the world's own edge), as segments along X or Z.
+export type Border = { axis: "X" | "Z", at: number, from: number, to: number, inward: number }
+function Edges.borders(area: Areas.AreaId): { Border }
+	local rect = Areas.LIST[area].rect
+	if rect == nil then
+		return {}
+	end
+	local out: { Border } = {}
+	local half = Map.HALF
+	if rect.x0 > -half then
+		table.insert(out, { axis = "X", at = rect.x0, from = rect.z0, to = rect.z1, inward = 1 })
+	end
+	if rect.x1 < half then
+		table.insert(out, { axis = "X", at = rect.x1, from = rect.z0, to = rect.z1, inward = -1 })
+	end
+	if rect.z0 > -half then
+		table.insert(out, { axis = "Z", at = rect.z0, from = rect.x0, to = rect.x1, inward = 1 })
+	end
+	if rect.z1 < half then
+		table.insert(out, { axis = "Z", at = rect.z1, from = rect.x0, to = rect.x1, inward = -1 })
+	end
+	return out
+end
+
+-- Closes every border `area` shares with another area: a ridge of broken rock and, on its crest,
+-- a wall nobody sees (Collider) that runs from under the metro to the sky.
+function Edges.close(area: Areas.AreaId, parent: Instance, rng: Random)
+	local terrain = Workspace.Terrain
+	for _, border in Edges.borders(area) do
+		local along = border.to - border.from
+		local function point(t: number, depth: number): Vector3
+			local s = border.from + t
+			local d = border.at + border.inward * depth
+			return if border.axis == "X" then Vector3.new(d, 0, s) else Vector3.new(s, 0, d)
+		end
+		-- the ridge: a solid rock core with boulders heaped along it
+		local mid = point(along / 2, 30)
+		local size = if border.axis == "X" then Vector3.new(60, 90, along) else Vector3.new(along, 90, 60)
+		terrain:FillBlock(CFrame.new(mid + Vector3.new(0, 15, 0)), size, Enum.Material.Rock)
+		local t = 0
+		while t < along do
+			local at = point(t, 30 + rng:NextNumber(-20, 20))
+			terrain:FillBall(
+				at + Vector3.new(0, rng:NextNumber(30, 70), 0),
+				rng:NextNumber(28, 46),
+				Enum.Material.Rock
+			)
+			t += rng:NextNumber(40, 70)
+		end
+		local wall = Instance.new("Part")
+		wall.Name = "Collider"
+		wall.Anchored = true
+		wall.Transparency = 1
+		wall.CanQuery = false
+		wall.CanTouch = false
+		wall.CastShadow = false
+		local wallMid = point(along / 2, 30)
+		wall.Size = if border.axis == "X"
+			then Vector3.new(8, HIGH - LOW, along)
+			else Vector3.new(along, HIGH - LOW, 8)
+		wall.Position = Vector3.new(wallMid.X, (LOW + HIGH) / 2, wallMid.Z)
+		wall.Parent = parent
+	end
+end
+
+return Edges

@@ -1,8 +1,9 @@
 --!strict
--- Generates the whole world from Config.Map: terrain, every district, landmarks, the metro,
--- the tagged sites, the Ridge forest and the world fill (Fill). Seeded, so every run makes the same map. Runs at
--- server start when the place has no map, or once in Studio edit mode to bake the map into
--- the place (scripts/studio/bake_map.luau), so live servers skip the ~35 s build.
+-- Generates the world from Config.Map: terrain, every district, landmarks, the metro, the tagged
+-- sites, the Ridge forest and the world fill (Fill). Seeded, so every run makes the same map. Then
+-- cuts it down to one area (Config/Areas, Edges): each place holds one. Runs at server start when
+-- the place has no map, or once in Studio edit mode to bake the map into the place
+-- (scripts/studio/bake_map.luau), so live servers skip the build.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -16,11 +17,14 @@ local BenchmarkStreet = require(script.Parent.BenchmarkStreet)
 local WildSection = require(script.Parent.WildSection)
 local Sites = require(script.Parent.Sites)
 local Fill = require(script.Parent.Fill)
+local Edges = require(script.Parent.Edges)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 
 local Build = {}
 
--- Builds Workspace.Map and Workspace.MapZones. Returns a one-line timing report.
-function Build.run(): string
+-- Builds Workspace.Map and Workspace.MapZones for `area`. Returns a one-line timing report.
+function Build.run(area: Areas.AreaId): string
+	assert(Areas.LIST[area] and Areas.LIST[area].rect, `[MapService] {area} has no surface to build`)
 	local started = os.clock()
 	local rng = Random.new(Map.SEED)
 	local map = Instance.new("Model")
@@ -92,6 +96,15 @@ function Build.run(): string
 	timed("Fill", function()
 		Fill.build(map)
 	end)
+	-- the world is whole: keep this place's area and close its borders
+	timed("Crop", function()
+		Edges.cropTo(area, map, zones)
+		local edges = Instance.new("Folder")
+		edges.Name = "Edges"
+		Edges.close(area, edges, Random.new(Map.SEED + 1))
+		edges.Parent = map
+	end)
+	map:SetAttribute("Area", area)
 	local parts = 0
 	for _, descendant in map:GetDescendants() do
 		if descendant:IsA("BasePart") then
@@ -99,7 +112,8 @@ function Build.run(): string
 		end
 	end
 	return string.format(
-		"[MapService] map built in %.1fs, %d parts (%s)",
+		"[MapService] %s built in %.1fs, %d parts (%s)",
+		area,
 		os.clock() - started,
 		parts,
 		table.concat(timings, ", ")

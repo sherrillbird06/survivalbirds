@@ -12,6 +12,7 @@ local MaterialService = game:GetService("MaterialService")
 local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local ZoneService = require(script.Parent.ZoneService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -109,17 +110,30 @@ function MapService.init()
 	if Map.WORLD ~= "Greybox" then
 		return
 	end
+	local area = Areas.current()
+	if Areas.LIST[area].rect == nil then
+		-- the Undercroft's place has no surface: only the light and air
+		applyLook()
+		built = true
+		return
+	end
 	local existing = Workspace:FindFirstChild("Map")
 	if existing then
 		-- baked into the place by scripts/studio/bake_map.luau: it loads with the place
 		if existing:GetAttribute("Baked") then
+			local baked = existing:GetAttribute("Area")
+			if baked ~= area then
+				warn(
+					`[MapService] this place holds {area} but its baked map is {baked}: republish the right file`
+				)
+			end
 			applyLook()
 			built = true
-			print("[MapService] using the map baked into the place")
+			print(`[MapService] using the {baked} map baked into the place`)
 		end
 		return
 	end
-	print(Build.run())
+	print(Build.run(area))
 	applyLook()
 	built = true
 end

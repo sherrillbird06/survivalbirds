@@ -110,6 +110,23 @@ function Areas.current(): AreaId
 	return BY_PLACE[game.PlaceId] or "Hub"
 end
 
+-- How far past its border an area keeps what was built: things standing on the line stay (the
+-- border's berm hides them), and nothing is cut in half right at the edge.
+Areas.CROP_MARGIN = 100
+
+-- Whether a built thing at `position` belongs in `area`'s place (MapService crops the world to it).
+function Areas.keeps(area: AreaId): (position: Vector3) -> boolean
+	local rect = LIST[area].rect
+	local m = Areas.CROP_MARGIN
+	return function(position: Vector3): boolean
+		return rect ~= nil
+			and position.X >= rect.x0 - m
+			and position.X < rect.x1 + m
+			and position.Z >= rect.z0 - m
+			and position.Z < rect.z1 + m
+	end
+end
+
 function Areas.placeIdOf(area: AreaId): number?
 	return LIST[area].placeId
 end

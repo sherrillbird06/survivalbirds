@@ -44,4 +44,27 @@ return function(t: Spec.T)
 		end
 		t.equal(Areas.placeIdOf("Hub"), 108937878322735, "the root place is the Undercroft")
 	end)
+
+	t.test("sites and spawns sort into areas", function()
+		for id, site in Map.SITES do
+			t.truthy(Areas.areaAt(site.position) ~= nil, `site {id} is in an area`)
+		end
+		for index, spawn in Map.SPAWNS do
+			-- metro spawns stand at a station rather than a position
+			local at = spawn.position or (spawn.station and Map.METRO.stations[spawn.station])
+			t.truthy(at ~= nil and Areas.areaAt(at) ~= nil, `spawn {index} is in an area`)
+		end
+		for _, roost in Map.APEX_ROOSTS do
+			t.truthy(Areas.areaAt(roost) ~= nil, `roost {roost} is in an area`)
+		end
+	end)
+
+	t.test("a crop keeps only what is in the area", function()
+		local keep = Areas.keeps("SouthEast")
+		t.truthy(keep(Map.SITES.Clinic.position), "the Clinic stays in the South-east")
+		t.truthy(not keep(Map.SITES.Haven.position), "Haven goes")
+		t.truthy(keep(Vector3.new(-3072 + 40, 0, 0)), "just inside the border stays")
+		t.truthy(not keep(Vector3.new(-3072 - 200, 0, 0)), "well past the border goes")
+		t.truthy(not keep(Vector3.new(0, 0, -1024 - 200)), "the North goes")
+	end)
 end

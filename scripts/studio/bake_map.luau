@@ -17,7 +17,10 @@ for _, name in { "Map", "MapZones" } do
 		old:Destroy()
 	end
 end
-local report = Build.run()
+-- one area per place (Config/Areas): set Map.AREA in Config/Map before baking each area's file
+local area = require(game:GetService("ReplicatedStorage").Shared.Config.Map).AREA
+assert(area ~= "Hub", "[bake_map] the Undercroft's place has no surface to bake")
+local report = Build.run(area)
 local map = Workspace:FindFirstChild("Map")
 assert(map, "the build made no Workspace.Map")
 map:SetAttribute("Baked", true)
@@ -26,4 +29,4 @@ local WorldLook = require(game:GetService("ReplicatedStorage").Shared.Config.Wor
 Workspace.Terrain.Decoration = true
 Workspace.Terrain.GrassLength = WorldLook.GRASS_LENGTH
 print(report)
-print("[bake_map] baked. Save the place, then publish it.")
+print(`[bake_map] {area} baked. Save the place as its area's file, then publish it to that place.`)
