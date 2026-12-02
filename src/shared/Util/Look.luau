@@ -260,6 +260,44 @@ local function wearGear(folder: Instance, rig: Model, gear: AppearanceConfig.Gea
 	return true
 end
 
+-- A piece of gear on its own, out of the rig (a dead player's pack on the ground): the style's
+-- modelled gear placed as if worn on an upper torso standing at `at`, anchored, without the parts
+-- named in `leaveOff` (a strap). Nil for a style without modelled gear.
+function Look.gearProp(slot: string, styleId: string, at: CFrame, leaveOff: { string }?): Model?
+	local style = AppearanceConfig.style(slot, styleId)
+	if style == nil or style.gear == nil then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = styleId
+	local torso = Instance.new("Part")
+	torso.Name = "UpperTorso"
+	torso.Size = Vector3.new(2, 1.6, 1)
+	torso.CFrame = at
+	torso.Parent = model
+	local made = false
+	for _, gear in style.gear do
+		made = wearGear(model, model, gear, style) or made
+	end
+	torso:Destroy()
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("WeldConstraint") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			if leaveOff and table.find(leaveOff, descendant.Name) then
+				descendant:Destroy()
+			else
+				descendant.Anchored = true
+			end
+		end
+	end
+	if not made then
+		model:Destroy()
+		return nil
+	end
+	return model
+end
+
 local function makePiece(folder: Instance, rig: Model, piece: Piece, color: Color3): BasePart?
 	local attach = bodyPart(rig, piece.on)
 	if attach == nil then

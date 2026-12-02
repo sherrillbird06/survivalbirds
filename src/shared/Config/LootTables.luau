@@ -395,7 +395,8 @@ local CREATURES: { [string]: boolean } = {
 -- Phase 3 scarcity (2026-11-18): enemies and bodies can come up empty again (their tables'
 -- "Nothing" weights stand); containers don't pad with "Nothing" because whether a container is
 -- empty at all is decided by its district (Config/Loot); and searching no longer gives a free
--- extra roll. Filters still turn up on people and in buildings, not in animals.
+-- extra roll. Filters still turn up on people and in buildings, not in animals: a fifth of the
+-- odds (testers, 2026-12-02: "filters should be a better drop").
 local POOLS: { [string]: boolean } =
 	{ Medical = true, Industrial = true, Port = true, Valuables = true, Military = true, Bunker = true }
 for id, tbl in TABLES do
@@ -409,7 +410,7 @@ for id, tbl in TABLES do
 	if not CREATURES[id] and not POOLS[id] then
 		table.insert(
 			tbl.entries,
-			{ item = "Filter", weight = math.max(2, total * 0.1), count = { min = 1, max = 1 } }
+			{ item = "Filter", weight = math.max(3, total * 0.2), count = { min = 1, max = 2 } }
 		)
 	end
 end

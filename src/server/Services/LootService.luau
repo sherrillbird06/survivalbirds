@@ -31,6 +31,10 @@ local CombatConfig = require(Shared.Config.Combat)
 local PvpConfig = require(Shared.Config.Pvp)
 local LootConfig = require(Shared.Config.Loot)
 local Map = require(Shared.Config.Map)
+local Radiation = require(Shared.Config.Radiation)
+local Weapons = require(Shared.Config.Weapons)
+local Look = require(Shared.Util.Look)
+local GearLooks = require(Shared.Config.GearLooks)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -78,9 +82,11 @@ local function contested(position: Vector3): boolean
 	return ZoneService.contains(PvpConfig.CONTESTED_ZONE, position)
 end
 
--- Rolls for one player from `tableId`, plus the Contested roll inside the zone.
+-- Rolls for one player from `tableId` at the air's odds where it fell, plus the Contested roll
+-- inside the zone.
 local function rollFor(tableId: string, position: Vector3): { ItemRoll.Roll }
-	local rolls = ItemRoll.loot(tableId, rng)
+	local air = LootConfig.forLevel(Radiation.levelAt(position))
+	local rolls = ItemRoll.loot(tableId, rng, air.level, air.bias)
 	if contested(position) then
 		for _, roll in ItemRoll.loot(CONTESTED_TABLE, rng) do
 			table.insert(rolls, roll)
@@ -154,6 +160,97 @@ function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3, lifet
 	end
 end
 
+-- What a dead player leaves (testers, 2026-12-02: "your pack should stay, not your body"): their
+-- pack on the ground where they fell (Config/GearLooks packStyle: olive if theirs was better than
+-- Standard), holding everything they lost. Opening it spills it all around it as ordinary
+-- pickups. It goes after `lifetime`, opened or not.
+function LootService.dropPack(
+	owner: string,
+	style: string,
+	rolls: { ItemRoll.Roll },
+	at: Vector3,
+	lifetime: number
+)
+	if #rolls == 0 then
+		return
+	end
+	local ground = groundAt(at)
+	local yaw = rng:NextNumber() * math.pi * 2
+	-- set down upright, its shoulder strap off
+	local model = Look.gearProp(
+		"backpack",
+		style,
+		CFrame.new(ground) * CFrame.Angles(0, yaw, 0),
+		GearLooks.PACK_LEAVES_OFF
+	)
+	if model == nil then
+		LootService.dropPublic(rolls, at, lifetime) -- no pack to put it in: as it always was
+		return
+	end
+	-- set it down on the ground
+	local lowest = math.huge
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local cf, half = part.CFrame, part.Size / 2
+			lowest = math.min(
+				lowest,
+				cf.Y
+					- (
+						math.abs(cf.RightVector.Y) * half.X
+						+ math.abs(cf.UpVector.Y) * half.Y
+						+ math.abs(cf.LookVector.Y) * half.Z
+					)
+			)
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+		end
+	end
+	if lowest < math.huge then
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CFrame += Vector3.yAxis * (ground.Y - lowest)
+			end
+		end
+	end
+	local anchor = Instance.new("Part")
+	anchor.Name = "PackPrompt"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanTouch = false
+	anchor.CanQuery = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.CFrame = CFrame.new(ground + Vector3.yAxis * 0.8)
+	anchor.Parent = model
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Open"
+	prompt.ObjectText = `{string.upper(owner)}'S PACK`
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.DPadUp
+	prompt.HoldDuration = 0.6
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = anchor
+	local endsAt = os.clock() + lifetime
+	local opened = false
+	prompt.Triggered:Connect(function()
+		if opened then
+			return
+		end
+		opened = true
+		LootService.dropPublic(rolls, ground, math.max(30, endsAt - os.clock()))
+		model:Destroy()
+	end)
+	model.Name = "DeathPack"
+	model.Parent = Workspace
+	task.delay(lifetime, function()
+		if model.Parent then
+			model:Destroy()
+		end
+	end)
+end
+
 -- What an NPC had on (its Wearing attribute, NpcFactory: slot -> { item, rarity }) that comes off
 -- it: each piece with Wearables.NPC_WEAR_DROP, at the rarity it was worn (a gas mask's rarity is
 -- which mask it is, so the one that drops is the one you saw), else at the loot table's odds.
@@ -224,33 +321,68 @@ local function onPickup(player: Player, id: string)
 	end
 end
 
--- What a container holds, by what it is and the district it stands in (Config/Loot): the table,
--- the tier's extra gear score and rarity, and its chance of being empty.
+-- A gun found on top in bad air (Config/Loot weaponChance): any firearm, at that air's odds.
+local function gunRoll(baseLevel: number, air: LootConfig.Level): ItemRoll.Roll?
+	local guns = {}
+	for _, template in Items.ofKind("Weapon") do
+		local def = if template.weaponId then Weapons.get(template.weaponId) else nil
+		if def and not def.melee then
+			table.insert(guns, template)
+		end
+	end
+	if #guns == 0 then
+		return nil
+	end
+	local template = guns[rng:NextInteger(1, #guns)]
+	return ItemRoll.equipment(
+		template,
+		ItemRoll.rarity(rng, math.min(1, air.bias)),
+		baseLevel + air.level,
+		rng
+	)
+end
+
+-- What a container holds, by what it is, the district it stands in and the air there (Config/Loot):
+-- the table, the air's extra gear score and rarity, its chance of being empty, and a gun or a
+-- filter on top.
 local function containerRoll(crate: BasePart): ({ ItemRoll.Roll }, string)
 	local tableId = crate:GetAttribute("LootTable")
 	local base = if type(tableId) == "string" then tableId else CRATE_TABLE
 	local district = Map.districtAt(crate.Position.X, crate.Position.Z)
-	local tier = LootConfig.TIERS[if district then district.tier else 1] or LootConfig.TIERS[1]
+	local air = LootConfig.forLevel(Radiation.levelAt(crate.Position))
 	local local_ = if district then LootConfig.DISTRICTS[district.id] else nil
 	local pool = if local_ and local_.swap then local_.swap[base] or base else base
-	local emptyChance = if local_ and local_.emptyChance then local_.emptyChance else tier.emptyChance
+	local emptyChance = air.emptyChance
 	if pool == "Bunker" then
 		emptyChance = 0 -- a vault locker is never bare when it's been restocked
 	end
 	if rng:NextNumber() < emptyChance then
 		return {}, pool
 	end
-	local rolls = ItemRoll.loot(pool, rng, tier.level, tier.bias)
+	local rolls = ItemRoll.loot(pool, rng, air.level, air.bias)
 	-- the Contested Zone has its own extra roll below; the vault its own table
 	local walled = contested(crate.Position)
-	if pool ~= "Bunker" and not walled and rng:NextNumber() < tier.extraRoll then
-		for _, roll in ItemRoll.loot(pool, rng, tier.level, tier.bias) do
+	if pool ~= "Bunker" and not walled and rng:NextNumber() < air.extraRoll then
+		for _, roll in ItemRoll.loot(pool, rng, air.level, air.bias) do
 			table.insert(rolls, roll)
 		end
 	end
 	if walled then
 		for _, roll in ItemRoll.loot(CONTESTED_TABLE, rng) do
 			table.insert(rolls, roll)
+		end
+	end
+	if pool ~= "Bunker" then
+		local poolTable = LootTables.get(pool)
+		if rng:NextNumber() < air.weaponChance then
+			local gun = gunRoll(if poolTable then poolTable.level else 100, air)
+			if gun then
+				table.insert(rolls, gun)
+			end
+		end
+		local filter = Items.get(Radiation.FILTER_ITEM)
+		if filter and rng:NextNumber() < air.filterChance then
+			table.insert(rolls, ItemRoll.stack(filter, 1))
 		end
 	end
 	return rolls, pool

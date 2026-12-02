@@ -74,9 +74,9 @@
 
 **Files:** Modify `src/server/Services/LootService.luau`, `PvpService.luau`, `ExpeditionService.luau`, `SessionService.luau`; `src/shared/Config/GearLooks.luau`. Test: extend `src/server/Tests/GearLooks.spec.luau`.
 
-**Interfaces — Produces:** `GearLooks.packAsset(rarity: string?): string` (the Backpack style for that rarity, else "RopeSackCanvas"); `LootService.dropPack(owner: string, look: string, rolls: {Roll}, at: Vector3, lifetime: number)`.
+**Interfaces — Produces:** `GearLooks.packStyle(rarity: string?): string` (the Backpack style for that rarity, else "RopeSackCanvas"); `LootService.dropPack(owner: string, look: string, rolls: {Roll}, at: Vector3, lifetime: number)`.
 
-- [ ] Spec: `packAsset("Standard") == "RucksackOlive"`, `packAsset(nil) == "RopeSackCanvas"`.
+- [ ] Spec: `packStyle("Standard") == "RucksackOlive"`, `packStyle(nil) == "RopeSackCanvas"`.
 - [ ] Run: FAIL. Implement: pack lies on the ground, anchored, non-colliding, prompt "Open" / "<NAME>'S PACK", hold 0.6 s; opening spills its rolls as public drops and removes it; it goes after `lifetime`. Players' bodies aren't kept on respawn.
 - [ ] Run: PASS; play: kill self with loot → one pack, no body after respawn. Commit.
 

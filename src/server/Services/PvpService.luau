@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local PvpConfig = require(Shared.Config.Pvp)
 local Expedition = require(Shared.Config.Expedition)
+local GearLooks = require(Shared.Config.GearLooks)
 local PvpRules = require(Shared.Util.PvpRules)
 local DataService = require(script.Parent.DataService)
 local CombatService = require(script.Parent.CombatService)
@@ -187,14 +188,17 @@ local function settle(player: Player, character: Model, killer: Model?)
 	local victimSide = sideOf(player)
 	local rogue = profile.rogueStatus.active
 	local bounty = profile.rogueStatus.bounty
+	local worn = InventoryService.getEquipped(player, "Backpack") -- the pack they leave looks like it
+	local style = GearLooks.packStyle(if worn then worn.rarity else nil)
 	local dropped = InventoryService.strip(player, function(item, _template): number
 		local have = item.count or 1
 		return have -- everything falls where you die; the knife and the issued kit never do (strip)
 	end, true)
 	InventoryService.removeIssued(player)
 	if #dropped > 0 and root then
-		-- it lies there a good while: there's a chance to go back for it (Config/Expedition)
-		LootService.dropPublic(dropped, root.Position, Expedition.DEATH_DROP_SECONDS)
+		-- it lies there in their pack a good while: there's a chance to go back for it
+		-- (Config/Expedition)
+		LootService.dropPack(player.DisplayName, style, dropped, root.Position, Expedition.DEATH_DROP_SECONDS)
 		InventoryService.notify(player, "YOU DROPPED EVERYTHING YOU CARRIED", "Warning")
 	elseif #dropped > 0 then
 		InventoryService.notify(player, "EVERYTHING YOU CARRIED IS LOST", "Warning")

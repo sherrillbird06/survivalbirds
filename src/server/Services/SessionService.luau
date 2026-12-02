@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Guard = require(ReplicatedStorage.Shared.Util.Guard)
-local CorpseService = require(script.Parent.CorpseService)
 local DataService = require(script.Parent.DataService)
 local TravelService = require(script.Parent.TravelService)
 local Arrival = require(script.Parent.Parent.Util.Arrival)
@@ -82,7 +81,8 @@ function SessionService.start()
 							and deployed[player]
 							and player.Character == character
 						then
-							CorpseService.keep(character) -- respawning removes the original
+							-- no body left behind: their pack lies there instead (PvpService, testers
+							-- 2026-12-02)
 							spawnCharacter(player)
 						end
 					end)

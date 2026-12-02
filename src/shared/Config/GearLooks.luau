@@ -89,6 +89,16 @@ function GearLooks.style(slot: string, rarity: string): string?
 	return entry.styles[rarity] or entry.styles.Standard
 end
 
+-- A dead player's pack standing on the ground (LootService.dropPack): the pathfinder pack, the one
+-- whose shoulder strap comes off (the others' straps are modelled round a torso and stick out like
+-- legs), in olive for anything better than Standard.
+GearLooks.PACK_LEAVES_OFF = table.freeze({ "Strap" })
+local PLAIN_PACKS: { [string]: boolean } = { Worn = true, Standard = true }
+function GearLooks.packStyle(rarity: string?): string
+	local better = rarity ~= nil and Rarities.get(rarity).id == rarity and not PLAIN_PACKS[rarity]
+	return if better then "PathfinderOlive" else "PathfinderCanvas"
+end
+
 -- What one worn item puts on the body: look key -> style id. Clothing shows its own look; gear
 -- shows its slot's style for its rarity; anything else (weapons, the gas mask) shows nothing here.
 function GearLooks.lookFor(template: Items.ItemTemplate, rarity: string): { [string]: string }

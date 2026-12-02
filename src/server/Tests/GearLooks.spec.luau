@@ -52,4 +52,14 @@ return function(t: Spec.T)
 		t.equal(masked.eyewear, "None")
 		t.equal(masked.gasMask, "MaskGM41ShakhtaBaked")
 	end)
+
+	t.test("a dead player's pack: the pathfinder, olive for better gear", function()
+		-- the one pack whose strap comes off (Assets.Gear.Backpack), so it stands on the ground
+		t.equal(GearLooks.packStyle(nil), "PathfinderCanvas", "no pack on")
+		t.equal(GearLooks.packStyle("Worn"), "PathfinderCanvas")
+		t.equal(GearLooks.packStyle("Standard"), "PathfinderCanvas")
+		t.equal(GearLooks.packStyle("HighEnd"), "PathfinderOlive")
+		t.equal(GearLooks.packStyle("Nonsense"), "PathfinderCanvas")
+		t.equal(GearLooks.PACK_LEAVES_OFF[1], "Strap")
+	end)
 end

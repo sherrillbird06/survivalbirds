@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Expedition = require(Shared.Config.Expedition)
+local GearLooks = require(Shared.Config.GearLooks)
 local Map = require(Shared.Config.Map)
 local Areas = require(Shared.Config.Areas)
 local Travel = require(Shared.Util.Travel)
@@ -190,11 +191,19 @@ local function onLeaving(player: Player)
 		-- the pack stays behind, but only for a real exit: a server shutting down removes everyone
 		-- before it says so, so this waits a moment first (DataService.holdLeave)
 		DataService.holdLeave(player, Expedition.COMBAT_LOG_GRACE, function()
+			local worn = InventoryService.getEquipped(player, "Backpack")
+			local style = GearLooks.packStyle(if worn then worn.rarity else nil)
 			local dropped = InventoryService.strip(player, function(item, _template): number
 				return item.count or 1
 			end, true)
 			if #dropped > 0 then
-				LootService.dropPublic(dropped, position, Expedition.DEATH_DROP_SECONDS)
+				LootService.dropPack(
+					player.DisplayName,
+					style,
+					dropped,
+					position,
+					Expedition.DEATH_DROP_SECONDS
+				)
 			end
 			InventoryService.removeIssued(player) -- as a death would: a fresh kit on coming back
 			profile.expedition.combatLogged = true
