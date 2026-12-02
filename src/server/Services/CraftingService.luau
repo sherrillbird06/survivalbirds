@@ -20,6 +20,10 @@ local InventoryService = require(script.Parent.InventoryService)
 
 local CraftingService = { priority = 42 }
 
+local rng = Random.new()
+-- a makeshift gun's gear score: the bottom (ItemRoll's level spread can't take it below zero)
+local MAKESHIFT_LEVEL = 3
+
 local function atBench(player: Player): boolean
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -60,8 +64,15 @@ local function craft(player: Player, recipeId: string)
 			return
 		end
 		-- the result first: if it won't fit, nothing is spent
-		local overflow =
-			InventoryService.grant(player, { ItemRoll.stack(template, recipe.count or 1) }, false)
+		local made: ItemRoll.Roll
+		if Items.isStackable(template) then
+			made = ItemRoll.stack(template, recipe.count or 1)
+		else
+			-- a makeshift gun: worn, at the bottom of the gear score, and rough
+			made = ItemRoll.equipment(template, recipe.rarity or "Worn", MAKESHIFT_LEVEL, rng)
+			made.condition = recipe.condition
+		end
+		local overflow = InventoryService.grant(player, { made }, false)
 		if #overflow > 0 then
 			InventoryService.notify(player, "NO ROOM FOR IT", "Warning")
 			return

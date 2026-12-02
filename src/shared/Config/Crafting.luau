@@ -12,6 +12,8 @@ export type Recipe = {
 	inputs: { [string]: number },
 	bench: boolean, -- needs the workbench
 	description: string,
+	rarity: string?, -- a weapon or gear output's rarity (default Worn)
+	condition: number?, -- a weapon output's condition, 0..1 (Config/Upkeep; default new)
 }
 
 local RECIPES: { Recipe } = {
@@ -68,6 +70,30 @@ local RECIPES: { Recipe } = {
 		inputs = { Scrap = 4, Chemicals = 3 },
 		bench = true,
 		description = "Heavy rifle rounds, loaded by hand.",
+	},
+	-- Makeshift guns (testers, 2026-12-02: "craft makeshift weapons until you get the good ones"):
+	-- always Worn, level 0 and at 55% condition, so they jam; a gun from the hot zones beats them.
+	{
+		id = "ScrapPistol",
+		name = "Scrap Pistol",
+		output = "ScrapPistol",
+		count = 1,
+		inputs = { Scrap = 6, Chemicals = 2 },
+		bench = true,
+		description = "A pistol rebuilt from scrap. It fires, mostly.",
+		rarity = "Worn",
+		condition = 0.55,
+	},
+	{
+		id = "ScrapCarbine",
+		name = "Scrap Carbine",
+		output = "ScrapCarbine",
+		count = 1,
+		inputs = { Scrap = 12, Chemicals = 4, Electronics = 1 },
+		bench = true,
+		description = "A carbine patched up with scrap and wire. Rough, loud, quick to jam.",
+		rarity = "Worn",
+		condition = 0.55,
 	},
 	{
 		id = "Maintain",

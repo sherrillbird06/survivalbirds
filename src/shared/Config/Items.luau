@@ -47,6 +47,7 @@ export type ItemTemplate = {
 	-- "Cult", "Raider"); loot tables name a pool as "Clothing:<pool>"
 	look: { [string]: string }?, -- clothing: Config/Appearance look slot -> style id
 	event: boolean?, -- an event reward: tagged EVENT in the pack
+	crafted: boolean?, -- only ever made at the bench (Config/Crafting): never found or sold
 }
 
 local STATS: { [string]: StatDef } = {
@@ -158,6 +159,30 @@ local TEMPLATES: { ItemTemplate } = {
 		weight = 0.4,
 		slot = "Melee",
 		weaponId = "Knife",
+	},
+	-- Makeshift guns (testers, 2026-12-02): bench-made from scrap on a found gun's pattern, always
+	-- worn and rough (Config/Crafting), so the real thing from the hot zones is plainly better.
+	{
+		id = "ScrapPistol",
+		displayName = "Scrap Pistol",
+		kind = "Weapon",
+		description = "A P9 frame rebuilt from scrap on the bench. It fires, mostly: clean it often.",
+		icon = "PST",
+		weight = 1.4,
+		slot = "Sidearm",
+		weaponId = "P9Sidearm",
+		crafted = true,
+	},
+	{
+		id = "ScrapCarbine",
+		displayName = "Scrap Carbine",
+		kind = "Weapon",
+		description = "An R-4 receiver patched up with scrap and wire. Rough, loud and quick to jam.",
+		icon = "AR",
+		weight = 3.9,
+		slot = "Primary",
+		weaponId = "R4Carbine",
+		crafted = true,
 	},
 	{
 		id = "Ammo556",
@@ -791,7 +816,7 @@ end
 function Items.ofKind(kind: Kind): { ItemTemplate }
 	local list = {}
 	for _, template in TEMPLATES do
-		if template.kind == kind and template.exoticTalent == nil then
+		if template.kind == kind and template.exoticTalent == nil and not template.crafted then
 			table.insert(list, template)
 		end
 	end
