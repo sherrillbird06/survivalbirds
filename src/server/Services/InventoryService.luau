@@ -24,6 +24,7 @@ local ItemRoll = require(Shared.Util.ItemRoll)
 local Supplies = require(Shared.Util.Supplies)
 local Kit = require(Shared.Util.Kit)
 local Items = require(Shared.Config.Items)
+local Upkeep = require(Shared.Config.Upkeep)
 local Rarities = require(Shared.Config.Rarities)
 local Wearables = require(Shared.Config.Wearables)
 local Weapons = require(Shared.Config.Weapons)
@@ -469,7 +470,9 @@ function InventoryService.service(player: Player)
 	for _, item in profile.inventory do
 		local template = Items.get(item.itemId)
 		if template and template.kind == "Weapon" then
-			item.condition = nil
+			-- as good as it can be made: new, or a makeshift gun's best (Config/Upkeep ceiling)
+			local ceiling = Upkeep.ceiling(template)
+			item.condition = if ceiling < 1 then ceiling else nil
 			item.jammed = nil
 		end
 	end
@@ -653,11 +656,13 @@ local function useConsumable(player: Player, item: Item, template: Items.ItemTem
 			InventoryService.notify(player, "NO GUN TO CLEAN", "Info")
 			return false
 		end
-		if (target.condition or 1) >= 0.99 and not target.jammed then
+		local targetTemplate = Items.get(target.itemId)
+		local ceiling = if targetTemplate then Upkeep.ceiling(targetTemplate) else 1
+		if (target.condition or 1) >= ceiling - 0.01 and not target.jammed then
 			InventoryService.notify(player, "IT'S CLEAN ALREADY", "Info")
 			return false
 		end
-		target.condition = math.min(1, (target.condition or 1) + amount)
+		target.condition = math.min(ceiling, (target.condition or 1) + amount)
 		target.jammed = nil
 		InventoryService.Maintained:Fire(player)
 	else

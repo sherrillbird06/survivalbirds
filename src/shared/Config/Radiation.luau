@@ -26,8 +26,8 @@ local Radiation = {
 	-- places with clean air (zone ids): the Undercroft (and its stand-in on the dev range)
 	CLEAN_ZONES = table.freeze({ "Undercroft" }),
 
-	-- How hot the air is where you stand, 0..4: 0 clean (the Undercroft), then the district's tier
-	-- (1 the outskirts, 2 the city, 3 the worst of it), 4 inside the military bunker. Hotter air
+	-- How hot the air is where you stand, 0..4: 0 clean (underground, a shelter, a clean district),
+	-- then the district's level (DISTRICT_LEVEL: 1 light, 2 hot, 3 deadly), 4 inside the vault. Hotter air
 	-- burns a filter faster and doses an open face faster; the Geiger counter and the watch read it.
 	LEVEL_SCALE = table.freeze({ [0] = 0, [1] = 1, [2] = 1.6, [3] = 2.5, [4] = 4 }) :: { [number]: number },
 	HOT_ZONES = table.freeze({ Bunker = 4 }) :: { [string]: number },

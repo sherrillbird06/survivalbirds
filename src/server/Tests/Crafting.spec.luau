@@ -7,6 +7,7 @@ local Spec = require(script.Parent.Spec)
 local Crafting = require(ReplicatedStorage.Shared.Config.Crafting)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
+local Upkeep = require(ReplicatedStorage.Shared.Config.Upkeep)
 
 return function(t: Spec.T)
 	t.test("makeshift guns are bench-made, worn and rough", function()
@@ -16,11 +17,21 @@ return function(t: Spec.T)
 			local r = recipe :: Crafting.Recipe
 			t.truthy(r.bench, `{id} needs the bench`)
 			t.equal(r.rarity, "Worn", id)
-			t.equal(r.condition, 0.55, id)
+			t.equal(r.condition, 0.3, id)
+			t.truthy(Upkeep.jamChance(r.condition :: number) > 0.02, `{id} jams from the first mag`)
 			local template = Items.get(r.output or "")
 			t.truthy(template ~= nil and template.kind == "Weapon", `{id} makes a weapon`)
 			t.truthy(Weapons.get((template :: any).weaponId) ~= nil, `{id} has a gun to hold`)
 		end
+	end)
+
+	t.test("cleaning a makeshift gun never makes it a good one", function()
+		for _, id in { "ScrapPistol", "ScrapCarbine" } do
+			local ceiling = Upkeep.ceiling(Items.get(id) :: any)
+			t.equal(ceiling, 0.4, id)
+			t.truthy(Upkeep.jamChance(ceiling) > 0, `{id} still jams at its best`)
+		end
+		t.equal(Upkeep.ceiling(Items.get("P9Sidearm") :: any), 1, "a found gun cleans up like new")
 	end)
 
 	t.test("the carbine costs more than the pistol", function()

@@ -72,7 +72,8 @@ local RECIPES: { Recipe } = {
 		description = "Heavy rifle rounds, loaded by hand.",
 	},
 	-- Makeshift guns (testers, 2026-12-02: "craft makeshift weapons until you get the good ones"):
-	-- always Worn, level 0 and at 55% condition, so they jam; a gun from the hot zones beats them.
+	-- always Worn, at the bottom of the gear score and at 30% condition, so they jam (and cleaning
+	-- only gets them to 40%: Config/Items maxCondition); a gun from the hot zones beats them.
 	{
 		id = "ScrapPistol",
 		name = "Scrap Pistol",
@@ -82,7 +83,7 @@ local RECIPES: { Recipe } = {
 		bench = true,
 		description = "A pistol rebuilt from scrap. It fires, mostly.",
 		rarity = "Worn",
-		condition = 0.55,
+		condition = 0.3,
 	},
 	{
 		id = "ScrapCarbine",
@@ -93,7 +94,7 @@ local RECIPES: { Recipe } = {
 		bench = true,
 		description = "A carbine patched up with scrap and wire. Rough, loud, quick to jam.",
 		rarity = "Worn",
-		condition = 0.55,
+		condition = 0.3,
 	},
 	{
 		id = "Maintain",

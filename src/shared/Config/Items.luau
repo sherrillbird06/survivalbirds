@@ -48,6 +48,7 @@ export type ItemTemplate = {
 	look: { [string]: string }?, -- clothing: Config/Appearance look slot -> style id
 	event: boolean?, -- an event reward: tagged EVENT in the pack
 	crafted: boolean?, -- only ever made at the bench (Config/Crafting): never found or sold
+	maxCondition: number?, -- the best a makeshift gun can be cleaned up to (Config/Upkeep ceiling)
 }
 
 local STATS: { [string]: StatDef } = {
@@ -172,6 +173,7 @@ local TEMPLATES: { ItemTemplate } = {
 		slot = "Sidearm",
 		weaponId = "P9Sidearm",
 		crafted = true,
+		maxCondition = 0.4, -- it always may jam (Config/Upkeep)
 	},
 	{
 		id = "ScrapCarbine",
@@ -183,6 +185,7 @@ local TEMPLATES: { ItemTemplate } = {
 		slot = "Primary",
 		weaponId = "R4Carbine",
 		crafted = true,
+		maxCondition = 0.4,
 	},
 	{
 		id = "Ammo556",

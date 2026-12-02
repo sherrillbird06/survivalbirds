@@ -28,6 +28,12 @@ function Upkeep.describeGun(condition: number): string
 	return "BARELY WORKS"
 end
 
+-- The best a gun can be made to run (a makeshift gun's `maxCondition`; else new). Cleaning and
+-- the workbench stop there.
+function Upkeep.ceiling(template: { maxCondition: number? }): number
+	return template.maxCondition or 1
+end
+
 -- Chance this pull jams at `condition`.
 function Upkeep.jamChance(condition: number): number
 	if condition >= Upkeep.JAM_FROM then

@@ -39,8 +39,13 @@ local rng = Random.new()
 
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
+local terrainParams = RaycastParams.new()
+terrainParams.FilterType = Enum.RaycastFilterType.Include
 local roomParams = OverlapParams.new()
 roomParams.FilterType = Enum.RaycastFilterType.Include
+-- a member's ground may stand this far above the land itself (a kerb, a floor): any more is a
+-- roof, a container or a bus
+local GROUND_ABOVE_LAND = 4
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -104,35 +109,65 @@ local function nearestPlayer(positions: { Vector3 }): number
 	return nearest
 end
 
--- Open ground a short walk from `from`, at about the player's height (not a roof, not water, not
--- inside a wall or a shelter, not over the area's edge). Nil if none turned up.
-local function spotNear(from: Vector3): Vector3?
+-- Whether one member could stand at (x, z), about `height` up: open, level ground on the land
+-- itself (not a roof, a container or a bus, not water, not a slope), inside the area and a
+-- district, outside every shelter, with room to stand. Its ground, or nil.
+local function standing(x: number, z: number, height: number, area: string): Vector3?
+	local top = Vector3.new(x, height + 80, z)
+	local hit = Workspace:Raycast(top, Vector3.yAxis * -240, groundParams)
+	local land = Workspace:Raycast(top, Vector3.yAxis * -240, terrainParams)
+	if
+		hit == nil
+		or land == nil
+		or hit.Material == Enum.Material.Water
+		or land.Material == Enum.Material.Water
+		or hit.Normal.Y < 0.8
+		or hit.Position.Y - land.Position.Y > GROUND_ABOVE_LAND
+		or not Areas.contains(area :: any, hit.Position)
+		or Map.districtAt(x, z) == nil
+		or calm(hit.Position)
+	then
+		return nil
+	end
+	local body = CFrame.new(hit.Position + Vector3.yAxis * 3.5)
+	if #Workspace:GetPartBoundsInBox(body, Vector3.new(3, 5, 3), roomParams) > 0 then
+		return nil
+	end
+	return hit.Position
+end
+
+-- Open ground a short walk from `from` where every member of `group` can stand on level ground
+-- (Config/Encounters footprint). Nil if none turned up.
+local function spotNear(from: Vector3, group: Encounters.Group): Vector3?
 	local map = Workspace:FindFirstChild("Map")
 	local include: { Instance } = { Workspace.Terrain }
 	if map then
 		table.insert(include, map)
 	end
 	groundParams.FilterDescendantsInstances = include
-	roomParams.FilterDescendantsInstances = include
+	terrainParams.FilterDescendantsInstances = { Workspace.Terrain }
+	roomParams.FilterDescendantsInstances = if map then { map } else {}
 	local area = Areas.current()
+	local footprint = Encounters.footprint(group)
 	for _ = 1, 10 do
 		local angle = rng:NextNumber() * math.pi * 2
 		local distance = rng:NextNumber(Encounters.RANGE.min, Encounters.RANGE.max)
-		local x = from.X + math.cos(angle) * distance
-		local z = from.Z + math.sin(angle) * distance
-		local hit = Workspace:Raycast(Vector3.new(x, from.Y + 80, z), Vector3.yAxis * -200, groundParams)
-		if
-			hit
-			and hit.Material ~= Enum.Material.Water
-			and hit.Normal.Y > 0.75
-			and math.abs(hit.Position.Y - from.Y) < 20
-			and Areas.contains(area, hit.Position)
-			and Map.districtAt(hit.Position.X, hit.Position.Z) ~= nil
-			and not calm(hit.Position)
-		then
-			local body = CFrame.new(hit.Position + Vector3.yAxis * 3.5)
-			if #Workspace:GetPartBoundsInBox(body, Vector3.new(4, 5, 4), roomParams) == 0 then
-				return hit.Position
+		local centre =
+			standing(from.X + math.cos(angle) * distance, from.Z + math.sin(angle) * distance, from.Y, area)
+		if centre then
+			local good = true
+			for _, offset in footprint do
+				local spot = if offset.Magnitude > 0
+					then standing(centre.X + offset.X, centre.Z + offset.Z, centre.Y, area)
+					else centre
+				-- every member on the same footing (they're all set down at the centre's height)
+				if spot == nil or math.abs(spot.Y - centre.Y) > 1.5 then
+					good = false
+					break
+				end
+			end
+			if good then
+				return centre
 			end
 		end
 	end
@@ -140,12 +175,12 @@ local function spotNear(from: Vector3): Vector3?
 end
 
 local function send(player: Player, root: BasePart): boolean
-	local spot = spotNear(root.Position)
+	-- who comes is picked by the air where the player is; where they turn up must suit them all
+	local group = Encounters.pick(Radiation.levelAt(root.Position), WorldClock.isNight(), rng)
+	local spot = spotNear(root.Position, group)
 	if spot == nil then
 		return false
 	end
-	local level = Radiation.levelAt(spot)
-	local group = Encounters.pick(level, WorldClock.isNight(), rng)
 	local entry: Active = { kind = group.kind, group = nil, owner = player, farSince = nil, wiped = false }
 	local function wiped()
 		entry.wiped = true
@@ -198,7 +233,7 @@ local function tick()
 		local entry = active[i]
 		local positions = membersOf(entry)
 		if entry.wiped or #positions == 0 then
-			table.remove(active, i)
+			remove(entry) -- despawns what's left if it went without dying
 		elseif nearestPlayer(positions) > Encounters.LEAVE then
 			entry.farSince = entry.farSince or now
 			if now - (entry.farSince :: number) > Encounters.LEAVE_SECONDS then

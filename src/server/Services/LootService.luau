@@ -164,16 +164,13 @@ end
 -- pack on the ground where they fell (Config/GearLooks packStyle: olive if theirs was better than
 -- Standard), holding everything they lost. Opening it spills it all around it as ordinary
 -- pickups. It goes after `lifetime`, opened or not.
-function LootService.dropPack(
+local function buildPack(
 	owner: string,
 	style: string,
 	rolls: { ItemRoll.Roll },
 	at: Vector3,
 	lifetime: number
 )
-	if #rolls == 0 then
-		return
-	end
 	local ground = groundAt(at)
 	local yaw = rng:NextNumber() * math.pi * 2
 	-- set down upright, its shoulder strap off
@@ -184,8 +181,7 @@ function LootService.dropPack(
 		GearLooks.PACK_LEAVES_OFF
 	)
 	if model == nil then
-		LootService.dropPublic(rolls, at, lifetime) -- no pack to put it in: as it always was
-		return
+		return false
 	end
 	-- set it down on the ground
 	local lowest = math.huge
@@ -249,6 +245,27 @@ function LootService.dropPack(
 			model:Destroy()
 		end
 	end)
+	return true
+end
+
+function LootService.dropPack(
+	owner: string,
+	style: string,
+	rolls: { ItemRoll.Roll },
+	at: Vector3,
+	lifetime: number
+)
+	if #rolls == 0 then
+		return
+	end
+	-- what they lost is already off them: whatever goes wrong with the pack, it still falls
+	local ok, built = pcall(buildPack, owner, style, rolls, at, lifetime)
+	if not ok or not built then
+		if not ok then
+			warn(`[LootService] the pack wouldn't build: {built}`)
+		end
+		LootService.dropPublic(rolls, at, lifetime) -- loose on the ground, as it always was
+	end
 end
 
 -- What an NPC had on (its Wearing attribute, NpcFactory: slot -> { item, rarity }) that comes off
@@ -322,7 +339,7 @@ local function onPickup(player: Player, id: string)
 end
 
 -- A gun found on top in bad air (Config/Loot weaponChance): any firearm, at that air's odds.
-local function gunRoll(baseLevel: number, air: LootConfig.Level): ItemRoll.Roll?
+local function gunRoll(baseLevel: number, baseBias: number, air: LootConfig.Level): ItemRoll.Roll?
 	local guns = {}
 	for _, template in Items.ofKind("Weapon") do
 		local def = if template.weaponId then Weapons.get(template.weaponId) else nil
@@ -336,7 +353,7 @@ local function gunRoll(baseLevel: number, air: LootConfig.Level): ItemRoll.Roll?
 	local template = guns[rng:NextInteger(1, #guns)]
 	return ItemRoll.equipment(
 		template,
-		ItemRoll.rarity(rng, math.min(1, air.bias)),
+		ItemRoll.rarity(rng, math.min(1, baseBias + air.bias)),
 		baseLevel + air.level,
 		rng
 	)
@@ -375,7 +392,11 @@ local function containerRoll(crate: BasePart): ({ ItemRoll.Roll }, string)
 	if pool ~= "Bunker" then
 		local poolTable = LootTables.get(pool)
 		if rng:NextNumber() < air.weaponChance then
-			local gun = gunRoll(if poolTable then poolTable.level else 100, air)
+			local gun = gunRoll(
+				if poolTable then poolTable.level else 100,
+				if poolTable then poolTable.rarityBias else 0,
+				air
+			)
 			if gun then
 				table.insert(rolls, gun)
 			end

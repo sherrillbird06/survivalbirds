@@ -119,7 +119,7 @@ end
 function WeaponModel.sling(model: Model, body: BasePart, offset: CFrame): Weld
 	local handle = model:FindFirstChild("Handle") :: BasePart
 	model.PrimaryPart = handle
-	model:PivotTo(body.CFrame * offset)
+	model:PivotTo(body.CFrame * offset * handle.PivotOffset) -- the pivot is the handle's, offset
 	local weld = Instance.new("Weld")
 	weld.Part0 = body
 	weld.Part1 = handle

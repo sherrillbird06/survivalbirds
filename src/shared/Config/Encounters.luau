@@ -82,6 +82,28 @@ local Encounters = {
 	CALM_ZONES = table.freeze({ "Safehouse", "Clinic", "Shelter", "Undercroft" }),
 }
 
+-- Where each member of `group` stands, from the spot it's sent to: a squad in a line along X,
+-- SQUAD_SPACING apart (AiService.spawnSquad), a pack in a ring PACK_RING across
+-- (CreatureService.spawnPack), with its centre. A spot is only good if all of these are.
+local SQUAD_SPACING = 5
+local PACK_RING = 4
+function Encounters.footprint(group: Group): { Vector3 }
+	local spots = {}
+	if group.kind == "Squad" then
+		local count = if group.roles then #group.roles else 1
+		for index = 1, count do
+			table.insert(spots, Vector3.new((index - (count + 1) / 2) * SQUAD_SPACING, 0, 0))
+		end
+	else
+		table.insert(spots, Vector3.zero)
+		for step = 0, 5 do
+			local angle = step / 6 * math.pi * 2
+			table.insert(spots, Vector3.new(math.cos(angle), 0, math.sin(angle)) * PACK_RING)
+		end
+	end
+	return spots
+end
+
 -- Who turns up in air of `level` (clamped 0..3), by day or by night.
 function Encounters.pick(level: number, night: boolean, rng: Random): Group
 	local roster = ROSTERS[math.clamp(math.floor(level), 0, 3)]

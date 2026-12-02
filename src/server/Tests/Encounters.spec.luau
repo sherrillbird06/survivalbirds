@@ -71,6 +71,22 @@ return function(t: Spec.T)
 		t.truthy(meanSize(3) > meanSize(0), "deadly air's squads are bigger")
 	end)
 
+	t.test("a group's footprint covers every member", function()
+		local five = Encounters.footprint({
+			kind = "Squad",
+			faction = "Scavengers",
+			roles = { "A", "B", "C", "D", "E" },
+		})
+		t.equal(#five, 5, "one spot per member")
+		t.near(five[1].X, -10, 0.001, "the line runs 5 studs apart along X (AiService.spawnSquad)")
+		t.near(five[5].X, 10, 0.001)
+		local pack = Encounters.footprint({ kind = "Pack", creature = "PackHunter" })
+		t.truthy(#pack >= 5, "the centre and a ring")
+		for _, offset in pack do
+			t.truthy(offset.Magnitude <= 4.001, "within the 4-stud ring (CreatureService.spawnPack)")
+		end
+	end)
+
 	t.test("the timings hold together", function()
 		t.truthy(Encounters.QUIET_SECONDS.min < Encounters.QUIET_SECONDS.max)
 		t.truthy(Encounters.RANGE.min < Encounters.RANGE.max)
