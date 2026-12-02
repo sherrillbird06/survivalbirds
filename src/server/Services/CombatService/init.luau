@@ -169,12 +169,7 @@ local function updateSlung(player: Player, state: CombatState)
 			and (state.item == nil or state.item.id ~= (item :: any).id)
 		then
 			local model = WeaponModel.build(def, false)
-			local handle = model.PrimaryPart or model:FindFirstChild("Handle") :: BasePart
-			local weld = Instance.new("Weld")
-			weld.Part0 = body
-			weld.Part1 = handle
-			weld.C0 = mount.offset
-			weld.Parent = handle
+			WeaponModel.sling(model, body, mount.offset) -- placed before it's joined (WeaponModel)
 			model.Parent = holder
 		end
 	end
@@ -222,6 +217,7 @@ local function equip(player: Player, slot: number)
 	end
 
 	local tool = WeaponModel.buildTool(def)
+	WeaponModel.placeInHand(character, tool) -- in the hand before it's joined (WeaponModel)
 	humanoid:EquipTool(tool)
 	WeaponModel.motorGrip(character, tool) -- so authored clips can move the magazine, bolt and slide
 	state.tool = tool

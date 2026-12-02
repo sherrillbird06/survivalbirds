@@ -110,6 +110,45 @@ function WeaponModel.buildTool(def: WeaponDef): Tool
 	return tool
 end
 
+-- A gun is always put where it will sit before it's joined to a body: welding one that still
+-- stands where it was built (the world origin) onto a player's character snaps it across the map,
+-- and the character freezes until its body changes again (testers: "you get stuck pulling out a
+-- weapon").
+
+-- Hangs `model` on `body` at `offset` (a slung gun on the back, thigh or hip): placed, then welded.
+function WeaponModel.sling(model: Model, body: BasePart, offset: CFrame): Weld
+	local handle = model:FindFirstChild("Handle") :: BasePart
+	model.PrimaryPart = handle
+	model:PivotTo(body.CFrame * offset)
+	local weld = Instance.new("Weld")
+	weld.Part0 = body
+	weld.Part1 = handle
+	weld.C0 = offset
+	weld.Parent = handle
+	return weld
+end
+
+-- Puts `tool` in the right hand's grip, where Humanoid:EquipTool will weld it. Call just before.
+function WeaponModel.placeInHand(character: Model, tool: Tool)
+	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+	local handle = tool:FindFirstChild("Handle")
+	if not (hand and hand:IsA("BasePart") and handle and handle:IsA("BasePart")) then
+		return
+	end
+	local grip = hand:FindFirstChild("RightGripAttachment")
+	local frame = if grip and grip:IsA("Attachment")
+		then hand.CFrame * grip.CFrame
+		else hand.CFrame * CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	local target = frame * tool.Grip:Inverse()
+	-- everything in the tool moves with its handle
+	local offset = target * handle.CFrame:Inverse()
+	for _, part in tool:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CFrame = offset * part.CFrame
+		end
+	end
+end
+
 -- The Tool's grip is a Weld, and animations can neither drive a Weld nor reach the parts beyond
 -- it. Swap it for a Motor6D with the same frames (it holds the gun exactly as the weld did) so the
 -- authored clips (Config/Clips) can move the gun's own parts on their motors from the Handle: the

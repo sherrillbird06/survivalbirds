@@ -168,10 +168,13 @@ function NpcFactory.build(
 	model.Parent = parent
 	root:SetNetworkOwner(nil)
 
-	if melee == nil then
-		humanoid:EquipTool(WeaponModel.buildTool(weapon))
-	elseif melee.blade ~= false then
-		humanoid:EquipTool(WeaponModel.buildBlade())
+	local tool = if melee == nil
+		then WeaponModel.buildTool(weapon)
+		elseif melee.blade ~= false then WeaponModel.buildBlade()
+		else nil
+	if tool then
+		WeaponModel.placeInHand(model, tool) -- in the hand before it's joined (WeaponModel)
+		humanoid:EquipTool(tool)
 	end
 	NpcAnimator.attach(humanoid)
 
