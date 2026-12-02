@@ -28,14 +28,15 @@ type Entry = {
 	farSince: number?,
 }
 
-local ACTIVATE_RANGE = 650
+local ACTIVATE_RANGE = 850
 local DEACTIVATE_RANGE = 1000
 local IDLE_SECONDS = 30
 local WITNESS_RANGE = 250
 local TICK = 2
 -- Room for quiet: each time a spawn could fill, it may stay empty for a while instead, more often
--- in the safer districts (by Config/Map tier). Dangerous places are reliably dangerous.
-local QUIET_CHANCE: { [number]: number } = { [1] = 0.45, [2] = 0.3, [3] = 0.1 }
+-- in the safer districts (by Config/Map tier). Dangerous places are reliably dangerous. Cut back
+-- after the first testers found nothing to fight (2026-12-02; EncounterService adds the rest).
+local QUIET_CHANCE: { [number]: number } = { [1] = 0.15, [2] = 0.1, [3] = 0 }
 local QUIET_SECONDS = { min = 480, max = 900 }
 local rng = Random.new()
 
