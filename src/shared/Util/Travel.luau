@@ -5,6 +5,7 @@
 
 local Areas = require(script.Parent.Parent.Config.Areas)
 local Hub = require(script.Parent.Parent.Config.Hub)
+local Map = require(script.Parent.Parent.Config.Map)
 local GameConfig = require(script.Parent.Parent.Config.Game)
 local Types = require(script.Parent.Parent.Types)
 
@@ -122,6 +123,31 @@ function Travel.waypoint(
 	end
 	local via = if area == "Hub" then `DOWN TO {name}` else `VIA THE UNDERCROFT TO {name}`
 	return gate.at, `{string.upper(gate.name)} · {via}`
+end
+
+-- Whether a teleport that failed this way (Enum.TeleportResult name) is worth trying again: a busy
+-- or full server may clear; not being allowed, a missing place or one already under way won't.
+function Travel.retryable(result: string): boolean
+	return result == "Failure" or result == "Flooded" or result == "GameFull" or result == "GameEnded"
+end
+
+-- Quest zones that sit inside a bigger site (MapService/Sites names them apart).
+local ZONE_SITES: { [string]: string } = { ScavCamp = "FuelDepot", HospitalAnnex = "HospitalMain" }
+
+-- Where a quest zone is, from anywhere in the game: its site, the site it's part of, or the middle
+-- of the district it names (quest markers across places, where the zone itself isn't built).
+function Travel.zoneTarget(zone: string): Vector3?
+	local site = Map.SITES[zone] or Map.SITES[ZONE_SITES[zone] or ""]
+	if site then
+		return site.position
+	end
+	for _, district in Map.DISTRICTS do
+		if district.id == zone then
+			local r = district.rect
+			return Vector3.new((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2)
+		end
+	end
+	return nil
 end
 
 -- The gate down closest to `position` in `area` (along the ground), or nil for the hub.

@@ -69,6 +69,19 @@ return function(t: Spec.T)
 		t.equal(Areas.LIST.SouthEast.shelter, Map.SITES.Clinic.position)
 	end)
 
+	t.test("a border wall is in pieces no longer than a part can be", function()
+		local Edges = require(game:GetService("ServerScriptService").Server.Services.MapService.Edges)
+		local pieces = Edges.pieces(-7168, 7168)
+		t.truthy(#pieces >= 7, "14,336 studs takes several")
+		local at = -7168
+		for _, piece in pieces do
+			t.equal(piece[1], at, "no gap")
+			t.truthy(piece[2] - piece[1] <= 2048, "each within a part's 2,048")
+			at = piece[2]
+		end
+		t.equal(at, 7168, "to the end")
+	end)
+
 	t.test("a crop keeps only what is in the area", function()
 		local keep = Areas.keeps("SouthEast")
 		t.truthy(keep(Map.SITES.Clinic.position), "the Clinic stays in the South-east")

@@ -22,6 +22,7 @@ local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local ZoneService = require(script.Parent.ZoneService)
 local TravelService = require(script.Parent.TravelService)
+local Arrival = require(script.Parent.Parent.Util.Arrival)
 
 local NOTICE_DELAY = 2.5 -- seconds after spawning, so the message isn't lost in the fade-in
 
@@ -42,8 +43,20 @@ type Body = { position: Vector3, alive: boolean, at: number }
 local lastBody: { [Player]: Body } = {}
 local BODY_FRESH = 2 -- seconds: only a body removed just now is the one they left in
 
+-- arrivals stand on the world itself: not on whoever got there first, nor on a roof nobody sees
 local groundParams = RaycastParams.new()
-groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.FilterType = Enum.RaycastFilterType.Include
+
+local function groundAt(position: Vector3): Vector3?
+	local include: { Instance } = { Workspace.Terrain }
+	local map = Workspace:FindFirstChild("Map")
+	if map then
+		table.insert(include, map)
+	end
+	groundParams.FilterDescendantsInstances = include
+	local hit = Workspace:Raycast(position + Vector3.yAxis * 600, Vector3.yAxis * -1200, groundParams)
+	return if hit then hit.Position else nil
+end
 
 local function isSafe(position: Vector3): boolean
 	for _, zoneId in PvpConfig.SAFE_ZONES do
@@ -57,6 +70,25 @@ end
 local function placeName(position: Vector3): string
 	local district = Map.districtAt(position.X, position.Z)
 	return if district then string.upper(district.displayName) else "THE WASTE"
+end
+
+-- Puts a just-arrived character where `arrival` says (Util/Travel.arrival), stepping aside from
+-- anyone already standing there (Util/Arrival), and says where they are.
+function ExpeditionService.place(player: Player, character: Model, arrival: Travel.Arrival, headline: string)
+	local position = arrival.at
+	pcall(function()
+		player:RequestStreamAroundAsync(position)
+	end)
+	local root = rootOf(character)
+	if root == nil or character.Parent == nil then
+		return
+	end
+	-- stations and gates are kept at ground level (y 0): stand on the ground there
+	local ground = if arrival.kind == "Logout" then position else (groundAt(position) or position)
+	local spot = Arrival.spot(character, ground)
+	character:PivotTo(CFrame.new(spot + Vector3.yAxis * 3))
+	task.wait(NOTICE_DELAY)
+	InventoryService.notify(player, `{headline} · {placeName(spot)}`, "Info")
 end
 
 local function onSpawned(player: Player, character: Model)
@@ -84,26 +116,10 @@ local function onSpawned(player: Player, character: Model)
 		expedition.logout = nil
 	end
 	if arrival then
-		local position = arrival.at
 		local headline = if arrival.kind == "Logout"
 			then "BACK WHERE YOU LEFT OFF"
 			else string.upper(Areas.LIST[area].displayName)
-		task.spawn(function()
-			pcall(function()
-				player:RequestStreamAroundAsync(position)
-			end)
-			local root = rootOf(character)
-			if root and character.Parent then
-				-- stations and gates are kept at ground level (y 0): stand on whatever is there
-				groundParams.FilterDescendantsInstances = { character }
-				local hit =
-					Workspace:Raycast(position + Vector3.yAxis * 600, Vector3.yAxis * -1200, groundParams)
-				local ground = if arrival.kind == "Logout" or hit == nil then position else hit.Position
-				character:PivotTo(CFrame.new(ground + Vector3.yAxis * 3))
-				task.wait(NOTICE_DELAY)
-				InventoryService.notify(player, `{headline} · {placeName(ground)}`, "Info")
-			end
-		end)
+		task.spawn(ExpeditionService.place, player, character, arrival, headline)
 	end
 
 	task.delay(NOTICE_DELAY, function()

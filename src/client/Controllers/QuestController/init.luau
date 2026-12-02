@@ -175,9 +175,10 @@ function QuestController.getWaypoint(): (Vector3?, string?)
 	if part == nil and objective.zone then
 		part = taggedWith("Zone", "ZoneId", objective.zone)
 	end
-	if part == nil and Map.WORLD == "Greybox" and objective.zone and Map.SITES[objective.zone] then
+	local zoneAt = if objective.zone then Travel.zoneTarget(objective.zone) else nil
+	if part == nil and Map.WORLD == "Greybox" and zoneAt then
 		-- in another area's place: the way there (Util/Travel.waypoint)
-		local at, note = Travel.waypoint(Areas.current(), myPosition(), Map.SITES[objective.zone].position)
+		local at, note = Travel.waypoint(Areas.current(), myPosition(), zoneAt)
 		return at, note or objective.text
 	end
 	return if part then part.Position else nil, objective.text

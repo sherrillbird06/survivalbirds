@@ -41,6 +41,9 @@
 --   "climb"                    -> takes the Undercroft's stairwell up
 --   "down", gateId             -> takes a gate down to the Undercroft
 --   "travelling"               -> whether the player is on their way to another place
+--   "logout", area             -> sets a logout spot at that area's main station
+--   "teleports", on?           -> lets Studio really attempt teleports (they fail), to test failures
+--   "arrive", gateId           -> places the character as if it had just come up through that gate
 --   "leave"                    -> runs what leaving the game does to the profile (logout place,
 --                                 combat-log drop) without leaving; returns the expedition state
 
@@ -70,6 +73,7 @@ local ApexService = require(script.Parent.ApexService)
 local CreatureService = require(script.Parent.CreatureService)
 local BunkerService = require(script.Parent.BunkerService)
 local TravelService = require(script.Parent.TravelService)
+local ExpeditionService = require(script.Parent.ExpeditionService)
 local Travel = require(ReplicatedStorage.Shared.Util.Travel)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 
@@ -455,6 +459,35 @@ local function invoke(command: string, ...: any): any
 		return "no such gate here"
 	elseif command == "travelling" then
 		return tostring(TravelService.isTravelling(player))
+	elseif command == "logout" then
+		-- as if they'd quit out in that area, at its main station (for a rejoin's trip back)
+		local area = if type(args[1]) == "string" then args[1] else ""
+		local def = Areas.LIST[area]
+		local profile = DataService.get(player)
+		if def == nil or def.gates[1] == nil or profile == nil then
+			return "no such area"
+		end
+		local at = def.gates[1].at
+		profile.expedition.logout = { x = at.X, y = at.Y, z = at.Z, area = area }
+		return `logout spot in {area}`
+	elseif command == "teleports" then
+		TravelService.setStudioTeleports(args[1] ~= false)
+		return `studio teleports {if args[1] ~= false then "on" else "off"}`
+	elseif command == "arrive" then
+		local area = Areas.current()
+		local character = player.Character
+		if character == nil then
+			return "no character"
+		end
+		local gate = if type(args[1]) == "string" then args[1] else nil
+		local arrival = Travel.arrival(area, { area = area, gate = gate, at = os.time() }, nil, os.time())
+		ExpeditionService.place(player, character, arrival, "QA ARRIVAL")
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		return if root
+			then `{arrival.kind} at {math.floor(root.Position.X)},{math.floor(root.Position.Y)},{math.floor(
+				root.Position.Z
+			)}`
+			else "?"
 	elseif command == "leave" then
 		DataService.Leaving:Fire(player)
 		DataService.settleHold(player) -- as if the server stayed up through the grace

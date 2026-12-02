@@ -34,8 +34,21 @@ type Departure = {
 	range: number,
 }
 
+-- One trip: everyone sent together, and how it's going.
+type Trip = {
+	placeId: number,
+	area: AreaId,
+	attempts: number,
+	startedAt: number, -- os.clock()
+	pending: boolean, -- a retry is waiting to go
+	waiting: { [Player]: boolean }, -- who that retry takes
+	failText: string,
+	onAbandon: ((Player) -> ())?, -- what happens to a rider whose trip is given up
+}
+
 local TICK = 0.5
 local RETRIES = 3
+local TRIP_TIMEOUT = 30 -- a rider still here this long after leaving never went
 local PLATFORM_RANGE = 70 -- the platform and the train car
 local GATE_RANGE = 24
 local BOARD_REACH = 24 -- how close to the board a choice is accepted from
@@ -43,7 +56,8 @@ local BOARD_REACH = 24 -- how close to the board a choice is accepted from
 local TravelService = { priority = 40 }
 
 local departures: { [string]: Departure } = {}
-local travelling: { [Player]: { placeId: number, area: AreaId, attempts: number } } = {}
+local travelling: { [Player]: Trip } = {}
+local studioTeleports = false -- QA: let Studio really try (they fail there), to test failures
 local platform: Vector3? = nil -- the board on the Undercroft's platform (HubService)
 local stairwell: Vector3? = nil -- the foot of the Undercroft's stairwell (HubService)
 
@@ -66,45 +80,87 @@ local function setRecord(player: Player, record: Types.TravelRecord?)
 	end
 end
 
--- A trip that didn't happen: nothing changes for the player but the notice.
-local function abandon(player: Player, text: string)
+-- A trip that didn't happen: nothing changes for the player but the notice (and, for a trip back
+-- out to a logout spot, being let into the Undercroft instead).
+local function abandon(player: Player)
+	local trip = travelling[player]
 	travelling[player] = nil
 	setRecord(player, nil)
-	if player.Parent == Players then
-		InventoryService.notify(player, text, "Warning")
-	end
-end
-
-local function teleport(placeId: number, players: { Player })
-	local options = Instance.new("TeleportOptions")
-	-- only the client's menu reads this (to go straight in); where they arrive is in the profile
-	options:SetTeleportData({ travelled = true })
-	local ok, err = pcall(function()
-		TeleportService:TeleportAsync(placeId, players, options)
-	end)
-	if not ok then
-		warn(`[TravelService] teleport to {placeId} failed: {err}`)
-		for _, player in players do
-			local trip = travelling[player]
-			if trip then
-				trip.attempts += 1
-				if trip.attempts >= RETRIES then
-					abandon(player, "THE TRAIN COULDN'T LEAVE · TRY AGAIN")
-				else
-					task.delay(2 * trip.attempts, function()
-						if travelling[player] == trip and player.Parent == Players then
-							teleport(placeId, { player })
-						end
-					end)
-				end
-			end
+	if player.Parent == Players and trip then
+		InventoryService.notify(player, trip.failText, "Warning")
+		if trip.onAbandon then
+			trip.onAbandon(player)
 		end
 	end
 end
 
+local retry: (trip: Trip, riders: { Player }, result: string) -> ()
+
+-- Teleports the riders still on `trip` together.
+local function teleport(trip: Trip, players: { Player })
+	local riders = {}
+	for _, player in players do
+		if travelling[player] == trip and player.Parent == Players then
+			table.insert(riders, player)
+		end
+	end
+	if #riders == 0 then
+		return
+	end
+	local options = Instance.new("TeleportOptions")
+	-- only the client's menu reads this (to go straight in); where they arrive is in the profile
+	options:SetTeleportData({ travelled = true })
+	local ok, err = pcall(function()
+		TeleportService:TeleportAsync(trip.placeId, riders, options)
+	end)
+	if not ok then
+		warn(`[TravelService] teleport to {trip.placeId} failed: {err}`)
+		retry(trip, riders, "Failure")
+	end
+end
+
+-- One retry at a time per trip, taking everyone who failed meanwhile together; given up when the
+-- failure won't pass (Util/Travel.retryable) or after RETRIES tries.
+retry = function(trip: Trip, riders: { Player }, result: string)
+	for _, player in riders do
+		if travelling[player] == trip then
+			trip.waiting[player] = true
+		end
+	end
+	if trip.pending then
+		return
+	end
+	trip.attempts += 1
+	if not Travel.retryable(result) or trip.attempts >= RETRIES then
+		for player in trip.waiting do
+			abandon(player)
+		end
+		table.clear(trip.waiting)
+		return
+	end
+	trip.pending = true
+	task.delay(2 * trip.attempts, function()
+		trip.pending = false
+		local again = {}
+		for player in trip.waiting do
+			table.insert(again, player)
+		end
+		table.clear(trip.waiting)
+		trip.startedAt = os.clock()
+		teleport(trip, again)
+	end)
+end
+
 -- Sends `players` to `area`: each one's trip is written into their profile first (the arriving
--- server places them by it), then they leave together.
-function TravelService.send(players: { Player }, area: AreaId, gates: { [Player]: string | false }?)
+-- server places them by it), then they leave together. `onAbandon` runs for anyone whose trip is
+-- given up (and `failText` is what they're told).
+function TravelService.send(
+	players: { Player },
+	area: AreaId,
+	gates: { [Player]: string | false }?,
+	onAbandon: ((Player) -> ())?,
+	failText: string?
+)
 	local placeId = Areas.placeIdOf(area)
 	local label = Areas.LIST[area].displayName
 	local going = {}
@@ -119,7 +175,7 @@ function TravelService.send(players: { Player }, area: AreaId, gates: { [Player]
 	if #going == 0 then
 		return
 	end
-	if RunService:IsStudio() or placeId == nil then
+	if (RunService:IsStudio() and not studioTeleports) or placeId == nil then
 		-- no places to go to here: say where it would have gone, and leave everyone where they are
 		for _, player in going do
 			setRecord(player, nil)
@@ -127,10 +183,20 @@ function TravelService.send(players: { Player }, area: AreaId, gates: { [Player]
 		end
 		return
 	end
+	local trip: Trip = {
+		placeId = placeId :: number,
+		area = area,
+		attempts = 0,
+		startedAt = os.clock(),
+		pending = false,
+		waiting = {},
+		failText = failText or "THE TRAIN COULDN'T LEAVE · TRY AGAIN",
+		onAbandon = onAbandon,
+	}
 	for _, player in going do
-		travelling[player] = { placeId = placeId, area = area, attempts = 0 }
+		travelling[player] = trip
 	end
-	task.spawn(teleport, placeId, going)
+	task.spawn(teleport, trip, going)
 end
 
 -- Whether a player is on their way out to another place (their leaving isn't a quit).
@@ -260,10 +326,20 @@ function TravelService.goDown(player: Player, gate: Areas.Gate)
 	join(player, `Down@{gate.id}`, "Hub", nil, Travel.GATE_SECONDS, gate.at, GATE_RANGE * 3)
 end
 
+-- QA: let Studio really attempt teleports (they fail there) to test the failure handling.
+function TravelService.setStudioTeleports(on: boolean)
+	studioTeleports = on
+end
+
 -- Deploying in the Undercroft with a logout spot out in an area: straight back there (Util/Travel
--- arrival puts them on the spot). True when they're on their way, so nothing spawns here.
-function TravelService.resume(player: Player): boolean
-	if Map.WORLD ~= "Greybox" or Areas.current() ~= "Hub" or RunService:IsStudio() then
+-- arrival puts them on the spot). True when they're on their way, so nothing spawns here; if the
+-- trip is given up, the spot is dropped and `spawnHere` lets them into the Undercroft instead.
+function TravelService.resume(player: Player, spawnHere: (Player) -> ()): boolean
+	if
+		Map.WORLD ~= "Greybox"
+		or Areas.current() ~= "Hub"
+		or (RunService:IsStudio() and not studioTeleports)
+	then
 		return false
 	end
 	local profile = DataService.get(player)
@@ -272,10 +348,16 @@ function TravelService.resume(player: Player): boolean
 		return false
 	end
 	local area = logout.area or Areas.areaAt(Vector3.new(logout.x, logout.y, logout.z))
-	if area == nil or area == "Hub" or Areas.placeIdOf(area) == nil then
+	if area == nil or area == "Hub" or Areas.LIST[area] == nil or Areas.placeIdOf(area) == nil then
 		return false
 	end
-	TravelService.send({ player }, area, nil)
+	TravelService.send({ player }, area, nil, function(left: Player)
+		local leftProfile = DataService.get(left)
+		if leftProfile then
+			leftProfile.expedition.logout = nil -- or every rejoin would try again
+		end
+		spawnHere(left)
+	end, "COULDN'T GET BACK OUT THERE · YOU'RE IN THE UNDERCROFT")
 	return travelling[player] ~= nil
 end
 
@@ -382,20 +464,11 @@ function TravelService.init()
 	TeleportService.TeleportInitFailed:Connect(
 		function(player: Player, result: Enum.TeleportResult, message: string)
 			local trip = travelling[player]
-			if trip == nil then
-				return
+			if trip == nil or result == Enum.TeleportResult.IsTeleporting then
+				return -- not ours, or already on its way
 			end
 			warn(`[TravelService] {player.UserId} couldn't leave ({result.Name}): {message}`)
-			trip.attempts += 1
-			if trip.attempts >= RETRIES then
-				abandon(player, "THE TRAIN COULDN'T LEAVE · TRY AGAIN")
-			else
-				task.delay(2 * trip.attempts, function()
-					if travelling[player] == trip and player.Parent == Players then
-						teleport(trip.placeId, { player })
-					end
-				end)
-			end
+			retry(trip, { player }, result.Name)
 		end
 	)
 end
@@ -410,6 +483,17 @@ function TravelService.start()
 			for _, departure in departures do
 				if now >= departure.leavesAt then
 					leave(departure)
+				end
+			end
+			-- a rider who should have left long ago and is still here never went
+			local clock = os.clock()
+			for player, trip in travelling do
+				if
+					player.Parent == Players
+					and not trip.pending
+					and clock - trip.startedAt > TRIP_TIMEOUT
+				then
+					abandon(player)
 				end
 			end
 			task.wait(TICK)

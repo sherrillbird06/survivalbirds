@@ -41,7 +41,15 @@ function SessionService.deploy(player: Player): boolean
 	if DataService.get(player) == nil or alive(player) or deployed[player] then
 		return false
 	end
-	if TravelService.resume(player) then
+	if
+		TravelService.resume(player, function(left: Player)
+			-- couldn't get back out there: into the Undercroft after all
+			if left.Parent == Players and not alive(left) and not deployed[left] then
+				deployed[left] = true
+				spawnCharacter(left)
+			end
+		end)
+	then
 		return true -- logged out out in an area: going straight back there (TravelService)
 	end
 	deployed[player] = true

@@ -16,6 +16,7 @@ local TERRAIN_MARGIN = 600 -- studs of ground kept past a border, for the view
 local BIG_MODEL = 400 -- a model wider than this is judged piece by piece, not by its pivot
 local CHUNK = 1024 -- terrain is cleared in blocks this wide
 local LOW, HIGH = -260, 520 -- the height terrain and walls span (the metro floor is at -64)
+local PIECE = 2000 -- a part is at most 2,048 studs long: a border's wall and ridge go in pieces
 
 local Edges = {}
 
@@ -110,6 +111,18 @@ function Edges.borders(area: Areas.AreaId): { Border }
 	return out
 end
 
+-- A border's length cut into pieces no longer than a part can be, end to end.
+function Edges.pieces(from: number, to: number): { { number } }
+	local out = {}
+	local at = from
+	while at < to do
+		local stop = math.min(at + PIECE, to)
+		table.insert(out, { at, stop })
+		at = stop
+	end
+	return out
+end
+
 -- Closes every border `area` shares with another area: a ridge of broken rock and, on its crest,
 -- a wall nobody sees (Collider) that runs from under the metro to the sky.
 function Edges.close(area: Areas.AreaId, parent: Instance, rng: Random)
@@ -121,10 +134,28 @@ function Edges.close(area: Areas.AreaId, parent: Instance, rng: Random)
 			local d = border.at + border.inward * depth
 			return if border.axis == "X" then Vector3.new(d, 0, s) else Vector3.new(s, 0, d)
 		end
-		-- the ridge: a solid rock core with boulders heaped along it
-		local mid = point(along / 2, 30)
-		local size = if border.axis == "X" then Vector3.new(60, 90, along) else Vector3.new(along, 90, 60)
-		terrain:FillBlock(CFrame.new(mid + Vector3.new(0, 15, 0)), size, Enum.Material.Rock)
+		-- the ridge: a solid rock core with boulders heaped along it, and on its crest a wall nobody
+		-- sees, both in pieces a part (and a terrain block) can hold
+		for _, piece in Edges.pieces(0, along) do
+			local length = piece[2] - piece[1]
+			local mid = point((piece[1] + piece[2]) / 2, 30)
+			local size = if border.axis == "X"
+				then Vector3.new(60, 90, length)
+				else Vector3.new(length, 90, 60)
+			terrain:FillBlock(CFrame.new(mid + Vector3.new(0, 15, 0)), size, Enum.Material.Rock)
+			local wall = Instance.new("Part")
+			wall.Name = "Collider"
+			wall.Anchored = true
+			wall.Transparency = 1
+			wall.CanQuery = false
+			wall.CanTouch = false
+			wall.CastShadow = false
+			wall.Size = if border.axis == "X"
+				then Vector3.new(8, HIGH - LOW, length)
+				else Vector3.new(length, HIGH - LOW, 8)
+			wall.Position = Vector3.new(mid.X, (LOW + HIGH) / 2, mid.Z)
+			wall.Parent = parent
+		end
 		local t = 0
 		while t < along do
 			local at = point(t, 30 + rng:NextNumber(-20, 20))
@@ -135,19 +166,6 @@ function Edges.close(area: Areas.AreaId, parent: Instance, rng: Random)
 			)
 			t += rng:NextNumber(40, 70)
 		end
-		local wall = Instance.new("Part")
-		wall.Name = "Collider"
-		wall.Anchored = true
-		wall.Transparency = 1
-		wall.CanQuery = false
-		wall.CanTouch = false
-		wall.CastShadow = false
-		local wallMid = point(along / 2, 30)
-		wall.Size = if border.axis == "X"
-			then Vector3.new(8, HIGH - LOW, along)
-			else Vector3.new(along, HIGH - LOW, 8)
-		wall.Position = Vector3.new(wallMid.X, (LOW + HIGH) / 2, wallMid.Z)
-		wall.Parent = parent
 	end
 end
 

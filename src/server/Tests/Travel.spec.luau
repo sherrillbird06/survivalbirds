@@ -106,6 +106,27 @@ return function(t: Spec.T)
 		t.truthy(boardNote and string.find(boardNote, "NORTH") ~= nil)
 	end)
 
+	t.test("only a failure that can pass is tried again", function()
+		t.truthy(Travel.retryable("Failure"))
+		t.truthy(Travel.retryable("Flooded"))
+		t.truthy(Travel.retryable("GameFull"))
+		t.truthy(not Travel.retryable("Unauthorized"), "never going to be allowed")
+		t.truthy(not Travel.retryable("GameNotFound"))
+		t.truthy(not Travel.retryable("IsTeleporting"), "already on its way")
+	end)
+
+	t.test("every quest zone has somewhere to point", function()
+		t.equal(Travel.zoneTarget("RadioTower"), Map.SITES.RadioTower.position)
+		t.equal(Travel.zoneTarget("ScavCamp"), Map.SITES.FuelDepot.position, "the fuel depot's camp")
+		t.equal(Travel.zoneTarget("HospitalAnnex"), Map.SITES.HospitalMain.position)
+		local contested = Travel.zoneTarget("Contested")
+		t.truthy(
+			contested ~= nil and Areas.areaAt(contested :: Vector3) == "SouthEast",
+			"a district: its middle"
+		)
+		t.equal(Travel.zoneTarget("Nowhere"), nil)
+	end)
+
 	t.test("the nearest gate is the closest one in the area", function()
 		local nearRail = Travel.nearestGate("North", Vector3.new(5100, 0, -3500))
 		t.equal(nearRail and nearRail.id, "RailYardHatch")
