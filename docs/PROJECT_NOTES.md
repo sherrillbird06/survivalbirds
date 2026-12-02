@@ -61,6 +61,19 @@ hub was joined live from this PC; the trips between places still need a live run
 Studio throttles to 15 fps when its window isn't in front, so measure frame rate with it in
 front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scripts keep running.
 
+## The air and the encounters (0.15.0)
+
+- **Radiation by district** (`Config/Radiation.DISTRICT_LEVEL`): clean (Suburbs, Hospital, Ridge),
+  light (Reservoir, Rail Yard, Downtown, Port), hot (Financial, Industrial), deadly (Contested),
+  and the vault's own 4. Shelters (Safehouse, Clinic, Shelter zones) are clean air. The server sets
+  `SafeAir` (no radiation here) for the HUD, sounds and watch; `CleanAir` still means underground
+  (trading).
+- **Loot by air** (`Config/Loot.LEVELS`): the worse the air, the fuller and better the containers,
+  with an extra gun in hot and deadly air and an extra filter at every level.
+- **Encounters** (`Config/Encounters`, `EncounterService`): a group turns up 140-220 studs from a
+  player it's been quiet around for 75-120 s, picked by the air; it slips away when nobody is within
+  900 studs for 30 s. Not in the Undercroft or on the dev range.
+
 ## Testing
 
 - **Scripted QA:** `ServerStorage.AG_DevQA:Invoke(command, ...)` in Studio; the commands are
