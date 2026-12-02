@@ -1,10 +1,10 @@
 --!strict
 -- The fallout (Config/Radiation). Once a second, for every living player: in clean air (the
--- Undercroft) the dose bleeds away; outside, a mask with a filter keeps it from climbing and burns
+-- Undercroft, a shelter, a clean district) the dose bleeds away; in irradiated air, a mask with a filter keeps it from climbing and burns
 -- the filter down, putting in the next one from the pack when it runs out; with no mask or no
 -- filter the dose climbs (slower in clothing with radiation resistance), and past SICK_AT it does
 -- damage. The character carries the state for the HUD: RadDose (0..1), FilterLeft (seconds),
--- Filters (spares), Masked, CleanAir.
+-- Filters (spares), Masked, CleanAir (underground), SafeAir (no radiation here), RadLevel.
 -- The issued kit (Config/Wearables) gives every respawn a mask and a filter, so a fresh character
 -- isn't trapped underground.
 
@@ -13,7 +13,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Radiation = require(Shared.Config.Radiation)
-local Map = require(Shared.Config.Map)
 
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -23,15 +22,20 @@ local doses: { [Player]: number } = {}
 
 local RadiationService = { priority = 60 }
 
--- How hot the air is where the player stands (Config/Radiation LEVEL_SCALE).
+-- How hot the air is where the player stands (Config/Radiation LEVEL_SCALE): the vault's own,
+-- clean in a shelter, else the district's.
 local function levelAt(player: Player, root: BasePart): number
 	for zoneId, level in Radiation.HOT_ZONES do
 		if ZoneService.isIn(player, zoneId) then
 			return level
 		end
 	end
-	local district = Map.districtAt(root.Position.X, root.Position.Z)
-	return if district then math.clamp(district.tier, 1, 3) else 1
+	for _, zoneId in Radiation.SHELTERED_ZONES do
+		if ZoneService.isIn(player, zoneId) then
+			return 0
+		end
+	end
+	return Radiation.levelAt(root.Position)
 end
 
 local function inCleanAir(player: Player): boolean
@@ -55,10 +59,11 @@ local function step(player: Player)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local level = if clean or root == nil then 0 else levelAt(player, root)
 	local scale = Radiation.LEVEL_SCALE[level] or 1
+	local safe = clean or level == 0
 	local masked = InventoryService.getEquipped(player, "Mask") ~= nil
 	local spares = InventoryService.countItem(player, Radiation.FILTER_ITEM, "any")
 	local protected = false
-	if clean then
+	if safe then
 		dose = math.max(0, dose - Radiation.DECAY_SAFE)
 	else
 		if masked and profile.filterSeconds <= 0 and spares > 0 then
@@ -88,7 +93,7 @@ local function step(player: Player)
 		end
 	end
 	doses[player] = dose
-	if dose > Radiation.SICK_AT and not clean then -- clean air stops the harm at once; the dose bleeds off after
+	if dose > Radiation.SICK_AT and not safe then -- clean air stops the harm at once; the dose bleeds off after
 		local share = (dose - Radiation.SICK_AT) / (Radiation.MAX_DOSE - Radiation.SICK_AT)
 		humanoid:TakeDamage(Radiation.MAX_DAMAGE * share)
 	end
@@ -97,6 +102,7 @@ local function step(player: Player)
 	character:SetAttribute("Filters", spares)
 	character:SetAttribute("Masked", masked)
 	character:SetAttribute("CleanAir", clean)
+	character:SetAttribute("SafeAir", safe)
 	character:SetAttribute("RadLevel", level)
 end
 

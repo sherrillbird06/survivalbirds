@@ -169,7 +169,7 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local left = character:GetAttribute("FilterLeft")
 		local seconds = if type(left) == "number" then left else 0
 		local wearing = character:GetAttribute("Masked") == true
-		local clean = character:GetAttribute("CleanAir") == true
+		local clean = character:GetAttribute("SafeAir") == true -- underground, a shelter, a clean district
 		local levelValue = character:GetAttribute("RadLevel")
 		local level = if type(levelValue) == "number" then levelValue else 0
 		local exposed = not clean and not (wearing and seconds > 0)

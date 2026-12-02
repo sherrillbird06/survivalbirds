@@ -16,6 +16,7 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
 local Areas = require(Shared.Config.Areas)
+local Radiation = require(Shared.Config.Radiation)
 local Travel = require(Shared.Util.Travel)
 local MenuController = require(script.Parent.MenuController)
 
@@ -91,6 +92,7 @@ local function buildBoard()
 		Theme.TEXT_DIM
 	)
 	firstButton = nil
+	local firstClean = false -- a controller starts on the first stop in clean air
 	for _, area in Areas.SURFACE do
 		local def = Areas.LIST[area]
 		local head = label(panel, string.upper(def.displayName), 15, Theme.FONT_BOLD, Theme.TEXT)
@@ -102,7 +104,9 @@ local function buildBoard()
 			button.BackgroundTransparency = 0.2
 			button.BorderSizePixel = 0
 			button.AutoButtonColor = true
-			button.Text = `    {gate.name}`
+			-- what the air is like up there (Config/Radiation)
+			local level = Radiation.levelAt(gate.at)
+			button.Text = `    {gate.name} · {Radiation.describe(level)}`
 			button.TextXAlignment = Enum.TextXAlignment.Left
 			button.TextSize = 14
 			button.FontFace = Theme.FONT
@@ -112,8 +116,9 @@ local function buildBoard()
 				Net.Board:fireServer({ area = area, gate = gate.id })
 				close()
 			end)
-			if firstButton == nil then
+			if firstButton == nil or (level == 0 and not firstClean) then
 				firstButton = button
+				firstClean = level == 0
 			end
 		end
 	end

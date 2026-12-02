@@ -280,7 +280,7 @@ local function stepMask()
 	end
 	local inUse = humanoid.Health > 0
 		and character:GetAttribute("Masked") == true
-		and character:GetAttribute("CleanAir") ~= true
+		and character:GetAttribute("SafeAir") ~= true
 	muffle.Enabled = inUse
 	if not inUse then
 		if breath.IsPlaying then

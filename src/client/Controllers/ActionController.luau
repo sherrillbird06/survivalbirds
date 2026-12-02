@@ -134,7 +134,7 @@ function ActionController.start()
 		lastHealth = humanoid.Health
 		-- grime on the glass while the mask is in use; the wipe takes it off
 		local inUse = character:GetAttribute("Masked") == true
-			and character:GetAttribute("CleanAir") ~= true
+			and character:GetAttribute("SafeAir") ~= true
 			and glassOn(character)
 		if inUse then
 			grime = math.min(1, grime + dt / GRIME_SECONDS)

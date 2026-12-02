@@ -320,7 +320,7 @@ local function update(watch: Watch, dt: number, now: number, near: boolean)
 	local character = watch.character
 	local seconds = numberOf(character, "FilterLeft")
 	local masked = character:GetAttribute("Masked") == true
-	local clean = character:GetAttribute("CleanAir") == true
+	local clean = character:GetAttribute("SafeAir") == true
 	local level = if clean then 0 else numberOf(character, "RadLevel")
 	local state = if clean then "clean" elseif masked and seconds > 0 then "masked" else "exposed"
 
