@@ -5,6 +5,8 @@
 -- worse it gets, raiders and stalkers after dark. EncounterService runs it; the map's fixed spawns
 -- (SpawnService) still hold their ground.
 
+local Pvp = require(script.Parent.Pvp)
+
 export type Group = {
 	kind: "Squad" | "Pack",
 	faction: string?, -- Config/Factions id (a squad)
@@ -14,12 +16,15 @@ export type Group = {
 
 type Entry = { weight: number, night: boolean?, group: Group }
 
+-- frozen: a group is handed out as it is, so nothing that gets one can change the roster
 local function squad(faction: string, roles: { string }): Group
-	return { kind = "Squad", faction = faction, roles = roles }
+	local group: Group = { kind = "Squad", faction = faction, roles = table.freeze(roles) }
+	return table.freeze(group)
 end
 
 local function pack(creature: string): Group
-	return { kind = "Pack", creature = creature }
+	local group: Group = { kind = "Pack", creature = creature }
+	return table.freeze(group)
 end
 
 -- By the air's level, 0 clean .. 3 deadly. `night = true` only after dark, `false` only by day.
@@ -78,9 +83,17 @@ local Encounters = {
 	LEAVE_SECONDS = 30, -- ...for this long slips away (no loot, no credit)
 	MAX_PER_PLAYER = 2, -- groups sent after one player at once
 	MAX_TOTAL = 12, -- in the whole server
-	-- no group turns up in these (zone ids): the shelters and the Undercroft
-	CALM_ZONES = table.freeze({ "Safehouse", "Clinic", "Shelter", "Undercroft" }),
+	-- no group turns up in these (zone ids): every PvP safe zone (the shelters, the Undercroft)
+	CALM_ZONES = Pvp.SAFE_ZONES,
+	-- how often one of the map's own spawns sits out a while when it could fill (SpawnService),
+	-- by the district's air: clean air has quiet streets, deadly air is reliably deadly
+	QUIET_CHANCE = table.freeze({ [0] = 0.2, [1] = 0.1, [2] = 0.05, [3] = 0 }),
 }
+
+-- The chance a fixed spawn sits out, in air of `level` (clamped 0..3).
+function Encounters.quietChance(level: number): number
+	return Encounters.QUIET_CHANCE[math.clamp(math.floor(level), 0, 3)]
+end
 
 -- Where each member of `group` stands, from the spot it's sent to: a squad in a line along X,
 -- SQUAD_SPACING apart (AiService.spawnSquad), a pack in a ring PACK_RING across

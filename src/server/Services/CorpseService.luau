@@ -251,32 +251,6 @@ local function setup(instance: Instance)
 	end)
 end
 
--- Leaves a copy of a body in the world, for a character about to be removed.
-function CorpseService.keep(model: Model)
-	freeze(model)
-	model.Archivable = true
-	local copy: Model? = model:Clone()
-	model.Archivable = false
-	if copy == nil then
-		return
-	end
-	for _, descendant in copy:GetDescendants() do
-		if descendant:IsA("BaseScript") then
-			descendant:Destroy()
-		end
-	end
-	copy.Parent = corpseFolder()
-	table.insert(corpses, copy)
-	while #corpses > CORPSE.maxBodies do
-		remove(corpses[1])
-	end
-	task.delay(CORPSE.lifetime, function()
-		if copy.Parent then
-			remove(copy)
-		end
-	end)
-end
-
 function CorpseService.start()
 	local tag = CombatConfig.COMBATANT_TAG
 	CollectionService:GetInstanceAddedSignal(tag):Connect(setup)

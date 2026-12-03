@@ -15,7 +15,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AiRoles = require(ReplicatedStorage.Shared.Config.AiRoles)
-local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Encounters = require(ReplicatedStorage.Shared.Config.Encounters)
+local Radiation = require(ReplicatedStorage.Shared.Config.Radiation)
 local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
 local AiService = require(script.Parent.AiService)
 local CreatureService = require(script.Parent.CreatureService)
@@ -34,17 +35,15 @@ local IDLE_SECONDS = 30
 local WITNESS_RANGE = 250
 local TICK = 2
 -- Room for quiet: each time a spawn could fill, it may stay empty for a while instead, more often
--- in the safer districts (by Config/Map tier). Dangerous places are reliably dangerous. Cut back
--- after the first testers found nothing to fight (2026-12-02; EncounterService adds the rest).
-local QUIET_CHANCE: { [number]: number } = { [1] = 0.15, [2] = 0.1, [3] = 0 }
+-- the cleaner the district's air (Config/Encounters QUIET_CHANCE). Dangerous places are reliably
+-- dangerous. Cut back after the first testers found nothing to fight (2026-12-02;
+-- EncounterService adds the rest).
 local QUIET_SECONDS = { min = 480, max = 900 }
 local rng = Random.new()
 
 -- Rolls whether this spawn sits out this time; if so it won't try again for a while.
 local function staysQuiet(entry: Entry, now: number): boolean
-	local position = entry.part.Position
-	local district = Map.districtAt(position.X, position.Z)
-	local chance = QUIET_CHANCE[if district then district.tier else 1] or 0.3
+	local chance = Encounters.quietChance(Radiation.districtLevelAt(entry.part.Position))
 	if rng:NextNumber() < chance then
 		entry.respawnAt = now + rng:NextNumber(QUIET_SECONDS.min, QUIET_SECONDS.max)
 		return true

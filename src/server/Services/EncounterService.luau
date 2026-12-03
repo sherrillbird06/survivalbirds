@@ -66,22 +66,27 @@ local function calm(position: Vector3): boolean
 	return false
 end
 
--- Living hostiles (tagged combatants that aren't players) within `range` of `position`.
-local function hostilesNear(position: Vector3, range: number): number
-	local count = 0
+-- Where every living hostile is (tagged combatants that aren't players), once per tick.
+local function hostilePositions(): { Vector3 }
+	local positions = {}
 	for _, model in CollectionService:GetTagged(CombatConfig.COMBATANT_TAG) do
 		if model:IsA("Model") and Players:GetPlayerFromCharacter(model) == nil then
 			local humanoid = model:FindFirstChildOfClass("Humanoid")
-			if
-				humanoid
-				and humanoid.Health > 0
-				and (model:GetPivot().Position - position).Magnitude < range
-			then
-				count += 1
+			if humanoid and humanoid.Health > 0 then
+				table.insert(positions, model:GetPivot().Position)
 			end
 		end
 	end
-	return count
+	return positions
+end
+
+local function anyWithin(positions: { Vector3 }, position: Vector3, range: number): boolean
+	for _, other in positions do
+		if (other - position).Magnitude < range then
+			return true
+		end
+	end
+	return false
 end
 
 -- The members' positions, for whether anyone is near the group.
@@ -176,7 +181,8 @@ end
 
 local function send(player: Player, root: BasePart): boolean
 	-- who comes is picked by the air where the player is; where they turn up must suit them all
-	local group = Encounters.pick(Radiation.levelAt(root.Position), WorldClock.isNight(), rng)
+	-- (by the district's air: a station's clean yard still gets the district's groups)
+	local group = Encounters.pick(Radiation.districtLevelAt(root.Position), WorldClock.isNight(), rng)
 	local spot = spotNear(root.Position, group)
 	if spot == nil then
 		return false
@@ -244,13 +250,14 @@ local function tick()
 		end
 	end
 	-- the players it's been quiet around
+	local hostiles = hostilePositions()
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root == nil or calm(root.Position) or TravelService.isTravelling(player) then
 			quietSince[player] = now
 			continue
 		end
-		if hostilesNear(root.Position, Encounters.NEAR) > 0 then
+		if anyWithin(hostiles, root.Position, Encounters.NEAR) then
 			quietSince[player] = now
 			continue
 		end

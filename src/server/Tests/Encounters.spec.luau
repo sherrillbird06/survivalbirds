@@ -87,6 +87,26 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("the map's own spawns sit out less the worse the air", function()
+		for level = 1, 3 do
+			t.truthy(Encounters.quietChance(level) < Encounters.quietChance(level - 1), `level {level}`)
+		end
+		t.equal(Encounters.quietChance(3), 0, "deadly air is reliably deadly")
+		t.equal(Encounters.quietChance(9), 0)
+		t.equal(Encounters.quietChance(-1), Encounters.quietChance(0))
+	end)
+
+	t.test("nobody is sent into a shelter, and a roster can't be changed by a caller", function()
+		local Pvp = require(ReplicatedStorage.Shared.Config.Pvp)
+		t.equal(#Encounters.CALM_ZONES, #Pvp.SAFE_ZONES)
+		for _, zone in Pvp.SAFE_ZONES do
+			t.truthy(table.find(Encounters.CALM_ZONES, zone) ~= nil, zone)
+		end
+		local group = Encounters.pick(3, false, Random.new(1))
+		t.truthy(table.isfrozen(group), "the group is frozen")
+		t.truthy(group.roles == nil or table.isfrozen(group.roles), "its roles are frozen")
+	end)
+
 	t.test("the timings hold together", function()
 		t.truthy(Encounters.QUIET_SECONDS.min < Encounters.QUIET_SECONDS.max)
 		t.truthy(Encounters.RANGE.min < Encounters.RANGE.max)

@@ -38,6 +38,17 @@ local function levelAt(player: Player, root: BasePart): number
 	return Radiation.levelAt(root.Position)
 end
 
+-- The air at a position with the shelters counted clean (they're zones, which only the server
+-- knows): what loot rolls by (Config/Loot), so a crate in a shelter is a clean-air crate.
+function RadiationService.airAt(position: Vector3): number
+	for _, zoneId in Radiation.SHELTERED_ZONES do
+		if ZoneService.contains(zoneId, position) then
+			return 0
+		end
+	end
+	return Radiation.levelAt(position)
+end
+
 local function inCleanAir(player: Player): boolean
 	for _, zoneId in Radiation.CLEAN_ZONES do
 		if ZoneService.isIn(player, zoneId) then

@@ -38,6 +38,7 @@ local GearLooks = require(Shared.Config.GearLooks)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
+local RadiationService = require(script.Parent.RadiationService)
 
 -- `owner` nil: a public drop anyone can pick up.
 type Drop = { id: string, owner: Player?, position: Vector3, roll: ItemRoll.Roll, payload: Types.LootDrop }
@@ -85,7 +86,7 @@ end
 -- Rolls for one player from `tableId` at the air's odds where it fell, plus the Contested roll
 -- inside the zone.
 local function rollFor(tableId: string, position: Vector3): { ItemRoll.Roll }
-	local air = LootConfig.forLevel(Radiation.levelAt(position))
+	local air = LootConfig.forLevel(RadiationService.airAt(position))
 	local rolls = ItemRoll.loot(tableId, rng, air.level, air.bias)
 	if contested(position) then
 		for _, roll in ItemRoll.loot(CONTESTED_TABLE, rng) do
@@ -366,7 +367,7 @@ local function containerRoll(crate: BasePart): ({ ItemRoll.Roll }, string)
 	local tableId = crate:GetAttribute("LootTable")
 	local base = if type(tableId) == "string" then tableId else CRATE_TABLE
 	local district = Map.districtAt(crate.Position.X, crate.Position.Z)
-	local air = LootConfig.forLevel(Radiation.levelAt(crate.Position))
+	local air = LootConfig.forLevel(RadiationService.airAt(crate.Position))
 	local local_ = if district then LootConfig.DISTRICTS[district.id] else nil
 	local pool = if local_ and local_.swap then local_.swap[base] or base else base
 	local emptyChance = air.emptyChance
