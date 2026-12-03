@@ -20,6 +20,9 @@ local TEXTURES: { [string]: { Color: string, Normal: string, Roughness: string, 
 	Knife = { Color = "rbxassetid://102750088780830", Normal = "rbxassetid://126672499107848", Roughness = "rbxassetid://96426215383645", Metalness = "rbxassetid://136064580203898" },
 	Rucksack = { Color = "rbxassetid://77073521811627", Normal = "rbxassetid://131963992483117", Roughness = "rbxassetid://87234558106181", Metalness = "rbxassetid://79481702971375" },
 	ChestRig = { Color = "rbxassetid://99322443381291", Normal = "rbxassetid://99781209958507", Roughness = "rbxassetid://111935706324747", Metalness = "rbxassetid://121712380153825" },
+	-- makeshift guns (2026-12-03)
+	ScrapPistol = { Color = "rbxassetid://120712422789197", Normal = "rbxassetid://138897804446564", Roughness = "rbxassetid://131575626564636", Metalness = "rbxassetid://96237285202437" },
+	ScrapCarbine = { Color = "rbxassetid://106377216208396", Normal = "rbxassetid://122510062496519", Roughness = "rbxassetid://92584262567737", Metalness = "rbxassetid://133538072636649" },
 }
 
 local DATA = {
@@ -72,6 +75,44 @@ local DATA = {
 			Tip = Vector3.new(-0.0, -0.005, -1.17),
 			BladeBase = Vector3.new(-0.0, 0.0, -0.32),
 			Pommel = Vector3.new(-0.0, 0.0, 0.36),
+		},
+	},
+	ScrapPistol = {
+		id = "ScrapPistol",
+		handle = Vector3.new(0.16, 0.42, 0.26),
+		meshes = {
+			{ mesh = "ScrapPistol_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0035, 0.0616, -0.2869), size = Vector3.new(0.233, 0.6475, 0.9777) },
+			{ mesh = "ScrapPistol_Slide", piece = "Slide", kind = "motor", center = Vector3.new(0.0625, 0.3117, -0.0817), size = Vector3.new(0.181, 0.056, 0.2666) },
+			{ mesh = "ScrapPistol_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.0516, 0.0103), size = Vector3.new(0.15, 0.4984, 0.2951) },
+			{ mesh = "ScrapPistol_Hammer", piece = "Hammer", kind = "motor", center = Vector3.new(-0.0, 0.3176, 0.1089), size = Vector3.new(0.05, 0.0848, 0.063) },
+		},
+		attachments = {
+			Grip = Vector3.new(-0.0, 0.0, 0.0),
+			Muzzle = Vector3.new(-0.0, 0.2752, -0.774),
+			Sight = Vector3.new(-0.0, 0.3655, 0.0086),
+			Eject = Vector3.new(0.075, 0.3096, -0.1032),
+			MagWell = Vector3.new(-0.0, -0.215, 0.0172),
+			Lanyard = Vector3.new(-0.0, -0.2322, 0.172),
+		},
+	},
+	ScrapCarbine = {
+		id = "ScrapCarbine",
+		handle = Vector3.new(0.2, 0.5, 0.3),
+		meshes = {
+			{ mesh = "ScrapCarbine_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.026, 0.1367, -0.6328), size = Vector3.new(0.262, 0.8706, 3.4576) },
+			{ mesh = "ScrapCarbine_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.1438, -0.7076), size = Vector3.new(0.18, 0.6637, 0.2633) },
+			{ mesh = "ScrapCarbine_Bolt", piece = "Bolt", kind = "motor", center = Vector3.new(0.1475, 0.404, -0.696), size = Vector3.new(0.12, 0.0589, 0.063) },
+			{ mesh = "ScrapCarbine_Sling", piece = "Sling", kind = "weld", center = Vector3.new(-0.165, -0.0555, -0.4974), size = Vector3.new(0.012, 0.6633, 2.7608) },
+		},
+		attachments = {
+			Grip = Vector3.new(-0.0, 0.0, 0.0),
+			Muzzle = Vector3.new(-0.0, 0.38, -2.36),
+			Sight = Vector3.new(-0.0, 0.56, -1.012),
+			Foregrip = Vector3.new(-0.0, 0.276, -1.256),
+			SlingFront = Vector3.new(-0.12, 0.252, -1.848),
+			SlingRear = Vector3.new(-0.15, -0.124, 0.868),
+			Eject = Vector3.new(0.105, 0.384, -0.584),
+			MagWell = Vector3.new(-0.0, 0.18, -0.68),
 		},
 	},
 }

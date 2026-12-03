@@ -1,0 +1,110 @@
+{
+  "asset": "ScrapCarbine",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "ScrapCarbine_Body": {
+      "center": [
+        -0.026,
+        0.1367,
+        -0.6328
+      ],
+      "size": [
+        0.262,
+        0.8706,
+        3.4576
+      ]
+    },
+    "ScrapCarbine_Magazine": {
+      "center": [
+        -0.0,
+        -0.1438,
+        -0.7076
+      ],
+      "size": [
+        0.18,
+        0.6637,
+        0.2633
+      ]
+    },
+    "ScrapCarbine_Bolt": {
+      "center": [
+        0.1475,
+        0.404,
+        -0.696
+      ],
+      "size": [
+        0.12,
+        0.0589,
+        0.063
+      ]
+    },
+    "ScrapCarbine_Sling": {
+      "center": [
+        -0.165,
+        -0.0555,
+        -0.4974
+      ],
+      "size": [
+        0.012,
+        0.6633,
+        2.7608
+      ]
+    }
+  },
+  "attachments": {
+    "Grip": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "Muzzle": [
+      -0.0,
+      0.38,
+      -2.36
+    ],
+    "Sight": [
+      -0.0,
+      0.56,
+      -1.012
+    ],
+    "Foregrip": [
+      -0.0,
+      0.276,
+      -1.256
+    ],
+    "SlingFront": [
+      -0.12,
+      0.252,
+      -1.848
+    ],
+    "SlingRear": [
+      -0.15,
+      -0.124,
+      0.868
+    ],
+    "Eject": [
+      0.105,
+      0.384,
+      -0.584
+    ],
+    "MagWell": [
+      -0.0,
+      0.18,
+      -0.68
+    ]
+  },
+  "textures": {
+    "Color": "ScrapCarbine_Color.png",
+    "Roughness": "ScrapCarbine_Roughness.png",
+    "Metalness": "ScrapCarbine_Metalness.png",
+    "Normal": "ScrapCarbine_Normal.png"
+  },
+  "triangles": {
+    "ScrapCarbine_Body": 6256,
+    "ScrapCarbine_Magazine": 260,
+    "ScrapCarbine_Bolt": 112,
+    "ScrapCarbine_Sling": 324
+  },
+  "notes": "Body/Magazine/Bolt/Sling share one texture set; Grip is the origin; AK points."
+}

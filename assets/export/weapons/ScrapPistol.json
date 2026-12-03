@@ -1,0 +1,100 @@
+{
+  "asset": "ScrapPistol",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "ScrapPistol_Body": {
+      "center": [
+        -0.0035,
+        0.0616,
+        -0.2869
+      ],
+      "size": [
+        0.233,
+        0.6475,
+        0.9777
+      ]
+    },
+    "ScrapPistol_Slide": {
+      "center": [
+        0.0625,
+        0.3117,
+        -0.0817
+      ],
+      "size": [
+        0.181,
+        0.056,
+        0.2666
+      ]
+    },
+    "ScrapPistol_Magazine": {
+      "center": [
+        -0.0,
+        -0.0516,
+        0.0103
+      ],
+      "size": [
+        0.15,
+        0.4984,
+        0.2951
+      ]
+    },
+    "ScrapPistol_Hammer": {
+      "center": [
+        -0.0,
+        0.3176,
+        0.1089
+      ],
+      "size": [
+        0.05,
+        0.0848,
+        0.063
+      ]
+    }
+  },
+  "attachments": {
+    "Grip": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "Muzzle": [
+      -0.0,
+      0.2752,
+      -0.774
+    ],
+    "Sight": [
+      -0.0,
+      0.3655,
+      0.0086
+    ],
+    "Eject": [
+      0.075,
+      0.3096,
+      -0.1032
+    ],
+    "MagWell": [
+      -0.0,
+      -0.215,
+      0.0172
+    ],
+    "Lanyard": [
+      -0.0,
+      -0.2322,
+      0.172
+    ]
+  },
+  "textures": {
+    "Color": "ScrapPistol_Color.png",
+    "Roughness": "ScrapPistol_Roughness.png",
+    "Metalness": "ScrapPistol_Metalness.png",
+    "Normal": "ScrapPistol_Normal.png"
+  },
+  "triangles": {
+    "ScrapPistol_Body": 4604,
+    "ScrapPistol_Slide": 196,
+    "ScrapPistol_Magazine": 296,
+    "ScrapPistol_Hammer": 184
+  },
+  "notes": "Body/Slide/Magazine/Hammer share one texture set; Grip is the origin; P9 points."
+}

@@ -27,6 +27,9 @@ WEAPONS = {
     "AK": ("R4Carbine", (0.2, 0.5, 0.3)),
     "P9": ("P9Sidearm", (0.16, 0.42, 0.26)),
     "Knife": ("Knife", (0.16, 0.16, 0.45)),
+    # makeshift guns: their own looks (Config/Items `model`) on the P9's and the R-4's actions
+    "ScrapPistol": ("ScrapPistol", (0.16, 0.42, 0.26)),
+    "ScrapCarbine": ("ScrapCarbine", (0.2, 0.5, 0.3)),
 }
 MOVING = {"Magazine", "Bolt", "Slide", "Hammer"}  # Motor6D so animations can move them
 GLASS = {"Lens"}
@@ -100,6 +103,9 @@ local TEXTURES: { [string]: { Color: string, Normal: string, Roughness: string, 
 	Knife = { Color = "rbxassetid://102750088780830", Normal = "rbxassetid://126672499107848", Roughness = "rbxassetid://96426215383645", Metalness = "rbxassetid://136064580203898" },
 	Rucksack = { Color = "rbxassetid://77073521811627", Normal = "rbxassetid://131963992483117", Roughness = "rbxassetid://87234558106181", Metalness = "rbxassetid://79481702971375" },
 	ChestRig = { Color = "rbxassetid://99322443381291", Normal = "rbxassetid://99781209958507", Roughness = "rbxassetid://111935706324747", Metalness = "rbxassetid://121712380153825" },
+	-- makeshift guns (2026-12-03)
+	ScrapPistol = { Color = "rbxassetid://120712422789197", Normal = "rbxassetid://138897804446564", Roughness = "rbxassetid://131575626564636", Metalness = "rbxassetid://96237285202437" },
+	ScrapCarbine = { Color = "rbxassetid://106377216208396", Normal = "rbxassetid://122510062496519", Roughness = "rbxassetid://92584262567737", Metalness = "rbxassetid://133538072636649" },
 }
 
 local DATA = {
