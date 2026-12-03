@@ -1,7 +1,7 @@
 --!strict
 -- The traveller's side of TravelService: the Undercroft platform's board (pick an area and a
--- station), the countdown while a train or a gate waits to leave, and the screen shown while the
--- teleport carries you to another place.
+-- station), the countdown while a train or a gate waits to leave, and the loading screen shown
+-- while the teleport carries you to another place (ReplicatedFirst/LoadingScreen).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -18,6 +18,8 @@ local Theme = require(Shared.Config.Theme)
 local Areas = require(Shared.Config.Areas)
 local Radiation = require(Shared.Config.Radiation)
 local Travel = require(Shared.Util.Travel)
+local Hints = require(Shared.Config.Hints)
+local LoadingScreen = require(game:GetService("ReplicatedFirst").LoadingScreen)
 local MenuController = require(script.Parent.MenuController)
 
 local MENU = "Board"
@@ -169,38 +171,34 @@ local function buildBanner()
 	banner = text
 end
 
--- The screen shown while a teleport takes you away (Roblox shows it until the next place loads).
-local function buildTeleportScreen()
-	local screen = Instance.new("ScreenGui")
-	screen.Name = "AG_Teleport"
-	screen.IgnoreGuiInset = true
-	local shade = Instance.new("Frame")
-	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = Color3.new(0, 0, 0)
-	shade.BorderSizePixel = 0
-	shade.Parent = screen
-	local text = Instance.new("TextLabel")
-	text.AnchorPoint = Vector2.new(0.5, 0.5)
-	text.Position = UDim2.fromScale(0.5, 0.5)
-	text.Size = UDim2.fromOffset(600, 40)
-	text.BackgroundTransparency = 1
-	text.Text = "THE TRAIN PULLS OUT…"
-	text.TextSize = 22
-	text.FontFace = Theme.FONT_BOLD
-	text.TextColor3 = Theme.ACCENT
-	text.Parent = shade
+-- The screen shown while a teleport takes you away (Roblox shows it until the next place's own
+-- loading screen takes over): the same loading screen, with where the train is going and a hint
+-- that the next place carries on from.
+local teleportScreen: ScreenGui? = nil
+
+local function setTeleportScreen(destination: string?)
+	if teleportScreen then
+		teleportScreen:Destroy()
+	end
+	local hint = Hints.LIST[math.random(1, #Hints.LIST)]
+	local screen = LoadingScreen.build(destination, hint)
+	LoadingScreen.setStatus(screen, "The train pulls out")
+	teleportScreen = screen
 	TeleportService:SetTeleportGui(screen)
 end
 
 function TravelController.start()
 	buildBoard()
 	buildBanner()
-	buildTeleportScreen()
+	setTeleportScreen(nil)
 	Net.OpenBoard:onClient(function()
 		openBoard()
 	end)
 	Net.Departure:onClient(function(state: Types.DepartureState)
 		departure = if state.leavesAt > 0 then state else nil
+		if state.leavesAt > 0 then
+			setTeleportScreen(state.label)
+		end
 	end)
 	RunService.Heartbeat:Connect(function()
 		local text = banner

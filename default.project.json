@@ -13,6 +13,9 @@
         "$path": "assets/roblox"
       }
     },
+    "ReplicatedFirst": {
+      "$path": "src/first"
+    },
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"
