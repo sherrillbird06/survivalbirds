@@ -10,7 +10,7 @@ return table.freeze({
 	QUESTS = true,
 	-- The weekly Manhunt board. Off: the only jobs are the Undercroft's fetch-and-carry work.
 	SEASON = false,
-	VERSION = "0.15.0",
+	VERSION = "0.16.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
 		"0.14.0  The world is split into places: trains from the Undercroft up to the North, the Suburbs and the South-east, gates back down.",
