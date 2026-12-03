@@ -9,6 +9,12 @@ quality). Each weapon is one Blender script, a shared library, and one baked PBR
 | `AK` | R-4 Carbine (`R4Carbine`) | AK-pattern rifle, wood furniture, steel mag, canvas sling | 3.4 studs | ~10.0k | Body, Magazine, Bolt, Sling |
 | `P9` | P9 Sidearm (`P9Sidearm`) | Steel service pistol, checkered grips, lanyard loop | 0.85 | ~4.0k | Body, Slide, Magazine, Hammer |
 | `Knife` | Survival Knife (`Knife`) | Clip-point survival knife, sawback, tape-wrapped handle | 1.5 | ~1.5k | Body |
+| `ScrapPistol` | Scrap Pistol (item `ScrapPistol`, on the P9's action) | Pipe barrel in a coupling, folded sheet receiver, hose clamps, plank grip on carriage bolts, welded box magazine | 0.98 | ~5.3k | Body, Slide, Magazine, Hammer |
+| `ScrapCarbine` | Scrap Carbine (item `ScrapCarbine`, on the R-4's action) | Pipe barrel in a drilled shroud, welded receiver, plank stock on flat bars, tyre butt pad, taped shroud, box magazine, canvas sling | 3.46 | ~7.0k | Body, Magazine, Bolt, Sling |
+
+The makeshift guns are their own models on another gun's points: an item names its look with
+`Config/Items` `model`, and `Util/WeaponModel` builds that from `Assets.Weapons.<model>` (in hand,
+slung, in the aim view and on the ground), falling back to the gun's own.
 
 Lengths and grip/muzzle/sight positions match the placeholders they replace, so the existing hold
 and aim poses (`Config/WeaponHolds`) still line up.
