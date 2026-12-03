@@ -1040,17 +1040,7 @@ function Look.apply(rig: Model, raw: unknown, avatar: Avatar?)
 		drawTattoo(canvases, rig, appearance, context)
 	end
 
-	-- faction armband on the left upper arm, and the patch on the backpack
-	local armband = makePiece(folder, rig, {
-		on = "LeftUpperArm",
-		size = Vector3.new(1.05, 0.16, 1.05),
-		offset = Vector3.new(0, 0.1, 0),
-		color = "accent1",
-		material = Enum.Material.SmoothPlastic,
-	}, context.accent1)
-	if armband then
-		drawEmblem(canvases, armband, Enum.NormalId.Left, appearance, context, false)
-	end
+	-- the patch on the backpack (the plastic armband on the left arm is gone: owner, 2026-12-03)
 	if packPiece then
 		drawEmblem(canvases, packPiece, Enum.NormalId.Back, appearance, context, true)
 	end
