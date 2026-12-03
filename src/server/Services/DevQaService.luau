@@ -44,6 +44,7 @@
 --   "logout", area             -> sets a logout spot at that area's main station
 --   "teleports", on?           -> lets Studio really attempt teleports (they fail), to test failures
 --   "arrive", gateId           -> places the character as if it had just come up through that gate
+--   "encounter", count?        -> sends encounter groups after the player now (load tests)
 --   "leave"                    -> runs what leaving the game does to the profile (logout place,
 --                                 combat-log drop) without leaving; returns the expedition state
 
@@ -74,6 +75,7 @@ local CreatureService = require(script.Parent.CreatureService)
 local BunkerService = require(script.Parent.BunkerService)
 local TravelService = require(script.Parent.TravelService)
 local ExpeditionService = require(script.Parent.ExpeditionService)
+local EncounterService = require(script.Parent.EncounterService)
 local Travel = require(ReplicatedStorage.Shared.Util.Travel)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 
@@ -416,6 +418,9 @@ local function invoke(command: string, ...: any): any
 		end
 		InventoryService.equip(player, found)
 		return "equipped"
+	elseif command == "encounter" then
+		local count = if type(args[1]) == "number" then args[1] else 1
+		return `sent {EncounterService.sendNow(player, count)} of {count}`
 	elseif command == "creature" then
 		local position = args[2]
 		if typeof(position) ~= "Vector3" then

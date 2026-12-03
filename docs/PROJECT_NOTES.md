@@ -74,6 +74,11 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 - **Encounters** (`Config/Encounters`, `EncounterService`): a group turns up 140-220 studs from a
   player it's been quiet around for 75-120 s, picked by the air; it slips away when nobody is within
   900 studs for 30 s. Not in the Undercroft or on the dev range.
+- **Load at the cap** (2026-12-03, Studio play on the baked North, QA `encounter` 12): server and
+  client frame time stayed at 16.7-16.8 ms (worst 33 ms while they spawned); the 12 groups added
+  ~8,000 instances (~650 a group), all gone once they left except the corpses, which go in 90 s.
+  Studio's combined memory rose ~500 MB (client rendering included). Not measured: many clients
+  on one live server (this PC has ~6 GB free, too little for a server and several clients).
 
 ## Testing
 

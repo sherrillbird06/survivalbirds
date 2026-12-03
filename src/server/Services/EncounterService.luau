@@ -208,6 +208,21 @@ local function send(player: Player, root: BasePart): boolean
 	return true
 end
 
+-- QA (DevQaService "encounter"): sends up to `count` groups after `player` now, past the quiet
+-- wait and the caps, to measure the load. How many went.
+function EncounterService.sendNow(player: Player, count: number): number
+	local root = rootOf(player)
+	local sent = 0
+	if root then
+		for _ = 1, count do
+			if send(player, root) then
+				sent += 1
+			end
+		end
+	end
+	return sent
+end
+
 local function remove(entry: Active)
 	if entry.group and not entry.wiped then
 		if entry.kind == "Squad" then
