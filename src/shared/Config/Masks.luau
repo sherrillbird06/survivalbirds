@@ -1,9 +1,9 @@
 --!strict
 -- The owner's six gas masks (docs/superpowers/specs/2026-11-26-gas-masks-design.md), baked by
 -- assets/blender/scripts/build_masks.py into ReplicatedStorage.Assets.Gear.<asset>. A gas mask's
--- rarity picks which one is worn, from worn civilian to military panoramic; `visor` is the frame
--- the HUD draws over the screen while it's on (HudController/Radiation), `hood` whether it covers
--- the hair.
+-- rarity picks which one is worn, from worn civilian to military panoramic; `visor` is its glass
+-- (round eyepieces, one panoramic lens, or none: the HUD fogs and dirties only glass), `hood`
+-- whether it covers the hair.
 
 export type Visor = "Round" | "Panoramic" | "None"
 export type Mask = { asset: string, visor: Visor, hood: boolean }

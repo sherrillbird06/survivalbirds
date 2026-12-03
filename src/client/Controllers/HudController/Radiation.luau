@@ -1,10 +1,10 @@
 --!strict
 -- The fallout on screen, Metro-style (Config/Radiation, RadiationService): no meters. You read the
 -- filter on your watch (HudController/Watch); the screen itself only tells you what the mask does.
---   mask on, outside   the mask's own frame round your view (round eyepieces, or one panoramic
---                      lens), your breath fogging the glass, more and more as the filter runs
---                      out, and grime building up on it until you wipe it (B); all painted
---                      (assets/ui/build_visor.py)
+--   mask on, outside   your breath fogging the glass, more and more as the filter runs out, and
+--                      grime building up on it until you wipe it (B); painted
+--                      (assets/ui/build_visor.py). No frame round the view: the owner had the
+--                      eyepiece frame taken off (2026-12-03), the view stays clear.
 --   no mask / spent    the edges pulse red, quicker as the air gets hotter
 --   the dose           as it climbs the world goes a sick green and loses its colour
 --   hot air            the hotter the district, the more the light sickens and flattens, and
@@ -32,11 +32,8 @@ local HAZE_PER_LEVEL = { tint = 0.07, saturation = -0.07, contrast = -0.03, spec
 local RIM = Color3.fromRGB(6, 7, 6)
 local DANGER = Color3.fromRGB(170, 18, 10)
 
--- The painted glass (assets/ui/build_visor.py, 2048 x 1024): the mask's own frame, round
--- eyepieces or one panoramic lens, then the breath and the grime on the glass.
+-- The painted glass (assets/ui/build_visor.py, 2048 x 1024): the breath and the grime on it.
 local VISOR = {
-	Round = "rbxassetid://75762367264359",
-	Panoramic = "rbxassetid://121103438282633",
 	Grime = "rbxassetid://107663165762805",
 	Condensation = "rbxassetid://92336974540510",
 }
@@ -87,10 +84,9 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 	visor.DisplayOrder = -5
 	visor.Parent = player:WaitForChild("PlayerGui")
 
-	-- the breath and the grime on the glass, under the mask's frame
+	-- the breath and the grime on the glass
 	local fog = layer(visor, VISOR.Condensation, 1)
 	local grime = layer(visor, VISOR.Grime, 2)
-	local rim = layer(visor, VISOR.Round, 3)
 
 	-- the rim: four strips, darkest where two meet so the view reads as round
 	local strips: { { frame: Frame, gradient: UIGradient } } = {}
@@ -149,7 +145,7 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 	spores.Parent = volume
 	local hot = 0 -- eases between districts
 
-	local masked = 0 -- eases the rim in and out as the mask goes on and off
+	local masked = 0 -- eases the glass in and out as the mask goes on and off
 	local breath = 0
 	local pulse = 0
 	return function(dt: number)
@@ -181,21 +177,17 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local exhale = math.max(0, math.sin(breath)) ^ 2
 		local model = character:GetAttribute("MaskModel")
 		local asset = if type(model) == "string" then model else nil
-		local frame = Masks.visorOf(asset)
 		-- breath fog, and grime that builds up over a trip outside until you wipe it (B,
 		-- ActionController), on the glass: a mask without any (the IMP Savan) shows neither
 		local glass = if Masks.hasGlass(asset) then masked else 0
 		local dirt = ActionController.grime()
 		fog.ImageTransparency = 1 - glass * math.clamp(0.06 + exhale * (0.22 + spent * 0.55), 0, 1)
 		grime.ImageTransparency = 1 - glass * math.clamp(dirt, 0, 1) * 0.9
-		rim.Image = if frame == "Panoramic" then VISOR.Panoramic else VISOR.Round
-		-- a mask without glass (the IMP Savan's shroud) has no frame to draw
-		rim.ImageTransparency = if frame == "None" then 1 else 1 - masked
 
 		-- danger: red at the edges, quicker the hotter it is
 		pulse += dt * (2.5 + level * 1.4)
 		local alarm = if exposed then 0.55 + 0.45 * math.abs(math.sin(pulse)) else 0
-		-- the painted frame is the mask now; the strips only carry the alarm
+		-- the strips only carry the alarm
 		local solid = alarm * 0.75
 		local reach = alarm * 0.55
 		local color = RIM:Lerp(DANGER, if exposed then 0.6 + 0.4 * alarm else 0)
