@@ -54,9 +54,11 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
 Travel in Studio can't teleport: a train or gate says "WOULD TRAVEL TO …". The QA hook's `board`,
 `climb`, `down` and `travelling` drive it (Studio's synthetic key presses don't trigger prompts).
 
-The latest, published on 2026-11-27 (still private: you, collaborators and invited early testers),
-is release 23 (0.14.0): Undercroft, North (288k instances), Suburbs (565k), South-east (425k). The
-hub was joined live from this PC; the trips between places still need a live run by a player.
+The live game, published on 2026-11-27 (still private: you, collaborators and invited early
+testers), is release 23 (0.14.0). Release 24 (0.15.0, the first testers' feedback) is built and
+baked in `build/release24_<Place>.rbxl` (North 288k instances, Suburbs 565k, South-east 427k) but
+not yet published: publish all four (step 3). The trips between places still need a live run by a
+player.
 
 Studio throttles to 15 fps when its window isn't in front, so measure frame rate with it in
 front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scripts keep running.
