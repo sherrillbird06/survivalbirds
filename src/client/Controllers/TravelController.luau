@@ -105,7 +105,7 @@ local function buildBoard()
 			button.BorderSizePixel = 0
 			button.AutoButtonColor = true
 			-- what the air is like up there (Config/Radiation)
-			local level = Radiation.levelAt(gate.at)
+			local level = Radiation.districtLevelAt(gate.at) -- the district around the stop
 			button.Text = `    {gate.name} · {Radiation.describe(level)}`
 			button.TextXAlignment = Enum.TextXAlignment.Left
 			button.TextSize = 14

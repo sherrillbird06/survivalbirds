@@ -15,6 +15,8 @@ local function centre(id: string): Vector3
 	return Vector3.new((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2)
 end
 
+local SURFACE = { "North", "Suburbs", "SouthEast" }
+
 return function(t: Spec.T)
 	t.test("every district has a level from clean to deadly", function()
 		for _, district in Map.DISTRICTS do
@@ -54,6 +56,28 @@ return function(t: Spec.T)
 		t.equal(Radiation.levelAt(centre("Financial")), 2, "the Financial Ruins are hot")
 		t.equal(Radiation.levelAt(Vector3.new(99999, 0, 99999)), 1, "off the districts is light")
 		t.truthy(table.find(Radiation.SHELTERED_ZONES, "Shelter") ~= nil, "the North shelter is clean")
+	end)
+
+	t.test("the air by every way up is clean, so no arrival starts in radiation", function()
+		for _, id in SURFACE do
+			for _, gate in Areas.LIST[id].gates do
+				t.equal(Radiation.levelAt(gate.at), 0, `{gate.name} comes up in clean air`)
+				local near = gate.at + Vector3.new(Radiation.GATE_CLEAN_RADIUS - 5, 0, 0)
+				t.equal(Radiation.levelAt(near), 0, `{gate.name}'s yard is clean`)
+			end
+		end
+		local uptown = Map.METRO.stations.Uptown
+		t.equal(Radiation.districtLevelAt(uptown), 2, "the Financial Ruins around Uptown are still hot")
+		t.equal(Radiation.levelAt(uptown + Vector3.new(0, 0, -300)), 2, "a walk from the station it's hot")
+	end)
+
+	t.test("every shelter is clean air", function()
+		local Pvp = require(ReplicatedStorage.Shared.Config.Pvp)
+		for _, zone in Pvp.SAFE_ZONES do
+			if zone ~= "Undercroft" then
+				t.truthy(table.find(Radiation.SHELTERED_ZONES, zone) ~= nil, zone)
+			end
+		end
 	end)
 
 	t.test("each level has a word for the board", function()

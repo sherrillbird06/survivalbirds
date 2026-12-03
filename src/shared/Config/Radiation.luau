@@ -7,6 +7,16 @@
 -- HudController/Radiation draws it.
 
 local Map = require(script.Parent.Map)
+local Areas = require(script.Parent.Areas)
+local Pvp = require(script.Parent.Pvp)
+
+-- every safe zone up on the surface (the Undercroft is underground: CLEAN_ZONES)
+local sheltered = {}
+for _, zone in Pvp.SAFE_ZONES do
+	if zone ~= "Undercroft" then
+		table.insert(sheltered, zone)
+	end
+end
 
 local Radiation = {
 	-- the item a mask breathes through
@@ -47,17 +57,34 @@ local Radiation = {
 		Industrial = 2,
 		Contested = 3,
 	}) :: { [string]: number },
-	-- the shelters are clean air wherever they stand (zone ids: Services/MapService/Sites)
-	SHELTERED_ZONES = table.freeze({ "Safehouse", "Clinic", "Shelter" }),
+	-- the shelters are clean air wherever they stand: every PvP safe zone on the surface
+	SHELTERED_ZONES = table.freeze(sheltered),
+	-- the air by a way down (a station's stairs, a hatch) is drawn up from below: clean this far
+	-- round it, so nobody comes up into radiation (testers, 2026-12-02)
+	GATE_CLEAN_RADIUS = 50,
 }
 
 local WORDS = { [0] = "CLEAN AIR", [1] = "LIGHT", [2] = "HOT", [3] = "DEADLY", [4] = "DEADLY" }
 
--- The air at a surface position, by its district (1 off the districts).
-function Radiation.levelAt(position: Vector3): number
+-- The district's air at a surface position (1 off the districts): what the board shows for a stop.
+function Radiation.districtLevelAt(position: Vector3): number
 	local district = Map.districtAt(position.X, position.Z)
 	local level = if district then Radiation.DISTRICT_LEVEL[district.id] else nil
 	return level or 1
+end
+
+-- The air at a surface position: clean by a way down (GATE_CLEAN_RADIUS), else the district's.
+-- The shelters' clean air is the server's to add (RadiationService.levelAt: they're zones).
+function Radiation.levelAt(position: Vector3): number
+	for _, area in Areas.LIST do
+		for _, gate in area.gates do
+			local offset = gate.at - position
+			if offset.X * offset.X + offset.Z * offset.Z <= Radiation.GATE_CLEAN_RADIUS ^ 2 then
+				return 0
+			end
+		end
+	end
+	return Radiation.districtLevelAt(position)
 end
 
 -- The board's word for a level.
