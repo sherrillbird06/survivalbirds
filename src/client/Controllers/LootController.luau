@@ -52,7 +52,7 @@ local function pickupModel(itemId: string?, rarity: string?): (Model?, CFrame)
 	if template.weaponId then
 		local def = Weapons.get(template.weaponId)
 		local ok, model = pcall(function(): Model?
-			return if def then WeaponModel.build(def, true) else nil
+			return if def then WeaponModel.build(def, true, template.model) else nil
 		end)
 		if ok and model then
 			return model, CFrame.Angles(0, 0, math.pi / 2) -- on its side

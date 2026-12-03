@@ -49,6 +49,7 @@ export type ItemTemplate = {
 	event: boolean?, -- an event reward: tagged EVENT in the pack
 	crafted: boolean?, -- only ever made at the bench (Config/Crafting): never found or sold
 	maxCondition: number?, -- the best a makeshift gun can be cleaned up to (Config/Upkeep ceiling)
+	model: string?, -- a weapon's own look in Assets.Weapons (else its weaponId's): Util/WeaponModel
 }
 
 local STATS: { [string]: StatDef } = {
@@ -174,6 +175,7 @@ local TEMPLATES: { ItemTemplate } = {
 		weaponId = "P9Sidearm",
 		crafted = true,
 		maxCondition = 0.4, -- it always may jam (Config/Upkeep)
+		model = "ScrapPistol", -- built on the P9's points (assets/blender/scripts/build_weapon_scrap_pistol.py)
 	},
 	{
 		id = "ScrapCarbine",
@@ -186,6 +188,7 @@ local TEMPLATES: { ItemTemplate } = {
 		weaponId = "R4Carbine",
 		crafted = true,
 		maxCondition = 0.4,
+		model = "ScrapCarbine", -- on the R-4's points (assets/blender/scripts/build_weapon_scrap_carbine.py)
 	},
 	{
 		id = "Ammo556",

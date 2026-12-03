@@ -26,6 +26,7 @@ local KICK_IMPULSE = 14
 local RAISE_OFFSET = CFrame.new(0.3, -0.4, 0.1) -- where the gun starts as it comes up to the eye
 
 local model: Model? = nil
+local builtLook: string? = nil -- the item's own look the model was built with (Config/Items model)
 local sightOffset = CFrame.identity
 local muzzle: Attachment? = nil
 local sway = Spring.vector(Vector3.zero, 12, 0.7)
@@ -91,16 +92,24 @@ local function addArms(built: Model, handle: BasePart, def: WeaponDef)
 	end
 end
 
+-- The look of the gun in hand: the item's own (CombatService sets WeaponModel), else the gun's.
+local function lookInHand(): string?
+	local character = Players.LocalPlayer.Character
+	local look = character and character:GetAttribute("WeaponModel")
+	return if type(look) == "string" then look else nil
+end
+
 local function rebuild(def: WeaponDef?)
 	if model then
 		model:Destroy()
 		model = nil
 		muzzle = nil
 	end
+	builtLook = lookInHand()
 	if def == nil or def.melee then
 		return -- the aim view is for guns; a blade can't aim (and has no sight)
 	end
-	local built = WeaponModel.build(def, true)
+	local built = WeaponModel.build(def, true, builtLook)
 	local handle = built.PrimaryPart :: BasePart
 	local sight = handle:FindFirstChild("Sight")
 	sightOffset = if sight and sight:IsA("Attachment") then sight.CFrame else CFrame.identity
@@ -116,8 +125,11 @@ end
 
 local function render(dt: number)
 	local camera = Workspace.CurrentCamera
-	local current = model
 	local def = WeaponController.getEquipped()
+	if def and lookInHand() ~= builtLook then
+		rebuild(def) -- the same gun, another look (a scrap pistol after a P9)
+	end
+	local current = model
 	local threshold = CameraController.FIRST_PERSON_THRESHOLD
 	local alpha = CameraController.getAimAlpha()
 	if camera == nil or current == nil or def == nil or alpha <= threshold then

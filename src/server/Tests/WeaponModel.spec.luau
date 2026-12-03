@@ -33,6 +33,36 @@ return function(t: Spec.T)
 		body:Destroy()
 	end)
 
+	t.test("an item with a look of its own shows it, else its gun's", function()
+		local Items = require(ReplicatedStorage.Shared.Config.Items)
+		t.equal((Items.get("ScrapPistol") :: any).model, "ScrapPistol")
+		t.equal((Items.get("ScrapCarbine") :: any).model, "ScrapCarbine")
+		t.equal((Items.get("P9Sidearm") :: any).model, nil)
+		local def = Weapons.get("P9Sidearm") :: any
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local folder = assets and assets:FindFirstChild("Weapons")
+		if folder then
+			local look = Instance.new("Model")
+			look.Name = "SpecLook"
+			local handle = Instance.new("Part")
+			handle.Name = "Handle"
+			handle.Parent = look
+			look:SetAttribute("Spec", true)
+			look.Parent = folder
+			local built = WeaponModel.build(def, false, "SpecLook")
+			t.truthy(built:GetAttribute("Spec") == true, "the item's own look")
+			built:Destroy()
+			look:Destroy()
+		end
+		local fallback = WeaponModel.build(def, false, "NoSuchLook")
+		t.truthy(fallback:FindFirstChild("Handle") ~= nil, "a missing look falls back to the gun's")
+		t.truthy(fallback:GetAttribute("Spec") == nil)
+		fallback:Destroy()
+		local tool = WeaponModel.buildTool(def, "NoSuchLook")
+		t.truthy(tool:FindFirstChild("Handle") ~= nil, "a tool too")
+		tool:Destroy()
+	end)
+
 	t.test("a drawn gun is in the hand before it's equipped", function()
 		local def = Weapons.get("P9Sidearm")
 		local character = Instance.new("Model")

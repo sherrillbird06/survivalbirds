@@ -21,12 +21,15 @@ local function prepare(part: BasePart)
 	part.CastShadow = true
 end
 
-local function fromAsset(def: WeaponDef): Model?
+local function fromAsset(def: WeaponDef, look: string?): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local folder = assets and assets:FindFirstChild("Weapons")
-	local source = folder and folder:FindFirstChild(def.id)
-	if source and source:IsA("Model") and source:FindFirstChild("Handle") then
-		return source:Clone()
+	-- the item's own look first (Config/Items `model`: a makeshift gun on a found gun's action)
+	for _, name in { look, def.id } do
+		local source = if folder and name then folder:FindFirstChild(name) else nil
+		if source and source:IsA("Model") and source:FindFirstChild("Handle") then
+			return source:Clone()
+		end
 	end
 	return nil
 end
@@ -79,9 +82,10 @@ local function fromGreybox(def: WeaponDef): Model
 end
 
 -- A loose Model with PrimaryPart "Handle" and Muzzle/Sight attachments on the Handle.
--- `anchored` anchors the Handle (for client viewmodels moved with PivotTo).
-function WeaponModel.build(def: WeaponDef, anchored: boolean): Model
-	local model = fromAsset(def) or fromGreybox(def)
+-- `anchored` anchors the Handle (for client viewmodels moved with PivotTo). `look` is an item's own
+-- model (Config/Items `model`), used when Assets.Weapons has it.
+function WeaponModel.build(def: WeaponDef, anchored: boolean, look: string?): Model
+	local model = fromAsset(def, look) or fromGreybox(def)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			prepare(descendant)
@@ -95,8 +99,8 @@ end
 
 -- The same geometry wrapped in a Tool, for the character's hand. Firing is driven by
 -- our own input, so the Tool never activates itself.
-function WeaponModel.buildTool(def: WeaponDef): Tool
-	local model = WeaponModel.build(def, false)
+function WeaponModel.buildTool(def: WeaponDef, look: string?): Tool
+	local model = WeaponModel.build(def, false, look)
 	local tool = Instance.new("Tool")
 	tool.Name = def.id
 	tool.CanBeDropped = false

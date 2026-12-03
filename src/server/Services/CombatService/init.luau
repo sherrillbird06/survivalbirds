@@ -168,7 +168,7 @@ local function updateSlung(player: Player, state: CombatState)
 			and body:IsA("BasePart")
 			and (state.item == nil or state.item.id ~= (item :: any).id)
 		then
-			local model = WeaponModel.build(def, false)
+			local model = WeaponModel.build(def, false, if template then template.model else nil)
 			WeaponModel.sling(model, body, mount.offset) -- placed before it's joined (WeaponModel)
 			model.Parent = holder
 		end
@@ -191,6 +191,7 @@ local function holster(player: Player, state: CombatState)
 	state.item = nil
 	if player.Character then
 		player.Character:SetAttribute("Weapon", nil)
+		player.Character:SetAttribute("WeaponModel", nil)
 	end
 end
 
@@ -216,7 +217,7 @@ local function equip(player: Player, slot: number)
 		item.loaded = InventoryService.consumeAmmo(player, def.caliber, def.magSize)
 	end
 
-	local tool = WeaponModel.buildTool(def)
+	local tool = WeaponModel.buildTool(def, if template then template.model else nil)
 	WeaponModel.placeInHand(character, tool) -- in the hand before it's joined (WeaponModel)
 	humanoid:EquipTool(tool)
 	WeaponModel.motorGrip(character, tool) -- so authored clips can move the magazine, bolt and slide
@@ -225,6 +226,8 @@ local function equip(player: Player, slot: number)
 	state.item = item
 	state.slot = slot
 	character:SetAttribute("Weapon", def.id)
+	-- the item's own look, for the aim view (ViewmodelController); nil shows the gun's
+	character:SetAttribute("WeaponModel", if template then template.model else nil)
 	updateSlung(player, state)
 	sendAmmo(player, state)
 end
