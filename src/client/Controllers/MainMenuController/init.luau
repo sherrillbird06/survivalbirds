@@ -6,6 +6,7 @@
 -- and DETAILS bottom-right. PLAY and CONTINUE deploy straight away: nothing is
 -- picked in a creator, a survivor starts in the issued kit and their own face.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TeleportService = game:GetService("TeleportService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local SafeTop = require(Shared.Util.SafeTop)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
 local GameConfig = require(Shared.Config.Game)
@@ -65,19 +67,27 @@ local deploying = false
 local MainMenuController = { priority = 90 }
 
 -- Scales a screen to the viewport height so the layout fits small windows.
-local function fitToViewport(screen: ScreenGui, reference: number)
+-- the logo's top, in the menu's own units: SafeTop keeps it clear of Roblox's top bar
+local CONTENT_TOP = 60
+
+local function fitToViewport(screen: ScreenGui, reference: number, content: Frame?)
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = screen
 	local function fit()
 		local camera = Workspace.CurrentCamera
 		local height = if camera then camera.ViewportSize.Y else reference
 		uiScale.Scale = math.clamp(height / reference, 0.55, 1.25)
+		if content then
+			local shift = SafeTop.shift(CONTENT_TOP, uiScale.Scale, GuiService.TopbarInset.Height)
+			content.Position = UDim2.fromOffset(0, shift)
+		end
 	end
 	fit()
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	end
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit) -- known only after a moment
 end
 
 local function created(): boolean
@@ -403,7 +413,12 @@ local function buildGui()
 	screen.ResetOnSpawn = false
 	screen.DisplayOrder = 20
 	screen.Enabled = false
-	fitToViewport(screen, 900)
+	-- everything but the shade, so it can move clear of Roblox's top bar on a phone (SafeTop)
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromScale(1, 1)
+	fitToViewport(screen, 900, content)
 
 	local shade = Instance.new("Frame")
 	shade.Size = UDim2.fromScale(1, 1)
@@ -418,7 +433,8 @@ local function buildGui()
 	gradient.Parent = shade
 	shade.Parent = screen
 
-	logo(screen)
+	content.Parent = screen
+	logo(content)
 
 	local list = Instance.new("Frame")
 	list.BackgroundTransparency = 1
@@ -428,7 +444,7 @@ local function buildGui()
 	layout.Padding = UDim.new(0, 2)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
-	list.Parent = screen
+	list.Parent = content
 
 	local always = function(): boolean
 		return true

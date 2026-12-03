@@ -105,11 +105,13 @@ front. A locked PC stops Studio rendering: screenshots and GUI clicks fail, scri
 
 - **Try the published game for real** (release 24, published 2026-12-02, still private): the trains and gates between places, a phone,
   two people on a live server, and saves (Studio has no data access, so leave and rejoin).
-- **Phone:** on release20 the touch layout builds (fire, jump, aim, reload, crouch, sprint,
-  roll, swap; bag, quests, map, light), but nothing was pressed or seen at phone size.
+- **Phone:** seen at phone size in Studio's device simulator (iPhone XR, landscape, 2026-12-03):
+  the touch layout fits clear of the notch and BAG opens the bag with its touch buttons. The menu's
+  logo and the bag's loadout column slid under Roblox's top-bar buttons there: fixed (Util/SafeTop).
+  Not yet on a real phone.
 - **Looks in play** of the Rail Yard and Port kit: placed and walked by script, not yet seen.
-- **Weapon holds:** the left hand reaches the rifle's foregrip at the hip and aiming; sprint
-  hasn't been checked (scripted key input doesn't move the character).
+- **Weapon holds:** the left hand stays on the rifle's foregrip standing, walking and sprinting
+  (within 0.3 studs, measured 2026-12-03).
 - **Sounds:** levels were measured against each other and the death grunt brought down; nobody
   has listened to them all yet.
 - **Terrain beyond the Ridge:** verges, ditches and worn paths along roads; relief and material

@@ -5,10 +5,13 @@
 -- colors, the selected item's details and the key hints. Stateless: the
 -- controller passes a view model to render() after every change.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local SafeTop = require(Shared.Util.SafeTop)
 local Types = require(Shared.Types)
 local Motion = require(Shared.Util.Motion)
 local Theme = require(Shared.Config.Theme)
@@ -54,6 +57,7 @@ local TILE = 70
 local TILE_GAP = 6
 local GRID_ROWS = 4
 local PADDING = 20
+local TOUCH_BAR = 48 -- the touch layout's bottom button row, in pixels from the bottom edge
 local REFERENCE_HEIGHT = 780 -- viewport height the layout is drawn for; UIScale fits others
 
 -- the three weapons, then everything worn, in the pack's order (Config/Items WEAR_SLOTS)
@@ -594,16 +598,28 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = gui
+	local left: ScrollingFrame? = nil
 	local function fitViewport()
 		local camera = Workspace.CurrentCamera
 		local height = if camera then camera.ViewportSize.Y else REFERENCE_HEIGHT
 		uiScale.Scale = math.clamp(height / REFERENCE_HEIGHT, 0.55, 1.25)
+		-- the loadout column starts MARGIN + 20 from the top: keep it clear of Roblox's top bar
+		local column = left
+		if column then
+			local shift = SafeTop.shift(MARGIN + 20, uiScale.Scale, GuiService.TopbarInset.Height)
+			-- and clear of the touch layout's button row along the bottom (TouchController)
+			local bar = if UserInputService.TouchEnabled then TOUCH_BAR else 0
+			local lift = SafeTop.shift(MARGIN + 20, uiScale.Scale, bar)
+			column.Position = UDim2.new(0, MARGIN, 0.5, (shift - lift) / 2)
+			column.Size = UDim2.new(0, LOADOUT_WIDTH, 1, -2 * MARGIN - 40 - shift - lift)
+		end
 	end
 	fitViewport()
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitViewport)
 	end
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitViewport) -- known only after a moment
 
 	-- Dark on the right where the panel is, lighter on the left so the world shows through.
 	local backdrop = Instance.new("Frame")
@@ -620,19 +636,21 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 	backdrop.Parent = gui
 
 	-- fourteen slots and the totals: it scrolls when the screen is short
-	local left = Instance.new("ScrollingFrame")
-	left.Name = "Loadout"
-	left.AnchorPoint = Vector2.new(0, 0.5)
-	left.Position = UDim2.new(0, MARGIN, 0.5, 0)
-	left.Size = UDim2.new(0, LOADOUT_WIDTH, 1, -2 * MARGIN - 40)
-	left.BackgroundTransparency = 1
-	left.BorderSizePixel = 0
-	left.ScrollBarThickness = 3
-	left.ScrollBarImageColor3 = Theme.LINE
-	left.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	left.CanvasSize = UDim2.new()
-	list(left, 4)
-	left.Parent = gui
+	local column = Instance.new("ScrollingFrame")
+	left = column
+	column.Name = "Loadout"
+	column.AnchorPoint = Vector2.new(0, 0.5)
+	column.Position = UDim2.new(0, MARGIN, 0.5, 0)
+	column.Size = UDim2.new(0, LOADOUT_WIDTH, 1, -2 * MARGIN - 40)
+	column.BackgroundTransparency = 1
+	column.BorderSizePixel = 0
+	column.ScrollBarThickness = 3
+	column.ScrollBarImageColor3 = Theme.LINE
+	column.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	column.CanvasSize = UDim2.new()
+	list(column, 4)
+	column.Parent = gui
+	fitViewport() -- now the column is there to place
 
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
@@ -769,7 +787,7 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 		end
 
 		details(info, model)
-		loadout(left, model, callbacks)
+		loadout(column, model, callbacks)
 
 		clear(footer)
 		local order = 0
