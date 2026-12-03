@@ -419,7 +419,8 @@ local function invoke(command: string, ...: any): any
 		InventoryService.equip(player, found)
 		return "equipped"
 	elseif command == "encounter" then
-		local count = if type(args[1]) == "number" then args[1] else 1
+		local wanted = if type(args[1]) == "number" and args[1] == args[1] then args[1] else 1
+		local count = math.clamp(math.floor(wanted), 1, 20)
 		return `sent {EncounterService.sendNow(player, count)} of {count}`
 	elseif command == "creature" then
 		local position = args[2]

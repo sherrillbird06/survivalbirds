@@ -34,6 +34,15 @@ return function(t: Spec.T)
 		t.equal(Upkeep.ceiling(Items.get("P9Sidearm") :: any), 1, "a found gun cleans up like new")
 	end)
 
+	t.test("cleaning and the bench never make a gun worse", function()
+		t.equal(Upkeep.cleaned(0.55, 0.45, 0.4), 0.55, "a gun above its best stays where it is")
+		t.equal(Upkeep.cleaned(0.3, 0.45, 0.4), 0.4, "a makeshift gun cleans up to its best")
+		t.equal(Upkeep.cleaned(0.3, 0.45, 1), 0.75, "a found gun by the oil's worth")
+		t.equal(Upkeep.serviced(0.55, 0.4), 0.55, "the bench doesn't knock it down either")
+		t.equal(Upkeep.serviced(0.2, 0.4), 0.4)
+		t.equal(Upkeep.serviced(0.2, 1), 1, "a found gun comes out new")
+	end)
+
 	t.test("the carbine costs more than the pistol", function()
 		local pistol = Crafting.get("ScrapPistol") :: Crafting.Recipe
 		local carbine = Crafting.get("ScrapCarbine") :: Crafting.Recipe

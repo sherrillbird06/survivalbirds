@@ -67,12 +67,27 @@ return function(t: Spec.T)
 			end
 		end
 		local uptown = Map.METRO.stations.Uptown
+		-- a station's way down is off to one side of its hall: the street opening and its corners
+		t.equal(Radiation.levelAt(uptown + Vector3.new(-38, 0, -47)), 0, "the station's street entrance")
+		t.equal(Radiation.levelAt(uptown + Vector3.new(-60, 0, -60)), 0, "the far corner of its stairs")
 		t.equal(Radiation.districtLevelAt(uptown), 2, "the Financial Ruins around Uptown are still hot")
 		t.equal(Radiation.levelAt(uptown + Vector3.new(0, 0, -300)), 2, "a walk from the station it's hot")
 	end)
 
+	t.test("loot rolls by the district, never a way up's clean yard", function()
+		local uptown = Map.METRO.stations.Uptown
+		t.equal(Radiation.levelAt(uptown), 0, "you breathe easy at the station")
+		t.equal(Radiation.lootLevelAt(uptown), 2, "but its lair still drops hot-zone loot")
+		t.equal(
+			Radiation.lootLevelAt(uptown + Vector3.new(0, Map.METRO.floorY, 0)),
+			2,
+			"down in the hall too"
+		)
+	end)
+
 	t.test("every shelter is clean air", function()
 		local Pvp = require(ReplicatedStorage.Shared.Config.Pvp)
+		t.truthy(table.isfrozen(Pvp.SAFE_ZONES), "nobody can quietly add or drop a safe zone")
 		for _, zone in Pvp.SAFE_ZONES do
 			if zone ~= "Undercroft" then
 				t.truthy(table.find(Radiation.SHELTERED_ZONES, zone) ~= nil, zone)

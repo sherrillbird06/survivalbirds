@@ -93,9 +93,13 @@ local function addArms(built: Model, handle: BasePart, def: WeaponDef)
 end
 
 -- The look of the gun in hand: the item's own (CombatService sets WeaponModel), else the gun's.
-local function lookInHand(): string?
+local function lookInHand(def: WeaponDef?): string?
 	local character = Players.LocalPlayer.Character
-	local look = character and character:GetAttribute("WeaponModel")
+	-- only the look of the gun the server says is in hand (the two attributes land one at a time)
+	if character == nil or def == nil or character:GetAttribute("Weapon") ~= def.id then
+		return nil
+	end
+	local look = character:GetAttribute("WeaponModel")
 	return if type(look) == "string" then look else nil
 end
 
@@ -105,7 +109,7 @@ local function rebuild(def: WeaponDef?)
 		model = nil
 		muzzle = nil
 	end
-	builtLook = lookInHand()
+	builtLook = lookInHand(def)
 	if def == nil or def.melee then
 		return -- the aim view is for guns; a blade can't aim (and has no sight)
 	end
@@ -126,7 +130,7 @@ end
 local function render(dt: number)
 	local camera = Workspace.CurrentCamera
 	local def = WeaponController.getEquipped()
-	if def and lookInHand() ~= builtLook then
+	if def and lookInHand(def) ~= builtLook then
 		rebuild(def) -- the same gun, another look (a scrap pistol after a P9)
 	end
 	local current = model

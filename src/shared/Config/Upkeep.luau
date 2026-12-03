@@ -34,6 +34,17 @@ function Upkeep.ceiling(template: { maxCondition: number? }): number
 	return template.maxCondition or 1
 end
 
+-- A gun's condition after cleaning it by `amount` (gun oil): up to its ceiling, and never lower
+-- than it was (a gun above its ceiling, made before there was one, keeps what it has).
+function Upkeep.cleaned(condition: number, amount: number, ceiling: number): number
+	return math.max(condition, math.min(ceiling, condition + amount))
+end
+
+-- A gun's condition after the workbench service: its ceiling (new for a found gun), never lower.
+function Upkeep.serviced(condition: number, ceiling: number): number
+	return math.max(condition, ceiling)
+end
+
 -- Chance this pull jams at `condition`.
 function Upkeep.jamChance(condition: number): number
 	if condition >= Upkeep.JAM_FROM then

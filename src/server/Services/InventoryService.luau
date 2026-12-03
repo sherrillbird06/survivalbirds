@@ -471,8 +471,8 @@ function InventoryService.service(player: Player)
 		local template = Items.get(item.itemId)
 		if template and template.kind == "Weapon" then
 			-- as good as it can be made: new, or a makeshift gun's best (Config/Upkeep ceiling)
-			local ceiling = Upkeep.ceiling(template)
-			item.condition = if ceiling < 1 then ceiling else nil
+			local condition = Upkeep.serviced(item.condition or 1, Upkeep.ceiling(template))
+			item.condition = if condition < 1 then condition else nil
 			item.jammed = nil
 		end
 	end
@@ -662,7 +662,7 @@ local function useConsumable(player: Player, item: Item, template: Items.ItemTem
 			InventoryService.notify(player, "IT'S CLEAN ALREADY", "Info")
 			return false
 		end
-		target.condition = math.min(ceiling, (target.condition or 1) + amount)
+		target.condition = Upkeep.cleaned(target.condition or 1, amount, ceiling)
 		target.jammed = nil
 		InventoryService.Maintained:Fire(player)
 	else

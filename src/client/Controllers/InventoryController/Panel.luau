@@ -6,6 +6,7 @@
 -- controller passes a view model to render() after every change.
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -57,7 +58,8 @@ local TILE = 70
 local TILE_GAP = 6
 local GRID_ROWS = 4
 local PADDING = 20
-local TOUCH_BAR = 48 -- the touch layout's bottom button row, in pixels from the bottom edge
+local TOUCH_BAR = 48 -- the touch layout's bottom button row, in pixels from the bottom edge (a phone)
+local TOUCH_REFERENCE = 414 -- the height the touch layout is drawn for (Config/Touch REFERENCE_HEIGHT)
 local REFERENCE_HEIGHT = 780 -- viewport height the layout is drawn for; UIScale fits others
 
 -- the three weapons, then everything worn, in the pack's order (Config/Items WEAR_SLOTS)
@@ -608,7 +610,10 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 		if column then
 			local shift = SafeTop.shift(MARGIN + 20, uiScale.Scale, GuiService.TopbarInset.Height)
 			-- and clear of the touch layout's button row along the bottom (TouchController)
-			local bar = if UserInputService.TouchEnabled then TOUCH_BAR else 0
+			-- the touch layout scales up on tablets (TouchController), and can be forced on a PC
+			local touch = UserInputService.TouchEnabled
+				or Players.LocalPlayer:GetAttribute("ForceTouchControls")
+			local bar = if touch then TOUCH_BAR * math.clamp(height / TOUCH_REFERENCE, 1, 1.5) else 0
 			local lift = SafeTop.shift(MARGIN + 20, uiScale.Scale, bar)
 			column.Position = UDim2.new(0, MARGIN, 0.5, (shift - lift) / 2)
 			column.Size = UDim2.new(0, LOADOUT_WIDTH, 1, -2 * MARGIN - 40 - shift - lift)

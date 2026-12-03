@@ -60,8 +60,13 @@ local Radiation = {
 	-- the shelters are clean air wherever they stand: every PvP safe zone on the surface
 	SHELTERED_ZONES = table.freeze(sheltered),
 	-- the air by a way down (a station's stairs, a hatch) is drawn up from below: clean this far
-	-- round it, so nobody comes up into radiation (testers, 2026-12-02)
+	-- round it, so nobody comes up into radiation (testers, 2026-12-02). For breathing only: loot
+	-- rolls by the district (lootLevelAt), so a station's lair still pays for its air.
 	GATE_CLEAN_RADIUS = 50,
+	-- a station's street entrance stands off its hall's centre (MapService/Landmarks: the stair
+	-- strip runs x -60..-16, z -60..-34 from the centre); it's clean this far round too
+	STATION_ENTRANCE = Vector3.new(-38, 0, -47),
+	STATION_ENTRANCE_RADIUS = 40,
 }
 
 local WORDS = { [0] = "CLEAN AIR", [1] = "LIGHT", [2] = "HOT", [3] = "DEADLY", [4] = "DEADLY" }
@@ -73,17 +78,38 @@ function Radiation.districtLevelAt(position: Vector3): number
 	return level or 1
 end
 
--- The air at a surface position: clean by a way down (GATE_CLEAN_RADIUS), else the district's.
--- The shelters' clean air is the server's to add (RadiationService.levelAt: they're zones).
+local function within(position: Vector3, centre: Vector3, radius: number): boolean
+	local dx, dz = centre.X - position.X, centre.Z - position.Z
+	return dx * dx + dz * dz <= radius * radius
+end
+
+-- The air you breathe at a surface position: clean by a way down (GATE_CLEAN_RADIUS round it, and
+-- round a station's street entrance), else the district's. The shelters' clean air is the server's
+-- to add (they're zones: RadiationService).
 function Radiation.levelAt(position: Vector3): number
 	for _, area in Areas.LIST do
 		for _, gate in area.gates do
-			local offset = gate.at - position
-			if offset.X * offset.X + offset.Z * offset.Z <= Radiation.GATE_CLEAN_RADIUS ^ 2 then
+			if
+				within(position, gate.at, Radiation.GATE_CLEAN_RADIUS)
+				or (
+					gate.kind == "Station"
+					and within(
+						position,
+						gate.at + Radiation.STATION_ENTRANCE,
+						Radiation.STATION_ENTRANCE_RADIUS
+					)
+				)
+			then
 				return 0
 			end
 		end
 	end
+	return Radiation.districtLevelAt(position)
+end
+
+-- The air loot rolls by (Config/Loot): the district's, never a way up's clean yard, so the lair
+-- under a hot-zone station still drops hot-zone finds.
+function Radiation.lootLevelAt(position: Vector3): number
 	return Radiation.districtLevelAt(position)
 end
 
