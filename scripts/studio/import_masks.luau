@@ -1,13 +1,15 @@
--- Studio command-bar step for the gas masks (assets/blender/scripts/build_masks.py, worn by rarity
--- through Config/Masks and Config/GearLooks): loads each uploaded model, scales it out of the FBX's
+-- Studio command-bar step for the gas masks (assets/blender/scripts/build_masks.py, refitted to the
+-- round head by fit_masks_round_head.py; worn by rarity through Config/Masks and Config/GearLooks).
+-- Import assets/export/weapons/Masks_RoundHead.fbx first (Import 3D, Insert Using Scene Position):
+-- it leaves workspace.Masks_RoundHead with all six masks' pieces. This scales each out of the FBX's
 -- centimetres and makes ReplicatedStorage.Assets.Gear.<asset>, placed relative to the head:
 --   Cloth   the mask, its baked maps marked Painted (Util/Look tints it by the style's colour)
 --   Cloth   the filter canister(s), the same maps, marked Filter (a swap animation unscrews it)
 --   Lens    the glass: Glass material, a little see-through and reflective, no maps
 -- Then serialize Assets.Gear to assets/roblox/Gear.rbxm.
 
-local InsertService = game:GetService("InsertService")
 local gear = game.ReplicatedStorage.Assets.Gear
+local source = workspace:FindFirstChild("Masks_RoundHead") or error("import Masks_RoundHead.fbx first")
 
 local function id(n: string): string
 	return "rbxassetid://" .. n
@@ -16,7 +18,8 @@ end
 -- the head's centre in the modelling space (build_masks.py HEAD_C), Roblox axes
 local HEAD = Vector3.new(0, 1.4, 0)
 
--- asset -> { model upload, Color, Normal, Roughness, Metalness }
+-- asset -> { the first box-head upload (replaced by Masks_RoundHead), Color, Normal, Roughness,
+-- Metalness }: the round-head fit keeps the UVs, so the baked maps are the same
 local MASKS: { [string]: { string } } = {
 	MaskGM41Shakhta = { "106141992911297", "137884203790688", "79574682338106", "81503345668339", "99721373342707" },
 	MaskGM41SBokovoy = { "139705092941011", "109173159345688", "112875733641236", "128563867879899", "121447072544540" },
@@ -53,16 +56,18 @@ end
 
 local made = {}
 for asset, maps in MASKS do
-	local loaded = InsertService:LoadAsset(tonumber(maps[1]) :: number)
 	local old = gear:FindFirstChild(asset)
 	if old then
 		old:Destroy()
 	end
 	local model = Instance.new("Model")
 	model.Name = asset
-	for _, d in loaded:GetDescendants() do
-		local piece = if d:IsA("MeshPart") then string.match(d.Name, "_(%w+)$") else nil
-		if piece == "Body" or piece == "Lens" or piece == "Filter" or piece == "Filter2" then
+	for _, found in source:GetDescendants() do
+		local d = if found:IsA("MeshPart") and string.sub(found.Name, 1, #asset + 1) == asset .. "_"
+			then found:Clone()
+			else nil
+		local piece = if d then string.match(d.Name, "_(%w+)$") else nil
+		if d and (piece == "Body" or piece == "Lens" or piece == "Filter" or piece == "Filter2") then
 			prepare(d)
 			if piece == "Lens" then
 				d.Name = "Lens"
@@ -80,7 +85,6 @@ for asset, maps in MASKS do
 			d.Parent = model
 		end
 	end
-	loaded:Destroy()
 	model.WorldPivot = CFrame.identity
 	model.Parent = gear
 	table.insert(made, asset)
