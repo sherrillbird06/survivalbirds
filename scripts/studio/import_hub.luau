@@ -12,13 +12,29 @@ end
 -- { material, colour, transparency?, reflectance? }
 local LOOK: { [string]: { any } } = {
 	Vault = { M.Concrete, rgb(112, 110, 104) },
-	Concrete = { M.Concrete, rgb(110, 108, 102) },
-	Tile = { M.CeramicTiles, rgb(168, 162, 146) },
+	Tile = { M.CeramicTiles, rgb(212, 202, 176) },
+	Dado = { M.CeramicTiles, rgb(74, 64, 54) },
+	Lining = { M.CeramicTiles, rgb(176, 170, 152) },
+	Ochre = { M.Metal, rgb(188, 137, 53) },
+	Plinth = { M.Slate, rgb(46, 46, 48) },
+	Tactile = { M.DiamondPlate, rgb(204, 166, 52) },
+	Iron = { M.Metal, rgb(44, 52, 48) },
+	Sash = { M.SmoothPlastic, rgb(176, 178, 166) },
+	WindowLit = { M.Neon, rgb(150, 104, 56) },
+	Valance = { M.Metal, rgb(58, 70, 62) },
+	ClockFace = { M.SmoothPlastic, rgb(232, 230, 220) },
+	HourHand = { M.SmoothPlastic, rgb(20, 20, 22) },
+	MinuteHand = { M.SmoothPlastic, rgb(20, 20, 22) },
+	PostBlue = { M.Metal, rgb(36, 56, 92) },
+	ShadeGreen = { M.Metal, rgb(40, 68, 54) },
+	ChainLink = { M.Metal, rgb(130, 132, 128) },
+	Earth = { M.Ground, rgb(74, 62, 50) },
+	Rubble = { M.Slate, rgb(96, 92, 86) },
 	Livery = { M.CeramicTiles, rgb(110, 46, 40) },
 	Plaster = { M.Plaster, rgb(150, 144, 130) },
 	Enamel = { M.SmoothPlastic, rgb(34, 44, 70) },
 	Trim = { M.Metal, rgb(120, 112, 90) },
-	Grime = { M.Concrete, rgb(70, 68, 62) },
+	Grime = { M.Concrete, rgb(60, 56, 50), 0.55 },
 	Cable = { M.SmoothPlastic, rgb(28, 28, 30) },
 	Steel = { M.Metal, rgb(98, 102, 100) },
 	PlatformTile = { M.CeramicTiles, rgb(150, 142, 128) },
@@ -84,7 +100,28 @@ local LOOK: { [string]: { any } } = {
 	Lamp = { M.Neon, rgb(255, 214, 150) },
 }
 local GLASS = { "rbxassetid://122533582860458", "rbxassetid://112250663497589" }
-local NO_SHADOW = { Grime = true, SafetyLine = true, Paper = true, PaintWhite = true, DrawA = true, DrawB = true, DrawC = true, Ember = true, Lamp = true }
+-- the benchmark street's PBR sets (scripts/studio/import_benchmark.luau): { colour, normal, roughness }
+local SETS: { [string]: { string } } = {
+	BrickRed = { "135160936340803", "92400290323630", "77501743554354" },
+	BrickBrown = { "136624948095390", "115492242129887", "85578680997916" },
+	Stone = { "126679898283590", "70590114141890", "131595458569605" },
+	Concrete = { "74604452018138", "98567479167935", "81892867619444" },
+}
+local GLASSY = { CarGlass = true, Glass = true }
+local NO_SHADOW = {
+	Glass = true,
+	CarGlass = true,
+	WindowLit = true,
+	Grime = true,
+	SafetyLine = true,
+	Paper = true,
+	PaintWhite = true,
+	DrawA = true,
+	DrawB = true,
+	DrawC = true,
+	Ember = true,
+	Lamp = true,
+}
 
 local kit = workspace:FindFirstChild("HubKit") :: Model
 assert(kit, "insert the uploaded Hub_Kit model as workspace.HubKit first")
