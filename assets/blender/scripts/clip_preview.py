@@ -25,7 +25,8 @@ WEAPONS = {
 FIT = {"ScrapMachete": 0.7, "PipeClub": 0.7}
 VIEWS = [((4.6, 1.4, -5.2), (0.2, -0.45, -1.1)), ((-5.6, 0.9, -1.6), (0.0, -0.45, -1.0))]
 # full-body clips: the HumanoidRootPart at the origin, the whole figure and a floor in frame
-BODY_VIEWS = [((6.6, 0.9, -7.4), (0.1, -0.8, -1.2)), ((-8.4, 0.3, -2.6), (0.0, -0.8, -1.2))]
+BODY_VIEWS = [((-3.2, 6.2, 7.6), (0.0, -1.0, -1.4)), ((6.6, 0.9, -7.4), (0.1, -0.8, -1.2))]  # behind, as the
+# reference's camera sits, and from the front right
 CELL = (520, 470)
 SHOTS = 8
 
@@ -131,7 +132,7 @@ def sheet(root, clip):
     return render(root, clip, body, parts_map, fixed, objs, VIEWS, ut_world)
 
 
-def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None):
+def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None, times=None, out_name=None, cell=None):
     cams = []
     for i, (eye, look) in enumerate(views):
         cam_data = bpy.data.cameras.new(f"C{i}")
@@ -146,7 +147,10 @@ def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None):
     out_dir = os.path.join(root, "assets", "blender", "previews", "clips")
     os.makedirs(out_dir, exist_ok=True)
     tmp = os.path.join(out_dir, "_cell.png")
-    times = [clip.duration * k / (SHOTS - 1) for k in range(SHOTS)]
+    shots = 10 if ut_world is None else SHOTS
+    times = times or [clip.duration * k / (shots - 1) for k in range(shots)]
+    size = cell or CELL
+    bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = size
     rows = []
     for cam in cams:
         row = []
@@ -174,7 +178,7 @@ def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None):
             bpy.context.scene.render.filepath = tmp
             bpy.ops.render.render(write_still=True)
             img = bpy.data.images.load(tmp, check_existing=False)
-            px = np.array(img.pixels[:], dtype=np.float32).reshape(CELL[1], CELL[0], 4)
+            px = np.array(img.pixels[:], dtype=np.float32).reshape(size[1], size[0], 4)
             bpy.data.images.remove(img)
             row.append(px)
         rows.append(np.concatenate(row, axis=1))
@@ -182,7 +186,7 @@ def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None):
     h, w = grid.shape[:2]
     out = bpy.data.images.new(clip.name, w, h, alpha=True)
     out.pixels[:] = grid.ravel()
-    path = os.path.join(out_dir, f"{clip.name}.png")
+    path = os.path.join(out_dir, f"{out_name or clip.name}.png")
     out.filepath_raw = path
     out.file_format = "PNG"
     out.save()

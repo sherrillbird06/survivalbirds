@@ -139,30 +139,29 @@ local WEAPONS: { [string]: Set } = {
 		FireAim = "rbxassetid://116771979764881",
 	},
 	K91Rifle = {},
-	-- assets/blender/scripts/knife_clips.py: Config/Melee's moves with a curved blade path, the
-	-- wind-up, the strike at STRIKE_AT, the follow-through and the free arm counter-swinging; the
-	-- body's twist and lean stay with Util/Pose
+	-- assets/blender/scripts/combat_clips.py: full-body moves in the owner's reference style (the
+	-- wind-up coiled on the back foot, the cut swept at full reach with the shoulders unwinding,
+	-- the lead foot stepping in and the body dropping into it, the free arm flung back, a low
+	-- wide follow-through); the critical coils through the tell and lunges into a low sweep
 	Knife = {
-		Swing1 = "rbxassetid://122433207417157",
-		Swing2 = "rbxassetid://139351084846130",
-		Swing3 = "rbxassetid://106353376537850",
-		Swing4 = "rbxassetid://126708641461647",
-		Critical = "rbxassetid://103160574952195",
+		Swing1 = "rbxassetid://118698041285058",
+		Swing2 = "rbxassetid://123449108408027",
+		Swing3 = "rbxassetid://105532740466180",
+		Swing4 = "rbxassetid://117184845783025",
+		Critical = "rbxassetid://89253781893136",
 	},
-	-- assets/blender/scripts/melee_clips.py: the machete's longer, heavier cuts; the club's slower,
-	-- heavier one-handed swings
 	ScrapMachete = {
-		Swing1 = "rbxassetid://137109775566785",
-		Swing2 = "rbxassetid://113765899993537",
-		Swing3 = "rbxassetid://90111584425372",
-		Swing4 = "rbxassetid://134277140458708",
-		Critical = "rbxassetid://109224129598722",
+		Swing1 = "rbxassetid://139364626531440",
+		Swing2 = "rbxassetid://83106799047587",
+		Swing3 = "rbxassetid://89504564996558",
+		Swing4 = "rbxassetid://74649207328989",
+		Critical = "rbxassetid://95815443178001",
 	},
 	PipeClub = {
-		Swing1 = "rbxassetid://129062030731310",
-		Swing2 = "rbxassetid://103985772256552",
-		Swing3 = "rbxassetid://109265147190720",
-		Critical = "rbxassetid://72292697495194",
+		Swing1 = "rbxassetid://82962110525176",
+		Swing2 = "rbxassetid://71394604392517",
+		Swing3 = "rbxassetid://139221168669670",
+		Critical = "rbxassetid://77847113074877",
 	},
 }
 Clips.WEAPONS = table.freeze(WEAPONS)

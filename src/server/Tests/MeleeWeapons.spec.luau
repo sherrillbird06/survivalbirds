@@ -164,6 +164,20 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("every melee move owns the body", function()
+		for _, id in BLADES do
+			local moves = { "Critical" }
+			for i = 1, #Melee.setFor(id).combo do
+				table.insert(moves, `Swing{i}`)
+			end
+			for _, move in moves do
+				local regions = Clips.OWNS[move] or {}
+				t.truthy(table.find(regions, "stance") ~= nil, `{id} {move} owns the stance`)
+				t.truthy(table.find(regions, "waist") ~= nil, `{id} {move} owns the waist`)
+			end
+		end
+	end)
+
 	t.test("makeshift melee weapons are bench-made from scrap", function()
 		for _, id in { "ScrapMachete", "PipeClub" } do
 			local recipe = Crafting.get(id)
