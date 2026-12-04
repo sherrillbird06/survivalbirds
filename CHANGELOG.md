@@ -532,3 +532,14 @@
   - **Smaller:** a crate inside a shelter rolls as clean air; the safe-zone list lives in one place; encounter rosters can't be changed by whoever picks one; one scan for hostiles per tick; a body copy nobody used is gone.
   - **Cleaning never makes a gun worse:** gun oil and the workbench only ever raise a gun's condition.
   - **Checked:** specs 100/0; the encounter cap measured (frame time unchanged, ~650 instances a group, all cleaned up after); both makeshift guns in hand, slung and in the aim view in game; the rifle hold while sprinting (the left hand stays on the foregrip); the phone layout in Studio's iPhone simulator. Not checked: the sounds by ear, a real phone, a full live server.
+- **Clothes, loading screens and melee, all animated (0.17.0, docs/superpowers/specs/2026-12-03-animation-set-design.md):**
+  - **Clothes at the gear's quality:** all 17 jackets and pairs of trousers are modelled round the body and baked (colour, normal, roughness), from the quilted jacket to the hazmat suit and the robe. The orange plastic armband is gone.
+  - **Gas masks:** all six sit flush on the round head (the rubber wraps the cheeks, the straps lie on the head), and the view has no eyepiece frame round it; the breath fog and the grime on the glass stay.
+  - **Loading screens with hints:** joining and every train trip show the place's name, the loading progress and a hint that turns over every few seconds.
+  - **Bench-made melee:** the Scrap Machete (four wide cuts, a tyre sheath on the left hip) and the Pipe Club (three heavy swings, a webbing loop on the back), each with its own critical; heavier is slower, harder and reaches further. Every melee weapon is held in one hand.
+  - **Every move animated on the whole body, and seen by everyone:**
+    - M1s and criticals in the committed style of the owner's reference: the wind-up coiled on the back foot, the step in, the cut swept through with the shoulders, the free arm flung back; the critical coils and lunges into a low sweep.
+    - The guard raised across the face, the parry snapping out, the deflect, the blocked shove, and the recoil when you're parried, for the knife, the machete and the club.
+    - Drawing from the holster; reading the watch (up, held, down, the head tipping to it); the gas mask on and off with both hands, or the left alone with a weapon in hand.
+    - Running and crouch-walking loops whose feet stay planted at any pace and on any player's legs, the hips turning toward a diagonal. A swing or the guard on the move keeps the stride under it, and crouched you stay crouched.
+  - **Checked:** specs 147/0; a fresh review of the whole branch, its findings fixed test-first; two players in Studio, each seeing the other's swings, guard, recoil, run, crouch-walk and watch, feet on the ground (the run 0.00–0.14 studs, its flight; the crouch-walk 0.00). Not checked: the draws and the mask clips with two players, a full live server.
