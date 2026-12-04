@@ -143,6 +143,55 @@ local function gaitFeet(model: Model, stance: string, rootY: number, legs: { num
 	return above
 end
 
+type Drive = {
+	clip: Clips.Owned,
+	frames: number?,
+	velocity: Vector3?,
+	stance: string?,
+	armed: boolean?,
+	watch: boolean?,
+	written: { [string]: CFrame }?,
+}
+
+-- Runs the pose layer with the given joints written first each frame, as the Animator would, and
+-- returns the transforms it leaves on the pelvis, waist, head and hips.
+local function drive(model: Model, d: Drive): { [string]: CFrame }
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	root.AssemblyLinearVelocity = d.velocity or Vector3.zero
+	local written: { [string]: CFrame } = d.written or {}
+	local poser = Pose.new(model) :: Pose.Poser
+	for _ = 1, d.frames or 120 do
+		poser:remove()
+		for name, value in written do
+			joint(model, name).Transform = value
+		end
+		poser:apply(1 / 60, {
+			stance = (d.stance or "Stand") :: any,
+			pitch = 0,
+			lean = 0,
+			armed = d.armed ~= false,
+			watch = d.watch,
+			clip = d.clip,
+		})
+	end
+	local out = {}
+	for _, name in { "Root", "Waist", "Neck", "LeftHip" } do
+		out[name] = joint(model, name).Transform
+	end
+	poser:remove()
+	for name in written do
+		joint(model, name).Transform = CFrame.identity
+	end
+	return out
+end
+
+local function yawOf(frame: CFrame): number
+	local _, yaw = frame:ToEulerAnglesYXZ()
+	return yaw
+end
+
+local SWING = { stance = 1, waist = 1, leftArm = 1, rightArm = 1 }
+
 local function withRig(weaponId: string?, fn: (Model) -> ())
 	local model = rig(weaponId)
 	local ok, err = pcall(function()
@@ -262,7 +311,8 @@ return function(t: Spec.T)
 		t.near(Clips.gaitSpeed("Run", 21), 1, 1e-6, "a sprint plays at its own speed")
 		t.near(Clips.gaitSpeed("Run", 10.5), 0.5, 1e-6, "half as fast, half the rate")
 		t.near(Clips.gaitSpeed("CrouchWalk", 30), 1.6, 1e-6, "never faster than 1.6")
-		t.near(Clips.gaitSpeed("CrouchWalk", 0), 0.4, 1e-6, "never slower than 0.4")
+		t.near(Clips.gaitSpeed("CrouchWalk", 0), Clips.GAIT_MIN, 1e-6, "never stopped dead")
+		t.truthy(Clips.GAIT_MIN > 0, "a floor above zero")
 		for _, move in { "Run", "RunLegs", "CrouchWalk", "CrouchWalkLegs" } do
 			local clip = Clips.BODY[move]
 			t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `Body {move}`)
@@ -334,6 +384,93 @@ return function(t: Spec.T)
 			t.truthy(
 				angleBetween(hip, WRITTEN) < 1e-3,
 				`the hip is the clip's ({angleBetween(hip, WRITTEN)})`
+			)
+		end)
+	end)
+
+	t.test(
+		"a swing or the guard outranks a gait loop: on the move the layer's gait keeps the legs",
+		function()
+			withRig("Knife", function(model)
+				local both = owned({ gait = 1, stance = 1, waist = 1, leftArm = 1, rightArm = 1 })
+				local pose = drive(model, {
+					clip = both,
+					stance = "Crouch",
+					velocity = Vector3.new(0, 0, -7),
+					written = { LeftHip = WRITTEN },
+				})
+				local off = angleBetween(pose.LeftHip, WRITTEN)
+				t.truthy(off > 0.05, `the crouch-walk's gait has the hip, not the swing's stance ({off})`)
+			end)
+		end
+	)
+
+	t.test("a swing or the guard while crouched keeps the crouch", function()
+		local crouched: { [string]: CFrame }, swinging: { [string]: CFrame }
+		withRig("Knife", function(model)
+			crouched = drive(model, { clip = Clips.NONE, stance = "Crouch" })
+		end)
+		withRig("Knife", function(model)
+			swinging = drive(model, {
+				clip = owned(SWING),
+				stance = "Crouch",
+				written = { LeftHip = WRITTEN, Root = CFrame.new(0, 0.3, 0) },
+			})
+		end)
+		local hip = angleBetween(crouched.LeftHip, swinging.LeftHip)
+		t.truthy(hip < 0.01, `the hip stays crouched ({hip})`) -- float rounding through the lerps
+		local drop = crouched.Root.Position.Y - swinging.Root.Position.Y
+		t.near(drop, 0, 1e-3, `and the body stays down ({drop})`)
+	end)
+
+	t.test("a swing's own head turn isn't turned again standing still", function()
+		withRig("Knife", function(model)
+			local keyed = CFrame.Angles(0, 0.22, 0)
+			local pose = drive(model, { clip = owned(SWING), written = { Neck = keyed } })
+			local off = angleBetween(pose.Neck, keyed)
+			t.truthy(off < 1e-3, `the head is the clip's ({math.deg(off)} degrees off)`)
+		end)
+	end)
+
+	t.test("with a gait loop on the shoulders the head looks ahead", function()
+		withRig("Knife", function(model)
+			local pose =
+				drive(model, { clip = owned({ gait = 1, waist = 1 }), velocity = Vector3.new(0, 0, -20) })
+			local yaw = yawOf(pose.Neck)
+			t.truthy(math.abs(yaw) < 0.02, `the head isn't turned off to the side ({math.deg(yaw)})`)
+		end)
+	end)
+
+	t.test("the head tips down to read the watch under the watch clip", function()
+		withRig(nil, function(model)
+			local pose = drive(model, { clip = owned({ leftArm = 1 }), armed = false, watch = true })
+			local tip = angleBetween(pose.Neck, CFrame.identity)
+			t.truthy(tip > 0.2, `the head dips to the wrist ({math.deg(tip)} degrees)`)
+		end)
+	end)
+
+	t.test("a gait loop is never played faster than the body goes", function()
+		for clip, gait in Clips.GAIT do
+			local slowest = Clips.GAIT_HOLD[clip]
+			t.near(
+				Clips.gaitSpeed(clip, slowest) * gait.speed,
+				slowest,
+				1e-6,
+				`{clip} held at {slowest} studs/s`
+			)
+		end
+	end)
+
+	t.test("a gait loop's legs turn toward a diagonal as the layer's do, the shoulders kept ahead", function()
+		withRig("Knife", function(model)
+			local pose =
+				drive(model, { clip = owned({ gait = 1, waist = 1 }), velocity = Vector3.new(14, 0, -14) })
+			local hips, waist = yawOf(pose.Root), yawOf(pose.Waist)
+			t.truthy(math.abs(hips) > math.rad(30), `the hips turn toward the way they go ({math.deg(hips)})`)
+			local shoulders = hips + waist
+			t.truthy(
+				math.abs(shoulders) < math.rad(3),
+				`and the shoulders face ahead ({math.deg(shoulders)})`
 			)
 		end)
 	end)

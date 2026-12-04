@@ -632,8 +632,14 @@ function Pose.new(rig: Model): Poser?
 		local grounded = humanoid == nil or humanoid.FloorMaterial ~= Enum.Material.Air
 		gait.target = if grounded and p < 0.5 then math.clamp((speed - 0.8) / 3, 0, 1) else 0
 		local g = gait:step(dt)
-		-- the pelvis and legs are a clip's when it has the gait, or the stance while standing still
-		local legYield = math.max(owned.gait, owned.stance * (1 - g))
+		-- The pelvis and legs are a gait loop's unless a stance clip (a swing, the guard) outranks it:
+		-- then on the move the layer's own gait keeps them, as on a walk. A stance clip has them only
+		-- standing still and upright: crouched or prone, the layer's crouch and prone stay, and what
+		-- the clip keyed there (the standing stance it was authored from) is let go of.
+		local upright = (1 - c) * (1 - p)
+		local gaitYield = owned.gait * (1 - owned.stance)
+		local legYield = math.max(gaitYield, owned.stance * (1 - g) * upright)
+		local letGo = owned.stance * (1 - g) * (1 - upright) * (1 - legYield)
 		local run = math.clamp((speed - GAIT.walkSpeed) / (GAIT.runSpeed - GAIT.walkSpeed), 0, 1) * (1 - c)
 		local function blend(walking: number, running: number): number
 			return walking + (running - walking) * run
@@ -683,7 +689,7 @@ function Pose.new(rig: Model): Poser?
 
 		-- On the move the gait owns the body: whatever walk the Animator plays is let go, but not a
 		-- clip's keys where it owns the body.
-		setAbsolute("Root", CFrame.identity, g * (1 - legYield))
+		setAbsolute("Root", CFrame.identity, g * (1 - legYield) + letGo)
 		setAbsolute("Waist", CFrame.identity, g * (1 - owned.waist))
 		setAbsolute("Neck", CFrame.identity, g)
 		-- Root carries the whole body: crouch drops and leans in, prone lies flat, a lean
@@ -709,22 +715,34 @@ function Pose.new(rig: Model): Poser?
 				rad(-8 * l - f.Z * 0.3)
 			)):Lerp(CFrame.identity, legYield)
 		)
-		-- the aim stays on top of a clip that has the waist, so its cuts go where the player looks
+		-- a gait loop's hips turn toward a strafe as the layer's do, so its feet go the way the body
+		-- goes (turned under its own lean)
+		if gaitYield > 1e-3 and math.abs(turn) > 1e-3 then
+			local hips = motors["Root"].Transform
+			set("Root", hips:Inverse() * CFrame.Angles(0, rad(-turn * gaitYield), 0) * hips)
+		end
+		-- the aim stays on top of a clip that has the waist, so its cuts go where the player looks;
+		-- the shoulders turn back from however far the hips are turned
+		local hipsTurned = (1 - legYield) + gaitYield
 		set(
 			"Waist",
-			CFrame.Angles(look * lookBody, 0, 0)
+			CFrame.Angles(0, rad(turn * (hipsTurned - (1 - owned.waist))), 0)
+				* CFrame.Angles(look * lookBody, 0, 0)
 				* CFrame.Angles(
 					rad(f.X - 5 * c),
 					rad(-shoulderYaw + f.Y + turn - pelvis - shoulders),
 					rad(-24 * l - f.Z * 0.8)
 				):Lerp(CFrame.identity, owned.waist)
 		)
-		-- the head stays nearer level than the body: through a lean, a run and a hit
+		-- the head stays nearer level than the body: through a lean, a run and a hit. It turns back
+		-- against the weapon's shoulder turn, unless a clip keys the head itself (a stance clip's
+		-- own, standing still) or a gait loop has the shoulders (its waist has no such turn).
+		local counter = (1 - owned.stance * (1 - g)) * (1 - gaitYield)
 		set(
 			"Neck",
 			CFrame.Angles(
 				look * (1 - lookBody) + rad(60 * p + f.X * 0.9 + runLean * 0.6),
-				rad(shoulderYaw * 0.9 + shoulders),
+				rad(shoulderYaw * 0.9 * counter + shoulders * (1 - owned.waist)),
 				rad(10 * l - f.Z * 0.6)
 			)
 		)
@@ -734,6 +752,11 @@ function Pose.new(rig: Model): Poser?
 		for _, side in { "Left", "Right" } do
 			local pose = legPose[side]
 			local hip = rad(pose[1])
+			if letGo > 1e-3 then
+				setAbsolute(side .. "Hip", CFrame.identity, letGo)
+				setAbsolute(side .. "Knee", CFrame.identity, letGo)
+				setAbsolute(side .. "Ankle", CFrame.identity, letGo)
+			end
 			setAbsolute(side .. "Hip", CFrame.Angles(hip, 0, hip * outward), g * (1 - legYield))
 			setAbsolute(side .. "Knee", pitchX(pose[2]), g * (1 - legYield))
 			setAbsolute(side .. "Ankle", pitchX(pose[3]), g * (1 - legYield))
@@ -829,7 +852,7 @@ function Pose.new(rig: Model): Poser?
 			setAbsolute("LeftElbow", r.e0:Inverse() * upper:Inverse() * lower * r.e1, blendIn)
 			setAbsolute("LeftWrist", pitchX(-14), blendIn) -- the hand cocked back off the face
 			-- the head dips and turns to look at it
-			set("Neck", CFrame.Angles(rad(-18 * held * ownLeft), rad(14 * held * ownLeft), 0))
+			set("Neck", CFrame.Angles(rad(-18 * held), rad(14 * held), 0)) -- a watch clip keys only the arm
 		end
 
 		-- A hand-keyed action (Config/Actions): its arms are taken over, solved to the keyed hand
@@ -877,14 +900,14 @@ function Pose.new(rig: Model): Poser?
 		-- own length. Its feet are stood where this rig's feet stand: never into the ground, and while
 		-- crouched never above it either (standing, a foot off the ground is a run's flight between
 		-- steps). Lifted straight up, whatever the pelvis's lean.
-		if owned.gait > 1e-3 then
+		if gaitYield > 1e-3 then
 			local now, rest = lowestFoot(false), lowestFoot(true)
 			if now and rest then
 				local rise = rest - now
 				if rise < 0 then
 					rise *= c
 				end
-				rise *= owned.gait
+				rise *= gaitYield
 				if math.abs(rise) > 1e-4 then
 					local hips = motors["Root"].Transform
 					set("Root", hips:Inverse() * CFrame.new(0, rise, 0) * hips)

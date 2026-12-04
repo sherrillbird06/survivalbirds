@@ -226,7 +226,7 @@ Clips.GAIT = table.freeze({
 	Run = table.freeze({ speed = 21, cycle = 2 * 7 / 21 }),
 	CrouchWalk = table.freeze({ speed = 7, cycle = 2 * 4.4 * 0.6 / 7 }),
 } :: { [string]: { speed: number, cycle: number } })
-Clips.GAIT_MIN = 0.4
+Clips.GAIT_MIN = 0.08 -- below the slowest a loop holds on at (GAIT_HOLD), so it never outpaces the feet
 Clips.GAIT_MAX = 1.6
 
 -- When the gait loops take the legs (GaitController): the run while sprinting ahead, the crouch-walk
