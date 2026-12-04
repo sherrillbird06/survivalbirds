@@ -65,6 +65,21 @@ local WEAPONS: { [string]: Set } = {
 		Swing4 = "rbxassetid://126708641461647",
 		Critical = "rbxassetid://103160574952195",
 	},
+	-- assets/blender/scripts/melee_clips.py: the machete's longer, heavier cuts; the club's
+	-- two-handed swings with the left hand kept on the pipe below the right
+	ScrapMachete = {
+		Swing1 = "rbxassetid://137109775566785",
+		Swing2 = "rbxassetid://113765899993537",
+		Swing3 = "rbxassetid://90111584425372",
+		Swing4 = "rbxassetid://134277140458708",
+		Critical = "rbxassetid://109224129598722",
+	},
+	PipeClub = {
+		Swing1 = "rbxassetid://125974817849384",
+		Swing2 = "rbxassetid://89549337059587",
+		Swing3 = "rbxassetid://135718167053193",
+		Critical = "rbxassetid://126327444525402",
+	},
 }
 Clips.WEAPONS = table.freeze(WEAPONS)
 

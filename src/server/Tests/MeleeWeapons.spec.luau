@@ -10,6 +10,7 @@ local WeaponHolds = require(ReplicatedStorage.Shared.Config.WeaponHolds)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Crafting = require(ReplicatedStorage.Shared.Config.Crafting)
 local Guard = require(ReplicatedStorage.Shared.Config.Guard)
+local Clips = require(ReplicatedStorage.Shared.Config.Clips)
 
 local BLADES = { "Knife", "ScrapMachete", "PipeClub" }
 local R15 = {
@@ -89,6 +90,21 @@ return function(t: Spec.T)
 		t.equal(Melee.setFor("ScrapMachete").holster, "Sheath")
 		t.equal(Melee.setFor("PipeClub").holster, "Loop")
 		t.equal(Melee.setFor("PipeClub").sling.part, "UpperTorso", "the club on the back")
+	end)
+
+	t.test("every move of every melee weapon has its authored clip", function()
+		for _, id in BLADES do
+			local set = Clips.get(id)
+			t.truthy(set ~= nil, `{id} has clips`)
+			local clips = set :: Clips.Set
+			local swings = { clips.Swing1, clips.Swing2, clips.Swing3, clips.Swing4 }
+			for i = 1, #Melee.setFor(id).combo do
+				local clip = swings[i]
+				t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `{id} swing {i}`)
+			end
+			local crit = clips.Critical
+			t.truthy(crit ~= nil and string.match(crit, "^rbxassetid://%d+$") ~= nil, `{id} critical`)
+		end
 	end)
 
 	t.test("makeshift melee weapons are bench-made from scrap", function()
