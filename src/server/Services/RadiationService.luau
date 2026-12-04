@@ -10,9 +10,11 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Radiation = require(Shared.Config.Radiation)
+local Weather = require(Shared.Util.Weather)
 
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -22,8 +24,23 @@ local doses: { [Player]: number } = {}
 
 local RadiationService = { priority = 60 }
 
+local ROOF_CHECK = 60 -- studs up a ray looks for a roof
+
+-- Out of the weather: by a way up, or under something solid (a roof, a bridge).
+local function covered(root: BasePart): boolean
+	if Radiation.byWayUp(root.Position) then
+		return true
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { root.Parent :: Instance }
+	params.RespectCanCollide = true
+	return Workspace:Raycast(root.Position + Vector3.new(0, 3, 0), Vector3.new(0, ROOF_CHECK, 0), params)
+		~= nil
+end
+
 -- How hot the air is where the player stands (Config/Radiation LEVEL_SCALE): the vault's own,
--- clean in a shelter, else the district's.
+-- clean in a shelter, else the district's, a level hotter out in a fallout storm.
 local function levelAt(player: Player, root: BasePart): number
 	for zoneId, level in Radiation.HOT_ZONES do
 		if ZoneService.isIn(player, zoneId) then
@@ -35,7 +52,12 @@ local function levelAt(player: Player, root: BasePart): number
 			return 0
 		end
 	end
-	return Radiation.levelAt(root.Position)
+	local level = Radiation.levelAt(root.Position)
+	local state = Weather.effective(Weather.current())
+	if state == "Fallout" then
+		return Radiation.withWeather(level, state, covered(root))
+	end
+	return level
 end
 
 -- The air loot rolls by at a position (Config/Loot): a shelter's is clean (they're zones, which

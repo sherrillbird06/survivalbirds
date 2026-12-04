@@ -380,6 +380,32 @@ Sky.WEATHER = table.freeze({
 	},
 } :: { [string]: Weather })
 
+-- When the weather changes (Util/Weather). Time is cut into FRAME-second frames; each frame has
+-- one change somewhere in [firstChange, firstChange + spread), so a state holds between
+-- FRAME - spread and FRAME + spread seconds (6-14 minutes) and every place agrees, with no state
+-- kept anywhere. The last `blend` seconds of a state fade into the next.
+Sky.SCHEDULE = table.freeze({
+	frame = 600,
+	firstChange = 180,
+	spread = 240,
+	blend = 60,
+	seed = 20261204,
+	-- how often each state comes up; fallout never twice in a row
+	weights = table.freeze({
+		Clear = 4,
+		Overcast = 3,
+		Rain = 2,
+		Storm = 1,
+		Fog = 1.5,
+		Dust = 1.5,
+		Ash = 0.8,
+		Fallout = 1.1,
+	}) :: { [string]: number },
+	-- lightning in a storm: up to this many strikes in each 10 s slot
+	strikesPerSlot = 2,
+	strikeChance = 0.55, -- that a slot has any
+})
+
 -- Down in the Undercroft (UndergroundController): the sky's light goes out, like Metro's stations.
 Sky.UNDER = table.freeze({
 	ambient = rgb(10, 8, 6),

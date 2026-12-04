@@ -1,0 +1,120 @@
+--!strict
+-- The weather schedule (docs/superpowers/specs/2026-12-04-sky-weather-design.md): worked out from
+-- server time alone, so every place shows the same weather at the same moment.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Spec = require(script.Parent.Spec)
+local SkyConfig = require(ReplicatedStorage.Shared.Config.Sky)
+local Weather = require(ReplicatedStorage.Shared.Util.Weather)
+
+local START = 1_795_000_000 -- a December 2026 server time
+local WEEK = 7 * 24 * 3600
+
+-- Each period's start and state over a week, found by stepping through it a second at a time
+-- around each change.
+local function periods(): { { start: number, state: string } }
+	local list = {}
+	local t = START
+	local now = Weather.at(t)
+	while t < START + WEEK do
+		local change = t + now.untilChange
+		local after = Weather.at(change + 0.001)
+		table.insert(list, { start = change, state = after.state })
+		t = change + 0.001
+		now = after
+	end
+	return list
+end
+
+return function(t: Spec.T)
+	t.test("the same time gives the same weather", function()
+		for i = 0, 50 do
+			local time = START + i * 997.3
+			local a, b = Weather.at(time), Weather.at(time)
+			t.equal(a.state, b.state, `state at {time}`)
+			t.equal(a.nextState, b.nextState, `next at {time}`)
+			t.equal(a.blend, b.blend, `blend at {time}`)
+		end
+	end)
+
+	t.test("every state is one the sky knows", function()
+		for _, period in periods() do
+			t.truthy(SkyConfig.WEATHER[period.state] ~= nil, period.state)
+		end
+	end)
+
+	t.test("holds last 6 to 14 minutes", function()
+		local list = periods()
+		t.truthy(#list > 500, `{#list} periods in a week`)
+		for i = 2, #list do
+			local length = list[i].start - list[i - 1].start
+			t.truthy(length >= 360 - 1e-3 and length <= 840 + 1e-3, `period {i} lasted {length} s`)
+		end
+	end)
+
+	t.test("the blend runs from 0 to 1 over the last minute, without jumps", function()
+		local before = Weather.at(START)
+		for s = 1, 3 * 3600 do
+			local now = Weather.at(START + s)
+			if now.untilChange > before.untilChange then -- a change: the state coming took over
+				t.equal(now.state, before.nextState, `changed to the announced state at {s}`)
+				t.truthy(before.blend > 0.95 and now.blend < 0.05, `handover at {s}`)
+			else
+				t.equal(now.state, before.state, `no change mid-period at {s}`)
+				t.truthy(math.abs(now.blend - before.blend) <= 1 / 60 + 1e-6, `blend jumped at {s}`)
+			end
+			if now.untilChange > 60 then
+				t.equal(now.blend, 0, `no blend before the last minute at {s}`)
+			end
+			before = now
+		end
+	end)
+
+	t.test("fallout is rare and never twice in a row", function()
+		local list = periods()
+		local fallout = 0
+		for i, period in list do
+			if period.state == "Fallout" then
+				fallout += 1
+				if i > 1 then
+					t.truthy(list[i - 1].state ~= "Fallout", `fallout twice at period {i}`)
+				end
+			end
+		end
+		t.truthy(fallout > 0, "fallout happens in a week")
+		t.truthy(fallout / #list < 0.1, `fallout share {fallout / #list}`)
+	end)
+
+	t.test("a forced state holds, and clearing it goes back to the schedule", function()
+		local forced = Weather.at(START, "Rain")
+		t.equal(forced.state, "Rain")
+		t.equal(forced.nextState, "Rain")
+		t.equal(forced.blend, 0)
+		t.equal(Weather.at(START, nil).state, Weather.at(START).state)
+		t.equal(Weather.at(START, "NoSuchWeather").state, Weather.at(START).state, "unknown force ignored")
+	end)
+
+	t.test("the state that counts is the one more than half blended in", function()
+		local w = { state = "Clear", nextState = "Fallout", blend = 0.4, untilChange = 24 }
+		t.equal(Weather.effective(w), "Clear")
+		w.blend = 0.6
+		t.equal(Weather.effective(w), "Fallout")
+	end)
+
+	t.test("lightning only in a storm, the same for everyone", function()
+		local time = START + 1234.5
+		t.equal(#Weather.strikes(time, "Rain"), 0, "no lightning in rain")
+		local a, b = Weather.strikes(time, "Storm"), Weather.strikes(time, "Storm")
+		t.equal(#a, #b)
+		local slot = math.floor(time / 10) * 10
+		for i, at in a do
+			t.equal(at, b[i])
+			t.truthy(at >= slot and at < slot + 10, "inside its slot")
+		end
+		local total = 0
+		for s = 0, 59 do
+			total += #Weather.strikes(START + s * 10, "Storm")
+		end
+		t.truthy(total >= 10 and total <= 90, `{total} strikes in ten minutes of storm`)
+	end)
+end

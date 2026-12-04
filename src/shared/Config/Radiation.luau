@@ -86,7 +86,9 @@ end
 -- The air you breathe at a surface position: clean by a way down (GATE_CLEAN_RADIUS round it, and
 -- round a station's street entrance), else the district's. The shelters' clean air is the server's
 -- to add (they're zones: RadiationService).
-function Radiation.levelAt(position: Vector3): number
+-- Whether a surface position is in a way down's clean yard (GATE_CLEAN_RADIUS round it, and round a
+-- station's street entrance).
+function Radiation.byWayUp(position: Vector3): boolean
 	for _, area in Areas.LIST do
 		for _, gate in area.gates do
 			if
@@ -100,11 +102,27 @@ function Radiation.levelAt(position: Vector3): number
 					)
 				)
 			then
-				return 0
+				return true
 			end
 		end
 	end
+	return false
+end
+
+function Radiation.levelAt(position: Vector3): number
+	if Radiation.byWayUp(position) then
+		return 0
+	end
 	return Radiation.districtLevelAt(position)
+end
+
+-- The weather on top (Config/Sky, Util/Weather): a fallout storm makes the open air one level
+-- hotter, up to deadly. Under a roof, in a shelter or by a way up (`covered`) nothing changes.
+function Radiation.withWeather(level: number, state: string, covered: boolean): number
+	if state ~= "Fallout" or covered then
+		return level
+	end
+	return math.max(level, math.min(3, level + 1))
 end
 
 -- The air loot rolls by (Config/Loot): the district's, never a way up's clean yard, so the lair

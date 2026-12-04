@@ -95,6 +95,24 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("fallout makes the open air one level hotter, never past deadly", function()
+		t.equal(Radiation.withWeather(0, "Fallout", false), 1, "clean air turns light")
+		t.equal(Radiation.withWeather(2, "Fallout", false), 3, "hot turns deadly")
+		t.equal(Radiation.withWeather(3, "Fallout", false), 3, "deadly stays deadly")
+		t.equal(Radiation.withWeather(2, "Fallout", true), 2, "under cover it's the same")
+		t.equal(Radiation.withWeather(2, "Rain", false), 2, "other weather changes nothing")
+		t.equal(Radiation.withWeather(0, "Storm", false), 0)
+	end)
+
+	t.test("a way up's yard counts as cover, so nobody arrives into fallout", function()
+		for _, id in SURFACE do
+			for _, gate in Areas.LIST[id].gates do
+				t.truthy(Radiation.byWayUp(gate.at), gate.name)
+			end
+		end
+		t.truthy(not Radiation.byWayUp(centre("Contested")), "the Contested Zone is open")
+	end)
+
 	t.test("each level has a word for the board", function()
 		t.equal(Radiation.describe(0), "CLEAN AIR")
 		t.equal(Radiation.describe(1), "LIGHT")

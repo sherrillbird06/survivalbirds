@@ -28,6 +28,7 @@
 --   "season"                   -> season week and progress keys
 --   "week", n                  -> pretends week n is the latest unlocked one
 --   "hour", h                  -> sets the time of day (19.5+ is night)
+--   "weather", state?          -> forces the weather (Config/Sky.STATES); nil goes back to the schedule
 --   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
 --   "wear", itemId, condition? -> sets a carried item's condition (Config/Upkeep); returns it and any jam
 --   "roll", itemId, stat, value -> sets one rolled stat on a carried item (e.g. radResist on a shirt)
@@ -53,6 +54,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Items = require(Shared.Config.Items)
@@ -361,6 +363,10 @@ local function invoke(command: string, ...: any): any
 	elseif command == "week" then
 		SeasonService.setWeekOverride(tonumber(args[1]))
 		return `week {SeasonService.currentWeek()}`
+	elseif command == "weather" then
+		local state = args[1]
+		Workspace:SetAttribute("WeatherForce", if type(state) == "string" then state else nil)
+		return `weather {Workspace:GetAttribute("WeatherForce") or "scheduled"}`
 	elseif command == "hour" then
 		WorldClockService.setHour(tonumber(args[1]) or 12)
 		return `hour {math.floor(WorldClockService.hour() * 10) / 10}`
