@@ -22,6 +22,28 @@ return table.freeze({
 	-- the trains' board on the platform by the dead train car, relative to ORIGIN (TravelService)
 	BOARD = Vector3.new(-20, 4, 12.5),
 
+	-- The station's layout (Util/HubLayout; docs/superpowers/specs/2026-12-04-undercroft-station-design.md).
+	-- The hall's columns and the ceiling's cross-beams over them, every COLUMN_STEP along x.
+	COLUMN_X0 = -80,
+	COLUMN_STEP = 16,
+	COLUMN_COUNT = 11,
+	COLUMN_Z = 10.6,
+	-- the brick station front along the north wall, an arched bay on each stall
+	FRONT_Z = 27.6,
+	BAY_WIDTH = 18,
+	REPAIRS_X = 54, -- the repairs stall's bay, with nobody behind its counter
+	-- the cast-iron canopy over the market: its columns, and its roof from `high` at the brick down
+	-- to `low` at z = `front`
+	CANOPY = { z = 16, xs = { -72, -36, 0, 36, 72 }, front = 12, low = 12.5, high = 15 },
+	-- the tiled tunnels off both ends of the track bed, closed at their far ends
+	TUNNEL = { length = 48, width = 20, crown = 12 },
+	-- the south platform's furniture: the clock post, benches, and the lock-up's chain-link fence
+	-- round the stash, the wardrobe and the bench (open toward the platform between gap.x0 and gap.x1)
+	CLOCK = Vector3.new(40, 0, -12),
+	BENCHES = { Vector3.new(-24, 0, -20), Vector3.new(-48, 0, -20), Vector3.new(56, 0, -20) },
+	LOCKUP = { x0 = -10, x1 = 22, z0 = -28, z1 = -21, gap = { x0 = 2, x1 = 8 } },
+	LIGHT_BUDGET = 60, -- light instances in the whole hub
+
 	-- traders behind their counters on the north platform (Config/Traders)
 	TRADERS = {
 		{ id = "Supplier", at = Vector3.new(-54, 0, 21), facing = Vector3.new(0, 0, -1) },
