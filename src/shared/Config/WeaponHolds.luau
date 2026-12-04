@@ -55,17 +55,16 @@ local Holds: { [string]: Hold } = {
 		kickPitch = 7,
 		kickRecovery = 20,
 	},
-	-- the Pipe Club in both hands: right hand high on the tape, left below it by the butt, the
-	-- head up past the right shoulder
+	-- the Pipe Club in the right hand alone, out by the right hip, the head tipped up and forward,
+	-- ready to swing; carried lower and swung back when sprinting
 	Club = {
-		hip = { grip = CFrame.new(0.6, -0.15, -0.95) * CFrame.Angles(rad(58), rad(-12), rad(-8)), yaw = 30 },
-		aim = { grip = CFrame.new(0.6, -0.15, -0.95) * CFrame.Angles(rad(58), rad(-12), rad(-8)), yaw = 30 },
+		hip = { grip = CFrame.new(0.95, -0.35, -0.85) * CFrame.Angles(rad(62), rad(-6), rad(-14)), yaw = 18 },
+		aim = { grip = CFrame.new(0.95, -0.35, -0.85) * CFrame.Angles(rad(62), rad(-6), rad(-14)), yaw = 18 },
 		sprint = {
-			grip = CFrame.new(0.5, -0.6, -0.7) * CFrame.Angles(rad(28), rad(30), rad(-20)),
-			yaw = 20,
+			grip = CFrame.new(1.1, -1.05, -0.35) * CFrame.Angles(rad(20), rad(-4), rad(-10)),
+			yaw = 0,
 		},
-		support = Vector3.new(0, 0, 0.315), -- by the butt: the model's Support (0.45) at its fitted size (x0.7)
-		sprintSupport = true,
+		sprintSupport = false,
 		reloadTilt = CFrame.identity,
 		magazine = Vector3.zero,
 		kick = 0,

@@ -8,16 +8,14 @@ right, a rising backhand, an overhead chop, and a flat finisher swung from behin
 whole body; the free arm counter-swings. The critical is raised high behind the head, held through
 the red tell, and brought down.
 
-Pipe Club (both hands, 60/78 s a swing): the left hand stays on the pipe below the right through
-every frame, so the arms swing it together. A flat swing from the right, the backswing from the left,
-an overhead slam that ends the string; the critical is wound up over the right shoulder and brought
-straight down into the ground in front.
+Pipe Club (one hand, 60/78 s a swing): held out by the right hip, head up, and swung wider and
+heavier than the machete, the free arm counter-swinging. A flat swing from the right, the backswing
+from the left, an overhead slam that ends the string; the critical is wound up over the right
+shoulder and brought straight down into the ground in front.
 
 Every clip starts and ends on the exact hold Util/Pose draws (Config/WeaponHolds: Pistol for the
 machete, Club for the club) and crosses in front of the chest at Config/Melee.STRIKE_AT (0.42).
 """
-
-from mathutils import Vector
 
 import anim_lib as A
 from anim_lib import cf, deg, from_components, rot, rx, ry, rz
@@ -30,7 +28,7 @@ MACHETE_SWING = 60 / 105  # Config/Weapons ScrapMachete rpm
 MACHETE_CRIT = 1.1  # Config/Melee MACHETE_CRIT.duration
 CLUB_SWING = 60 / 78
 CLUB_CRIT = 1.3
-CLUB_YAW = 30  # Config/WeaponHolds Club yaw
+CLUB_YAW = 18  # Config/WeaponHolds Club yaw
 
 # the machete is held like the knife (class Pistol, the same Tool.Grip)
 HOLDS[MACHETE] = PISTOL
@@ -41,10 +39,10 @@ CAPTURED[MACHETE] = CAPTURED["P9Sidearm"]
 _root = CAPTURED["P9Sidearm"][False]["Root"]
 _waist = A.components(ry(deg(-CLUB_YAW)))
 CAPTURED[CLUB] = {a: {"Root": _root, "Waist": _waist} for a in (False, True)}
-_club_grip = cf(0.6, -0.15, -0.95) @ rx(deg(58)) @ ry(deg(-12)) @ rz(deg(-8))
+_club_grip = cf(0.95, -0.35, -0.85) @ rx(deg(62)) @ ry(deg(-6)) @ rz(deg(-14))
 CLUB_HOLD = A.Hold(
     hip_grip=_club_grip, aim_grip=_club_grip, yaw_hip=CLUB_YAW, yaw_aim=CLUB_YAW,
-    support=(0, 0, 0.315), tool_grip=cf(0, -0.05, 0),
+    support=None, tool_grip=cf(0, -0.05, 0),
     waist_root_rotation={a: rot(from_components(_root)) @ ry(deg(-CLUB_YAW)) for a in (False, True)},
 )
 HOLDS[CLUB] = CLUB_HOLD
@@ -60,27 +58,15 @@ class MacheteClip(KnifeClip):
         self.hold = HOLDS[MACHETE]
 
 
-class ClubClip:
-    """Both hands on the club: the right on the grip, the left on the Support point below it."""
+class ClubClip(KnifeClip):
+    """The club in the right hand alone, from its own hold; the free arm counter-swings."""
     weapon_id = CLUB
-    aiming = False
-    fps = FPS
-    parts = {}
 
-    def __init__(self, name, duration, path_keys, markers):
-        self.name, self.duration, self.markers = name, duration, markers
+    def __init__(self, name, duration, path_keys, left_keys, left_weight, markers):
+        super().__init__(name, duration, path_keys, left_keys, left_weight, markers)
         self.hold = CLUB_HOLD
         self.rest = self.hold.weapon(False)
         self.path = Path(path_keys, self.rest)
-
-    def sample(self, t):
-        u = t / self.duration
-        weapon = self.path.at(u)
-        poses = A.solve_right(weapon, self.hold, False)
-        poses.update(A.solve_left_point(weapon @ Vector(self.hold.support), self.hold, False))
-        hand = A.arm_fk("Right", poses)["RightHand"]
-        actual = hand @ A.RIGHT_GRIP_ATTACHMENT @ self.hold.tool_grip.inverted()
-        return poses, actual, {}
 
 
 LEFT_REST = (-0.6, 0.0, -0.9)
@@ -179,60 +165,69 @@ def m_critical():
 # Turns are about the hold, where the club stands up past the right shoulder (pitched 58 degrees):
 # yaw swings it round flat, pitch lays it forward or back.
 def c_swing1():
-    # flat swing from the right: cocked back round the right side, then round in front to the left
+    # flat swing from the right: cocked back wide round the right side, then round in front to the left
     keys = [
         (0.0, REST, None),
-        (0.26, (1.35, 0.35, 0.3), (-35, -75, 10), "out"),
-        (0.34, (1.2, 0.25, -0.55), (-45, -45, 6), "in"),
-        (0.42, (0.5, 0.15, -1.25), (-55, 0, 0), "linear"),
-        (0.54, (-0.35, 0.1, -1.0), (-55, 55, -6), "linear"),
-        (0.72, (-0.6, 0.05, -0.65), (-50, 80, -10), "out"),
+        (0.26, (1.7, 0.4, 0.45), (-35, -80, 12), "out"),
+        (0.34, (1.55, 0.3, -0.5), (-45, -50, 6), "in"),
+        (0.42, (0.55, 0.2, -1.6), (-58, 0, 0), "linear"),
+        (0.54, (-0.45, 0.1, -1.3), (-55, 55, -6), "linear"),
+        (0.72, (-0.8, 0.0, -0.85), (-50, 80, -10), "out"),
         (1.0, REST, None),
     ]
-    return ClubClip("PipeClub_Swing1", CLUB_SWING, keys, [["Strike", 0.42 * CLUB_SWING]])
+    left = [(0.0, LEFT_REST), (0.26, (-0.35, 0.35, -1.35)), (0.42, (-0.95, 0.05, -0.5)),
+            (0.72, (-1.0, -0.1, -0.45)), (1.0, LEFT_REST)]
+    return ClubClip("PipeClub_Swing1", CLUB_SWING, keys, left, FREE, [["Strike", 0.42 * CLUB_SWING]])
 
 
 def c_swing2():
-    # the backswing: from the left round to the right
+    # the backhand: from across the left side round to the right
     keys = [
         (0.0, REST, None),
-        (0.26, (-0.45, 0.25, -0.75), (-45, 80, -8), "out"),
-        (0.34, (-0.2, 0.2, -1.15), (-55, 50, -4), "in"),
-        (0.42, (0.55, 0.15, -1.3), (-58, 0, 0), "linear"),
-        (0.54, (1.2, 0.15, -0.9), (-52, -55, 6), "linear"),
-        (0.72, (1.4, 0.2, -0.45), (-45, -78, 10), "out"),
+        (0.26, (-0.55, 0.35, -0.7), (-45, 85, -10), "out"),
+        (0.34, (-0.3, 0.3, -1.25), (-55, 55, -5), "in"),
+        (0.42, (0.6, 0.2, -1.65), (-58, 0, 0), "linear"),
+        (0.54, (1.5, 0.2, -1.1), (-52, -58, 6), "linear"),
+        (0.72, (1.8, 0.25, -0.5), (-45, -80, 10), "out"),
         (1.0, REST, None),
     ]
-    return ClubClip("PipeClub_Swing2", CLUB_SWING, keys, [["Strike", 0.42 * CLUB_SWING]])
+    left = [(0.0, LEFT_REST), (0.26, (-0.95, 0.2, -0.5)), (0.42, (-0.45, 0.3, -1.3)),
+            (0.72, (-0.55, 0.2, -1.15)), (1.0, LEFT_REST)]
+    return ClubClip("PipeClub_Swing2", CLUB_SWING, keys, left, FREE, [["Strike", 0.42 * CLUB_SWING]])
 
 
 def c_swing3():
-    # overhead slam: lifted up and back over the head, brought down hard in front
+    # overhead slam: lifted high over the right shoulder, the head hanging back, brought down hard
     keys = [
         (0.0, REST, None),
-        (0.28, (0.45, 1.05, -0.2), (35, 0, 0), "out"),
-        (0.36, (0.4, 1.0, -0.65), (5, 0, 0), "in"),
-        (0.44, (0.35, 0.45, -1.25), (-70, 0, 0), "linear"),
-        (0.56, (0.3, -0.25, -1.2), (-125, 0, 0), "linear"),
-        (0.74, (0.3, -0.35, -1.1), (-130, 0, 0), "out"),
+        (0.28, (0.8, 1.5, 0.15), (40, 0, 0), "out"),
+        (0.36, (0.75, 1.4, -0.55), (10, 0, 0), "in"),
+        (0.44, (0.55, 0.6, -1.5), (-70, 0, 0), "linear"),
+        (0.56, (0.45, -0.3, -1.4), (-125, 0, 0), "linear"),
+        (0.74, (0.45, -0.45, -1.25), (-130, 0, 0), "out"),
         (1.0, REST, None),
     ]
-    return ClubClip("PipeClub_Swing3", CLUB_SWING, keys, [["Strike", 0.44 * CLUB_SWING]])
+    left = [(0.0, LEFT_REST), (0.28, (-0.4, 0.5, -1.35)), (0.44, (-0.9, 0.0, -0.55)),
+            (0.74, (-0.95, -0.1, -0.5)), (1.0, LEFT_REST)]
+    return ClubClip("PipeClub_Swing3", CLUB_SWING, keys, left, FREE, [["Strike", 0.44 * CLUB_SWING]])
 
 
 def c_critical():
-    # wound up over the right shoulder, the head hanging behind, held through the tell, then down
+    # wound up high over the right shoulder, the free hand out in front, held through the tell, then down
     keys = [
         (0.0, REST, None),
-        (0.32, (0.75, 1.0, 0.25), (45, -15, 10), "out"),
-        (0.5, (0.78, 1.04, 0.3), (48, -15, 10)),
-        (0.6, (0.8, 1.06, 0.32), (50, -15, 10), "linear"),
-        (0.66, (0.5, 0.75, -0.75), (-20, -5, 4), "in"),
-        (0.72, (0.3, -0.15, -1.25), (-115, 0, 0), "linear"),
-        (0.84, (0.3, -0.35, -1.15), (-132, 0, 0), "out"),
+        (0.32, (0.85, 1.55, 0.3), (50, -15, 10), "out"),
+        (0.5, (0.87, 1.58, 0.33), (52, -15, 10)),
+        (0.6, (0.9, 1.6, 0.36), (54, -15, 10), "linear"),
+        (0.66, (0.65, 1.05, -0.8), (-20, -5, 4), "in"),
+        (0.72, (0.45, -0.15, -1.45), (-115, 0, 0), "linear"),
+        (0.84, (0.45, -0.4, -1.3), (-132, 0, 0), "out"),
         (1.0, REST, None),
     ]
-    return ClubClip("PipeClub_Critical", CLUB_CRIT, keys,
+    left = [(0.0, LEFT_REST), (0.32, (-0.35, 0.55, -1.4)), (0.6, (-0.35, 0.6, -1.4)),
+            (0.72, (-0.95, -0.05, -0.45)), (0.84, (-1.0, -0.1, -0.45)), (1.0, LEFT_REST)]
+    weight = [(0.0, 0.0), (0.12, 1.0), (0.88, 1.0), (0.97, 0.0)]
+    return ClubClip("PipeClub_Critical", CLUB_CRIT, keys, left, weight,
                     [["Tell", 0.5 * CLUB_CRIT], ["Strike", 0.72 * CLUB_CRIT]])
 
 

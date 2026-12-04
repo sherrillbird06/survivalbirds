@@ -456,26 +456,7 @@ function Pose.new(rig: Model): Poser?
 			poseArm("Right", upper, lower, rightHand.Rotation, a * own)
 		end
 
-		-- a two-handed weapon (the club): the left hand stays on it, below the right, through the
-		-- swings and the guard alike
-		if melee and hold.support then
-			local target = weapon:PointToWorldSpace(hold.support)
-			local leftShoulder = frames(instances.LeftShoulder).Position
-			local _, leftWristOnHand = frames(instances.LeftWrist)
-			local toTarget = target - leftShoulder
-			local wrist = target
-				- (if toTarget.Magnitude > 1e-3 then toTarget.Unit else Vector3.zero)
-					* (leftWristOnHand.Position.Magnitude + 0.1)
-			local pole =
-				upperTorso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1)))
-			local up, low = solveArm("Left", wrist, pole)
-			if up and low then
-				poseArm("Left", up, low, nil, a * own)
-			end
-			return
-		end
-
-		-- a blade is held in one hand: the other comes up as a loose fist, ready to guard, or braces
+		-- every melee weapon is held in one hand: the other comes up as a loose fist, ready to guard, or braces
 		-- the blade's spine while blocking
 		if melee then
 			if g > 0.01 then

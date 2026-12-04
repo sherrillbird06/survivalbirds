@@ -42,7 +42,7 @@ shaped but take the same baked cloth.
 
 ## 3. Makeshift melee weapons
 
-- Scrap Machete (one-handed, hip sheath on the left) and Pipe Club (two-handed, carried through a
+- Scrap Machete (one-handed, hip sheath on the left) and Pipe Club (one-handed, per the owner 2026-12-04; carried through a
   loop on the back), workbench recipes, crafted at Worn like the scrap guns.
 - Each its own weapon def, model (weapon_lib kit, same style as the scrap guns), its own swing set
   (four-hit combo and a heavy blow, keyed for its weight and grip), draw and holster animations, and

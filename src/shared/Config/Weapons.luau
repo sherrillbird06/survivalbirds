@@ -21,7 +21,7 @@ export type WeaponDef = {
 	displayName: string,
 	class: "Rifle" | "Pistol",
 	melee: boolean?, -- a blade: no ammo, hits only within `range` (held and drawn like a pistol)
-	-- its own hold in Config/WeaponHolds instead of its class's (the two-handed club)
+	-- its own hold in Config/WeaponHolds instead of its class's (the club, held out by the hip)
 	hold: string?,
 	caliber: string,
 	fireMode: FireMode,
@@ -523,7 +523,7 @@ machete.model.parts = {
 machete.model.muzzle = Vector3.new(0, -0.03, -1.95)
 table.insert(DEFS, machete)
 
--- a water pipe with a tee screwed on the end: both hands, slow and heavy (build_weapon_pipe_club.py)
+-- a water pipe with a tee screwed on the end: one hand, slow and heavy (build_weapon_pipe_club.py)
 local club = meleeDef("PipeClub", "Pipe Club", 78, 60, 9.5)
 club.hold = "Club"
 club.model.parts = {

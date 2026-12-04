@@ -2,11 +2,12 @@
 -- Makeshift melee weapons (docs/superpowers/specs/2026-12-03-clothing-loading-melee-design.md §3):
 -- the Scrap Machete and the Pipe Club, bench-made, each with its own moves and a holster on the body.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
+local Pose = require(ReplicatedStorage.Shared.Util.Pose)
 local Melee = require(ReplicatedStorage.Shared.Config.Melee)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
-local WeaponHolds = require(ReplicatedStorage.Shared.Config.WeaponHolds)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Crafting = require(ReplicatedStorage.Shared.Config.Crafting)
 local Guard = require(ReplicatedStorage.Shared.Config.Guard)
@@ -19,6 +20,29 @@ local R15 = {
 	RightUpperLeg = true,
 	LeftUpperLeg = true,
 }
+
+-- Where a part is as its joints place it, up to the root, not where the physics last put it:
+-- nothing steps the joints in a spec. Joints are Motor6Ds or, on upgraded avatars,
+-- AnimationConstraints (Util/Pose drives both through Transform).
+local function jointFrame(part: BasePart): CFrame
+	for _, joint in part:GetChildren() do
+		if joint:IsA("Motor6D") and joint.Part1 == part and joint.Part0 then
+			return jointFrame(joint.Part0) * joint.C0 * joint.Transform * joint.C1:Inverse()
+		elseif joint:IsA("AnimationConstraint") and joint.Attachment1 and joint.Attachment0 then
+			local a0, a1 = joint.Attachment0 :: Attachment, joint.Attachment1 :: Attachment
+			if a1.Parent == part and a0.Parent and a0.Parent:IsA("BasePart") then
+				return jointFrame(a0.Parent) * a0.CFrame * joint.Transform * a1.CFrame:Inverse()
+			end
+		end
+	end
+	return part.CFrame
+end
+
+local function handPositions(rig: Model): (Vector3, Vector3)
+	local left = rig:FindFirstChild("LeftHand") :: BasePart
+	local right = rig:FindFirstChild("RightHand") :: BasePart
+	return jointFrame(left).Position, jointFrame(right).Position
+end
 
 local function checkKeys(t: Spec.T, label: string, keys: { Melee.Key })
 	t.truthy(#keys >= 3, `{label}: a wind-up and a strike`)
@@ -63,15 +87,48 @@ return function(t: Spec.T)
 		t.truthy(Melee.setFor("PipeClub").crit.windup > Melee.setFor("Knife").crit.windup, "a slower tell")
 	end)
 
-	t.test("the club takes both hands, the machete one", function()
-		local club = Weapons.get("PipeClub") :: Weapons.WeaponDef
-		local machete = Weapons.get("ScrapMachete") :: Weapons.WeaponDef
-		t.truthy(club.melee and machete.melee, "both are hand to hand")
-		local hold = WeaponHolds[club.hold or club.class]
-		t.truthy(club.hold ~= nil and hold ~= nil, "the club has its own hold")
-		t.truthy(hold.support ~= nil, "the left hand on the pipe")
-		t.equal(machete.hold, nil, "the machete is held like the knife")
-		t.equal(machete.class, "Pistol")
+	t.test("every melee weapon is held in the right hand alone", function()
+		local rig = Players:CreateHumanoidModelFromDescription(
+			Instance.new("HumanoidDescription"),
+			Enum.HumanoidRigType.R15
+		)
+		rig:PivotTo(CFrame.new(0, 500, 0))
+		for _, part in rig:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.Anchored = part.Name == "HumanoidRootPart"
+			end
+		end
+		rig.Parent = workspace
+		local ok, err = pcall(function()
+			for _, id in BLADES do
+				local def = Weapons.get(id) :: Weapons.WeaponDef
+				t.truthy(def.melee, `{id} is hand to hand`)
+				local tool = Instance.new("Tool")
+				tool.Name = id
+				tool.Grip = def.grip
+				local handle = Instance.new("Part")
+				handle.Name = "Handle"
+				handle.Size = Vector3.new(0.2, 0.2, 1)
+				handle.Parent = tool
+				tool.Parent = rig
+				local poser = Pose.new(rig) :: Pose.Poser
+				for _ = 1, 90 do
+					poser:remove()
+					poser:apply(1 / 60, { stance = "Stand", pitch = 0, lean = 0, armed = true })
+				end
+				local left, right = handPositions(rig)
+				t.truthy(
+					(left - right).Magnitude > 1,
+					`{id}: the left hand stays off it ({(left - right).Magnitude})`
+				)
+				poser:remove()
+				tool:Destroy()
+			end
+		end)
+		rig:Destroy()
+		if not ok then
+			error(err, 0)
+		end
 	end)
 
 	t.test("every hand-to-hand weapon counts as melee for the guard", function()
