@@ -4,8 +4,9 @@
 --   * rain, ash, dust and the motes of a fallout ride invisible parts that follow the camera
 --     (Config/Sky.PARTICLES), as much of each as the weather has (Util/Weather.amounts);
 --   * four times a second, rays up find the roofs: rain and ash fall from a grid of cells overhead,
---     each off while there's a roof over its middle, so under a roof nothing falls on you but you
---     still see it coming down past the edge. Under a roof the rain and wind drop to a murmur
+--     rain off where there's a roof over a cell's corners or middle, ash where there's one over a
+--     neighbour too, since it drifts further (Util/WeatherGrid), so under a roof nothing falls on
+--     you but you still see it coming down past the edge. Under a roof the rain and wind drop to a murmur
 --     (Audio.WEATHER.indoors); underground nothing falls and they go quiet;
 --   * in a storm, lightning flashes at Weather.strikes times, the same for everyone, and its thunder
 --     follows a second or few later (Weather.thunder);
@@ -22,6 +23,7 @@ local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local SkyConfig = require(ReplicatedStorage.Shared.Config.Sky)
 local Weather = require(ReplicatedStorage.Shared.Util.Weather)
+local WeatherGrid = require(ReplicatedStorage.Shared.Util.WeatherGrid)
 local SkyController = require(script.Parent.SkyController)
 local SoundController = require(script.Parent.SoundController)
 local UndergroundController = require(script.Parent.UndergroundController)
@@ -39,14 +41,12 @@ local rng = Random.new()
 local WeatherController = { priority = 90 }
 
 type Loop = { sound: Sound, volume: number }
--- A square of sky over the camera: its rain and ash stop when there's a roof over a corner or its
--- middle. `corners` index the shared lattice of corner points.
+-- A square of sky over the camera: its rain stops when there's a roof over a corner or its middle,
+-- its ash when there's one over a neighbour too (Util/WeatherGrid).
 type Cell = {
 	part: Part,
 	offset: Vector3,
-	corners: { number },
 	emitters: { [string]: ParticleEmitter },
-	open: boolean,
 }
 
 local function carrier(name: string, size: Vector3): Part
@@ -163,32 +163,24 @@ function WeatherController.start()
 	local cells: { Cell } = {}
 	local side, size = config.cells, config.cellSize
 	local lattice: { Vector3 } = {} -- the cells' corners, shared between neighbours
-	local function corner(i: number, j: number): number
-		return i * (side + 1) + j + 1
-	end
 	for i = 0, side do
 		for j = 0, side do
-			lattice[corner(i, j)] = Vector3.new((i - side / 2) * size, 0, (j - side / 2) * size)
+			lattice[WeatherGrid.corner(side, i, j)] =
+				Vector3.new((i - side / 2) * size, 0, (j - side / 2) * size)
 		end
 	end
 	for i = 0, side - 1 do
 		for j = 0, side - 1 do
 			local offset = Vector3.new((i + 0.5 - side / 2) * size, 0, (j + 0.5 - side / 2) * size)
 			local part = carrier("AG_WeatherCell", Vector3.new(size, 1, size))
-			local cell: Cell = {
-				part = part,
-				offset = offset,
-				corners = { corner(i, j), corner(i + 1, j), corner(i, j + 1), corner(i + 1, j + 1) },
-				emitters = {},
-				open = true,
-			}
+			local cell: Cell = { part = part, offset = offset, emitters = {} }
 			for name, def in config.emitters do
 				if def.carrier == "High" then
 					cell.emitters[name] = emitter(name, def, part)
 				end
 			end
 			part.Parent = holder
-			table.insert(cells, cell)
+			cells[WeatherGrid.cell(side, i, j)] = cell
 		end
 	end
 	-- round the camera: dust and motes
@@ -279,17 +271,18 @@ function WeatherController.start()
 		for index, point in lattice do
 			roofed[index] = roofOver(eye + point)
 		end
-		for _, cell in cells do
-			local c = cell.corners
-			cell.open = not (
-				roofed[c[1]]
-				or roofed[c[2]]
-				or roofed[c[3]]
-				or roofed[c[4]]
-				or roofOver(eye + cell.offset)
-			)
+		local middles: { boolean } = {}
+		for index, cell in cells do
+			middles[index] = roofOver(eye + cell.offset)
+		end
+		local open = WeatherGrid.open(side, roofed, middles)
+		local clear = WeatherGrid.clear(side, open)
+		for index, cell in cells do
 			for name, e in cell.emitters do
-				set(e, name, if cell.open then 1 else 0, 1 / #cells)
+				local through = if config.emitters[name].shelter == "neighbours"
+					then clear[index]
+					else open[index]
+				set(e, name, if through then 1 else 0, 1 / #cells)
 			end
 		end
 		for name, e in drifting do

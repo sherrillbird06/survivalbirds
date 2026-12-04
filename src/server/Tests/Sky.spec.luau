@@ -104,6 +104,39 @@ return function(t: Spec.T)
 		same(t, Sky.withUnder(Sky.atHour(13), 0), Sky.atHour(13), 1e-6, "on the surface")
 	end)
 
+	t.test("the Undercroft looks the same whatever the hour and the weather", function()
+		-- underground, everything that reaches the eye comes from the station, not the sky
+		local SEEN = {
+			"brightness",
+			"exposure",
+			"fogStart",
+			"fogEnd",
+			"saturation",
+			"contrast",
+			"gradeBrightness",
+			"bloom",
+			"sunRays",
+			"diffuse",
+			"specular",
+		}
+		local SEEN_COLORS = { "ambient", "outdoorAmbient", "fogColor", "gradeTint" }
+		local base = Sky.withUnder(Sky.withWeather(Sky.atHour(13), "Clear", 1), 1) :: any
+		for _, hour in { 0, 6, 13, 17.5, 21 } do
+			for _, state in SkyConfig.STATES do
+				local look = Sky.withUnder(Sky.withWeather(Sky.atHour(hour), state, 1), 1) :: any
+				for _, key in SEEN do
+					t.near(look[key], base[key], 1e-6, `{state} at {hour}: {key}`)
+				end
+				for _, key in SEEN_COLORS do
+					local x: Color3, y: Color3 = look[key], base[key]
+					t.near(x.R, y.R, 1e-6, `{state} at {hour}: {key}.R`)
+					t.near(x.G, y.G, 1e-6, `{state} at {hour}: {key}.G`)
+					t.near(x.B, y.B, 1e-6, `{state} at {hour}: {key}.B`)
+				end
+			end
+		end
+	end)
+
 	t.test("compose is the hour, then the weather blend, then the air and the ground", function()
 		local hour = 9.25
 		local a = Sky.withWeather(Sky.atHour(hour), "Rain", 1)

@@ -109,7 +109,9 @@ end
 function Weather.warnsOfFallout(now: Now): boolean
 	return now.nextState == "Fallout"
 		and now.state ~= "Fallout"
-		and now.untilChange <= SkyConfig.FALLOUT_WARNING
+		-- the radiation starts half way through the blend (Weather.effective), so the warning runs
+		-- from a full FALLOUT_WARNING before that
+		and now.untilChange <= SkyConfig.FALLOUT_WARNING + SCHEDULE.blend / 2
 end
 
 -- How near a strike was (0.5 far to 1 overhead) and how many seconds its thunder takes to arrive:

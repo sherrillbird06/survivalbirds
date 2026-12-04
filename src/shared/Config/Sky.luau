@@ -468,6 +468,9 @@ export type Particle = {
 	spin: NumberRange?,
 	spread: Vector2, -- degrees either side of the way it's sent (down from the high carrier, downwind
 	-- through the round one)
+	-- from the high carrier: "cell" falls from any cell open to the sky and lands within the eaves;
+	-- "neighbours" drifts further, so it falls only from cells whose neighbours are open too
+	shelter: ("cell" | "neighbours")?,
 }
 
 local function particle(t: Particle): Particle
@@ -481,11 +484,14 @@ Sky.PARTICLES = table.freeze({
 	-- under it
 	cells = 8, -- a side
 	cellSize = 10, -- studs
+	eye = 6, -- the camera's height above the ground, near enough
+	eaves = 4, -- studs rain may blow in under the edge of a roof
 	roundSize = Vector3.new(90, 24, 90),
 	wind = Vector3.new(1, 0, 0.45).Unit, -- the way the wind blows
 	emitters = table.freeze({
 		Rain = particle({
 			carrier = "High",
+			shelter = "cell",
 			texture = "rbxassetid://84976966764771",
 			rate = 1500,
 			lifetime = NumberRange.new(0.5, 0.6),
@@ -502,19 +508,20 @@ Sky.PARTICLES = table.freeze({
 		}),
 		Ash = particle({
 			carrier = "High",
+			shelter = "neighbours",
 			texture = "rbxassetid://125808267301349",
 			rate = 70,
 			lifetime = NumberRange.new(9, 12),
-			speed = NumberRange.new(2, 4),
+			speed = NumberRange.new(2.5, 4),
 			size = NumberRange.new(0.12, 0.26),
 			color = rgb(128, 124, 118), -- grey, not white: paler read as snow
 			transparency = 0.15,
 			lightEmission = 0,
 			lightInfluence = 1,
 			fall = 0.3,
-			drift = 1.6,
+			drift = 0.15, -- it lands within a cell (WeatherGrid.reach), so never under a roof
 			spin = NumberRange.new(-90, 90),
-			spread = Vector2.new(25, 25),
+			spread = Vector2.new(6, 6),
 		}),
 		Dust = particle({
 			carrier = "Round",
@@ -558,6 +565,17 @@ Sky.UNDER = table.freeze({
 	exposure = -0.9,
 	diffuse = 0.05,
 	specular = 0.1,
+	-- the station's own air and grade, whatever the hour or the weather up top: a warm dark haze
+	-- down the tunnels, the lamps glowing, no sun
+	fogColor = rgb(14, 11, 9),
+	fogStart = 40,
+	fogEnd = 420,
+	gradeTint = rgb(242, 234, 222),
+	saturation = -0.2,
+	contrast = 0.26,
+	gradeBrightness = -0.02,
+	bloom = 0.5,
+	sunRays = 0,
 })
 
 return table.freeze(Sky)

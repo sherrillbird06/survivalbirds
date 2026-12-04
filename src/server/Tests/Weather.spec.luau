@@ -138,15 +138,39 @@ return function(t: Spec.T)
 		t.truthy(Weather.amounts(Weather.at(START, "Fallout")).motes > 0.5, "motes in fallout")
 	end)
 
-	t.test("the siren warns of fallout in its last minute, once it is coming", function()
-		local warning = SkyConfig.FALLOUT_WARNING
-		local coming = { state = "Clear", nextState = "Fallout", blend = 0, untilChange = warning - 1 }
+	t.test("the siren warns of fallout once it is coming, and not before", function()
+		-- the radiation starts half way through the blend (Weather.effective)
+		local lead = SkyConfig.FALLOUT_WARNING + SkyConfig.SCHEDULE.blend / 2
+		local coming = { state = "Clear", nextState = "Fallout", blend = 0, untilChange = lead - 1 }
 		t.truthy(Weather.warnsOfFallout(coming), "inside the warning")
-		coming.untilChange = warning + 1
+		coming.untilChange = lead + 1
 		t.truthy(not Weather.warnsOfFallout(coming), "too early")
 		local other = { state = "Clear", nextState = "Rain", blend = 0, untilChange = 10 }
 		t.truthy(not Weather.warnsOfFallout(other), "not for rain")
 		t.truthy(not Weather.warnsOfFallout(Weather.at(START, "Fallout")), "not once it is here")
+	end)
+
+	t.test("the siren sounds a full warning before the fallout's radiation starts", function()
+		local blend = SkyConfig.SCHEDULE.blend
+		local sirenAt, radiationAt = nil :: number?, nil :: number?
+		for tenths = 3000, 0, -1 do
+			local u = tenths / 10
+			local now = {
+				state = "Clear",
+				nextState = "Fallout",
+				blend = math.clamp((blend - u) / blend, 0, 1),
+				untilChange = u,
+			}
+			if sirenAt == nil and Weather.warnsOfFallout(now) then
+				sirenAt = u
+			end
+			if radiationAt == nil and Weather.effective(now) == "Fallout" then
+				radiationAt = u
+			end
+		end
+		t.truthy(sirenAt ~= nil and radiationAt ~= nil, "both happen")
+		local lead = (sirenAt :: number) - (radiationAt :: number)
+		t.truthy(lead >= SkyConfig.FALLOUT_WARNING, `the siren comes {lead} s before the radiation`)
 	end)
 
 	t.test("thunder follows a strike, sooner and louder the nearer it is", function()
