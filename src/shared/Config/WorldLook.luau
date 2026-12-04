@@ -46,7 +46,7 @@ WorldLook.GRADE = table.freeze({
 
 WorldLook.BLOOM = table.freeze({ intensity = 0.4, size = 28, threshold = 1.3 })
 
--- The forest's air (AirController, on the client): clearer and warmer than the streets, the sun
+-- The forest's air (Util/Sky.withAir, written by SkyController on the client): clearer and warmer than the streets, the sun
 -- coming through a haze instead of the city's grey wall of fog. Crossing over, the fog thins to
 -- `fogEnd` first, then the haze comes up (Lighting's fog and an Atmosphere never show together).
 WorldLook.FOREST_AIR = table.freeze({

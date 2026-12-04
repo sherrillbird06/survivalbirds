@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
+local SkyConfig = require(ReplicatedStorage.Shared.Config.Sky)
 local ZoneService = require(script.Parent.ZoneService)
 local InventoryService = require(script.Parent.InventoryService)
 local Build = require(script.Build)
@@ -52,6 +53,12 @@ local function applyLook()
 	end
 	local sky = Instance.new("Sky")
 	sky.StarCount = fog.stars
+	sky.SkyboxBk = SkyConfig.SKYBOX.Bk
+	sky.SkyboxDn = SkyConfig.SKYBOX.Dn
+	sky.SkyboxFt = SkyConfig.SKYBOX.Ft
+	sky.SkyboxLf = SkyConfig.SKYBOX.Lf
+	sky.SkyboxRt = SkyConfig.SKYBOX.Rt
+	sky.SkyboxUp = SkyConfig.SKYBOX.Up
 	sky.Parent = Lighting
 	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 	clouds.Cover = WorldLook.CLOUDS.cover
@@ -91,14 +98,6 @@ local function applyLook()
 	-- scripts can't switch Terrain.Decoration (GrassLength) on, so the place carries it: the Rojo
 	-- project sets both on Workspace.Terrain. Writing them here stopped the server starting.
 	Workspace.GlobalWind = WorldLook.WIND
-end
-
--- Fog follows the clock: bright fog would glow against the night sky.
-local function fogColor(hour: number): Color3
-	local fog = WorldLook.FOG
-	local day = math.clamp((hour - fog.dawn.from) / (fog.dawn.to - fog.dawn.from), 0, 1)
-		* math.clamp((fog.dusk.to - hour) / (fog.dusk.to - fog.dusk.from), 0, 1)
-	return fog.nightColor:Lerp(fog.color, day)
 end
 
 -- Whether the generated map exists (other services can check before placing things).
@@ -142,12 +141,6 @@ function MapService.start()
 	if not built then
 		return
 	end
-	task.spawn(function()
-		while true do
-			Lighting.FogColor = fogColor(Lighting.ClockTime)
-			task.wait(WorldLook.FOG.updateSeconds)
-		end
-	end)
 	-- district name toast when crossing into a new district
 	ZoneService.Entered:Connect(function(player: Player, zoneId: string)
 		local district = Map.district(zoneId)

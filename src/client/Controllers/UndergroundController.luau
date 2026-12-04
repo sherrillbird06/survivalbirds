@@ -1,12 +1,11 @@
 --!strict
--- Underground light, like Metro's stations: when you're down in the Undercroft (Config/Hub), the
--- sky's light goes out. Ambient light drops to almost nothing and goes warm, so the station is lit
--- by its own bulbs and barrel fires: dark between the pools of light. Coming back up eases the
--- surface light back in. Only this client's Lighting changes; the server's look is restored.
+-- Underground, like Metro's stations: when you're down in the Undercroft (Config/Hub), the sky's
+-- light goes out (SkyController blends toward Config/Sky.UNDER by blend()): ambient light drops to
+-- almost nothing and goes warm, so the station is lit by its own bulbs and barrel fires, dark
+-- between the pools of light. Coming back up eases the surface light back in.
 -- Sound goes with it: a low rumble of the tunnels fades in (Audio.UNDERGROUND) and everything
 -- rings with cave reverb.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,40 +15,19 @@ local Hub = require(ReplicatedStorage.Shared.Config.Hub)
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 
 local BELOW = Hub.ORIGIN.Y + Hub.HEIGHT + 30 -- under this height you're down in it
-local UNDER: { [string]: any } = {
-	Ambient = Color3.fromRGB(10, 8, 6),
-	OutdoorAmbient = Color3.fromRGB(8, 6, 5),
-	Brightness = 0.15,
-	ExposureCompensation = -0.9,
-	EnvironmentDiffuseScale = 0.05,
-	EnvironmentSpecularScale = 0.1,
-}
 
 local player = Players.LocalPlayer
-local surface: { [string]: any } = {}
 local blend = 0
 
 local UndergroundController = {}
 
-local function remember()
-	for key in UNDER do
-		surface[key] = (Lighting :: any)[key]
-	end
-end
-
-local function apply(t: number)
-	for key, under in UNDER do
-		local up = surface[key]
-		if typeof(under) == "Color3" then
-			(Lighting :: any)[key] = (up :: Color3):Lerp(under, t)
-		else
-			(Lighting :: any)[key] = up + (under - up) * t
-		end
-	end
+-- How far down you are, 0 on the surface to 1 in the Undercroft: SkyController puts the sky's light
+-- out by this much (Config/Sky.UNDER).
+function UndergroundController.blend(): number
+	return blend
 end
 
 function UndergroundController.start()
-	remember()
 	local rumble = Instance.new("Sound")
 	rumble.Name = "Underground"
 	rumble.SoundId = Audio.UNDERGROUND.id
@@ -67,7 +45,6 @@ function UndergroundController.start()
 		local target = if down then 1 else 0
 		SoundService.AmbientReverb = if down then Enum.ReverbType.Cave else Enum.ReverbType.NoReverb
 		if blend == 0 and target == 0 then
-			remember() -- keep up with the server's surface look (time of day, weather)
 			if rumble.IsPlaying then
 				rumble:Stop()
 			end
@@ -81,7 +58,6 @@ function UndergroundController.start()
 		if math.abs(blend - target) < 0.01 then
 			blend = target
 		end
-		apply(blend)
 	end)
 end
 
