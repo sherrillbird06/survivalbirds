@@ -144,7 +144,8 @@ local function loadBody(): boolean
 	table.clear(bodyTracks)
 	bodyFor = target
 	for name, id in Clips.BODY do
-		if id ~= "" then
+		-- the run and crouch-walk loops are GaitController's
+		if id ~= "" and table.find(Clips.OWNS[name] or {}, "gait") == nil then
 			local animation = Instance.new("Animation")
 			animation.Name = `{Clips.PREFIX}_Body_{name}`
 			animation.AnimationId = id

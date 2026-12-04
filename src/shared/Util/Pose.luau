@@ -288,6 +288,41 @@ function Pose.new(rig: Model): Poser?
 	end
 	local rightLeg, leftLeg = measureLeg("Right"), measureLeg("Left")
 
+	-- The lowest corner of either foot in the root part's space, as the joints place the legs now or,
+	-- `atRest`, standing straight (where this rig's feet meet the ground). Nil on a rig without them.
+	local feet = { rig:FindFirstChild("LeftFoot"), rig:FindFirstChild("RightFoot") }
+	local function lowestFoot(atRest: boolean): number?
+		local function link(name: string): CFrame?
+			local joint: Instance? = instances[name]
+			if joint == nil then
+				return nil
+			end
+			local c0, c1 = frames(joint)
+			return if atRest then c0 * c1:Inverse() else c0 * motors[name].Transform * c1:Inverse()
+		end
+		local pelvis = link("Root")
+		if pelvis == nil then
+			return nil
+		end
+		local low = math.huge
+		for index, side in { "Left", "Right" } do
+			local foot = feet[index]
+			local hip, knee, ankle = link(side .. "Hip"), link(side .. "Knee"), link(side .. "Ankle")
+			if not (foot and foot:IsA("BasePart") and hip and knee and ankle) then
+				return nil
+			end
+			local at, half = pelvis * hip * knee * ankle, foot.Size / 2
+			for _, x in { -half.X, half.X } do
+				for _, y in { -half.Y, half.Y } do
+					for _, z in { -half.Z, half.Z } do
+						low = math.min(low, (at * Vector3.new(x, y, z)).Y)
+					end
+				end
+			end
+		end
+		return low
+	end
+
 	-- The left arm's measurements for reading the watch, from the rig's own joints: where the shoulder
 	-- is, the two bone lengths, the joint frames, and roughly where the eyes are.
 	type WatchRig = {
@@ -835,6 +870,25 @@ function Pose.new(rig: Model): Poser?
 			end
 			if neck then
 				set("Neck", CFrame.Angles(rad(neck.X * weight), rad(neck.Y * weight), rad(neck.Z * weight)))
+			end
+		end
+
+		-- A gait clip (Config/Clips: Run, CrouchWalk) is keyed on one rig's legs; players' legs are their
+		-- own length. Its feet are stood where this rig's feet stand: never into the ground, and while
+		-- crouched never above it either (standing, a foot off the ground is a run's flight between
+		-- steps). Lifted straight up, whatever the pelvis's lean.
+		if owned.gait > 1e-3 then
+			local now, rest = lowestFoot(false), lowestFoot(true)
+			if now and rest then
+				local rise = rest - now
+				if rise < 0 then
+					rise *= c
+				end
+				rise *= owned.gait
+				if math.abs(rise) > 1e-4 then
+					local hips = motors["Root"].Transform
+					set("Root", hips:Inverse() * CFrame.new(0, rise, 0) * hips)
+				end
 			end
 		end
 	end

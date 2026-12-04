@@ -85,6 +85,64 @@ local function run(model: Model, clip: Clips.Owned, frames: number, velocity: Ve
 	return result, shoulder
 end
 
+-- Where a part is as its joints place it, up to the root part (nothing steps the joints in a spec).
+-- Joints are Motor6Ds or, on upgraded avatars, AnimationConstraints.
+local function jointFrame(part: BasePart): CFrame
+	for _, j in part:GetChildren() do
+		if j:IsA("Motor6D") and j.Part1 == part and j.Part0 then
+			return jointFrame(j.Part0) * j.C0 * j.Transform * j.C1:Inverse()
+		elseif j:IsA("AnimationConstraint") and j.Attachment1 and j.Attachment0 then
+			local a0, a1 = j.Attachment0 :: Attachment, j.Attachment1 :: Attachment
+			if a1.Parent == part and a0.Parent and a0.Parent:IsA("BasePart") then
+				return jointFrame(a0.Parent) * a0.CFrame * j.Transform * a1.CFrame:Inverse()
+			end
+		end
+	end
+	return part.CFrame
+end
+
+-- The lowest corner of either foot, above the root part's centre, as the joints place them.
+local function lowestFoot(model: Model): number
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local low = math.huge
+	for _, name in { "LeftFoot", "RightFoot" } do
+		local foot = model:FindFirstChild(name) :: BasePart
+		local at, half = jointFrame(foot), foot.Size / 2
+		for _, x in { -1, 1 } do
+			for _, y in { -1, 1 } do
+				for _, z in { -1, 1 } do
+					low = math.min(low, (at * Vector3.new(x * half.X, y * half.Y, z * half.Z)).Y)
+				end
+			end
+		end
+	end
+	return low - root.Position.Y
+end
+
+-- Runs the pose layer with a gait clip's pelvis and legs written first each frame, as the Animator
+-- would, and returns how far the lowest foot ends up above where it stands at rest.
+local function gaitFeet(model: Model, stance: string, rootY: number, legs: { number }): number
+	local rest = lowestFoot(model)
+	local poser = Pose.new(model) :: Pose.Poser
+	local clip = owned({ gait = 1, waist = 1, leftArm = 1, rightArm = 1 })
+	for _ = 1, 90 do
+		poser:remove()
+		joint(model, "Root").Transform = CFrame.new(0, rootY, 0) * CFrame.Angles(math.rad(-16), 0, 0)
+		for _, side in { "Left", "Right" } do
+			joint(model, side .. "Hip").Transform = CFrame.Angles(math.rad(legs[1]), 0, 0)
+			joint(model, side .. "Knee").Transform = CFrame.Angles(math.rad(legs[2]), 0, 0)
+			joint(model, side .. "Ankle").Transform = CFrame.Angles(math.rad(legs[3]), 0, 0)
+		end
+		poser:apply(1 / 60, { stance = stance :: any, pitch = 0, lean = 0, armed = false, clip = clip })
+	end
+	local above = lowestFoot(model) - rest
+	poser:remove()
+	for _, name in { "Root", "LeftHip", "LeftKnee", "LeftAnkle", "RightHip", "RightKnee", "RightAnkle" } do
+		joint(model, name).Transform = CFrame.identity
+	end
+	return above
+end
+
 local function withRig(weaponId: string?, fn: (Model) -> ())
 	local model = rig(weaponId)
 	local ok, err = pcall(function()
@@ -185,6 +243,51 @@ return function(t: Spec.T)
 			t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `Body {move}`)
 		end
 		t.truthy(Clips.LOOPED.WatchHold == true, "the watch is held until put down")
+	end)
+
+	t.test("a gait loop plays at the speed the body moves", function()
+		t.near(Clips.gaitSpeed("Run", 21), 1, 1e-6, "a sprint plays at its own speed")
+		t.near(Clips.gaitSpeed("Run", 10.5), 0.5, 1e-6, "half as fast, half the rate")
+		t.near(Clips.gaitSpeed("CrouchWalk", 30), 1.6, 1e-6, "never faster than 1.6")
+		t.near(Clips.gaitSpeed("CrouchWalk", 0), 0.4, 1e-6, "never slower than 0.4")
+		for _, move in { "Run", "RunLegs", "CrouchWalk", "CrouchWalkLegs" } do
+			local clip = Clips.BODY[move]
+			t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `Body {move}`)
+			t.truthy(Clips.LOOPED[move] == true, `{move} loops`)
+		end
+	end)
+
+	t.test("a gait loop starts and stops cleanly", function()
+		t.equal(Clips.chooseGait("Sprint", 21, 21, nil), "Run", "sprinting ahead runs")
+		t.equal(Clips.chooseGait("Sprint", 6, 6, nil), nil, "too slow to start the run")
+		t.equal(Clips.chooseGait("Sprint", 6, 6, "Run"), "Run", "but a run slowing to it keeps going")
+		t.equal(Clips.chooseGait("Sprint", 3, 3, "Run"), nil, "and stops at a walk")
+		t.equal(Clips.chooseGait("Sprint", 21, 0, nil), nil, "sprinting sideways stays procedural")
+		t.equal(Clips.chooseGait("Crouch", 7, 7, nil), "CrouchWalk", "crouching ahead walks")
+		t.equal(Clips.chooseGait("Crouch", 7, 0, nil), nil, "a crouch sideways stays procedural")
+		t.equal(Clips.chooseGait("Crouch", 1, 1, nil), nil, "too slow to start the walk")
+		t.equal(
+			Clips.chooseGait("Crouch", 1, 1, "CrouchWalk"),
+			"CrouchWalk",
+			"but a walk slowing keeps going"
+		)
+		t.equal(Clips.chooseGait("Crouch", 0.3, 0.3, "CrouchWalk"), nil, "and stops when it stops")
+		t.equal(Clips.chooseGait("Walk", 12, 12, nil), nil, "walking is the pose layer's")
+		t.equal(Clips.chooseGait("Slide", 30, 30, "Run"), nil, "and so is anything else")
+	end)
+
+	t.test("a gait clip's feet stand where the rig's own feet stand, whatever its legs' length", function()
+		withRig(nil, function(model)
+			local CROUCH = { 96, -130, 54 }
+			local deep = gaitFeet(model, "Crouch", -1.6, CROUCH)
+			t.near(deep, 0, 0.03, `a crouch keyed too deep for these legs stands up onto them ({deep})`)
+			local shallow = gaitFeet(model, "Crouch", -0.6, CROUCH)
+			t.near(shallow, 0, 0.03, `and one keyed too shallow comes down onto them ({shallow})`)
+			local sunk = gaitFeet(model, "Stand", -0.4, { 16, 0, 0 })
+			t.near(sunk, 0, 0.03, `a run's foot never goes into the ground ({sunk})`)
+			local flying = gaitFeet(model, "Stand", 0.15, { 16, 0, 0 })
+			t.truthy(flying > 0.1, `but its flight between steps is kept ({flying})`)
+		end)
 	end)
 
 	t.test("an owned stance is left to the clip while standing", function()

@@ -212,11 +212,56 @@ Clips.BODY = table.freeze({
 	MaskOff = "rbxassetid://89229256639816",
 	MaskOnOneHand = "rbxassetid://122143349551893",
 	MaskOffOneHand = "rbxassetid://95028844025736",
-	Run = "",
-	RunLegs = "",
-	CrouchWalk = "",
-	CrouchWalkLegs = "",
+	-- assets/blender/scripts/gait_clips.py
+	Run = "rbxassetid://124185457475711",
+	RunLegs = "rbxassetid://138855928066422",
+	CrouchWalk = "rbxassetid://87315734896879",
+	CrouchWalkLegs = "rbxassetid://97813933336139",
 } :: { [string]: string })
+
+-- The gait loops' authored pace: one cycle (two steps) covers the ground the body moves at
+-- `speed` studs/s (Config/Movement: a sprint's 7 stud steps at 21; a crouch's 4.4 x 0.6 stud
+-- steps at 7), so a loop played at gaitSpeed keeps the feet planted at any pace.
+Clips.GAIT = table.freeze({
+	Run = table.freeze({ speed = 21, cycle = 2 * 7 / 21 }),
+	CrouchWalk = table.freeze({ speed = 7, cycle = 2 * 4.4 * 0.6 / 7 }),
+} :: { [string]: { speed: number, cycle: number } })
+Clips.GAIT_MIN = 0.4
+Clips.GAIT_MAX = 1.6
+
+-- When the gait loops take the legs (GaitController): the run while sprinting ahead, the crouch-walk
+-- while crouched and going ahead; a loop already playing holds on a little slower and a little
+-- wider, so slowing to a stop never flickers it on and off. Sideways, backing up, walking, sliding
+-- and the rest are the pose layer's. Speeds in studs/s over the ground; `forward` is the part of
+-- it the body faces.
+Clips.GAIT_START = table.freeze({ Run = 8, CrouchWalk = 1.5 })
+Clips.GAIT_HOLD = table.freeze({ Run = 5, CrouchWalk = 0.6 })
+Clips.GAIT_AHEAD = table.freeze({ start = math.cos(math.rad(60)), hold = math.cos(math.rad(75)) })
+
+function Clips.chooseGait(state: string, speed: number, forward: number, playing: string?): string?
+	local clip = if state == "Sprint" then "Run" elseif state == "Crouch" then "CrouchWalk" else nil
+	if clip == nil then
+		return nil
+	end
+	local holding = playing == clip
+	local fast = if holding then Clips.GAIT_HOLD[clip] else Clips.GAIT_START[clip]
+	local ahead = if holding then Clips.GAIT_AHEAD.hold else Clips.GAIT_AHEAD.start
+	if speed > fast and forward > 0 and forward >= speed * ahead then
+		return clip
+	end
+	return nil
+end
+
+-- The playback speed of a gait loop (Run or CrouchWalk, or their Legs variants) for the body
+-- moving over the ground at groundSpeed studs/s.
+function Clips.gaitSpeed(clip: string, groundSpeed: number): number
+	local base = string.gsub(clip, "Legs$", "")
+	local gait = Clips.GAIT[base]
+	if gait == nil then
+		return 1
+	end
+	return math.clamp(groundSpeed / gait.speed, Clips.GAIT_MIN, Clips.GAIT_MAX)
+end
 
 function Clips.get(weaponId: string): Set?
 	return WEAPONS[weaponId]
