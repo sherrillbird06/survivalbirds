@@ -307,8 +307,9 @@ local function light(at: Vector3, color: Color3, range: number, brightness: numb
 end
 
 -- A fluorescent strip (HubLayout.fixtures): a steel housing on two hangers from the ceiling, a
--- diffuser glowing cool white, lighting the ceiling above it and the floor below. A dead tube stays dark; a flickering one is
--- tagged for StationController. The hall's hang 23 studs up, so their light reaches further.
+-- diffuser glowing cool white, lighting the ceiling above it and the floor below. A dead tube stays
+-- dark; a flickering one is tagged for StationController. The hall's hang 23 studs up, so their
+-- light reaches further.
 local function fixture(spec: HubLayout.Fixture)
 	local at = spec.at
 	local ceiling = if spec.tunnel then Hub.TUNNEL.crown else Hub.HEIGHT
