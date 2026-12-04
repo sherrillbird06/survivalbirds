@@ -284,8 +284,25 @@ def p9_fire(aiming):
 import knife_clips  # noqa: E402
 import melee_clips  # noqa: E402
 
+import body_lib  # noqa: E402
+
+# the full-body modules (combat_clips, guard_clips, action_clips, gait_clips) add their clips here
+BODY_MODULES = []
+for _module in ("combat_clips", "guard_clips", "action_clips", "gait_clips"):
+    if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), _module + ".py")):
+        BODY_MODULES.append(__import__(_module))
+_bodied = {make().name for m in BODY_MODULES for make in m.CLIPS}
+
+
+def _rest(wid):
+    return lambda: body_lib.BodyClip(f"{wid}_Rest", wid, 0.5, {}, [])
+
+
 CLIPS = [ak_reload, ak_clear, lambda: ak_fire(False), lambda: ak_fire(True), p9_reload, p9_clear,
-         lambda: p9_fire(False), lambda: p9_fire(True)] + knife_clips.CLIPS + melee_clips.CLIPS
+         lambda: p9_fire(False), lambda: p9_fire(True)]
+CLIPS += [make for make in knife_clips.CLIPS + melee_clips.CLIPS if make().name not in _bodied]
+CLIPS += [make for m in BODY_MODULES for make in m.CLIPS]
+TEST_CLIPS = [_rest(w) for w in body_lib.WEAPONS]  # preview-only: the stance each body clip starts on
 
 
 def frames_of(clip):
@@ -301,13 +318,16 @@ def frames_of(clip):
 
 
 def main():
-    clips = [make() for make in CLIPS]
+    clips = [make() for make in (TEST_CLIPS if MODE == "rest" else CLIPS)]
     if ONLY:
         clips = [c for c in clips if ONLY in c.name]
     if MODE == "export":
         for clip in clips:
             path = A.write_clip(os.path.join(ROOT, "assets", "animations", f"{clip.name}.json"), clip.name,
-                                frames_of(clip), clip.markers, list(PARTS.get(clip.weapon_id, {}).keys()))
+                                frames_of(clip), clip.markers, list(PARTS.get(clip.weapon_id, {}).keys()),
+                                fps=getattr(clip, "fps", A.FPS), loop=getattr(clip, "loop", False),
+                                priority=getattr(clip, "priority", "Action2"),
+                                regions=getattr(clip, "regions", None))
             print("WROTE", path)
         return
     import clip_preview

@@ -32,18 +32,16 @@ CLUB_YAW = 18  # Config/WeaponHolds Club yaw
 
 # the machete is held like the knife (class Pistol, the same Tool.Grip)
 HOLDS[MACHETE] = PISTOL
-CAPTURED[MACHETE] = CAPTURED["P9Sidearm"]
 
-# the club's hold (Config/WeaponHolds Club): the stance's Root from the capture, the shoulders turned
-# by its yaw the way Util/Pose turns them (Waist = Angles(0, -yaw, 0), as the P9's capture shows)
-_root = CAPTURED["P9Sidearm"][False]["Root"]
-_waist = A.components(ry(deg(-CLUB_YAW)))
-CAPTURED[CLUB] = {a: {"Root": _root, "Waist": _waist} for a in (False, True)}
+# the club's hold (Config/WeaponHolds Club): the stance's Root and the shoulders turned by its yaw,
+# as captured (clip_holds.STANCES)
+_root = CAPTURED[CLUB][False]["Root"]
 _club_grip = cf(0.95, -0.35, -0.85) @ rx(deg(62)) @ ry(deg(-6)) @ rz(deg(-14))
 CLUB_HOLD = A.Hold(
     hip_grip=_club_grip, aim_grip=_club_grip, yaw_hip=CLUB_YAW, yaw_aim=CLUB_YAW,
     support=None, tool_grip=cf(0, -0.05, 0),
-    waist_root_rotation={a: rot(from_components(_root)) @ ry(deg(-CLUB_YAW)) for a in (False, True)},
+    waist_root_rotation={a: rot(from_components(_root)) @ rot(from_components(CAPTURED[CLUB][a]["Waist"]))
+                         for a in (False, True)},
 )
 HOLDS[CLUB] = CLUB_HOLD
 

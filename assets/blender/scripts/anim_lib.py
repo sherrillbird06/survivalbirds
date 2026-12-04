@@ -101,21 +101,31 @@ def axis_frame(axis, side):
 
 # joint: (parent part, child part, C0 position, C1 position); every rig attachment is unrotated
 JOINTS = {
-    "Root": ("HumanoidRootPart", "LowerTorso", (0, -1.0, 0), (0, -0.2002, 0)),
+    "Root": ("HumanoidRootPart", "LowerTorso", (0, -1.0, 0), (0, -0.20025, 0)),
     "Waist": ("LowerTorso", "UpperTorso", (0, 0.2003, 0), (0, -0.849, 0)),
-    "Neck": ("UpperTorso", "Head", (0, 0.849, 0), (0, -0.5758, 0)),
+    "Neck": ("UpperTorso", "Head", (0, 0.84903, 0), (0, -0.5758, 0)),
     "RightShoulder": ("UpperTorso", "RightUpperArm", (0.9716, 0.5975, 0), (-0.5005, 0.4189, 0)),
     "RightElbow": ("RightUpperArm", "RightLowerArm", (0, -0.355, 0), (0, 0.2747, 0)),
     "RightWrist": ("RightLowerArm", "RightHand", (0, -0.5322, 0), (0, 0.1316, 0)),
     "LeftShoulder": ("UpperTorso", "LeftUpperArm", (-0.9716, 0.5975, 0), (0.5005, 0.4189, 0)),
     "LeftElbow": ("LeftUpperArm", "LeftLowerArm", (0.0005, -0.3549, 0), (0.0005, 0.2748, 0)),
     "LeftWrist": ("LeftLowerArm", "LeftHand", (0.0005, -0.5322, 0), (0.0005, 0.1316, 0)),
+    # the legs (captured 2026-12-03 by scripts/studio/capture_stance.luau)
+    "LeftHip": ("LowerTorso", "LeftUpperLeg", (-0.49785, -0.20025, 0), (0, 0.47139, 0)),
+    "LeftKnee": ("LeftUpperLeg", "LeftLowerLeg", (0, -0.44935, 0), (0, 0.41319, 0)),
+    "LeftAnkle": ("LeftLowerLeg", "LeftFoot", (0, -0.59649, 0), (0, 0.10602, 0)),
+    "RightHip": ("LowerTorso", "RightUpperLeg", (0.49785, -0.20025, 0), (0, 0.47139, 0)),
+    "RightKnee": ("RightUpperLeg", "RightLowerLeg", (0, -0.44917, 0), (0, 0.41336, 0)),
+    "RightAnkle": ("RightLowerLeg", "RightFoot", (0, -0.59649, 0), (0, 0.10602, 0)),
 }
 SIZES = {
     "UpperTorso": (1.943, 1.698, 1.004), "LowerTorso": (1.943, 0.4, 1.004), "Head": (1.159, 1.182, 1.161),
     "RightUpperArm": (1.001, 1.2416, 1.0019), "RightLowerArm": (1.001, 1.1175, 1.0019),
     "RightHand": (0.984, 0.3158, 1.028), "LeftUpperArm": (1.001, 1.2416, 1.0019),
     "LeftLowerArm": (1.001, 1.1175, 1.0019), "LeftHand": (0.984, 0.3158, 1.028),
+    "LeftUpperLeg": (0.9928, 1.3629, 0.9727), "LeftLowerLeg": (0.9928, 1.3007, 0.9728),
+    "LeftFoot": (1.0089, 0.312, 1.0011), "RightUpperLeg": (0.9928, 1.3629, 0.9727),
+    "RightLowerLeg": (0.9928, 1.3007, 0.9728), "RightFoot": (1.0089, 0.312, 1.0011),
 }
 RIGHT_GRIP_ATTACHMENT = cf(0, -0.1578, 0) @ rx(deg(-90))  # on RightHand
 
@@ -279,16 +289,16 @@ class Track:
 # export
 # --------------------------------------------------------------------------------------------
 
-POSE_OF_JOINT = {
-    "RightShoulder": "RightUpperArm", "RightElbow": "RightLowerArm", "RightWrist": "RightHand",
-    "LeftShoulder": "LeftUpperArm", "LeftElbow": "LeftLowerArm", "LeftWrist": "LeftHand",
-}
+POSE_OF_JOINT = {j: child for j, (_, child, _, _) in JOINTS.items()}
 
 
-def write_clip(path, name, frames, markers, parts):
+def write_clip(path, name, frames, markers, parts, fps=FPS, loop=False, priority="Action2", regions=None):
     """frames: [(t, {joint or part name: transform Matrix})]. Joint names are turned into the pose
-    names Roblox matches (the child part's name); gun parts are already part names."""
-    data = {"name": name, "fps": FPS, "markers": markers, "parts": parts, "frames": []}
+    names Roblox matches (the child part's name); gun parts are already part names. `loop` and
+    `priority` go into the KeyframeSequence; `regions` is for information only (Config/Clips.OWNS is
+    the authority)."""
+    data = {"name": name, "fps": fps, "loop": loop, "priority": priority, "regions": regions or [],
+            "markers": markers, "parts": parts, "frames": []}
     for t, poses in frames:
         out = {}
         for k, m in poses.items():

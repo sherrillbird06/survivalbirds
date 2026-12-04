@@ -24,6 +24,8 @@ WEAPONS = {
 # shrunk to fit in Studio (tools/build_weapon_setup.py FIT)
 FIT = {"ScrapMachete": 0.7, "PipeClub": 0.7}
 VIEWS = [((4.6, 1.4, -5.2), (0.2, -0.45, -1.1)), ((-5.6, 0.9, -1.6), (0.0, -0.45, -1.0))]
+# full-body clips: the HumanoidRootPart at the origin, the whole figure and a floor in frame
+BODY_VIEWS = [((6.6, 0.9, -7.4), (0.1, -0.8, -1.2)), ((-8.4, 0.3, -2.6), (0.0, -0.8, -1.2))]
 CELL = (520, 470)
 SHOTS = 8
 
@@ -81,8 +83,27 @@ def load_weapon(root, weapon_id):
     return parts, fixed, objs
 
 
+def body_sheet(root, clip):
+    """A full-body clip (body_lib.BodyClip): every part posed from its joints each moment."""
+    import body_lib
+    parts_map, fixed, objs = load_weapon(root, clip.weapon_id)
+    skin, cloth, pants, boot = (0.78, 0.62, 0.48, 1), (0.25, 0.29, 0.33, 1), (0.3, 0.27, 0.22, 1), (0.12, 0.1, 0.09, 1)
+    colors = {"UpperTorso": cloth, "LowerTorso": pants, "Head": skin}
+    for side in ("Left", "Right"):
+        colors.update({side + "UpperArm": cloth, side + "LowerArm": cloth, side + "Hand": skin,
+                       side + "UpperLeg": pants, side + "LowerLeg": pants, side + "Foot": boot})
+    body = {name: box(name, A.SIZES[name], col) for name, col in colors.items()}
+    rest = body_lib.body_frames(clip.stance.t)
+    floor_y = min(rest[s + "Foot"].translation.y for s in ("Left", "Right")) - A.SIZES["LeftFoot"][1] / 2
+    floor = box("Floor", (12, 0.02, 12), (0.42, 0.43, 0.45, 1))
+    floor.matrix_world = to_blender(A.cf(0, floor_y - 0.01, -1))
+    return body, parts_map, fixed, objs
+
+
 def sheet(root, clip):
     reset()
+    if getattr(clip, "body", False):
+        return render(root, clip, *body_sheet(root, clip), BODY_VIEWS)
     parts_map, fixed, objs = load_weapon(root, clip.weapon_id)
     cap = CAPTURED[clip.weapon_id][clip.aiming]
     t_root = A.rot(A.from_components(cap["Root"]))
@@ -107,9 +128,12 @@ def sheet(root, clip):
     body["Head"].matrix_world = to_blender(head)
     body["LegL"].matrix_world = to_blender(lt @ A.cf(-0.5, -1.35, 0))
     body["LegR"].matrix_world = to_blender(lt @ A.cf(0.5, -1.35, 0))
+    return render(root, clip, body, parts_map, fixed, objs, VIEWS, ut_world)
 
+
+def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None):
     cams = []
-    for i, (eye, look) in enumerate(VIEWS):
+    for i, (eye, look) in enumerate(views):
         cam_data = bpy.data.cameras.new(f"C{i}")
         cam_data.lens = 34
         cam = bpy.data.objects.new(f"C{i}", cam_data)
@@ -128,16 +152,24 @@ def sheet(root, clip):
         row = []
         for t in times:
             poses, weapon, part_frames = clip.sample(t)
-            for side in ("Left", "Right"):
-                for name, m in A.arm_fk(side, poses).items():
-                    body[name].matrix_world = to_blender(ut_world @ m)
+            if ut_world is None:  # a full-body clip: every part from its joints
+                import body_lib
+                frames = body_lib.body_frames(poses)
+                for name, obj in body.items():
+                    obj.matrix_world = to_blender(frames[name])
+                ut = frames["UpperTorso"]
+            else:
+                ut = ut_world
+                for side in ("Left", "Right"):
+                    for name, m in A.arm_fk(side, poses).items():
+                        body[name].matrix_world = to_blender(ut_world @ m)
             for name in fixed:
                 fit = Matrix.Scale(FIT.get(clip.weapon_id, 1.0), 4)
-                objs[name].matrix_world = to_blender(ut_world @ weapon) @ fit
+                objs[name].matrix_world = to_blender(ut @ weapon) @ fit
             for part, obj_name in parts_map.items():
                 from build_weapon_clips import PARTS
                 frame = part_frames[part]
-                objs[obj_name].matrix_world = to_blender(ut_world @ frame @ PARTS[clip.weapon_id][part].inverted())
+                objs[obj_name].matrix_world = to_blender(ut @ frame @ PARTS[clip.weapon_id][part].inverted())
             bpy.context.scene.camera = cam
             bpy.context.scene.render.filepath = tmp
             bpy.ops.render.render(write_still=True)
