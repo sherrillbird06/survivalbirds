@@ -66,6 +66,11 @@ function WatchController.isRaised(): boolean
 	return held or os.clock() < raiseUntil
 end
 
+-- Bring the wrist up for a look at the Geiger counter for a moment (the fallout siren does).
+function WatchController.glance(seconds: number)
+	raiseUntil = math.max(raiseUntil, os.clock() + seconds)
+end
+
 local function part(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
 	local p = Instance.new("Part")
 	p.Name = name

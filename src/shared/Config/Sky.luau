@@ -417,6 +417,139 @@ Sky.SCHEDULE = table.freeze({
 	strikeChance = 0.55, -- that a slot has any
 })
 
+-- What falls and blows in each state at full strength, 0 to 1 (Util/Weather.amounts blends them;
+-- WeatherController scales the particles and the loops by them).
+export type Effects = { rain: number, ash: number, dust: number, motes: number, wind: number }
+
+local function effects(
+	t: { rain: number?, ash: number?, dust: number?, motes: number?, wind: number? }
+): Effects
+	return table.freeze({
+		rain = t.rain or 0,
+		ash = t.ash or 0,
+		dust = t.dust or 0,
+		motes = t.motes or 0,
+		wind = t.wind or 0,
+	})
+end
+
+Sky.EFFECTS = table.freeze({
+	Clear = effects({ wind = 0.12 }),
+	Overcast = effects({ wind = 0.3 }),
+	Rain = effects({ rain = 0.65, wind = 0.3 }),
+	Storm = effects({ rain = 1, wind = 0.85 }),
+	Fog = effects({ wind = 0.05 }),
+	Dust = effects({ dust = 1, wind = 0.9 }),
+	Ash = effects({ ash = 1, wind = 0.2 }),
+	Fallout = effects({ motes = 1, ash = 0.2, wind = 0.25 }),
+}) :: { [string]: Effects }
+
+-- Seconds before a fallout that the siren sounds and your wrist comes up to the Geiger counter.
+Sky.FALLOUT_WARNING = 60
+
+-- The weather's particles (WeatherController). They ride invisible parts that follow the camera:
+-- a grid high above it (rain and ash fall from it) and one round it (dust and motes drift through
+-- it). Textures from assets/textures/build_weather_particles.py. `rate` is per second at
+-- full strength; `drift` is how hard the wind pushes them, in studs/s² at full wind.
+export type Particle = {
+	carrier: "High" | "Round",
+	texture: string,
+	rate: number,
+	lifetime: NumberRange,
+	speed: NumberRange,
+	size: NumberRange,
+	color: Color3,
+	transparency: number,
+	lightEmission: number,
+	lightInfluence: number,
+	fall: number, -- downward acceleration, studs/s²
+	drift: number,
+	streak: boolean?, -- turned along its motion, so rain slants with the wind
+	spin: NumberRange?,
+	spread: Vector2, -- degrees either side of the way it's sent (down from the high carrier, downwind
+	-- through the round one)
+}
+
+local function particle(t: Particle): Particle
+	return table.freeze(t)
+end
+
+Sky.PARTICLES = table.freeze({
+	high = 24, -- the high carrier's height above the camera
+	-- the high carrier is a grid of cells, each off while there's a roof over any corner or its
+	-- middle, so rain still falls just past the edge of the roof you're standing under but never
+	-- under it
+	cells = 8, -- a side
+	cellSize = 10, -- studs
+	roundSize = Vector3.new(90, 24, 90),
+	wind = Vector3.new(1, 0, 0.45).Unit, -- the way the wind blows
+	emitters = table.freeze({
+		Rain = particle({
+			carrier = "High",
+			texture = "rbxassetid://84976966764771",
+			rate = 1500,
+			lifetime = NumberRange.new(0.5, 0.6),
+			speed = NumberRange.new(70, 85),
+			size = NumberRange.new(2.6, 3.4),
+			color = rgb(200, 206, 214),
+			transparency = 0.45,
+			lightEmission = 0,
+			lightInfluence = 1,
+			fall = 20,
+			drift = 28,
+			streak = true,
+			spread = Vector2.new(2, 2),
+		}),
+		Ash = particle({
+			carrier = "High",
+			texture = "rbxassetid://125808267301349",
+			rate = 70,
+			lifetime = NumberRange.new(9, 12),
+			speed = NumberRange.new(2, 4),
+			size = NumberRange.new(0.12, 0.26),
+			color = rgb(128, 124, 118), -- grey, not white: paler read as snow
+			transparency = 0.15,
+			lightEmission = 0,
+			lightInfluence = 1,
+			fall = 0.3,
+			drift = 1.6,
+			spin = NumberRange.new(-90, 90),
+			spread = Vector2.new(25, 25),
+		}),
+		Dust = particle({
+			carrier = "Round",
+			texture = "rbxassetid://112674637548076",
+			rate = 26,
+			lifetime = NumberRange.new(5, 7),
+			speed = NumberRange.new(10, 16),
+			size = NumberRange.new(10, 18),
+			color = rgb(196, 156, 108),
+			transparency = 0.72,
+			lightEmission = 0,
+			lightInfluence = 1,
+			fall = 0,
+			drift = 4,
+			spin = NumberRange.new(-12, 12),
+			spread = Vector2.new(10, 6),
+		}),
+		Motes = particle({
+			carrier = "Round",
+			texture = "rbxassetid://137681573267871",
+			rate = 45,
+			lifetime = NumberRange.new(6, 9),
+			speed = NumberRange.new(0.3, 1.2),
+			size = NumberRange.new(0.12, 0.24),
+			color = rgb(196, 222, 120),
+			transparency = 0.2,
+			lightEmission = 0.7,
+			lightInfluence = 0.3,
+			fall = 0.15,
+			drift = 0.8,
+			spread = Vector2.new(180, 180),
+		}),
+	}) :: { [string]: Particle },
+})
+
 -- Down in the Undercroft (UndergroundController): the sky's light goes out, like Metro's stations.
 Sky.UNDER = table.freeze({
 	ambient = rgb(10, 8, 6),

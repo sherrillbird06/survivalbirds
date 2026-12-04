@@ -90,6 +90,36 @@ function Weather.effective(now: Now): string
 	return if now.blend >= 0.5 then now.nextState else now.state
 end
 
+-- What falls and blows now (Config/Sky.EFFECTS), the state coming blended in over the last minute.
+function Weather.amounts(now: Now): SkyConfig.Effects
+	local none = SkyConfig.EFFECTS.Clear
+	local a = SkyConfig.EFFECTS[now.state] or none
+	local b = SkyConfig.EFFECTS[now.nextState] or none
+	local t = now.blend
+	return {
+		rain = a.rain + (b.rain - a.rain) * t,
+		ash = a.ash + (b.ash - a.ash) * t,
+		dust = a.dust + (b.dust - a.dust) * t,
+		motes = a.motes + (b.motes - a.motes) * t,
+		wind = a.wind + (b.wind - a.wind) * t,
+	}
+end
+
+-- A fallout is coming within the warning (Config/Sky.FALLOUT_WARNING): time for the siren.
+function Weather.warnsOfFallout(now: Now): boolean
+	return now.nextState == "Fallout"
+		and now.state ~= "Fallout"
+		and now.untilChange <= SkyConfig.FALLOUT_WARNING
+end
+
+-- How near a strike was (0.5 far to 1 overhead) and how many seconds its thunder takes to arrive:
+-- 1 s overhead, 4 s far off. The same for everyone.
+function Weather.thunder(strikeTime: number): (number, number)
+	local random = Random.new(SCHEDULE.seed + math.floor(strikeTime * 1000))
+	local strength = 0.5 + 0.5 * random:NextNumber()
+	return strength, 1 + 3 * (1 - strength) / 0.5
+end
+
 -- Lightning in a storm: the strike times in the 10 s slot holding `serverTime`, the same for
 -- everyone.
 function Weather.strikes(serverTime: number, state: string): { number }

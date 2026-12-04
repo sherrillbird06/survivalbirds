@@ -93,6 +93,11 @@ local function pitchOf(def: Audio.Sound): number
 	return 1 + rng:NextNumber(-spread, spread)
 end
 
+-- The world's sounds go through this group, so the gas mask muffles them (WeatherController's too).
+function SoundController.group(): SoundGroup
+	return worldGroup
+end
+
 -- Your own sound: no position, always full and clear.
 function SoundController.play(name: string)
 	local def = Audio.SOUNDS[name]

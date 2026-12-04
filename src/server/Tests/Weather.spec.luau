@@ -117,4 +117,57 @@ return function(t: Spec.T)
 		end
 		t.truthy(total >= 10 and total <= 90, `{total} strikes in ten minutes of storm`)
 	end)
+
+	t.test("what falls and blows comes from the state, blended into the next", function()
+		local storm = Weather.amounts(Weather.at(START, "Storm"))
+		t.equal(storm.rain, SkyConfig.EFFECTS.Storm.rain)
+		t.equal(storm.wind, SkyConfig.EFFECTS.Storm.wind)
+		local clear = Weather.amounts(Weather.at(START, "Clear"))
+		t.equal(clear.rain, 0)
+		local half = Weather.amounts({ state = "Clear", nextState = "Rain", blend = 0.5, untilChange = 30 })
+		t.near(half.rain, SkyConfig.EFFECTS.Rain.rain * 0.5, 1e-6)
+		for _, state in SkyConfig.STATES do
+			local amounts = Weather.amounts(Weather.at(START, state))
+			for _, key in { "rain", "ash", "dust", "motes", "wind" } do
+				local value = (amounts :: any)[key]
+				t.truthy(type(value) == "number" and value >= 0 and value <= 1, `{state} {key} = {value}`)
+			end
+		end
+		t.truthy(Weather.amounts(Weather.at(START, "Dust")).dust > 0.5, "dust in a dust storm")
+		t.truthy(Weather.amounts(Weather.at(START, "Ash")).ash > 0.5, "ash in an ash fall")
+		t.truthy(Weather.amounts(Weather.at(START, "Fallout")).motes > 0.5, "motes in fallout")
+	end)
+
+	t.test("the siren warns of fallout in its last minute, once it is coming", function()
+		local warning = SkyConfig.FALLOUT_WARNING
+		local coming = { state = "Clear", nextState = "Fallout", blend = 0, untilChange = warning - 1 }
+		t.truthy(Weather.warnsOfFallout(coming), "inside the warning")
+		coming.untilChange = warning + 1
+		t.truthy(not Weather.warnsOfFallout(coming), "too early")
+		local other = { state = "Clear", nextState = "Rain", blend = 0, untilChange = 10 }
+		t.truthy(not Weather.warnsOfFallout(other), "not for rain")
+		t.truthy(not Weather.warnsOfFallout(Weather.at(START, "Fallout")), "not once it is here")
+	end)
+
+	t.test("thunder follows a strike, sooner and louder the nearer it is", function()
+		local lastDelay, lastStrength = math.huge, -1
+		local samples = {}
+		for i = 0, 199 do
+			local strength, delay = Weather.thunder(START + i * 3.7)
+			local again, againDelay = Weather.thunder(START + i * 3.7)
+			t.equal(strength, again, "the same for everyone")
+			t.equal(delay, againDelay, "the same for everyone")
+			t.truthy(strength >= 0.5 and strength <= 1, `strength {strength}`)
+			t.truthy(delay >= 1 and delay <= 4, `delay {delay}`)
+			table.insert(samples, { strength = strength, delay = delay })
+		end
+		table.sort(samples, function(a, b)
+			return a.strength < b.strength
+		end)
+		for _, sample in samples do
+			t.truthy(sample.delay <= lastDelay + 1e-9, "a nearer strike is never heard later")
+			t.truthy(sample.strength >= lastStrength, "sorted")
+			lastDelay, lastStrength = sample.delay, sample.strength
+		end
+	end)
 end

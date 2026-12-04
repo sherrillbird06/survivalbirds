@@ -141,6 +141,32 @@ Audio.GEIGER = table.freeze({ id = "rbxassetid://281066056", volume = 0.5 })
 -- Underground (UndergroundController): a low rumble and cave reverb.
 Audio.UNDERGROUND = table.freeze({ id = "rbxassetid://9112775624", volume = 0.35 })
 
+-- The weather (WeatherController): rain and wind loops faded by how much of each there is (and
+-- quieter under a roof), thunder after lightning, and a siren a minute before a fallout. All STORE,
+-- checked in Studio with an AudioAnalyzer: the loops are steady with no drops, the thunder all
+-- attack and a 3-4 s roll.
+Audio.WEATHER = table.freeze({
+	-- "Light Thunder & Rain, pt. 14": 104 s of steady rain, a far rumble now and then
+	rain = { id = "rbxassetid://82247046952844", volume = 1.1 },
+	-- "Howling Wind (Sound)": 147 s of gusting wind
+	wind = { id = "rbxassetid://81404060588532", volume = 0.55 },
+	-- "WX_Thunder_Close_03", "WX_Thunder_Rolling_01"
+	thunderNear = { ids = { "rbxassetid://91289467382888", "rbxassetid://72113341430811" }, volume = 1 },
+	-- "WX_Thunder_Distant_03", "WX_Thunder_Muffled_02", "WX_Thunder_Rolling_02"
+	thunderFar = {
+		ids = {
+			"rbxassetid://105118686124791",
+			"rbxassetid://138412364654043",
+			"rbxassetid://79599323336216",
+		},
+		volume = 0.8,
+	},
+	-- "SGU-60 Siren": a Soviet civil-defence siren, heard far off across the city
+	siren = { id = "rbxassetid://6334345938", volume = 0.45 },
+	indoors = 0.35, -- the loops under a roof
+	fade = 3, -- seconds for a loop to fade to a new level
+})
+
 Audio.STEP_RANGE = 70 -- rigs farther than this make no footsteps
 Audio.STRIDE = 5.6 -- studs between footsteps
 
