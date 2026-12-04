@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local AppearanceConfig = require(script.Parent.Parent.Config.Appearance)
+local ClothingMaps = require(script.Parent.Parent.Config.ClothingMaps)
 local CatalogHair = require(script.Parent.CatalogHair)
 
 type Appearance = AppearanceConfig.Appearance
@@ -44,6 +45,10 @@ type Canvases = { [BasePart]: { [Enum.NormalId]: Canvas } }
 type Printed = { [BasePart]: { { print: Print, style: Style } } }
 
 local FOLDER = "AG_Look"
+-- a baked garment's SurfaceAppearance on a body part (Config/ClothingMaps); each layer over the first
+-- is on a shell this much bigger than the part, per layer
+local CLOTH_NAME = "AG_Cloth"
+local SHELL_GROW = 0.03
 local GUI_PREFIX = "AG_Look"
 local BODY_PARTS = {
 	"Head",
@@ -122,6 +127,47 @@ end
 local function bodyPart(rig: Model, name: string): BasePart?
 	local part = rig:FindFirstChild(name)
 	return if part and part:IsA("BasePart") then part else nil
+end
+
+-- The baked maps for `garment` on `atlas` (ReplicatedStorage.Assets.Clothing), the first layer's
+-- (Overlay: skin shows where there's no cloth) or an outer layer's (Transparency: the layer under
+-- it shows).
+local function clothMaps(garment: string, atlas: string, outer: boolean): SurfaceAppearance?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("Clothing")
+	local folder = library and library:FindFirstChild(garment)
+	local maps = folder and folder:FindFirstChild(if outer then atlas .. "_Shell" else atlas)
+	return if maps and maps:IsA("SurfaceAppearance") then maps else nil
+end
+
+local function hasClothMaps(garment: string): boolean
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local library = assets and assets:FindFirstChild("Clothing")
+	return library ~= nil and library:FindFirstChild(garment) ~= nil
+end
+
+-- A shell of the body part's own shape just outside it, for a garment worn over another there.
+local function clothShell(folder: Instance, part: BasePart, layer: number): BasePart
+	local shell = part:Clone()
+	shell:ClearAllChildren()
+	shell.Name = `{part.Name}{CLOTH_NAME}{layer}`
+	shell.Size = part.Size + Vector3.one * SHELL_GROW * (layer - 1)
+	shell.CFrame = part.CFrame
+	shell.Anchored = false
+	shell.CanCollide = false
+	shell.CanQuery = false
+	shell.CanTouch = false
+	shell.Massless = true
+	shell.CastShadow = false
+	-- a SurfaceAppearance's alpha only blends (rather than cutting at a half) on a part that is a
+	-- little see-through itself
+	shell.Transparency = 0.02
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = part
+	weld.Part1 = shell
+	weld.Parent = shell
+	shell.Parent = folder
+	return shell
 end
 
 local function sideOf(part: BasePart): string?
@@ -844,7 +890,9 @@ function Look.apply(rig: Model, raw: unknown, avatar: Avatar?)
 		local part = bodyPart(rig, name)
 		if part then
 			for _, child in part:GetChildren() do
-				if child:IsA("SurfaceGui") and string.sub(child.Name, 1, #GUI_PREFIX) == GUI_PREFIX then
+				local drawn = child:IsA("SurfaceGui") and string.sub(child.Name, 1, #GUI_PREFIX) == GUI_PREFIX
+				local cloth = child:IsA("SurfaceAppearance") and child.Name == CLOTH_NAME
+				if drawn or cloth then
 					child:Destroy()
 				end
 			end
@@ -893,6 +941,8 @@ function Look.apply(rig: Model, raw: unknown, avatar: Avatar?)
 	local packPiece: BasePart? = nil
 	local shirt: Style? = nil
 	local trousers: Style? = nil
+	local baked: { string } = {} -- the baked garments worn, in the order they go on
+	local bakedStyle: { [Style]: boolean } = {}
 	for _, slot in AppearanceConfig.SLOT_ORDER do
 		local style = AppearanceConfig.style(slot, appearance[slot])
 		if slot == "boots" and trousers and not (style and style.gear) then
@@ -904,6 +954,11 @@ function Look.apply(rig: Model, raw: unknown, avatar: Avatar?)
 			end
 			if style.trousers then
 				trousers = style
+			end
+			local garment = ClothingMaps.garmentFor(style.id)
+			if garment and hasClothMaps(garment) then
+				table.insert(baked, garment)
+				bakedStyle[style] = true
 			end
 			local painted = style.shirt ~= nil or style.trousers ~= nil
 			local paints: { AppearanceConfig.Paint } = if painted then {} else style.paint or {}
@@ -950,15 +1005,31 @@ function Look.apply(rig: Model, raw: unknown, avatar: Avatar?)
 		end
 	end
 
-	if shirt then
+	-- the classic templates, for the clothes not baked yet
+	if shirt and not bakedStyle[shirt] then
 		local clothing = Instance.new("Shirt")
 		clothing.ShirtTemplate = shirt.shirt :: string
 		clothing.Parent = rig
 	end
-	if trousers then
+	if trousers and not bakedStyle[trousers] then
 		local clothing = Instance.new("Pants")
 		clothing.PantsTemplate = trousers.trousers :: string
 		clothing.Parent = rig
+	end
+	-- the baked clothes: the innermost on the part itself, each one over it on a shell
+	for name, garments in ClothingMaps.layers(baked) do
+		local part = bodyPart(rig, name)
+		local atlas = ClothingMaps.atlasOf(name)
+		if part and atlas then
+			for layer, garment in garments do
+				local maps = clothMaps(garment, atlas, layer > 1)
+				if maps then
+					local look = maps:Clone()
+					look.Name = CLOTH_NAME
+					look.Parent = if layer == 1 then part else clothShell(folder, part, layer)
+				end
+			end
+		end
 	end
 	-- what the first-person arms wear, since the body underneath is bare skin
 	rig:SetAttribute("SleeveColor", if shirt and not shirt.shortSleeves then shirt.primary else nil)

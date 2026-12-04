@@ -150,7 +150,8 @@ def mats_common():
                                   bottom=-1.3, mud_amt=0.5),
         "Patch": W.make_material("C_Patch", "Fabric", base="#6e6346", dark="#4a422e", bleach="#857a5c",
                                  bottom=-3.9, mud_amt=0.4),
-        "Leather": W.make_material("C_Leather", "Leather", base="#4b3221", dark="#26170d", light="#76553a"),
+        # dark: the body bake's grade lifts it, and anything lighter reads as bare skin in game
+        "Leather": W.make_material("C_Leather", "Leather", base="#2f2118", dark="#170f0a", light="#4a3626"),
         "Boot": W.make_material("C_Boot", "Leather", base="#241c16", dark="#120d09", light="#3e3228"),
         "Knit": W.make_material("C_Knit", "Knit", base="#4a453d", dark="#2e2b26", ribs=40.0),
         "Binding": W.make_material("C_Binding", "Canvas", base="#34362d", dark="#22241e"),
@@ -361,4 +362,5 @@ def main():
         bake_garment(gid)
 
 
-main()
+if __name__ == "__main__":
+    main()
