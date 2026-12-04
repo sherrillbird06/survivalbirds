@@ -180,6 +180,19 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("a clip playing on another player's rig owns its regions by its id", function()
+		-- a replicated track's Animation arrives renamed "Animation": only its id carries over
+		t.equal(Clips.nameOf("Animation", Clips.WEAPONS.Knife.Swing1 :: string), "AG_Clip_Knife_Swing1")
+		local digits = string.match(Clips.BODY.Run, "%d+$") :: string
+		t.equal(Clips.nameOf("Animation", `http://www.roblox.com/asset/?id={digits}`), "AG_Clip_Body_Run")
+		t.equal(Clips.nameOf("AG_Clip_Body_WatchHold", ""), "AG_Clip_Body_WatchHold", "a named clip keeps it")
+		t.equal(Clips.nameOf("Animation", "rbxassetid://507766388"), "Animation", "a default animation")
+		local o = Clips.ownership({ { name = Clips.nameOf("Animation", Clips.BODY.RunLegs), weight = 1 } })
+		t.equal(o.gait, 1)
+		t.equal(o.waist, 1)
+		t.equal(o.rightArm, 0)
+	end)
+
 	t.test("the strongest track wins a region", function()
 		local o = Clips.ownership({
 			{ name = "AG_Clip_Body_Run", weight = 0.3 },

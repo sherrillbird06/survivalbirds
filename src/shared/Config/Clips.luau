@@ -13,7 +13,7 @@
 -- instead, so arms keyed in the upper torso's space still point the gun at the crosshair. The gun
 -- is welded to the right hand, so it goes wherever the clip puts that hand. ClipController plays
 -- them on the local character's Animator, which replicates them to everyone; every client's
--- pose layer sees them playing by name (PREFIX).
+-- pose layer sees them playing by name (PREFIX), or on another player's rig by id (Clips.nameOf).
 
 export type Set = {
 	Reload: string?,
@@ -275,6 +275,32 @@ function Clips.clipNameOf(animationName: string): string?
 	return string.match(animationName, "_([%w]+)$")
 end
 
+-- Every clip's full name (AG_Clip_<set>_<clip>) by the asset number in its id.
+local NAME_OF_ASSET: { [string]: string } = {}
+local function addNames(set: { [string]: string }, label: string)
+	for clip, id in set do
+		local asset = string.match(id, "%d+$")
+		if asset then
+			NAME_OF_ASSET[asset] = `{Clips.PREFIX}_{label}_{clip}`
+		end
+	end
+end
+for weaponId, set in WEAPONS do
+	addNames(set :: { [string]: string }, weaponId)
+end
+addNames(Clips.BODY, "Body")
+
+-- The name a playing animation goes by here: a track played on this client keeps the name it was
+-- given, but one replicated from another player's client arrives renamed "Animation" with only its
+-- id, so a clip is known by its id too. Anything else keeps its own name.
+function Clips.nameOf(animationName: string, animationId: string): string
+	if Clips.clipNameOf(animationName) then
+		return animationName
+	end
+	local asset = string.match(animationId, "%d+$")
+	return (asset and NAME_OF_ASSET[asset]) or animationName
+end
+
 -- How much of each region the given tracks own: the strongest track owning a region wins it.
 function Clips.ownership(entries: { { name: string, weight: number } }): Owned
 	local owned = { leftArm = 0, rightArm = 0, waist = 0, stance = 0, gait = 0 }
@@ -300,7 +326,10 @@ function Clips.ownedBy(animator: Animator?): Owned
 	for _, track in animator:GetPlayingAnimationTracks() do
 		local animation = track.Animation
 		if animation then
-			table.insert(entries, { name = animation.Name, weight = track.WeightCurrent })
+			table.insert(
+				entries,
+				{ name = Clips.nameOf(animation.Name, animation.AnimationId), weight = track.WeightCurrent }
+			)
 		end
 	end
 	return Clips.ownership(entries)
