@@ -50,6 +50,12 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
    Overwrite. Then restart the game's servers so nobody is sent from a new build to an old one.
 4. Rebake every area after any change to `Config/Map`, `Config/Wild`, `Config/Fill`,
    `Config/Areas` or `Services/MapService`: a server trusts a baked map and never rebuilds it.
+5. **When the map hasn't changed, sync instead of rebaking** (release 27 did this): open the last
+   release's `build/releaseN_<Area>.rbxl`, run `scripts/studio/sync.luau` (it copies every script
+   from the repo in), check `Map.AREA` still names the area, delete any script the repo no longer
+   has (sync never deletes: release 27 removed `AirController` by hand), and save it as the next
+   release. MapService's look (skybox, lighting) is applied at server start, so a synced file picks
+   up its changes without a rebake.
 
 Travel in Studio can't teleport: a train or gate says "WOULD TRAVEL TO …". The QA hook's `board`,
 `climb`, `down` and `travelling` drive it (Studio's synthetic key presses don't trigger prompts).
