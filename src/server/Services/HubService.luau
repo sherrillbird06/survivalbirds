@@ -38,6 +38,8 @@ local IRON = Color3.fromRGB(52, 62, 58)
 
 -- the west tunnel's barricade, a few studs short of the tunnel's end
 local BARRICADE_X = -(Hub.LENGTH / 2 + Hub.TUNNEL.length - 6)
+-- the danger sign on the east end wall, north of the tunnel's mouth (its foot's height and z)
+local DANGER_Y, DANGER_Z = 4.4, 15
 -- how the layout's colliders look when the kit isn't there to cover them
 local COLLIDER_LOOK: { [string]: { color: Color3, material: Enum.Material } } = {
 	Wall = { color = CONCRETE, material = Enum.Material.Concrete },
@@ -139,6 +141,7 @@ local HIDE = {
 	CanopyColumn = true,
 	Bench = true,
 	ClockPost = true,
+	Bin = true,
 	Fence = true,
 }
 local REMOVE = {
@@ -174,6 +177,44 @@ local function dress()
 		end
 	end
 	local turned = CFrame.Angles(0, math.pi, 0)
+	-- the station: tunnels off both ends (the east one fallen in), the old brick front, the market's
+	-- glazed canopy and its lamps, the south platform's benches, bin, clock and lock-up fence
+	piece("Tunnel", CFrame.new(-L / 2, 0, 0))
+	piece("Tunnel", CFrame.new(L / 2, 0, 0) * turned)
+	piece("Collapse", CFrame.new(L / 2, 0, 0) * turned)
+	piece("BrickFront", CFrame.identity)
+	for _, at in HubLayout.canopyColumns() do
+		piece("CanopyBay", CFrame.new(at))
+	end
+	for _, at in HubLayout.pendants() do
+		piece("Pendant", CFrame.new(at))
+	end
+	for _, at in Hub.BENCHES do
+		piece("Bench", CFrame.new(at) * turned)
+	end
+	piece("Bin", CFrame.new(Hub.BIN))
+	piece("ClockPost", CFrame.new(Hub.CLOCK))
+	for _, at in HubLayout.fencePanels() do
+		piece("FencePanel", at)
+	end
+	-- the danger sign on the east end wall beside the tunnel, facing down the north platform
+	local sign = CFrame.new(L / 2 - 0.01, DANGER_Y, DANGER_Z) * CFrame.Angles(0, math.pi / 2, 0)
+	piece("DangerSign", sign)
+	local face = origin * sign * CFrame.new(0, 0, -0.14)
+	boardText(
+		CFrame.lookAt((face * CFrame.new(0, 1.72, 0)).Position, (face * CFrame.new(0, 1.72, -1)).Position),
+		Vector2.new(2.2, 0.75),
+		"DANGER",
+		Color3.fromRGB(246, 240, 228),
+		Enum.Font.GothamBlack
+	)
+	boardText(
+		CFrame.lookAt((face * CFrame.new(0, 0.75, 0)).Position, (face * CFrame.new(0, 0.75, -1)).Position),
+		Vector2.new(2.9, 0.5),
+		"KEEP OFF THE TRACK",
+		Color3.fromRGB(24, 24, 26),
+		Enum.Font.GothamBold
+	)
 	piece("Barricade", CFrame.new(BARRICADE_X, -depth, 0) * CFrame.Angles(0, -math.pi / 2, 0))
 	piece("Stairwell", CFrame.new(L / 2 - 14, 0, -W / 2 + 9))
 	piece("TrainCar", CFrame.new(-20, -depth, 0))
@@ -205,7 +246,8 @@ local function dress()
 	-- the station's name on its enamel boards, and the market's own on the barricade
 	for _, side in { -1, 1 } do
 		for _, x in { -60, -20, 20, 60 } do
-			local at = origin.Position + Vector3.new(x, 12.2, side * (W / 2 - 0.3))
+			-- the north boards sit above the market's canopy
+			local at = origin.Position + Vector3.new(x, if side > 0 then 18.2 else 12.2, side * (W / 2 - 0.3))
 			boardText(
 				CFrame.lookAt(at, at - Vector3.zAxis * side),
 				Vector2.new(13.4, 2.2),
@@ -747,7 +789,10 @@ local function build()
 		fixture(spec)
 	end
 	for _, at in HubLayout.pendants() do
-		light(at, WARM, 16, 1.2, true).Name = "PendantBulb"
+		local bulb = light(at, WARM, 16, 1.2, true)
+		bulb.Name = "PendantBulb"
+		bulb.Shape = Enum.PartType.Ball
+		bulb.Size = Vector3.one * 0.45
 	end
 
 	-- the stairwell up: a flight climbing into the dark at the east end

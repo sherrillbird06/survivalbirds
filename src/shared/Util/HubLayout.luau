@@ -106,9 +106,31 @@ local function box(list: { Box }, name: string, size: Vector3, at: Vector3)
 	table.insert(list, { name = name, size = size, at = at })
 end
 
+local PANEL = 4 -- a chain-link panel's width (the kit's FencePanel)
+
+-- The lock-up's chain-link panels, each a CFrame at its foot's centre with its RightVector along its
+-- fence: the front runs either side of the doorway from their outer ends, the sides from the front
+-- corners back toward the wall (the last panel on a side runs on into the wall).
+function HubLayout.fencePanels(): { CFrame }
+	local lock = Hub.LOCKUP
+	local list = {}
+	local function run(from: Vector3, toward: Vector3, length: number)
+		local turn = CFrame.lookAt(Vector3.zero, toward:Cross(Vector3.yAxis))
+		for k = 0, math.ceil(length / PANEL - 1e-6) - 1 do
+			table.insert(list, CFrame.new(from + toward * (PANEL / 2 + k * PANEL)) * turn.Rotation)
+		end
+	end
+	run(Vector3.new(lock.x0, 0, lock.z1), Vector3.xAxis, lock.gap.x0 - lock.x0)
+	run(Vector3.new(lock.gap.x1, 0, lock.z1), Vector3.xAxis, lock.x1 - lock.gap.x1)
+	for _, x in { lock.x0, lock.x1 } do
+		run(Vector3.new(x, 0, lock.z1), -Vector3.zAxis, lock.z1 - lock.z0)
+	end
+	return list
+end
+
 -- The colliders the station's layout adds to the greybox: the hall's end walls round the tunnel
 -- mouths, the tunnels (floor, walls, crown, a cap at the far end), the canopy's columns, the
--- benches, the clock post and the lock-up's fence.
+-- benches, the clock post, the bin and the lock-up's fence.
 function HubLayout.colliders(): { Box }
 	local list: { Box } = {}
 	local L, W, H, depth = Hub.LENGTH, Hub.WIDTH, Hub.HEIGHT, Hub.BED_DEPTH
@@ -176,6 +198,7 @@ function HubLayout.colliders(): { Box }
 		box(list, "Bench", Vector3.new(6, 2, 2), at + Vector3.new(0, 1, 0))
 	end
 	box(list, "ClockPost", Vector3.new(1, 10, 1), Hub.CLOCK + Vector3.new(0, 5, 0))
+	box(list, "Bin", Vector3.new(1.2, 2.3, 1.2), Hub.BIN + Vector3.new(0, 1.15, 0))
 	local lock = Hub.LOCKUP
 	local fenceY, fenceH = 4, 8
 	for _, run in { { lock.x0, lock.gap.x0 }, { lock.gap.x1, lock.x1 } } do

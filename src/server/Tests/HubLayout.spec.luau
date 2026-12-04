@@ -135,6 +135,65 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("chain-link panels run along the lock-up's fence, cover it and leave the doorway open", function()
+		local fences = {}
+		for _, box in HubLayout.colliders() do
+			if box.name == "Fence" then
+				table.insert(fences, box)
+			end
+		end
+		local function onRun(point: Vector3, slack: number): HubLayout.Box?
+			for _, box in fences do
+				local d = point - box.at
+				if math.abs(d.X) <= box.size.X / 2 + slack and math.abs(d.Z) <= box.size.Z / 2 + slack then
+					return box
+				end
+			end
+			return nil
+		end
+		local panels = HubLayout.fencePanels()
+		t.truthy(#panels > 0, "some panels")
+		for _, panel in panels do
+			local box = onRun(panel.Position, 0.01)
+			t.truthy(box ~= nil, `panel at {panel.Position} stands on a fence run`)
+			if box then
+				local along = if box.size.X > box.size.Z then Vector3.xAxis else Vector3.zAxis
+				t.truthy(
+					math.abs(panel.RightVector:Dot(along)) > 0.99,
+					`panel at {panel.Position} runs along it`
+				)
+			end
+			-- each end on its run, or buried in the south wall
+			for _, sign in { -1, 1 } do
+				local tip = panel.Position + panel.RightVector * 2 * sign
+				t.truthy(
+					onRun(tip, 0.01) ~= nil or tip.Z <= -Hub.WIDTH / 2 + 0.01,
+					`panel at {panel.Position} ends on its run`
+				)
+			end
+		end
+		local function covered(point: Vector3): boolean
+			for _, panel in panels do
+				local d = point - Vector3.new(panel.Position.X, point.Y, panel.Position.Z)
+				if math.abs(d:Dot(panel.RightVector)) <= 2 and math.abs(d:Dot(panel.LookVector)) <= 0.3 then
+					return true
+				end
+			end
+			return false
+		end
+		for _, box in fences do
+			local alongX = box.size.X > box.size.Z
+			local length = if alongX then box.size.X else box.size.Z
+			for s = -length / 2 + 0.5, length / 2 - 0.5 do
+				local point = box.at + (if alongX then Vector3.new(s, 0, 0) else Vector3.new(0, 0, s))
+				t.truthy(covered(point), `fence at {point} covered`)
+			end
+		end
+		local lock = Hub.LOCKUP
+		local door = Vector3.new((lock.gap.x0 + lock.gap.x1) / 2, 0, lock.z1)
+		t.truthy(not covered(door), "the doorway is open")
+	end)
+
 	t.test("the lights fit the budget", function()
 		local lit = 0
 		for _, fixture in HubLayout.fixtures() do
