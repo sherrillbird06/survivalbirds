@@ -190,13 +190,15 @@ local function sampleMove(keys: { MeleeConfig.Key }, phase: number): (Vector3, V
 		a.lean + (b.lean - a.lean) * t
 end
 
-local function movesFor(kind: number?): { MeleeConfig.Key }?
+-- A weapon's move (Config/Melee): 1.. its M1 combo, 5 its critical.
+local function movesFor(weaponId: string, kind: number?): { MeleeConfig.Key }?
+	local set = MeleeConfig.setFor(weaponId)
 	if kind == nil then
 		return nil
 	elseif kind == 5 then
-		return MeleeConfig.CRIT.keys
+		return set.crit.keys
 	end
-	local move = MeleeConfig.COMBO[kind]
+	local move = set.combo[kind]
 	return if move then move.keys else nil
 end
 
@@ -416,7 +418,7 @@ function Pose.new(rig: Model): Poser?
 
 		-- a melee move: the blade follows the move's keys and the arm reaches after it; the body
 		-- twists and leans into the swing
-		local keys = if melee then movesFor(input.swingKind) else nil
+		local keys = if melee then movesFor(tool.Name, input.swingKind) else nil
 		local swingPhase = input.swingPhase
 		if keys and swingPhase then
 			local at, turn, waist, leanInto = sampleMove(keys, swingPhase)
@@ -452,6 +454,25 @@ function Pose.new(rig: Model): Poser?
 		local upper, lower = solveArm("Right", rightHand:PointToWorldSpace(wristOnHand.Position), rightPole)
 		if upper and lower then
 			poseArm("Right", upper, lower, rightHand.Rotation, a * own)
+		end
+
+		-- a two-handed weapon (the club): the left hand stays on it, below the right, through the
+		-- swings and the guard alike
+		if melee and hold.support then
+			local target = weapon:PointToWorldSpace(hold.support)
+			local leftShoulder = frames(instances.LeftShoulder).Position
+			local _, leftWristOnHand = frames(instances.LeftWrist)
+			local toTarget = target - leftShoulder
+			local wrist = target
+				- (if toTarget.Magnitude > 1e-3 then toTarget.Unit else Vector3.zero)
+					* (leftWristOnHand.Position.Magnitude + 0.1)
+			local pole =
+				upperTorso:VectorToObjectSpace(root.CFrame:VectorToWorldSpace(Vector3.new(-0.7, -1, 0.1)))
+			local up, low = solveArm("Left", wrist, pole)
+			if up and low then
+				poseArm("Left", up, low, nil, a * own)
+			end
+			return
 		end
 
 		-- a blade is held in one hand: the other comes up as a loose fist, ready to guard, or braces
@@ -538,7 +559,7 @@ function Pose.new(rig: Model): Poser?
 	function poser.apply(_self: Poser, dt: number, input: Input)
 		local tool = rig:FindFirstChildOfClass("Tool")
 		local def = if tool then Weapons.get(tool.Name) else nil
-		local hold = if def then WeaponHolds[def.class] else nil
+		local hold = if def then WeaponHolds[def.hold or def.class] else nil
 		if tool ~= heldTool then
 			heldTool = tool
 			armed:reset(0) -- every weapon is drawn up from low

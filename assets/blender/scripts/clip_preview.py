@@ -18,7 +18,11 @@ WEAPONS = {
     "P9Sidearm": ("Weapons_P9.blend", {"Slide": "P9_Slide", "Magazine": "P9_Magazine", "Hammer": "P9_Hammer"},
                   ["P9_Body"]),
     "Knife": ("Weapons_Knife.blend", {}, ["Knife_Body"]),
+    "ScrapMachete": ("Weapons_ScrapMachete.blend", {}, ["ScrapMachete_Body"]),
+    "PipeClub": ("Weapons_PipeClub.blend", {}, ["PipeClub_Body"]),
 }
+# shrunk to fit in Studio (tools/build_weapon_setup.py FIT)
+FIT = {"ScrapMachete": 0.7, "PipeClub": 0.7}
 VIEWS = [((4.6, 1.4, -5.2), (0.2, -0.45, -1.1)), ((-5.6, 0.9, -1.6), (0.0, -0.45, -1.0))]
 CELL = (520, 470)
 SHOTS = 8
@@ -128,7 +132,8 @@ def sheet(root, clip):
                 for name, m in A.arm_fk(side, poses).items():
                     body[name].matrix_world = to_blender(ut_world @ m)
             for name in fixed:
-                objs[name].matrix_world = to_blender(ut_world @ weapon)
+                fit = Matrix.Scale(FIT.get(clip.weapon_id, 1.0), 4)
+                objs[name].matrix_world = to_blender(ut_world @ weapon) @ fit
             for part, obj_name in parts_map.items():
                 from build_weapon_clips import PARTS
                 frame = part_frames[part]

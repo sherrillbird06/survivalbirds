@@ -1,0 +1,64 @@
+{
+  "asset": "PipeClub",
+  "units": "studs",
+  "axes": "Game space: +Y up, -Z forward, +X the holder's right, relative to the Grip. Imported like the earlier kits (FBX scale 0.01) the meshes come in facing -Z; scripts/studio/setup_weapons.luau checks and turns them if not.",
+  "meshes": {
+    "PipeClub_Body": {
+      "center": [
+        -0.0,
+        0.0,
+        -0.805
+      ],
+      "size": [
+        0.44,
+        0.88,
+        4.07
+      ]
+    },
+    "PipeClub_Loop": {
+      "center": [
+        -0.037,
+        0.0,
+        -0.3175
+      ],
+      "size": [
+        0.326,
+        0.252,
+        0.855
+      ]
+    }
+  },
+  "attachments": {
+    "Grip": [
+      -0.0,
+      0.0,
+      0.0
+    ],
+    "Support": [
+      -0.0,
+      0.0,
+      0.45
+    ],
+    "Head": [
+      -0.0,
+      0.0,
+      -2.58
+    ],
+    "Pommel": [
+      -0.0,
+      0.0,
+      0.87
+    ]
+  },
+  "textures": {
+    "Color": "PipeClub_Color.png",
+    "Roughness": "PipeClub_Roughness.png",
+    "Metalness": "PipeClub_Metalness.png",
+    "Normal": "PipeClub_Normal.png"
+  },
+  "triangles": {
+    "PipeClub_Body": 4948,
+    "PipeClub_Loop": 408
+  },
+  "notes": "Body and Loop share one texture set; Grip (the right hand) is the origin, the head points -Z; the loop is built in the club's frame."
+}

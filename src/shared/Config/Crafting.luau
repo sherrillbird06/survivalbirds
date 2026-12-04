@@ -96,6 +96,27 @@ local RECIPES: { Recipe } = {
 		rarity = "Worn",
 		condition = 0.3,
 	},
+	-- makeshift melee (testers, 2026-12-03)
+	{
+		id = "ScrapMachete",
+		name = "Scrap Machete",
+		output = "ScrapMachete",
+		count = 1,
+		inputs = { Scrap = 5, Cloth = 1 },
+		bench = true,
+		description = "Grind an old saw blade into a machete; tape the grip, stitch a tyre sheath.",
+		rarity = "Worn",
+	},
+	{
+		id = "PipeClub",
+		name = "Pipe Club",
+		output = "PipeClub",
+		count = 1,
+		inputs = { Scrap = 7, Cloth = 1 },
+		bench = true,
+		description = "A pipe, a cast-iron tee and some bolts. Tape for the hands, webbing to carry it.",
+		rarity = "Worn",
+	},
 	{
 		id = "Maintain",
 		name = "Strip and Service",

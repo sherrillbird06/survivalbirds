@@ -70,8 +70,10 @@ end
 local seenSwing: { [Model]: { seq: number, at: number } } = setmetatable({}, { __mode = "k" }) :: any
 local function remoteSwing(model: Model): (number?, number?)
 	local critAt = model:GetAttribute("CritAt")
+	local weapon = model:GetAttribute("Weapon")
+	local set = MeleeConfig.setFor(if type(weapon) == "string" then weapon else nil)
 	if type(critAt) == "number" then
-		local phase = (Workspace:GetServerTimeNow() - critAt) / MeleeConfig.CRIT.duration
+		local phase = (Workspace:GetServerTimeNow() - critAt) / set.crit.duration
 		if phase >= 0 and phase < 1 then
 			return 5, phase
 		end

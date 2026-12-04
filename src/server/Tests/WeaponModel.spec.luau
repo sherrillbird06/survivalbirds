@@ -86,4 +86,24 @@ return function(t: Spec.T)
 		tool:Destroy()
 		character:Destroy()
 	end)
+	t.test("a melee weapon's holster is its own model, and a gun has none", function()
+		local folder = ReplicatedStorage:FindFirstChild("Assets")
+			and ReplicatedStorage.Assets:FindFirstChild("Weapons")
+		t.truthy(folder ~= nil, "Assets.Weapons")
+		local fake = Instance.new("Model")
+		fake.Name = "SpecBlade_Holster"
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Anchored = true
+		handle.Parent = fake
+		fake.Parent = folder
+		local built = WeaponModel.buildHolster("SpecBlade")
+		fake:Destroy()
+		t.truthy(built ~= nil, "built from Assets.Weapons.<id>_Holster")
+		local part = (built :: Model):FindFirstChild("Handle") :: BasePart
+		t.equal(part.Anchored, false, "loose, to be welded on")
+		t.equal(part.CanQuery, false, "invisible to raycasts")
+		t.equal(WeaponModel.buildHolster("P9Sidearm"), nil);
+		(built :: Model):Destroy()
+	end)
 end

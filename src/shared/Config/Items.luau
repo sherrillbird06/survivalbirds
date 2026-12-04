@@ -162,6 +162,30 @@ local TEMPLATES: { ItemTemplate } = {
 		slot = "Melee",
 		weaponId = "Knife",
 	},
+	-- Makeshift melee (testers, 2026-12-03): bench-made from scrap (Config/Crafting), each worn in
+	-- its own holster: the machete in a tyre-rubber sheath on the hip, the club in a loop on the back.
+	{
+		id = "ScrapMachete",
+		displayName = "Scrap Machete",
+		kind = "Weapon",
+		description = "An old crosscut saw ground into a blade. Wide cuts, slower than a knife.",
+		icon = "MCH",
+		weight = 1.1,
+		slot = "Melee",
+		weaponId = "ScrapMachete",
+		crafted = true,
+	},
+	{
+		id = "PipeClub",
+		displayName = "Pipe Club",
+		kind = "Weapon",
+		description = "Water pipe with an iron tee screwed on the end. Two hands, slow, and it breaks guards.",
+		icon = "CLB",
+		weight = 2.6,
+		slot = "Melee",
+		weaponId = "PipeClub",
+		crafted = true,
+	},
 	-- Makeshift guns (testers, 2026-12-02): bench-made from scrap on a found gun's pattern, always
 	-- worn and rough (Config/Crafting), so the real thing from the hot zones is plainly better.
 	{

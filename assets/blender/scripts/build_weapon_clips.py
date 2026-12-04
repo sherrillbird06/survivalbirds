@@ -282,9 +282,10 @@ def p9_fire(aiming):
 
 
 import knife_clips  # noqa: E402
+import melee_clips  # noqa: E402
 
 CLIPS = [ak_reload, ak_clear, lambda: ak_fire(False), lambda: ak_fire(True), p9_reload, p9_clear,
-         lambda: p9_fire(False), lambda: p9_fire(True)] + knife_clips.CLIPS
+         lambda: p9_fire(False), lambda: p9_fire(True)] + knife_clips.CLIPS + melee_clips.CLIPS
 
 
 def frames_of(clip):

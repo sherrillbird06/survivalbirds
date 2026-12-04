@@ -40,6 +40,8 @@ return table.freeze({
 	-- what counts as hand to hand: weapon ids, and the endings of creature attack ids
 	MELEE_IDS = table.freeze({
 		Knife = true,
+		ScrapMachete = true,
+		PipeClub = true,
 		Machete = true,
 		Fists = true,
 		ApexTalons = true,

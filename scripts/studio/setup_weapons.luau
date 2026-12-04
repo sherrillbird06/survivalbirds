@@ -23,12 +23,16 @@ local TEXTURES: { [string]: { Color: string, Normal: string, Roughness: string, 
 	-- makeshift guns (2026-12-03)
 	ScrapPistol = { Color = "rbxassetid://120712422789197", Normal = "rbxassetid://138897804446564", Roughness = "rbxassetid://131575626564636", Metalness = "rbxassetid://96237285202437" },
 	ScrapCarbine = { Color = "rbxassetid://106377216208396", Normal = "rbxassetid://122510062496519", Roughness = "rbxassetid://92584262567737", Metalness = "rbxassetid://133538072636649" },
+	-- makeshift melee (2026-12-03)
+	ScrapMachete = { Color = "rbxassetid://100269693616171", Normal = "rbxassetid://99158808147922", Roughness = "rbxassetid://91727141280117", Metalness = "rbxassetid://111256645940526" },
+	PipeClub = { Color = "rbxassetid://97845069820158", Normal = "rbxassetid://125765832683825", Roughness = "rbxassetid://108917341862020", Metalness = "rbxassetid://90710349643824" },
 }
 
 local DATA = {
 	AK = {
 		id = "R4Carbine",
 		handle = Vector3.new(0.2, 0.5, 0.3),
+		fit = 1,
 		meshes = {
 			{ mesh = "AK_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0096, 0.15, -0.6613), size = Vector3.new(0.2947, 0.908, 3.3946) },
 			{ mesh = "AK_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.2712, -0.8357), size = Vector3.new(0.19, 0.9345, 0.5832) },
@@ -49,6 +53,7 @@ local DATA = {
 	P9 = {
 		id = "P9Sidearm",
 		handle = Vector3.new(0.16, 0.42, 0.26),
+		fit = 1,
 		meshes = {
 			{ mesh = "P9_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, -0.0107, -0.2645), size = Vector3.new(0.2, 0.503, 0.933) },
 			{ mesh = "P9_Slide", piece = "Slide", kind = "motor", center = Vector3.new(-0.0, 0.2967, -0.3515), size = Vector3.new(0.132, 0.1462, 0.8406) },
@@ -67,6 +72,7 @@ local DATA = {
 	Knife = {
 		id = "Knife",
 		handle = Vector3.new(0.16, 0.16, 0.45),
+		fit = 1,
 		meshes = {
 			{ mesh = "Knife_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, -0.0087, -0.4038), size = Vector3.new(0.1496, 0.3375, 1.5276) },
 		},
@@ -80,6 +86,7 @@ local DATA = {
 	ScrapPistol = {
 		id = "ScrapPistol",
 		handle = Vector3.new(0.16, 0.42, 0.26),
+		fit = 1,
 		meshes = {
 			{ mesh = "ScrapPistol_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0035, 0.0616, -0.2869), size = Vector3.new(0.233, 0.6475, 0.9777) },
 			{ mesh = "ScrapPistol_Slide", piece = "Slide", kind = "motor", center = Vector3.new(0.0625, 0.3117, -0.0817), size = Vector3.new(0.181, 0.056, 0.2666) },
@@ -98,6 +105,7 @@ local DATA = {
 	ScrapCarbine = {
 		id = "ScrapCarbine",
 		handle = Vector3.new(0.2, 0.5, 0.3),
+		fit = 1,
 		meshes = {
 			{ mesh = "ScrapCarbine_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.026, 0.1367, -0.6328), size = Vector3.new(0.262, 0.8706, 3.4576) },
 			{ mesh = "ScrapCarbine_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.1438, -0.7076), size = Vector3.new(0.18, 0.6637, 0.2633) },
@@ -113,6 +121,36 @@ local DATA = {
 			SlingRear = Vector3.new(-0.15, -0.124, 0.868),
 			Eject = Vector3.new(0.105, 0.384, -0.584),
 			MagWell = Vector3.new(-0.0, 0.18, -0.68),
+		},
+	},
+	ScrapMachete = {
+		id = "ScrapMachete",
+		handle = Vector3.new(0.16, 0.2, 0.5),
+		fit = 0.7,
+		meshes = {
+			{ mesh = "ScrapMachete_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, -0.0445, -1.1222), size = Vector3.new(0.198, 0.331, 3.1543) },
+			{ mesh = "ScrapMachete_Sheath", piece = "Sheath", kind = "holster", center = Vector3.new(-0.0433, -0.0625, -1.3442), size = Vector3.new(0.2165, 0.385, 2.8284) },
+		},
+		attachments = {
+			Grip = Vector3.new(-0.0, 0.0, 0.0),
+			Tip = Vector3.new(-0.0, -0.04, -2.7),
+			BladeBase = Vector3.new(-0.0, 0.0, -0.34),
+			Pommel = Vector3.new(-0.0, -0.01, 0.37),
+		},
+	},
+	PipeClub = {
+		id = "PipeClub",
+		handle = Vector3.new(0.16, 0.16, 0.6),
+		fit = 0.7,
+		meshes = {
+			{ mesh = "PipeClub_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, 0.0, -0.805), size = Vector3.new(0.44, 0.88, 4.07) },
+			{ mesh = "PipeClub_Loop", piece = "Loop", kind = "holster", center = Vector3.new(-0.037, 0.0, -0.3175), size = Vector3.new(0.326, 0.252, 0.855) },
+		},
+		attachments = {
+			Grip = Vector3.new(-0.0, 0.0, 0.0),
+			Support = Vector3.new(-0.0, 0.0, 0.45),
+			Head = Vector3.new(-0.0, 0.0, -2.58),
+			Pommel = Vector3.new(-0.0, 0.0, 0.87),
 		},
 	},
 }
@@ -176,20 +214,27 @@ for name, spec in DATA do
 		warnf("%s came in facing +Z; turned it 180 degrees", name)
 	end
 
-	local model = Instance.new("Model")
-	model.Name = spec.id
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = spec.handle
-	handle.Transparency = 1
-	handle.CanCollide = false
-	handle.CanQuery = false
-	handle.CanTouch = false
-	handle.Massless = true
-	handle.Anchored = true
-	handle.CFrame = CFrame.identity
-	handle.Parent = model
-	model.PrimaryPart = handle
+	local fit = spec.fit or 1
+	local function newModel(modelName: string): (Model, Part)
+		local m = Instance.new("Model")
+		m.Name = modelName
+		local h = Instance.new("Part")
+		h.Name = "Handle"
+		h.Size = spec.handle
+		h.Transparency = 1
+		h.CanCollide = false
+		h.CanQuery = false
+		h.CanTouch = false
+		h.Massless = true
+		h.Anchored = true
+		h.CFrame = CFrame.identity
+		h.Parent = m
+		m.PrimaryPart = h
+		return m, h
+	end
+	local model, handle = newModel(spec.id)
+	-- a melee weapon's holster: its own model in the same frame (Util/WeaponModel.buildHolster)
+	local holster, holsterHandle = nil, nil
 
 	for _, m in spec.meshes do
 		local part = root:FindFirstChild(m.mesh, true)
@@ -203,8 +248,8 @@ for name, spec in DATA do
 			warnf("%s: %s is %.2f studs from where the manifest puts it (mirrored import?)", name, m.mesh,
 				(offset - m.center).Magnitude)
 		end
-		part.Size *= scale
-		part.CFrame = CFrame.new(offset) * turn.Rotation * part.CFrame.Rotation
+		part.Size *= scale * fit
+		part.CFrame = CFrame.new(offset * fit) * turn.Rotation * part.CFrame.Rotation
 		part.Name = m.piece
 		part.Anchored = true
 		part.CanCollide = false
@@ -243,7 +288,14 @@ for name, spec in DATA do
 			part.Transparency = 0.45
 			part.Reflectance = 0.2
 		end
-		part.Parent = model
+		local into, base = model, handle
+		if m.kind == "holster" then
+			if holster == nil then
+				holster, holsterHandle = newModel(spec.id .. "_Holster")
+			end
+			into, base = holster :: Model, holsterHandle :: Part
+		end
+		part.Parent = into
 		if m.kind == "motor" then
 			local motor = Instance.new("Motor6D")
 			motor.Name = m.piece
@@ -254,7 +306,7 @@ for name, spec in DATA do
 			motor.Parent = handle
 		else
 			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = handle
+			weld.Part0 = base
 			weld.Part1 = part
 			weld.Parent = part
 		end
@@ -263,15 +315,17 @@ for name, spec in DATA do
 	for att, position in spec.attachments do
 		local a = Instance.new("Attachment")
 		a.Name = att
-		a.Position = position
+		a.Position = position * fit
 		a.Parent = handle
 	end
 
-	local old = folder:FindFirstChild(spec.id)
-	if old then
-		old:Destroy()
+	for _, made in { model, holster } do
+		local old = folder:FindFirstChild(made.Name)
+		if old then
+			old:Destroy()
+		end
+		made.Parent = folder
 	end
-	model.Parent = folder
 	if root ~= workspace then
 		root:Destroy()
 	else

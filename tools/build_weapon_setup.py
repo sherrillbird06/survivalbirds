@@ -30,7 +30,14 @@ WEAPONS = {
     # makeshift guns: their own looks (Config/Items `model`) on the P9's and the R-4's actions
     "ScrapPistol": ("ScrapPistol", (0.16, 0.42, 0.26)),
     "ScrapCarbine": ("ScrapCarbine", (0.2, 0.5, 0.3)),
+    # makeshift melee (2026-12-03), each with its holster split off into <id>_Holster
+    "ScrapMachete": ("ScrapMachete", (0.16, 0.2, 0.5)),
+    "PipeClub": ("PipeClub", (0.16, 0.16, 0.6)),
 }
+# built at 5 studs a metre like the knife, which makes a machete sword-sized next to a 5-stud
+# character: shrunk to fit in Studio (meshes, offsets and attachments alike)
+FIT = {"ScrapMachete": 0.7, "PipeClub": 0.7}
+HOLSTER = {"Sheath", "Loop"}  # pieces that go in <id>_Holster, on the body, not in the hand
 MOVING = {"Magazine", "Bolt", "Slide", "Hammer"}  # Motor6D so animations can move them
 GLASS = {"Lens"}
 
@@ -49,7 +56,8 @@ def main():
         meshes = []
         for mesh, m in data["meshes"].items():
             piece = mesh[len(name) + 1:]
-            kind = "glass" if piece in GLASS else ("motor" if piece in MOVING else "weld")
+            kind = ("glass" if piece in GLASS else "motor" if piece in MOVING
+                    else "holster" if piece in HOLSTER else "weld")
             meshes.append(f'\t\t\t{{ mesh = "{mesh}", piece = "{piece}", kind = "{kind}", '
                           f'center = {v3(m["center"])}, size = {v3(m["size"])} }},')
         atts = [f"\t\t\t{k} = {v3(v)}," for k, v in data["attachments"].items()]
@@ -57,6 +65,7 @@ def main():
             f'\t{name} = {{',
             f'\t\tid = "{weapon_id}",',
             f"\t\thandle = {v3(handle)},",
+            f"\t\tfit = {FIT.get(name, 1)},",
             "\t\tmeshes = {",
             *meshes,
             "\t\t},",
@@ -106,6 +115,9 @@ local TEXTURES: { [string]: { Color: string, Normal: string, Roughness: string, 
 	-- makeshift guns (2026-12-03)
 	ScrapPistol = { Color = "rbxassetid://120712422789197", Normal = "rbxassetid://138897804446564", Roughness = "rbxassetid://131575626564636", Metalness = "rbxassetid://96237285202437" },
 	ScrapCarbine = { Color = "rbxassetid://106377216208396", Normal = "rbxassetid://122510062496519", Roughness = "rbxassetid://92584262567737", Metalness = "rbxassetid://133538072636649" },
+	-- makeshift melee (2026-12-03)
+	ScrapMachete = { Color = "rbxassetid://100269693616171", Normal = "rbxassetid://99158808147922", Roughness = "rbxassetid://91727141280117", Metalness = "rbxassetid://111256645940526" },
+	PipeClub = { Color = "rbxassetid://97845069820158", Normal = "rbxassetid://125765832683825", Roughness = "rbxassetid://108917341862020", Metalness = "rbxassetid://90710349643824" },
 }
 
 local DATA = {
@@ -170,20 +182,27 @@ for name, spec in DATA do
 		warnf("%s came in facing +Z; turned it 180 degrees", name)
 	end
 
-	local model = Instance.new("Model")
-	model.Name = spec.id
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = spec.handle
-	handle.Transparency = 1
-	handle.CanCollide = false
-	handle.CanQuery = false
-	handle.CanTouch = false
-	handle.Massless = true
-	handle.Anchored = true
-	handle.CFrame = CFrame.identity
-	handle.Parent = model
-	model.PrimaryPart = handle
+	local fit = spec.fit or 1
+	local function newModel(modelName: string): (Model, Part)
+		local m = Instance.new("Model")
+		m.Name = modelName
+		local h = Instance.new("Part")
+		h.Name = "Handle"
+		h.Size = spec.handle
+		h.Transparency = 1
+		h.CanCollide = false
+		h.CanQuery = false
+		h.CanTouch = false
+		h.Massless = true
+		h.Anchored = true
+		h.CFrame = CFrame.identity
+		h.Parent = m
+		m.PrimaryPart = h
+		return m, h
+	end
+	local model, handle = newModel(spec.id)
+	-- a melee weapon's holster: its own model in the same frame (Util/WeaponModel.buildHolster)
+	local holster, holsterHandle = nil, nil
 
 	for _, m in spec.meshes do
 		local part = root:FindFirstChild(m.mesh, true)
@@ -197,8 +216,8 @@ for name, spec in DATA do
 			warnf("%s: %s is %.2f studs from where the manifest puts it (mirrored import?)", name, m.mesh,
 				(offset - m.center).Magnitude)
 		end
-		part.Size *= scale
-		part.CFrame = CFrame.new(offset) * turn.Rotation * part.CFrame.Rotation
+		part.Size *= scale * fit
+		part.CFrame = CFrame.new(offset * fit) * turn.Rotation * part.CFrame.Rotation
 		part.Name = m.piece
 		part.Anchored = true
 		part.CanCollide = false
@@ -237,7 +256,14 @@ for name, spec in DATA do
 			part.Transparency = 0.45
 			part.Reflectance = 0.2
 		end
-		part.Parent = model
+		local into, base = model, handle
+		if m.kind == "holster" then
+			if holster == nil then
+				holster, holsterHandle = newModel(spec.id .. "_Holster")
+			end
+			into, base = holster :: Model, holsterHandle :: Part
+		end
+		part.Parent = into
 		if m.kind == "motor" then
 			local motor = Instance.new("Motor6D")
 			motor.Name = m.piece
@@ -248,7 +274,7 @@ for name, spec in DATA do
 			motor.Parent = handle
 		else
 			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = handle
+			weld.Part0 = base
 			weld.Part1 = part
 			weld.Parent = part
 		end
@@ -257,15 +283,17 @@ for name, spec in DATA do
 	for att, position in spec.attachments do
 		local a = Instance.new("Attachment")
 		a.Name = att
-		a.Position = position
+		a.Position = position * fit
 		a.Parent = handle
 	end
 
-	local old = folder:FindFirstChild(spec.id)
-	if old then
-		old:Destroy()
+	for _, made in { model, holster } do
+		local old = folder:FindFirstChild(made.Name)
+		if old then
+			old:Destroy()
+		end
+		made.Parent = folder
 	end
-	model.Parent = folder
 	if root ~= workspace then
 		root:Destroy()
 	else

@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Actions = require(Shared.Config.Actions)
 local Masks = require(Shared.Config.Masks)
+local Melee = require(Shared.Config.Melee)
 local Weapons = require(Shared.Config.Weapons)
 local InputController = require(script.Parent.InputController)
 local WeaponController = require(script.Parent.WeaponController)
@@ -99,7 +100,11 @@ function ActionController.start()
 		if def == nil then
 			return
 		end
-		local id = if def.melee then "DrawSheath" elseif def.class == "Pistol" then "DrawHip" else "DrawBack"
+		-- drawn from where it rides: a blade from its sheath on the hip, the club off the back like a rifle
+		local fromBack = if def.melee
+			then Melee.setFor(def.id).sling.part == "UpperTorso"
+			else def.class ~= "Pistol"
+		local id = if fromBack then "DrawBack" elseif def.melee then "DrawSheath" else "DrawHip"
 		ActionController.play(id, true)
 	end)
 

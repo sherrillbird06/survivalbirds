@@ -112,7 +112,7 @@ function ClipController.start()
 	WeaponController.Swung:Connect(function(def: WeaponDef, kind: number)
 		load(def)
 		if kind == 5 then
-			play("Critical", Clips.FIRE_FADE, MeleeConfig.CRIT.duration)
+			play("Critical", Clips.FIRE_FADE, MeleeConfig.setFor(def.id).crit.duration)
 		else
 			play(`Swing{kind}`, Clips.FIRE_FADE, 60 / def.rpm)
 		end

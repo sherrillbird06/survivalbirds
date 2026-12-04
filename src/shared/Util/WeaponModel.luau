@@ -97,6 +97,28 @@ function WeaponModel.build(def: WeaponDef, anchored: boolean, look: string?): Mo
 	return model
 end
 
+-- A melee weapon's holster (the machete's sheath, the club's back loop): Assets.Weapons.<id>_Holster,
+-- built in the weapon's own frame with its Handle at the grip, so slung on the weapon's mount the
+-- weapon sits in it. Nil when the weapon has none.
+function WeaponModel.buildHolster(weaponId: string, look: string?): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = assets and assets:FindFirstChild("Weapons")
+	for _, name in { look, weaponId } do
+		local source = if folder and name then folder:FindFirstChild(name .. "_Holster") else nil
+		if source and source:IsA("Model") and source:FindFirstChild("Handle") then
+			local model = source:Clone()
+			for _, descendant in model:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					prepare(descendant)
+					descendant.Anchored = false
+				end
+			end
+			return model
+		end
+	end
+	return nil
+end
+
 -- The same geometry wrapped in a Tool, for the character's hand. Firing is driven by
 -- our own input, so the Tool never activates itself.
 function WeaponModel.buildTool(def: WeaponDef, look: string?): Tool

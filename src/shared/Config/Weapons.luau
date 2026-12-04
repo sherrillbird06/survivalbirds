@@ -21,6 +21,8 @@ export type WeaponDef = {
 	displayName: string,
 	class: "Rifle" | "Pistol",
 	melee: boolean?, -- a blade: no ammo, hits only within `range` (held and drawn like a pistol)
+	-- its own hold in Config/WeaponHolds instead of its class's (the two-handed club)
+	hold: string?,
 	caliber: string,
 	fireMode: FireMode,
 	rpm: number,
@@ -462,6 +464,87 @@ table.insert(DEFS, {
 	sounds = { fire = "", reload = "" },
 })
 
+-- Makeshift melee weapons (testers, 2026-12-03), bench-made from scrap (Config/Crafting), each with
+-- its own moves (Config/Melee) and a holster on the body. Heavier than the knife: slower, harder,
+-- further.
+local function meleeDef(
+	id: string,
+	displayName: string,
+	rpm: number,
+	damage: number,
+	range: number
+): WeaponDef
+	return {
+		id = id,
+		displayName = displayName,
+		class = "Pistol",
+		melee = true,
+		caliber = "",
+		fireMode = "Semi",
+		rpm = rpm,
+		damage = damage,
+		headshotMultiplier = 1.25,
+		range = range,
+		falloffStart = 100,
+		falloffEnd = 200,
+		minDamageScale = 1,
+		magSize = 0,
+		reserveMax = 0,
+		reloadTime = 0,
+		spread = {
+			hip = 0,
+			ads = 0,
+			moving = 0,
+			crouchMultiplier = 1,
+			perShot = 0,
+			maxBloom = 0,
+			recovery = 10,
+		},
+		recoil = { pitch = 0.5, yaw = 0.3, adsMultiplier = 1 },
+		ads = { fovScale = 1, sight = "Iron", eyeDistance = 1.5 },
+		grip = CFrame.new(0, -0.05, 0),
+		model = { parts = {}, muzzle = Vector3.new(0, 0, -1.5), sight = Vector3.zero },
+		sounds = { fire = "", reload = "" },
+	}
+end
+
+-- a saw blade ground into a machete: one hand, wide cuts (assets/blender/scripts/build_weapon_scrap_machete.py)
+local machete = meleeDef("ScrapMachete", "Scrap Machete", 105, 46, 8.5)
+machete.model.parts = {
+	part(
+		"Blade",
+		Vector3.new(0.04, 0.28, 1.85),
+		Vector3.new(0, -0.02, -1.15),
+		Color3.fromRGB(70, 62, 54),
+		Enum.Material.Metal
+	),
+	part("Grip", Vector3.new(0.12, 0.17, 0.5), Vector3.new(0, 0, 0), WOOD, Enum.Material.Wood),
+}
+machete.model.muzzle = Vector3.new(0, -0.03, -1.95)
+table.insert(DEFS, machete)
+
+-- a water pipe with a tee screwed on the end: both hands, slow and heavy (build_weapon_pipe_club.py)
+local club = meleeDef("PipeClub", "Pipe Club", 78, 60, 9.5)
+club.hold = "Club"
+club.model.parts = {
+	part(
+		"Pipe",
+		Vector3.new(0.12, 0.12, 2.0),
+		Vector3.new(0, 0, -0.75),
+		Color3.fromRGB(78, 76, 72),
+		Enum.Material.Metal
+	),
+	part(
+		"Head",
+		Vector3.new(0.2, 0.6, 0.22),
+		Vector3.new(0, 0, -1.8),
+		Color3.fromRGB(36, 33, 30),
+		Enum.Material.Metal
+	),
+}
+club.model.muzzle = Vector3.new(0, 0, -1.8)
+table.insert(DEFS, club)
+
 local byId: { [string]: WeaponDef } = {}
 for _, def in DEFS do
 	byId[def.id] = def
@@ -471,6 +554,10 @@ local Weapons = {}
 
 function Weapons.get(id: string): WeaponDef?
 	return byId[id]
+end
+
+function Weapons.all(): { WeaponDef }
+	return table.clone(DEFS)
 end
 
 return table.freeze(Weapons)

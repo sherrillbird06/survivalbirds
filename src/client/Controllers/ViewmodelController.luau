@@ -45,7 +45,7 @@ end
 -- Blocky arms on the gun, coloured like the character's own, so the aimed view is hands
 -- holding a weapon and not a floating one.
 local function addArms(built: Model, handle: BasePart, def: WeaponDef)
-	local hold = WeaponHolds[def.class]
+	local hold = WeaponHolds[def.hold or def.class]
 	local character = Players.LocalPlayer.Character
 	local function limb(name: string, source: string, size: Vector3, frame: CFrame)
 		local part = Instance.new("Part")

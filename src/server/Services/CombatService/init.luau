@@ -125,14 +125,12 @@ local SLUNG: { [string]: { part: string, offset: CFrame } } = {
 		part = "RightUpperLeg",
 		offset = CFrame.new(0.62, -0.05, 0.05) * CFrame.Angles(math.rad(-90), 0, 0),
 	},
-	-- a blade rides point-down in its sheath on the left hip
-	Melee = {
-		part = "LowerTorso",
-		offset = CFrame.new(-1.08, 0.1, 0.15) * CFrame.Angles(math.rad(-80), 0, 0),
-	},
+	-- a melee weapon rides where its set says (Config/Melee: the knife and the machete on the left
+	-- hip, the club across the back), in its holster
 }
 
--- Shows every equipped weapon that isn't the one in hand on the body. Everyone sees it,
+-- Shows every equipped weapon that isn't the one in hand on the body, and a melee weapon's holster
+-- whether it's in hand or not. Everyone sees it,
 -- since this runs on the server; the first-person view hides it with the rest of the body.
 local function updateSlung(player: Player, state: CombatState)
 	local character = player.Character
@@ -159,18 +157,22 @@ local function updateSlung(player: Player, state: CombatState)
 		local item = InventoryService.getEquipped(player, slotName)
 		local template = if item then Items.get(item.itemId) else nil
 		local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
-		local mount = if def then (if def.melee then SLUNG.Melee else SLUNG[def.class]) else nil
+		local mount = if def
+			then (if def.melee then MeleeConfig.setFor(def.id).sling else SLUNG[def.class])
+			else nil
 		local body = if mount then character:FindFirstChild(mount.part) else nil
-		if
-			def
-			and mount
-			and body
-			and body:IsA("BasePart")
-			and (state.item == nil or state.item.id ~= (item :: any).id)
-		then
-			local model = WeaponModel.build(def, false, if template then template.model else nil)
-			WeaponModel.sling(model, body, mount.offset) -- placed before it's joined (WeaponModel)
-			model.Parent = holder
+		if def and mount and body and body:IsA("BasePart") then
+			local look = if template then template.model else nil
+			if state.item == nil or state.item.id ~= (item :: any).id then
+				local model = WeaponModel.build(def, false, look)
+				WeaponModel.sling(model, body, mount.offset) -- placed before it's joined (WeaponModel)
+				model.Parent = holder
+			end
+			local holster = if def.melee then WeaponModel.buildHolster(def.id, look) else nil
+			if holster then
+				WeaponModel.sling(holster, body, mount.offset)
+				holster.Parent = holder
+			end
 		end
 	end
 	holder.Parent = character
@@ -564,9 +566,10 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 			return -- mid critical attack
 		end
 		local window = MeleeConfig.COMBO_WINDOW + 0.25
-		state.combo = if now - state.lastSwingAt <= window then state.combo % #MeleeConfig.COMBO + 1 else 1
+		local moves = MeleeConfig.setFor(def.id).combo
+		state.combo = if now - state.lastSwingAt <= window then state.combo % #moves + 1 else 1
 		state.lastSwingAt = now
-		state.meleeScale = MeleeConfig.COMBO[state.combo].damage
+		state.meleeScale = moves[state.combo].damage
 		-- other players see the swing (PoseController)
 		local seq = character:GetAttribute("SwingSeq")
 		character:SetAttribute("SwingKind", state.combo)
@@ -641,7 +644,7 @@ local function onCrit(player: Player)
 	if now < state.critReadyAt or GuardService.isStunned(character) or GuardService.isBlocking(character) then
 		return
 	end
-	local move = MeleeConfig.CRIT
+	local move = MeleeConfig.setFor(def.id).crit
 	state.critReadyAt = now + move.cooldown - 0.2 -- a little slack for the network
 	state.critUntil = now + move.duration
 	state.combo = 0

@@ -329,9 +329,10 @@ end
 -- An M1: the next swing of the combo (or the first, if the last was too long ago). The blade
 -- connects partway through the swing, when the hit is cast and sent.
 local function swing(def: WeaponDef, now: number)
-	combo = if now - lastSwingAt <= MeleeConfig.COMBO_WINDOW then combo % #MeleeConfig.COMBO + 1 else 1
+	local moves = MeleeConfig.setFor(def.id).combo
+	combo = if now - lastSwingAt <= MeleeConfig.COMBO_WINDOW then combo % #moves + 1 else 1
 	lastSwingAt = now
-	local move = MeleeConfig.COMBO[combo]
+	local move = moves[combo]
 	swingKind = combo
 	swingStartedAt = now
 	swingDuration = 60 / def.rpm
@@ -354,7 +355,7 @@ local function crit()
 	if def == nil or not def.melee or now < critReadyAt or now < nextShotAt or not canFire(def) then
 		return
 	end
-	local move = MeleeConfig.CRIT
+	local move = MeleeConfig.setFor(def.id).crit
 	critReadyAt = now + move.cooldown
 	swingKind = 5
 	swingStartedAt = now

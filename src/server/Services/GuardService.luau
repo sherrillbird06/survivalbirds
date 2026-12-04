@@ -159,7 +159,9 @@ function GuardService.resolve(
 		GuardService.Parried:Fire(victim, attacker)
 		return 0, "Parried"
 	end
-	state.posture += amount * Guard.POSTURE_PER_DAMAGE * (if crit then Melee.CRIT.posture else 1)
+	local weapon = if attacker then attacker:GetAttribute("Weapon") else nil
+	local critPosture = Melee.setFor(if type(weapon) == "string" then weapon else nil).crit.posture
+	state.posture += amount * Guard.POSTURE_PER_DAMAGE * (if crit then critPosture else 1)
 	state.wornAt = now
 	if state.posture >= Guard.POSTURE_MAX then
 		state.posture = 0
