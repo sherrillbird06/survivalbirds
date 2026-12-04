@@ -52,7 +52,8 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
    `Config/Areas` or `Services/MapService`: a server trusts a baked map and never rebuilds it.
 5. **When the map hasn't changed, sync instead of rebaking** (release 27 did this): open the last
    release's `build/releaseN_<Area>.rbxl`, run `scripts/studio/sync.luau` (it copies every script
-   from the repo in), check `Map.AREA` still names the area, delete any script the repo no longer
+   from the repo in), set `Map.AREA` again (the sync copies the repo's default in: the Undercroft
+   needs `"Hub"`, or its server tries to build the whole world and times out on start), delete any script the repo no longer
    has (sync never deletes: release 27 removed `AirController` by hand), and save it as the next
    release. MapService's look (skybox, lighting) is applied at server start, so a synced file picks
    up its changes without a rebake.
