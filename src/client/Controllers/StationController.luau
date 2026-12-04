@@ -33,7 +33,7 @@ local function flicker(tube: Instance)
 	task.spawn(function()
 		while tube.Parent ~= nil do
 			task.wait(random:NextNumber(0.5, 6))
-			local light = tube:FindFirstChildOfClass("SurfaceLight")
+			local light = tube:FindFirstChildWhichIsA("Light")
 			for _ = 1, random:NextInteger(1, 3) do
 				if not tube.Parent then
 					break

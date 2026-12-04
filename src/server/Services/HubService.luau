@@ -138,6 +138,7 @@ local HIDE = {
 	EastTunnelCrown = true,
 	WestTunnelEnd = true,
 	EastTunnelEnd = true,
+	EastCollapse = true,
 	CanopyColumn = true,
 	Bench = true,
 	ClockPost = true,
@@ -306,7 +307,7 @@ local function light(at: Vector3, color: Color3, range: number, brightness: numb
 end
 
 -- A fluorescent strip (HubLayout.fixtures): a steel housing on two hangers from the ceiling, a
--- diffuser glowing cool white, its light thrown down. A dead tube stays dark; a flickering one is
+-- diffuser glowing cool white, lighting the ceiling above it and the floor below. A dead tube stays dark; a flickering one is
 -- tagged for StationController. The hall's hang 23 studs up, so their light reaches further.
 local function fixture(spec: HubLayout.Fixture)
 	local at = spec.at
@@ -343,12 +344,12 @@ local function fixture(spec: HubLayout.Fixture)
 	if spec.dead then
 		return
 	end
-	local glow = Instance.new("SurfaceLight")
-	glow.Face = Enum.NormalId.Bottom
+	-- a point light: the ceiling, its beams and the tunnel's lining catch it as well as the floor
+	-- (a downward SurfaceLight left the ceiling black)
+	local glow = Instance.new("PointLight")
 	glow.Color = TUBE_LIGHT
-	glow.Range = if spec.tunnel then 18 else 48
-	glow.Brightness = if spec.tunnel then 1.4 else 2.2
-	glow.Angle = 120
+	glow.Range = if spec.tunnel then 20 else 40
+	glow.Brightness = if spec.tunnel then 0.7 else 0.62
 	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
 	glow.Shadows = false
 	glow.Parent = tube

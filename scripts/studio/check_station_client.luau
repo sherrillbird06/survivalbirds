@@ -31,7 +31,10 @@ else
 				end
 			end
 			local s = face.Size
-			local front = if s.X <= s.Y and s.X <= s.Z then face.CFrame.RightVector elseif s.Y <= s.Z then face.CFrame.UpVector else face.CFrame.LookVector
+			local front = if s.X <= s.Y and s.X <= s.Z
+				then face.CFrame.RightVector
+				elseif s.Y <= s.Z then face.CFrame.UpVector
+				else face.CFrame.LookVector
 			local offset = hand.Position - face.Position
 			if offset:Dot(front) < 0 then
 				front = -front
@@ -43,7 +46,10 @@ else
 			local slack = 1 + rate * 0.6 * (if hand.Name == "MinuteHand" then 360 else 30)
 			local off = math.abs((angle - want + 180) % 360 - 180)
 			if off > slack then
-				table.insert(problems, `{hand.Name} at {math.floor(angle)}°, wants {math.floor(want)}° (slack {slack})`)
+				table.insert(
+					problems,
+					`{hand.Name} at {math.floor(angle)}°, wants {math.floor(want)}° (slack {slack})`
+				)
 			end
 		end
 	end
@@ -56,7 +62,7 @@ local seen = {}
 local deadline = os.clock() + 10
 while os.clock() < deadline do
 	for _, tube in tubes do
-		local light = tube:FindFirstChildOfClass("SurfaceLight")
+		local light = tube:FindFirstChildWhichIsA("Light")
 		if light and not light.Enabled then
 			seen[tube] = true
 		end

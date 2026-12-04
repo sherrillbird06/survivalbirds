@@ -194,6 +194,26 @@ return function(t: Spec.T)
 		t.truthy(not covered(door), "the doorway is open")
 	end)
 
+	t.test("the east tunnel is shut at the foot of its collapse", function()
+		local tunnel = Hub.TUNNEL
+		local foot = Hub.LENGTH / 2 + tunnel.collapse
+		local shut = false
+		for _, box in HubLayout.colliders() do
+			local near = box.at.X - box.size.X / 2
+			if
+				near >= foot - 0.5
+				and near <= foot + 0.5
+				and box.at.Z - box.size.Z / 2 <= -tunnel.width / 2
+				and box.at.Z + box.size.Z / 2 >= tunnel.width / 2
+				and box.at.Y - box.size.Y / 2 <= -Hub.BED_DEPTH
+				and box.at.Y + box.size.Y / 2 >= tunnel.crown
+			then
+				shut = true
+			end
+		end
+		t.truthy(shut, "a wall across the east tunnel where the heap begins")
+	end)
+
 	t.test("the lights fit the budget", function()
 		local lit = 0
 		for _, fixture in HubLayout.fixtures() do

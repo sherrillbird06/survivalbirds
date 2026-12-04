@@ -36,12 +36,13 @@ return table.freeze({
 	-- to `low` at z = `front`
 	CANOPY = { z = 16, xs = { -72, -36, 0, 36, 72 }, front = 12, low = 12.5, high = 15 },
 	-- the tiled tunnels off both ends of the track bed, closed at their far ends
-	TUNNEL = { length = 48, width = 20, crown = 12 },
+	-- (the east one's roof has fallen in from `collapse` studs past its mouth: the kit's Collapse)
+	TUNNEL = { length = 48, width = 20, crown = 12, collapse = 39 },
 	-- the south platform's furniture: the clock post, benches, a litter bin, and the lock-up's
 	-- chain-link fence round the stash, the wardrobe and the bench (open toward the platform between
 	-- gap.x0 and gap.x1; its front runs are whole 4-stud panels)
 	CLOCK = Vector3.new(40, 0, -12),
-	BIN = Vector3.new(30, 0, -25),
+	BIN = Vector3.new(36, 0, -25),
 	BENCHES = { Vector3.new(-24, 0, -20), Vector3.new(-48, 0, -20), Vector3.new(56, 0, -20) },
 	LOCKUP = { x0 = -10, x1 = 24, z0 = -28, z1 = -21, gap = { x0 = 2, x1 = 8 } },
 	LIGHT_BUDGET = 60, -- light instances in the whole hub

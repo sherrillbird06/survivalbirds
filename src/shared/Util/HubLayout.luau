@@ -179,6 +179,15 @@ function HubLayout.colliders(): { Box }
 			Vector3.new(tunnel.length, 2, tunnel.width + 4),
 			Vector3.new(middle, tunnel.crown + 1, 0)
 		)
+		if side > 0 then
+			-- the east tunnel's collapse: shut at the foot of the heap, so nobody walks into the earth
+			box(
+				list,
+				"EastCollapse",
+				Vector3.new(2, tall, tunnel.width + 4),
+				Vector3.new(L / 2 + tunnel.collapse + 1, (tunnel.crown - depth) / 2, 0)
+			)
+		end
 		box(
 			list,
 			`{sideName}TunnelEnd`,
