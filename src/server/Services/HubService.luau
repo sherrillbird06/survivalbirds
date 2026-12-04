@@ -2,7 +2,8 @@
 -- Builds the Undercroft (Config/Hub) at server start: an old metro station hall dug out of the
 -- ground under the Haven safehouse, turned into a market. Concrete vaults on columns, a sunken
 -- track bed with a dead train car, platform stalls of planks and tin with traders behind their
--- counters, townsfolk with jobs, the stash and the wardrobe, barrel fires and hanging bulbs.
+-- counters, townsfolk with jobs, the stash and the wardrobe, barrel fires, fluorescent strips down
+-- the hall and its two tunnels (Util/HubLayout gives every position).
 -- It's the spawn, a safe zone with clean air (zone "Undercroft"), and it's reached by a hatch at
 -- Haven and left by the stairwell at its east end.
 
@@ -12,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Hub = require(Shared.Config.Hub)
+local HubLayout = require(Shared.Util.HubLayout)
 local Map = require(Shared.Config.Map)
 local Areas = require(Shared.Config.Areas)
 local TravelService = require(script.Parent.TravelService)
@@ -29,6 +31,25 @@ local STEEL = Color3.fromRGB(78, 82, 86)
 local CLOTH = Color3.fromRGB(120, 104, 78)
 local WARM = Color3.fromRGB(255, 196, 130)
 local FIRE = Color3.fromRGB(255, 150, 70)
+local TUBE = Color3.fromRGB(236, 240, 232) -- a lit fluorescent diffuser
+local TUBE_LIGHT = Color3.fromRGB(226, 236, 240)
+local TUBE_DEAD = Color3.fromRGB(118, 120, 116)
+local IRON = Color3.fromRGB(52, 62, 58)
+
+-- the west tunnel's barricade, a few studs short of the tunnel's end
+local BARRICADE_X = -(Hub.LENGTH / 2 + Hub.TUNNEL.length - 6)
+-- how the layout's colliders look when the kit isn't there to cover them
+local COLLIDER_LOOK: { [string]: { color: Color3, material: Enum.Material } } = {
+	Wall = { color = CONCRETE, material = Enum.Material.Concrete },
+	TunnelFloor = { color = CONCRETE_DARK, material = Enum.Material.Ground },
+	TunnelWall = { color = TILE, material = Enum.Material.Slate },
+	TunnelCrown = { color = CONCRETE, material = Enum.Material.Concrete },
+	TunnelEnd = { color = CONCRETE_DARK, material = Enum.Material.Concrete },
+	CanopyColumn = { color = IRON, material = Enum.Material.Metal },
+	Bench = { color = WOOD, material = Enum.Material.WoodPlanks },
+	ClockPost = { color = IRON, material = Enum.Material.Metal },
+	Fence = { color = STEEL, material = Enum.Material.DiamondPlate },
+}
 
 local folder: Folder
 local origin: CFrame
@@ -105,6 +126,20 @@ local HIDE = {
 	FireBarrel = true,
 	Sandbags = true,
 	SheetMetal = true,
+	WestWall = true,
+	EastWall = true,
+	WestTunnelFloor = true,
+	EastTunnelFloor = true,
+	WestTunnelWall = true,
+	EastTunnelWall = true,
+	WestTunnelCrown = true,
+	EastTunnelCrown = true,
+	WestTunnelEnd = true,
+	EastTunnelEnd = true,
+	CanopyColumn = true,
+	Bench = true,
+	ClockPost = true,
+	Fence = true,
 }
 local REMOVE = {
 	EdgeStripe = true,
@@ -139,7 +174,7 @@ local function dress()
 		end
 	end
 	local turned = CFrame.Angles(0, math.pi, 0)
-	piece("Barricade", CFrame.new(-L / 2 + 5, -depth, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+	piece("Barricade", CFrame.new(BARRICADE_X, -depth, 0) * CFrame.Angles(0, -math.pi / 2, 0))
 	piece("Stairwell", CFrame.new(L / 2 - 14, 0, -W / 2 + 9))
 	piece("TrainCar", CFrame.new(-20, -depth, 0))
 	local stalls = { Supplier = "StallSupplies", Gunsmith = "StallGuns", Fence = "StallFence" }
@@ -180,7 +215,7 @@ local function dress()
 			)
 		end
 	end
-	local plank = origin.Position + Vector3.new(-L / 2 + 5.75, -depth + 7.5, 0)
+	local plank = origin.Position + Vector3.new(BARRICADE_X + 0.75, -depth + 7.5, 0)
 	boardText(
 		CFrame.lookAt(plank, plank + Vector3.xAxis),
 		Vector2.new(5.6, 1.8),
@@ -228,17 +263,56 @@ local function light(at: Vector3, color: Color3, range: number, brightness: numb
 	return holder
 end
 
--- A bulb on a wire from the ceiling.
-local function hangingBulb(at: Vector3)
-	local wire = box(
-		"Wire",
-		Vector3.new(0.08, Hub.HEIGHT - at.Y, 0.08),
-		at + Vector3.new(0, (Hub.HEIGHT - at.Y) / 2, 0),
+-- A fluorescent strip (HubLayout.fixtures): a steel housing on two hangers from the ceiling, a
+-- diffuser glowing cool white, its light thrown down. A dead tube stays dark; a flickering one is
+-- tagged for StationController. The hall's hang 23 studs up, so their light reaches further.
+local function fixture(spec: HubLayout.Fixture)
+	local at = spec.at
+	local ceiling = if spec.tunnel then Hub.TUNNEL.crown else Hub.HEIGHT
+	local housing = box(
+		"FixtureHousing",
+		Vector3.new(7.4, 0.5, 1.5),
+		at + Vector3.new(0, 0.15, 0),
 		STEEL,
 		Enum.Material.Metal
 	)
-	wire.CanCollide = false
-	light(at, WARM, 22, 1.4, true)
+	housing.CanCollide = false
+	local drop = ceiling - (at.Y + 0.4)
+	for _, dx in { -3, 3 } do
+		local hanger = box(
+			"Hanger",
+			Vector3.new(0.1, drop, 0.1),
+			Vector3.new(at.X + dx, at.Y + 0.4 + drop / 2, at.Z),
+			STEEL,
+			Enum.Material.Metal
+		)
+		hanger.CanCollide = false
+	end
+	local tube = box(
+		"Fixture",
+		Vector3.new(7, 0.4, 1.2),
+		at,
+		if spec.dead then TUBE_DEAD else TUBE,
+		if spec.dead then Enum.Material.SmoothPlastic else Enum.Material.Neon
+	)
+	tube.CanCollide = false
+	tube.CanQuery = false
+	tube.CastShadow = false
+	if spec.dead then
+		return
+	end
+	local glow = Instance.new("SurfaceLight")
+	glow.Face = Enum.NormalId.Bottom
+	glow.Color = TUBE_LIGHT
+	glow.Range = if spec.tunnel then 18 else 48
+	glow.Brightness = if spec.tunnel then 1.4 else 2.2
+	glow.Angle = 120
+	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
+	glow.Shadows = false
+	glow.Parent = tube
+	if spec.flicker then
+		CollectionService:AddTag(tube, "StationFlicker")
+	end
 end
 
 -- An oil drum with a fire in it.
@@ -425,7 +499,7 @@ local function build()
 	-- dig it out of the ground first
 	Workspace.Terrain:FillBlock(
 		origin * CFrame.new(0, H / 2, 0),
-		Vector3.new(L + 40, H + 20, W + 40),
+		Vector3.new(L + 2 * Hub.TUNNEL.length + 40, H + 20, W + 40),
 		Enum.Material.Air
 	)
 
@@ -485,48 +559,38 @@ local function build()
 			)
 		end
 	end
-	-- the ends: the west tunnel mouth barricaded, the east end the stairwell up
-	box(
-		"WestWall",
-		Vector3.new(2, H + depth, W + 4),
-		Vector3.new(-L / 2 - 1, (H - depth) / 2, 0),
-		CONCRETE,
-		Enum.Material.Concrete
-	)
-	box(
-		"EastWall",
-		Vector3.new(2, H + depth, W + 4),
-		Vector3.new(L / 2 + 1, (H - depth) / 2, 0),
-		CONCRETE,
-		Enum.Material.Concrete
-	)
-	box(
-		"TunnelMouth",
-		Vector3.new(0.4, 14, bed + 2),
-		Vector3.new(-L / 2 + 0.2, 5, 0),
-		Color3.fromRGB(10, 10, 10),
-		Enum.Material.SmoothPlastic
-	)
-	sandbags(Vector3.new(-L / 2 + 6, -depth, 0), bed - 2, math.pi / 2)
+	-- the end walls round the tunnel mouths, the tunnels, and the station furniture's colliders
+	for _, spec in HubLayout.colliders() do
+		local kind = string.gsub(string.gsub(spec.name, "^West", ""), "^East", "")
+		local look = COLLIDER_LOOK[kind] or { color = CONCRETE, material = Enum.Material.Concrete }
+		local part = box(spec.name, spec.size, spec.at, look.color, look.material)
+		if kind == "Fence" then
+			part.Transparency = 0.55
+		end
+	end
+	-- the west tunnel barricaded, NO WAY THROUGH
+	local tunnelWidth = Hub.TUNNEL.width
+	sandbags(Vector3.new(BARRICADE_X + 1, -depth, 0), tunnelWidth, math.pi / 2)
 	box(
 		"SheetMetal",
-		Vector3.new(0.4, 8, bed - 2),
-		Vector3.new(-L / 2 + 4, -depth + 7, 0),
+		Vector3.new(0.4, 8, tunnelWidth),
+		Vector3.new(BARRICADE_X - 1, -depth + 7, 0),
 		RUST,
 		Enum.Material.CorrodedMetal
 	)
 
-	-- rails and sleepers down the bed
+	-- rails and sleepers down the bed and on into the tunnels
+	local reach = L / 2 + Hub.TUNNEL.length
 	for _, side in { -1, 1 } do
 		box(
 			"Rail",
-			Vector3.new(L, 0.4, 0.3),
+			Vector3.new(2 * reach, 0.4, 0.3),
 			Vector3.new(0, -depth + 0.2, side * 2.4),
 			STEEL,
 			Enum.Material.Metal
 		)
 	end
-	for x = -L / 2 + 2, L / 2 - 2, 3 do
+	for x = -reach + 2, reach - 2, 3 do
 		box(
 			"Sleeper",
 			Vector3.new(0.9, 0.25, 6.4),
@@ -677,10 +741,13 @@ local function build()
 	)
 	tent.CFrame *= CFrame.Angles(0, 0, math.rad(18))
 
-	-- light: bulbs on wires down both platforms
-	for x = -L / 2 + 14, L / 2 - 14, 18 do
-		hangingBulb(Vector3.new(x, H - 8, 14))
-		hangingBulb(Vector3.new(x + 9, H - 8, -14))
+	-- light: fluorescent strips over the bed, the south platform and down the tunnels, and warm
+	-- lamps hanging under the market's canopy
+	for _, spec in HubLayout.fixtures() do
+		fixture(spec)
+	end
+	for _, at in HubLayout.pendants() do
+		light(at, WARM, 16, 1.2, true).Name = "PendantBulb"
 	end
 
 	-- the stairwell up: a flight climbing into the dark at the east end
@@ -735,7 +802,7 @@ local function build()
 	spawn.CanCollide = false
 	spawn.Duration = 0
 	spawn.Parent = folder
-	zone("Undercroft", Vector3.new(L + 4, H + depth + 6, W + 4), Vector3.new(0, (H - depth) / 2, 0))
+	zone("Undercroft", Vector3.new(2 * reach + 4, H + depth + 6, W + 4), Vector3.new(0, (H - depth) / 2, 0))
 	dress()
 
 	folder.Parent = Workspace
