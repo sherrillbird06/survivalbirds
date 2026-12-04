@@ -45,6 +45,8 @@ export type Set = {
 export type Region = "leftArm" | "rightArm" | "waist" | "stance" | "gait"
 export type Owned = { leftArm: number, rightArm: number, waist: number, stance: number, gait: number }
 
+local Guard = require(script.Parent.Guard)
+
 local Clips = {}
 
 Clips.PREFIX = "AG_Clip" -- Animation instances named this way own the regions Clips.OWNS gives
@@ -92,7 +94,7 @@ Clips.OWNS = table.freeze({
 
 -- Each clip's priority over the Animator's own (Clips.PRIORITY for any left out): the loops sit
 -- over the default walk, the watch and the mask over the loops, the combat over those, and the
--- hits that interrupt a swing over the swing.
+-- hits that interrupt a swing over the swing; the guard's beats play over the held block.
 Clips.PRIORITY_OF = table.freeze({
 	Run = Enum.AnimationPriority.Movement,
 	RunLegs = Enum.AnimationPriority.Movement,
@@ -105,6 +107,8 @@ Clips.PRIORITY_OF = table.freeze({
 	MaskOff = Enum.AnimationPriority.Action,
 	MaskOnOneHand = Enum.AnimationPriority.Action,
 	MaskOffOneHand = Enum.AnimationPriority.Action,
+	Parry = Enum.AnimationPriority.Action3,
+	Deflect = Enum.AnimationPriority.Action3,
 	Blocked = Enum.AnimationPriority.Action3,
 	Recoil = Enum.AnimationPriority.Action3,
 } :: { [string]: Enum.AnimationPriority })
@@ -118,6 +122,15 @@ Clips.LOOPED = table.freeze({
 	CrouchWalk = true,
 	CrouchWalkLegs = true,
 } :: { [string]: boolean })
+
+-- How long each guard clip is authored (assets/blender/scripts/guard_clips.py): the parry, the deflect
+-- and the blocked play at their own length; the recoil is fitted to the stun left.
+Clips.TIMES = table.freeze({
+	Parry = 0.35,
+	Deflect = 0.3,
+	Blocked = 0.3,
+	Recoil = Guard.PARRY_STUN,
+} :: { [string]: number })
 
 Clips.NONE = table.freeze({ leftArm = 0, rightArm = 0, waist = 0, stance = 0, gait = 0 }) :: Owned
 
@@ -142,13 +155,21 @@ local WEAPONS: { [string]: Set } = {
 	-- assets/blender/scripts/combat_clips.py: full-body moves in the owner's reference style (the
 	-- wind-up coiled on the back foot, the cut swept at full reach with the shoulders unwinding,
 	-- the lead foot stepping in and the body dropping into it, the free arm flung back, a low
-	-- wide follow-through); the critical coils through the tell and lunges into a low sweep
+	-- wide follow-through); the critical coils through the tell and lunges into a low sweep.
+	-- guard_clips.py: the guard raised across the face with the free forearm behind the flat, the
+	-- parry snapping out across the line, the deflect's outward beat, the blocked shove, the recoil
+	-- throwing the weapon arm up and back
 	Knife = {
 		Swing1 = "rbxassetid://118698041285058",
 		Swing2 = "rbxassetid://123449108408027",
 		Swing3 = "rbxassetid://105532740466180",
 		Swing4 = "rbxassetid://117184845783025",
 		Critical = "rbxassetid://89253781893136",
+		Block = "rbxassetid://130325543851637",
+		Parry = "rbxassetid://140281275857991",
+		Deflect = "rbxassetid://108053417863020",
+		Blocked = "rbxassetid://106548117762976",
+		Recoil = "rbxassetid://135266107295699",
 	},
 	ScrapMachete = {
 		Swing1 = "rbxassetid://139364626531440",
@@ -156,12 +177,22 @@ local WEAPONS: { [string]: Set } = {
 		Swing3 = "rbxassetid://89504564996558",
 		Swing4 = "rbxassetid://74649207328989",
 		Critical = "rbxassetid://95815443178001",
+		Block = "rbxassetid://121017824174134",
+		Parry = "rbxassetid://113068592961971",
+		Deflect = "rbxassetid://96159524963106",
+		Blocked = "rbxassetid://88487215361078",
+		Recoil = "rbxassetid://91078709332652",
 	},
 	PipeClub = {
 		Swing1 = "rbxassetid://82962110525176",
 		Swing2 = "rbxassetid://71394604392517",
 		Swing3 = "rbxassetid://139221168669670",
 		Critical = "rbxassetid://77847113074877",
+		Block = "rbxassetid://73830751840464",
+		Parry = "rbxassetid://92417252247215",
+		Deflect = "rbxassetid://134842883474710",
+		Blocked = "rbxassetid://103111635167366",
+		Recoil = "rbxassetid://140161423301940",
 	},
 }
 Clips.WEAPONS = table.freeze(WEAPONS)

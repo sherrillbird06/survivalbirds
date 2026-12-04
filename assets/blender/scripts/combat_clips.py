@@ -74,11 +74,15 @@ class AimPath(Path):
         return A.from_matrix(Vector(at), x, y, z)
 
 
-def move(name, wid, duration, beats, markers):
+BRACE = Vector((0, -0.05, 0.16))  # behind the weapon, toward the body
+
+
+def move(name, wid, duration, beats, markers, loop=False, priority="Action2"):
     """A BodyClip from beats of (phase, ease, {track: value}). Tracks a beat leaves out aren't keyed
     there; REST keys the stance. root: ((dx, dy, dz), (pitch, yaw, roll)); waist and neck: (pitch, yaw,
     roll); lfoot / rfoot: ((dx, dy, dz), (pitch, yaw, roll)); arm: (yaw, pitch, reach, weapon yaw,
-    weapon pitch); left: (yaw, pitch, reach), how much it reaches set by the caller."""
+    weapon pitch[, up]); left: (yaw, pitch, reach) or ("brace", along the weapon), how much it reaches
+    set by the caller."""
     stance_yaw = math.degrees(body_lib.yaw_of(from_components(STANCES[wid]["Waist"])))
 
     def track(name_, shape):
@@ -124,16 +128,25 @@ def move(name, wid, duration, beats, markers):
         travel = (after - before) if before is not None and after is not None else (
             (after - grips[i]) if after is not None else (grips[i] - before) if before is not None else Vector())
         point = direction(v[3], v[4])
-        up = -travel if travel.length > 1e-3 else Vector((0, 1, 0))
+        if len(v) > 5:  # an explicit roll: the weapon's +Y as near this as it can be
+            up = Vector(v[5])
+        else:
+            up = -travel if travel.length > 1e-3 else Vector((0, 1, 0))
         blade.append((u, tuple(grips[i]), (point, up), ease))
     left = []
+    grip_at = {u: g for (u, _, _), g in zip(arm, grips)}
     for u, ease, kw in beats:
         if "left" in kw and kw["left"] != REST:
+            if kw["left"][0] == "brace":  # the free hand behind the weapon's flat, `along` from the grip
+                v = kw["arm"]
+                point = grip_at[u] + direction(v[3], v[4]) * kw["left"][1] + BRACE
+                left.append((u, tuple(point), ease))
+                continue
             yaw, pitch, reach = kw["left"]
             shoulder = ry(deg(body_yaw(u))).to_3x3() @ LEFT_SHOULDER
             left.append((u, tuple(shoulder + direction(yaw, pitch) * reach), ease))
     keys["left"] = left or None
-    clip = body_lib.BodyClip(name, wid, duration, keys, markers, fps=FPS)
+    clip = body_lib.BodyClip(name, wid, duration, keys, markers, loop=loop, priority=priority, fps=FPS)
     stance = clip.stance
     clip.blade = AimPath(blade, stance.grip)
     return clip

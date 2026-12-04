@@ -8,6 +8,7 @@ local Spec = require(script.Parent.Spec)
 local Clips = require(ReplicatedStorage.Shared.Config.Clips)
 local Pose = require(ReplicatedStorage.Shared.Util.Pose)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
+local Guard = require(ReplicatedStorage.Shared.Config.Guard)
 
 local REGIONS = { "leftArm", "rightArm", "waist", "stance", "gait" }
 local WRITTEN = CFrame.Angles(0.5, 0, 0) -- what "the Animator" put on the hip this frame
@@ -144,6 +145,20 @@ return function(t: Spec.T)
 			check(set :: any, id)
 		end
 		check(Clips.BODY :: any, "Body")
+	end)
+
+	t.test("every melee weapon has its guard clips", function()
+		for _, id in { "Knife", "ScrapMachete", "PipeClub" } do
+			local set = Clips.get(id)
+			t.truthy(set ~= nil, `{id} has clips`)
+			for _, move in { "Block", "Parry", "Deflect", "Blocked", "Recoil" } do
+				local clip = (set :: any)[move]
+				t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `{id} {move}`)
+			end
+		end
+		t.truthy(Clips.LOOPED.Block == true, "the block loops")
+		t.truthy(not Clips.LOOPED.Parry, "the parry plays once")
+		t.equal(Clips.TIMES.Recoil, Guard.PARRY_STUN, "the recoil is authored for the parry stun")
 	end)
 
 	t.test("an owned stance is left to the clip while standing", function()

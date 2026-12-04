@@ -228,15 +228,27 @@ function GuardController.init()
 end
 
 function GuardController.start()
-	-- the guard drops with a gun drawn, on death and on respawn
+	-- the guard drops with a gun drawn, on death and on respawn, and when a stun lands (the server
+	-- drops it then and won't take it back until it wears off: F goes up again after)
 	WeaponController.EquippedChanged:Connect(function()
 		if raised and not canGuard() then
 			setRaised(false)
 		end
 	end)
-	player.CharacterAdded:Connect(function()
+	local function watchStun(character: Model)
+		character:GetAttributeChangedSignal("StunnedUntil"):Connect(function()
+			if character:GetAttribute("StunnedUntil") ~= nil then
+				setRaised(false)
+			end
+		end)
+	end
+	player.CharacterAdded:Connect(function(character: Model)
 		raised = false
+		watchStun(character)
 	end)
+	if player.Character then
+		watchStun(player.Character)
+	end
 	-- every combatant's dodge throws its wind ring
 	local function watch(instance: Instance)
 		if instance:IsA("Model") then

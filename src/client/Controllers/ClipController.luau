@@ -3,9 +3,15 @@
 -- clear when the server starts one (fitted to its length), a shot when a round goes. Played on
 -- the character's own Animator, they replicate to every other player. A weapon with no clips
 -- set does nothing here and keeps the procedural pose.
+--
+-- The guard (melee): raising it snaps the parry out over the held block (looped until it drops),
+-- a parry landing beats the deflect over it, a hit on it the blocked shove; being parried or
+-- having the guard broken throws the recoil, fitted to the stun left.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Clips = require(Shared.Config.Clips)
@@ -13,6 +19,7 @@ local Weapons = require(Shared.Config.Weapons)
 local MeleeConfig = require(Shared.Config.Melee)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
+local GuardController = require(script.Parent.GuardController)
 
 type WeaponDef = Weapons.WeaponDef
 
@@ -20,6 +27,13 @@ local player = Players.LocalPlayer
 -- loaded tracks for the weapon in hand, by clip name
 local tracks: { [string]: AnimationTrack } = {}
 local loadedFor: string? = nil
+-- the guard as last shown, and the stun the recoil was last played for
+local guardShown = false
+local stunSeen: number? = nil
+
+local GUARD_HELD = { "Block", "Parry", "Deflect", "Blocked" }
+local RECOIL_MIN = 0.4 -- a stun caught late still gets a readable recoil
+local BEAT_OF: { [string]: string } = { Parried = "Deflect", Blocked = "Blocked" }
 
 local ClipController = { priority = 64 }
 
@@ -64,8 +78,8 @@ local function load(def: WeaponDef?)
 				return target:LoadAnimation(animation)
 			end)
 			if ok and track then
-				track.Priority = Clips.PRIORITY
-				track.Looped = false
+				track.Priority = Clips.PRIORITY_OF[name] or Clips.PRIORITY
+				track.Looped = Clips.LOOPED[name] == true
 				tracks[name] = track
 			else
 				warn(`[ClipController] couldn't load {def.id} {name} ({id})`)
@@ -74,14 +88,15 @@ local function load(def: WeaponDef?)
 	end
 end
 
--- Plays a clip so it lasts `seconds` (or at its own speed without one).
-local function play(name: string, fade: number, seconds: number?)
+-- Plays a clip so it lasts `seconds` (or at its own speed without one), stopping every other
+-- clip but `keep` (a guard beat plays over the held block).
+local function play(name: string, fade: number, seconds: number?, keep: string?)
 	local track: AnimationTrack? = tracks[name]
 	if track == nil then
 		return
 	end
 	for other, playing in tracks do
-		if other ~= name then
+		if other ~= name and other ~= keep then
 			playing:Stop(fade)
 		end
 	end
@@ -99,6 +114,53 @@ local function play(name: string, fade: number, seconds: number?)
 			end
 		end)
 	end
+end
+
+local function isPlaying(name: string): boolean
+	local track: AnimationTrack? = tracks[name]
+	return track ~= nil and track.IsPlaying
+end
+
+local function stopGuard(fade: number)
+	for _, name in GUARD_HELD do
+		local track = tracks[name]
+		if track then
+			track:Stop(fade)
+		end
+	end
+end
+
+-- Each frame: the recoil when a new stun lands, the parry and the held block as the guard goes
+-- up, and the guard's clips let go as it drops.
+local function stepGuard()
+	local character = player.Character
+	local stunnedUntil = if character then character:GetAttribute("StunnedUntil") else nil
+	local stunned = false
+	if typeof(stunnedUntil) == "number" then
+		local left = stunnedUntil - Workspace:GetServerTimeNow()
+		stunned = left > 0
+		if stunnedUntil ~= stunSeen then
+			stunSeen = stunnedUntil
+			if stunned then
+				guardShown = false
+				play("Recoil", Clips.FIRE_FADE, math.max(left, RECOIL_MIN))
+			end
+		end
+	else
+		stunSeen = nil
+	end
+	local raised = GuardController.isRaised()
+		and not stunned
+		and (tracks :: { [string]: AnimationTrack? }).Block ~= nil
+	if raised and not guardShown then
+		play("Block", Clips.FADE_IN, nil)
+		play("Parry", Clips.FIRE_FADE, Clips.TIMES.Parry, "Block")
+	elseif guardShown and not raised then
+		stopGuard(Clips.FADE_OUT)
+	elseif raised and not isPlaying("Block") and not isPlaying("Recoil") then
+		play("Block", Clips.FADE_IN, nil) -- a swing or the recoil cut it
+	end
+	guardShown = raised
 end
 
 function ClipController.start()
@@ -125,9 +187,18 @@ function ClipController.start()
 			play("Fire", Clips.FIRE_FADE, nil)
 		end
 	end)
+	GuardController.Result.Event:Connect(function(kind: string)
+		local beat = BEAT_OF[kind] -- a broken guard reels instead (the stun's recoil)
+		if beat and guardShown then
+			play(beat, Clips.FIRE_FADE, Clips.TIMES[beat], "Block")
+		end
+	end)
+	RunService.RenderStepped:Connect(stepGuard)
 	player.CharacterAdded:Connect(function()
 		table.clear(tracks) -- the old Animator went with the old character
 		loadedFor = nil
+		guardShown = false
+		stunSeen = nil
 	end)
 end
 
