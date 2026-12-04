@@ -61,8 +61,9 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
 Travel in Studio can't teleport: a train or gate says "WOULD TRAVEL TO …". The QA hook's `board`,
 `climb`, `down` and `travelling` drive it (Studio's synthetic key presses don't trigger prompts).
 
-The live game (still private: you, collaborators and invited early testers) is release 26
-(0.17.0), published to all four places on 2026-12-04: Undercroft, North (288k instances), Suburbs
+The live game (still private: you, collaborators and invited early testers) is release 27
+(0.18.0, the sky and the weather), published to all four places on 2026-12-04 (release 26, 0.17.0,
+earlier the same day): Undercroft, North (288k instances), Suburbs
 (565k), South-east (427k). Its servers weren't restarted from here (the Studio assistant has no
 `universe:write` scope): restart them from the Creator Dashboard if anyone is playing. Baking the Suburbs needs about 7 GB free: it crashed Studio once with
 4.5 GB free. The trips between places still need a
