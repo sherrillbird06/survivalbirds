@@ -10,9 +10,10 @@ return table.freeze({
 	QUESTS = true,
 	-- The weekly Manhunt board. Off: the only jobs are the Undercroft's fetch-and-carry work.
 	SEASON = false,
-	VERSION = "0.18.0",
+	VERSION = "0.19.0",
 	-- Main menu "Details" (newest first).
 	PATCH_NOTES = table.freeze({
+		"0.19.0  The Undercroft rebuilt as a lit metro station: ochre columns under a beamed ceiling, fluorescent strips (two that stutter), tiled tunnels, the old brick station front over the market under a glazed iron canopy, and a platform clock that keeps the world's time.",
 		"0.18.0  Days you can feel: amber golden hours, crisp grey middays, moonlit nights. Weather shared across the world: rain, storms with lightning and thunder, fog, dust storms, ash falls, and radioactive fallout with a siren.",
 		"0.17.0  Baked clothes, flush gas masks, loading screens with hints, the Scrap Machete and Pipe Club; every move animated on the whole body: swings, crits, the guard, draws, the watch, the mask, running and crouching.",
 		"0.14.0  The world is split into places: trains from the Undercroft up to the North, the Suburbs and the South-east, gates back down.",

@@ -550,3 +550,11 @@
   - **Fallout:** a siren sounds across the city a minute before, and your wrist comes up to the Geiger counter. Out in the open, radiation is a level higher (up to deadly); under a roof, in a shelter or by a way up you're covered.
   - **Underground:** the Undercroft keeps its own light whatever the weather: no rain, no wind, no lightning.
   - **Checked:** specs 170/0; every weather state and the hours 6, 10, 12, 17.5 and 19.5 captured in play beside the owner's references; rain under a colonnade (none under the roof, rain past the columns); a storm in the Undercroft (dark, silent, no flash); render time in a storm within 1 ms of clear (CPU 7.0 vs 7.1 ms, GPU 8.0 vs 8.5 ms). Not checked: the sounds by ear, the siren live (only by spec: the QA hook can force a state but not schedule a fallout), a full live server.
+- **The Undercroft rebuilt (0.19.0, docs/superpowers/specs/2026-12-04-undercroft-station-design.md):**
+  - **A lit metro station, after the owner's three references:** a flat concrete ceiling on deep cross-beams, ochre-clad columns on dark plinths, cream tile over a dark dado, enamel HAVEN CROSS boards and a wide yellow tactile edge along both platforms.
+  - **Fluorescent strips** hang between the beams and down both tunnels, lighting the ceiling as well as the floor; two stutter now and then, and two are dead.
+  - **Tiled tunnels at both ends:** the west one barricaded with scrap cut to its arch, the east one fallen in (you stop at the foot of the heap), a DANGER sign by its mouth.
+  - **The market under the old station's brick front:** arched bays over the stalls, round-headed windows (some lit, some boarded), and a glazed cast-iron canopy with warm enamel pendant lamps.
+  - **The south platform:** benches, a bin, a chain-link lock-up round the stash and the bench, and a blue platform clock whose hands keep the world's time.
+  - Nothing players use moved: the traders, quest givers, spawn, board, stairwell and prompts are where they were.
+  - **Checked:** specs 185/0; in play, every piece placed, the tunnels walked to their ends, the clock read against the hour, both stuttering tubes seen going out; captures of the market, the platforms, both tunnels and the collapse beside the references; render time at the old viewpoint GPU 1.32 ms (was 1.55), CPU 3.36 ms (was 2.87), 45 lights. Not checked: a full live server.
