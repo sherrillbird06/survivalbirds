@@ -121,10 +121,10 @@ local function remoteAction(model: Model): { id: string, t: number }?
 	return { id = id, t = Workspace:GetServerTimeNow() - at }
 end
 
--- How much an authored clip playing on the rig owns its arms (Config/Clips).
-local function clipWeight(model: Model): number
+-- How much of each body region the authored clips playing on the rig own (Config/Clips).
+local function clipOwnership(model: Model): Clips.Owned
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	return Clips.weightOf(humanoid and humanoid:FindFirstChildOfClass("Animator"))
+	return Clips.ownedBy(humanoid and humanoid:FindFirstChildOfClass("Animator"))
 end
 
 local function inputFor(model: Model): Pose.Input
@@ -144,7 +144,7 @@ local function inputFor(model: Model): Pose.Input
 			swingPhase = swingPhase,
 			watch = WatchController.isRaised(),
 			action = ActionController.current(),
-			clip = clipWeight(model),
+			clip = clipOwnership(model),
 		}
 	end
 	local swingKind, swingPhase = remoteSwing(model)
@@ -164,7 +164,7 @@ local function inputFor(model: Model): Pose.Input
 		swingPhase = swingPhase,
 		watch = model:GetAttribute("CheckingWatch") == true,
 		action = remoteAction(model),
-		clip = clipWeight(model),
+		clip = clipOwnership(model),
 	}
 end
 

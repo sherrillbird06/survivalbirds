@@ -27,15 +27,99 @@ export type Set = {
 	Swing3: string?,
 	Swing4: string?,
 	Critical: string?,
+	-- melee: taken out of its holster (fitted to its Config/Actions draw), the guard held (looped),
+	-- the guard going up (the parry), a parry landing, a hit landing on the guard, and being parried
+	Draw: string?,
+	Block: string?,
+	Parry: string?,
+	Deflect: string?,
+	Blocked: string?,
+	Recoil: string?,
 }
+
+-- The parts of the body a clip takes from the pose layer while it plays (Util/Pose lets go of
+-- them by as much as the clip's weight): each arm, the waist (the shoulders' turn and bend), the
+-- stance (the pelvis and the legs, only while standing still: on the move the gait keeps them, so
+-- a swing never skates its step-in) and the gait (the pelvis and the legs, moving or not: the
+-- run and crouch-walk loops).
+export type Region = "leftArm" | "rightArm" | "waist" | "stance" | "gait"
+export type Owned = { leftArm: number, rightArm: number, waist: number, stance: number, gait: number }
 
 local Clips = {}
 
-Clips.PREFIX = "AG_Clip" -- Animation instances named this way own the arms while they play
+Clips.PREFIX = "AG_Clip" -- Animation instances named this way own the regions Clips.OWNS gives
 Clips.FADE_IN = 0.12
 Clips.FADE_OUT = 0.18
 Clips.FIRE_FADE = 0.04
 Clips.PRIORITY = Enum.AnimationPriority.Action2
+
+local ARMS: { Region } = { "leftArm", "rightArm" }
+local BODY_MOVE: { Region } = { "leftArm", "rightArm", "waist", "stance" }
+local LEFT: { Region } = { "leftArm" }
+local LOOP_ALL: { Region } = { "leftArm", "rightArm", "waist", "gait" }
+local LOOP_LEGS: { Region } = { "waist", "gait" }
+
+-- Which regions each clip owns, by its name (the part after the set in AG_Clip_<set>_<clip>), so
+-- every client reads it off any rig's playing tracks.
+Clips.OWNS = table.freeze({
+	Reload = ARMS,
+	Clear = ARMS,
+	Fire = ARMS,
+	FireAim = ARMS,
+	Draw = ARMS,
+	Swing1 = BODY_MOVE,
+	Swing2 = BODY_MOVE,
+	Swing3 = BODY_MOVE,
+	Swing4 = BODY_MOVE,
+	Critical = BODY_MOVE,
+	Block = BODY_MOVE,
+	Parry = BODY_MOVE,
+	Deflect = BODY_MOVE,
+	Blocked = BODY_MOVE,
+	Recoil = BODY_MOVE,
+	WatchRaise = LEFT,
+	WatchHold = LEFT,
+	WatchLower = LEFT,
+	MaskOn = ARMS,
+	MaskOff = ARMS,
+	MaskOnOneHand = LEFT,
+	MaskOffOneHand = LEFT,
+	Run = LOOP_ALL,
+	CrouchWalk = LOOP_ALL,
+	RunLegs = LOOP_LEGS,
+	CrouchWalkLegs = LOOP_LEGS,
+} :: { [string]: { Region } })
+
+-- Each clip's priority over the Animator's own (Clips.PRIORITY for any left out): the loops sit
+-- over the default walk, the watch and the mask over the loops, the combat over those, and the
+-- hits that interrupt a swing over the swing.
+Clips.PRIORITY_OF = table.freeze({
+	Run = Enum.AnimationPriority.Movement,
+	RunLegs = Enum.AnimationPriority.Movement,
+	CrouchWalk = Enum.AnimationPriority.Movement,
+	CrouchWalkLegs = Enum.AnimationPriority.Movement,
+	WatchRaise = Enum.AnimationPriority.Action,
+	WatchHold = Enum.AnimationPriority.Action,
+	WatchLower = Enum.AnimationPriority.Action,
+	MaskOn = Enum.AnimationPriority.Action,
+	MaskOff = Enum.AnimationPriority.Action,
+	MaskOnOneHand = Enum.AnimationPriority.Action,
+	MaskOffOneHand = Enum.AnimationPriority.Action,
+	Blocked = Enum.AnimationPriority.Action3,
+	Recoil = Enum.AnimationPriority.Action3,
+} :: { [string]: Enum.AnimationPriority })
+
+-- The clips that loop until stopped.
+Clips.LOOPED = table.freeze({
+	Block = true,
+	WatchHold = true,
+	Run = true,
+	RunLegs = true,
+	CrouchWalk = true,
+	CrouchWalkLegs = true,
+} :: { [string]: boolean })
+
+Clips.NONE = table.freeze({ leftArm = 0, rightArm = 0, waist = 0, stance = 0, gait = 0 }) :: Owned
 
 -- The AK and P9 clips are built by assets/blender/scripts/build_weapon_clips.py: keyed against this
 -- rig with Util/Pose's own arm solver, so they start and end on its hold. They key the arms and the
@@ -83,23 +167,64 @@ local WEAPONS: { [string]: Set } = {
 }
 Clips.WEAPONS = table.freeze(WEAPONS)
 
+-- Clips that go with no weapon (AG_Clip_Body_<clip>): reading the watch (up, held, down), the gas
+-- mask on and off (with both hands, or the left alone with a weapon in the right) and the run and
+-- crouch-walk loops (the Legs ones leave the arms to a weapon's hold).
+Clips.BODY = table.freeze({
+	WatchRaise = "",
+	WatchHold = "",
+	WatchLower = "",
+	MaskOn = "",
+	MaskOff = "",
+	MaskOnOneHand = "",
+	MaskOffOneHand = "",
+	Run = "",
+	RunLegs = "",
+	CrouchWalk = "",
+	CrouchWalkLegs = "",
+} :: { [string]: string })
+
 function Clips.get(weaponId: string): Set?
 	return WEAPONS[weaponId]
 end
 
--- How much a rig's playing clips own its arms right now, 0..1.
-function Clips.weightOf(animator: Animator?): number
-	if animator == nil then
-		return 0
+-- The clip name in an animation's name (AG_Clip_<set>_<clip>), or nil for anything else.
+function Clips.clipNameOf(animationName: string): string?
+	if string.sub(animationName, 1, #Clips.PREFIX + 1) ~= Clips.PREFIX .. "_" then
+		return nil
 	end
-	local weight = 0
-	for _, track in animator:GetPlayingAnimationTracks() do
-		local animation = track.Animation
-		if animation and string.sub(animation.Name, 1, #Clips.PREFIX) == Clips.PREFIX then
-			weight = math.max(weight, track.WeightCurrent)
+	return string.match(animationName, "_([%w]+)$")
+end
+
+-- How much of each region the given tracks own: the strongest track owning a region wins it.
+function Clips.ownership(entries: { { name: string, weight: number } }): Owned
+	local owned = { leftArm = 0, rightArm = 0, waist = 0, stance = 0, gait = 0 }
+	for _, entry in entries do
+		local clip = Clips.clipNameOf(entry.name)
+		local regions = if clip then Clips.OWNS[clip] else nil
+		if regions then
+			local weight = math.clamp(entry.weight, 0, 1)
+			for _, region in regions do
+				owned[region] = math.max(owned[region], weight)
+			end
 		end
 	end
-	return math.clamp(weight, 0, 1)
+	return owned :: Owned
+end
+
+-- How much of each region the clips playing on a rig own right now.
+function Clips.ownedBy(animator: Animator?): Owned
+	if animator == nil then
+		return Clips.NONE
+	end
+	local entries = {}
+	for _, track in animator:GetPlayingAnimationTracks() do
+		local animation = track.Animation
+		if animation then
+			table.insert(entries, { name = animation.Name, weight = track.WeightCurrent })
+		end
+	end
+	return Clips.ownership(entries)
 end
 
 return table.freeze(Clips)

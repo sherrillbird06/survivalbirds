@@ -1,0 +1,199 @@
+--!strict
+-- Authored clips own body regions by name (Config/Clips), and the pose layer (Util/Pose) lets go of
+-- exactly those regions while they play (docs/superpowers/plans/2026-12-03-animation-set.md Task 1).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Spec = require(script.Parent.Spec)
+local Clips = require(ReplicatedStorage.Shared.Config.Clips)
+local Pose = require(ReplicatedStorage.Shared.Util.Pose)
+local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
+
+local REGIONS = { "leftArm", "rightArm", "waist", "stance", "gait" }
+local WRITTEN = CFrame.Angles(0.5, 0, 0) -- what "the Animator" put on the hip this frame
+
+local function owned(values: { [string]: number }): Clips.Owned
+	local out = {}
+	for _, region in REGIONS do
+		out[region] = values[region] or 0
+	end
+	return out :: any
+end
+
+-- The default R15 rig, held up in the air, a weapon in hand. No Humanoid: nothing simulates in a
+-- spec, so its floor reads as air; without one the pose layer takes the rig as standing on ground.
+local function rig(weaponId: string?): Model
+	local model = Players:CreateHumanoidModelFromDescription(
+		Instance.new("HumanoidDescription"),
+		Enum.HumanoidRigType.R15
+	)
+	model:PivotTo(CFrame.new(0, 600, 0))
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = part.Name == "HumanoidRootPart"
+		end
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy()
+	end
+	if weaponId then
+		local def = Weapons.get(weaponId) :: Weapons.WeaponDef
+		local tool = Instance.new("Tool")
+		tool.Name = weaponId
+		tool.Grip = def.grip
+		local handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(0.2, 0.2, 1)
+		handle.Parent = tool
+		tool.Parent = model
+	end
+	model.Parent = workspace
+	return model
+end
+
+local function joint(model: Model, name: string): any
+	for _, d in model:GetDescendants() do
+		if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and d.Name == name then
+			return d
+		end
+	end
+	error(`no {name} joint`)
+end
+
+local function angleBetween(a: CFrame, b: CFrame): number
+	local _, angle = (a:Inverse() * b):ToAxisAngle()
+	return math.abs(angle)
+end
+
+-- Runs the pose layer `frames` times with the hip written first each frame, as the Animator would,
+-- and returns the hip and right shoulder transforms it leaves.
+local function run(model: Model, clip: Clips.Owned, frames: number, velocity: Vector3?): (CFrame, CFrame)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	root.AssemblyLinearVelocity = velocity or Vector3.zero
+	local hip = joint(model, "LeftHip")
+	local poser = Pose.new(model) :: Pose.Poser
+	for _ = 1, frames do
+		poser:remove()
+		hip.Transform = WRITTEN
+		poser:apply(1 / 60, { stance = "Stand", pitch = 0, lean = 0, armed = true, clip = clip })
+	end
+	local result = hip.Transform
+	local shoulder = joint(model, "RightShoulder").Transform
+	poser:remove()
+	return result, shoulder
+end
+
+local function withRig(weaponId: string?, fn: (Model) -> ())
+	local model = rig(weaponId)
+	local ok, err = pcall(function()
+		fn(model)
+	end)
+	model:Destroy()
+	if not ok then
+		error(err, 0)
+	end
+end
+
+return function(t: Spec.T)
+	t.test("a clip owns the regions its name says", function()
+		local o = Clips.ownership({ { name = "AG_Clip_Knife_Swing2", weight = 0.6 } })
+		for _, region in { "leftArm", "rightArm", "waist", "stance" } do
+			t.near(o[region], 0.6, 1e-6, region)
+		end
+		t.equal(o.gait, 0, "a swing doesn't own the gait")
+	end)
+
+	t.test("the watch takes only the left arm", function()
+		local o = Clips.ownership({ { name = "AG_Clip_Body_WatchHold", weight = 1 } })
+		t.equal(o.leftArm, 1)
+		t.equal(o.rightArm, 0)
+		t.equal(o.waist, 0)
+	end)
+
+	t.test("a stopped track owns nothing, and other animations are ignored", function()
+		local o = Clips.ownership({
+			{ name = "AG_Clip_PipeClub_Critical", weight = 0 },
+			{ name = "WalkAnim", weight = 1 },
+		})
+		for _, region in REGIONS do
+			t.equal(o[region], 0, region)
+		end
+	end)
+
+	t.test("the strongest track wins a region", function()
+		local o = Clips.ownership({
+			{ name = "AG_Clip_Body_Run", weight = 0.3 },
+			{ name = "AG_Clip_ScrapMachete_Swing1", weight = 0.8 },
+		})
+		t.near(o.waist, 0.8, 1e-6)
+		t.near(o.gait, 0.3, 1e-6)
+		t.near(o.stance, 0.8, 1e-6)
+	end)
+
+	t.test("every clip name has regions and a priority", function()
+		local function check(set: { [string]: any }, label: string)
+			for name in set do
+				local regions = Clips.OWNS[name]
+				t.truthy(regions ~= nil and #regions > 0, `{label} {name} owns something`)
+				local priority = Clips.PRIORITY_OF[name] or Clips.PRIORITY
+				t.truthy(typeof(priority) == "EnumItem", `{label} {name} has a priority`)
+			end
+		end
+		for id, set in Clips.WEAPONS do
+			check(set :: any, id)
+		end
+		check(Clips.BODY :: any, "Body")
+	end)
+
+	t.test("an owned stance is left to the clip while standing", function()
+		withRig("Knife", function(model)
+			local hip = run(model, owned({ stance = 1, waist = 1, leftArm = 1, rightArm = 1 }), 90)
+			t.truthy(
+				angleBetween(hip, WRITTEN) < 1e-3,
+				`the hip is the clip's ({angleBetween(hip, WRITTEN)})`
+			)
+		end)
+	end)
+
+	t.test("an unowned stance is the layer's", function()
+		withRig("Knife", function(model)
+			local hip = run(model, Clips.NONE, 90)
+			t.truthy(angleBetween(hip, WRITTEN) > 0.05, `the knees go soft ({angleBetween(hip, WRITTEN)})`)
+		end)
+	end)
+
+	t.test("on the move the gait keeps the legs even under a swing", function()
+		withRig("Knife", function(model)
+			local clip = owned({ stance = 1, waist = 1, leftArm = 1, rightArm = 1 })
+			local hip = run(model, clip, 120, Vector3.new(0, 0, -20))
+			t.truthy(angleBetween(hip, WRITTEN) > 0.05, `the gait has the hip ({angleBetween(hip, WRITTEN)})`)
+		end)
+	end)
+
+	t.test("the gait clip takes the legs on the move", function()
+		withRig("Knife", function(model)
+			local hip = run(model, owned({ gait = 1, waist = 1 }), 120, Vector3.new(0, 0, -20))
+			t.truthy(
+				angleBetween(hip, WRITTEN) < 1e-3,
+				`the hip is the clip's ({angleBetween(hip, WRITTEN)})`
+			)
+		end)
+	end)
+
+	t.test("the watch clip leaves the gun hold alone", function()
+		local alone: CFrame, watching: CFrame
+		withRig("Knife", function(model)
+			local _, shoulder = run(model, Clips.NONE, 90)
+			alone = shoulder
+		end)
+		withRig("Knife", function(model)
+			local _, shoulder = run(model, owned({ leftArm = 1 }), 90)
+			watching = shoulder
+		end)
+		t.truthy(
+			angleBetween(alone, watching) < 1e-3,
+			`the right arm holds ({angleBetween(alone, watching)})`
+		)
+	end)
+end
