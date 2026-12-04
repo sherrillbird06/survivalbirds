@@ -15,7 +15,7 @@ local LOOK: { [string]: { any } } = {
 	Tile = { M.CeramicTiles, rgb(212, 202, 176) },
 	Dado = { M.CeramicTiles, rgb(74, 64, 54) },
 	Lining = { M.CeramicTiles, rgb(176, 170, 152) },
-	Ochre = { M.Metal, rgb(188, 137, 53) },
+	Ochre = { M.Plastic, rgb(190, 138, 56) },
 	Plinth = { M.Slate, rgb(46, 46, 48) },
 	Tactile = { M.DiamondPlate, rgb(204, 166, 52) },
 	Iron = { M.Metal, rgb(44, 52, 48) },
@@ -164,7 +164,7 @@ for _, part in kit:GetDescendants() do
 		table.insert(missing, part.Name)
 		continue
 	end
-	if LOOK[piece] == nil and piece ~= "CarGlass" then
+	if LOOK[piece] == nil and SETS[piece] == nil and not GLASSY[piece] then
 		piece = piece:gsub("%d+$", "")
 	end
 	for _, c in part:GetChildren() do
@@ -183,7 +183,15 @@ for _, part in kit:GetDescendants() do
 		part.Color = look[2]
 		part.Transparency = look[3] or 0
 		part.Reflectance = look[4] or 0
-	elseif piece == "CarGlass" then
+	elseif SETS[piece] then
+		local set = SETS[piece]
+		part.Material = M.Plastic
+		local s = Instance.new("SurfaceAppearance")
+		s.ColorMap = "rbxassetid://" .. set[1]
+		s.NormalMap = "rbxassetid://" .. set[2]
+		s.RoughnessMap = "rbxassetid://" .. set[3]
+		s.Parent = part
+	elseif GLASSY[piece] then
 		local s = Instance.new("SurfaceAppearance")
 		s.ColorMap = GLASS[1]
 		s.RoughnessMap = GLASS[2]
