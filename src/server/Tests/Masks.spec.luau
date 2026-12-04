@@ -43,4 +43,12 @@ return function(t: Spec.T)
 		t.equal(Masks.hasGlass("MaskPV9Panorama"), true)
 		t.equal(Masks.hasGlass(nil), false, "no mask model yet")
 	end)
+
+	t.test("a mask goes on with the hands", function()
+		local at = Masks.SWAP_AT
+		t.truthy(
+			type(at) == "number" and at >= 0.3 and at <= 0.7,
+			`swapped as the hands reach the face ({at})`
+		)
+	end)
 end

@@ -8,6 +8,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
@@ -31,6 +32,8 @@ local AppearanceService = { priority = 15 }
 -- when the avatar can't be read: the classic Roblox face (Look's default), a mid skin tone, no hair
 local AVATAR_FALLBACK: AvatarLook.Body = { skin = AppearanceConfig.SKIN_TONES[3], hair = {} }
 local worn: { [Player]: string } = {} -- the gear each character was last dressed in (gearKey)
+local maskWorn: { [Player]: string } = {} -- the mask it was last dressed in, or "-"
+local swapUntil: { [Player]: number } = {} -- a mask going on or off: redress no sooner than this
 
 -- Which items are worn, slot by slot: a character is redressed when this changes.
 local function gearKey(player: Player): string
@@ -40,6 +43,11 @@ local function gearKey(player: Player): string
 		table.insert(key, if item then item.id else "-")
 	end
 	return table.concat(key, ",")
+end
+
+local function maskKey(player: Player): string
+	local item = InventoryService.getEquipped(player, "Mask")
+	return if item then item.id else "-"
 end
 
 local function savedLook(player: Player): AppearanceConfig.Appearance
@@ -83,6 +91,7 @@ local function dress(player: Player, character: Model)
 		-- reads which one it is
 		local mask = InventoryService.getEquipped(player, "Mask")
 		worn[player] = gearKey(player)
+		maskWorn[player] = maskKey(player)
 		Look.apply(character, look, avatar)
 		character:SetAttribute("MaskModel", if mask then Masks.forRarity(mask.rarity).asset else nil)
 	end
@@ -160,15 +169,33 @@ function AppearanceService.start()
 	for _, player in Players:GetPlayers() do
 		onPlayer(player)
 	end
-	-- putting gear on or taking it off redresses the character
+	-- putting gear on or taking it off redresses the character; a gas mask goes on or comes off with
+	-- the hands (MaskSwap, MaskSwapAt: the client plays Config/Clips MaskOn or MaskOff), so the
+	-- redress waits until they reach the face (a respawn's issued mask just appears)
 	InventoryService.Changed:Connect(function(player: Player)
 		local character = player.Character
-		if character and worn[player] ~= nil and worn[player] ~= gearKey(player) then
+		if character == nil or worn[player] == nil or worn[player] == gearKey(player) then
+			return
+		end
+		local now = os.clock()
+		local mask = maskKey(player)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if mask ~= maskWorn[player] and humanoid and humanoid.Health > 0 then
+			maskWorn[player] = mask
+			character:SetAttribute("MaskSwap", if mask ~= "-" then "On" else "Off")
+			character:SetAttribute("MaskSwapAt", Workspace:GetServerTimeNow())
+			swapUntil[player] = now + Masks.SWAP_AT
+			task.delay(Masks.SWAP_AT, redress, player)
+		elseif (swapUntil[player] or 0) > now then
+			task.delay(swapUntil[player] - now, redress, player)
+		else
 			redress(player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		worn[player] = nil
+		maskWorn[player] = nil
+		swapUntil[player] = nil
 		AvatarLook.forget(player.UserId)
 	end)
 	CollectionService:GetInstanceAddedSignal(WARDROBE_TAG):Connect(setupWardrobe)

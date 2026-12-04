@@ -310,9 +310,12 @@ def frames_of(clip):
     times = [i / fps for i in range(int(clip.duration * fps + 1e-6) + 1)]
     if clip.duration - times[-1] > 1e-4:
         times.append(clip.duration)  # always end exactly on the hold
+    keyed = getattr(clip, "export_joints", None)  # an arms-only clip keys only the arms it owns
     out = []
     for t in times:
         poses, _, _ = clip.sample(t)
+        if keyed is not None:
+            poses = {k: v for k, v in poses.items() if k in keyed}
         out.append((t, poses))
     return out
 

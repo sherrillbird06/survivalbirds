@@ -7,6 +7,11 @@
 -- The guard (melee): raising it snaps the parry out over the held block (looped until it drops),
 -- a parry landing beats the deflect over it, a hit on it the blocked shove; being parried or
 -- having the guard broken throws the recoil, fitted to the stun left.
+--
+-- Drawing a blade plays its draw out of the holster (fitted to the draw's action). The Body clips
+-- go with no weapon: the watch raised, held and lowered with WatchController, and the gas mask
+-- put on or taken off when the server says so (MaskSwap, MaskSwapAt; AppearanceService), with the
+-- left hand alone while a weapon is in the right.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,9 +22,11 @@ local Shared = ReplicatedStorage.Shared
 local Clips = require(Shared.Config.Clips)
 local Weapons = require(Shared.Config.Weapons)
 local MeleeConfig = require(Shared.Config.Melee)
+local Actions = require(Shared.Config.Actions)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
 local GuardController = require(script.Parent.GuardController)
+local WatchController = require(script.Parent.WatchController)
 
 type WeaponDef = Weapons.WeaponDef
 
@@ -30,6 +37,13 @@ local loadedFor: string? = nil
 -- the guard as last shown, and the stun the recoil was last played for
 local guardShown = false
 local stunSeen: number? = nil
+
+-- the Body clips, loaded on the character's Animator whatever is in hand
+local bodyTracks: { [string]: AnimationTrack } = {}
+local bodyFor: Animator? = nil
+local watchShown = false
+local maskSeen: unknown = nil
+local HANDOFF = 0.06 -- the watch's raise hands over to its hold this close to its end
 
 local GUARD_HELD = { "Block", "Parry", "Deflect", "Blocked" }
 local RECOIL_MIN = 0.4 -- a stun caught late still gets a readable recoil
@@ -116,6 +130,103 @@ local function play(name: string, fade: number, seconds: number?, keep: string?)
 	end
 end
 
+local function loadBody(): boolean
+	local target = animator()
+	if target == nil then
+		return false
+	end
+	if bodyFor == target then
+		return true
+	end
+	for _, track in bodyTracks do
+		track:Destroy()
+	end
+	table.clear(bodyTracks)
+	bodyFor = target
+	for name, id in Clips.BODY do
+		if id ~= "" then
+			local animation = Instance.new("Animation")
+			animation.Name = `{Clips.PREFIX}_Body_{name}`
+			animation.AnimationId = id
+			local ok, track = pcall(function()
+				return target:LoadAnimation(animation)
+			end)
+			if ok and track then
+				track.Priority = Clips.PRIORITY_OF[name] or Clips.PRIORITY
+				track.Looped = Clips.LOOPED[name] == true
+				bodyTracks[name] = track
+			else
+				warn(`[ClipController] couldn't load Body {name} ({id})`)
+			end
+		end
+	end
+	return true
+end
+
+local function playBody(name: string, fade: number)
+	local track: AnimationTrack? = bodyTracks[name]
+	if track then
+		track:Stop(0)
+		track:Play(fade)
+	end
+end
+
+local function stopBody(name: string, fade: number)
+	local track: AnimationTrack? = bodyTracks[name]
+	if track then
+		track:Stop(fade)
+	end
+end
+
+-- Each frame: the watch up, held (the raise hands over to the hold as it ends) and down.
+local function stepWatch()
+	local raised = WatchController.isRaised()
+	if not raised and not watchShown then
+		return
+	end
+	if not loadBody() then
+		return
+	end
+	local raise: AnimationTrack? = bodyTracks.WatchRaise
+	local hold: AnimationTrack? = bodyTracks.WatchHold
+	if raised and not watchShown then
+		stopBody("WatchLower", Clips.FIRE_FADE)
+		playBody("WatchRaise", Clips.FIRE_FADE)
+	elseif watchShown and not raised then
+		stopBody("WatchRaise", Clips.FIRE_FADE)
+		stopBody("WatchHold", Clips.FIRE_FADE)
+		playBody("WatchLower", Clips.FIRE_FADE)
+	elseif hold and not hold.IsPlaying then
+		local arrived = raise == nil
+			or not raise.IsPlaying
+			or (raise.Length > 0 and raise.TimePosition >= raise.Length - HANDOFF)
+		if arrived then
+			playBody("WatchHold", HANDOFF)
+			stopBody("WatchRaise", HANDOFF)
+		end
+	end
+	watchShown = raised
+end
+
+-- Each frame: a mask going on or coming off (the server stamps MaskSwapAt as it starts).
+local function stepMask()
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	local at = character:GetAttribute("MaskSwapAt")
+	if at == maskSeen then
+		return
+	end
+	maskSeen = at
+	if typeof(at) ~= "number" or not loadBody() then
+		return
+	end
+	local on = character:GetAttribute("MaskSwap") == "On"
+	local oneHand = WeaponController.getEquipped() ~= nil
+	playBody(`{if on then "MaskOn" else "MaskOff"}{if oneHand then "OneHand" else ""}`, Clips.FIRE_FADE)
+end
+
 local function isPlaying(name: string): boolean
 	local track: AnimationTrack? = tracks[name]
 	return track ~= nil and track.IsPlaying
@@ -166,6 +277,12 @@ end
 function ClipController.start()
 	WeaponController.EquippedChanged:Connect(function(def: WeaponDef?)
 		load(def)
+		if def and def.melee and tracks.Draw then
+			-- drawn from where it rides, in the time its draw action takes (ActionController)
+			local fromBack = MeleeConfig.setFor(def.id).sling.part == "UpperTorso"
+			local action = Actions.get(if fromBack then "DrawBack" else "DrawSheath")
+			play("Draw", Clips.FIRE_FADE, if action then action.duration else nil)
+		end
 	end)
 	WeaponController.ReloadStarted:Connect(function(def: WeaponDef, clearing: boolean, seconds: number)
 		load(def)
@@ -193,13 +310,27 @@ function ClipController.start()
 			play(beat, Clips.FIRE_FADE, Clips.TIMES[beat], "Block")
 		end
 	end)
-	RunService.RenderStepped:Connect(stepGuard)
-	player.CharacterAdded:Connect(function()
+	RunService.RenderStepped:Connect(function()
+		stepGuard()
+		stepWatch()
+		stepMask()
+	end)
+	local function spawned(character: Model)
+		maskSeen = character:GetAttribute("MaskSwapAt") -- a respawn's issued mask just appears
+	end
+	player.CharacterAdded:Connect(function(character: Model)
 		table.clear(tracks) -- the old Animator went with the old character
 		loadedFor = nil
 		guardShown = false
 		stunSeen = nil
+		table.clear(bodyTracks)
+		bodyFor = nil
+		watchShown = false
+		spawned(character)
 	end)
+	if player.Character then
+		spawned(player.Character)
+	end
 end
 
 return ClipController

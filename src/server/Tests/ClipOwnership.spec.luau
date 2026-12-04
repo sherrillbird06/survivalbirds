@@ -161,6 +161,32 @@ return function(t: Spec.T)
 		t.equal(Clips.TIMES.Recoil, Guard.PARRY_STUN, "the recoil is authored for the parry stun")
 	end)
 
+	t.test("every blade draws with its own clip", function()
+		for _, id in { "Knife", "ScrapMachete", "PipeClub" } do
+			local set = Clips.get(id)
+			local clip = if set then set.Draw else nil
+			t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `{id} Draw`)
+		end
+	end)
+
+	t.test("the watch and the mask have their clips", function()
+		for _, move in
+			{
+				"WatchRaise",
+				"WatchHold",
+				"WatchLower",
+				"MaskOn",
+				"MaskOff",
+				"MaskOnOneHand",
+				"MaskOffOneHand",
+			}
+		do
+			local clip = Clips.BODY[move]
+			t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `Body {move}`)
+		end
+		t.truthy(Clips.LOOPED.WatchHold == true, "the watch is held until put down")
+	end)
+
 	t.test("an owned stance is left to the clip while standing", function()
 		withRig("Knife", function(model)
 			local hip = run(model, owned({ stance = 1, waist = 1, leftArm = 1, rightArm = 1 }), 90)

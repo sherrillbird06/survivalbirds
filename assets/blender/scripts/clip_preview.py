@@ -71,6 +71,8 @@ def box(name, size, color):
 
 
 def load_weapon(root, weapon_id):
+    if weapon_id not in WEAPONS:  # the unarmed clips (the watch, the mask)
+        return {}, [], {}
     blend, parts, fixed = WEAPONS[weapon_id]
     path = os.path.join(root, "assets", "blender", blend)
     names = list(parts.values()) + fixed

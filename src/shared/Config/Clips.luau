@@ -170,6 +170,7 @@ local WEAPONS: { [string]: Set } = {
 		Deflect = "rbxassetid://108053417863020",
 		Blocked = "rbxassetid://106548117762976",
 		Recoil = "rbxassetid://135266107295699",
+		Draw = "rbxassetid://139362378816005",
 	},
 	ScrapMachete = {
 		Swing1 = "rbxassetid://139364626531440",
@@ -182,6 +183,7 @@ local WEAPONS: { [string]: Set } = {
 		Deflect = "rbxassetid://96159524963106",
 		Blocked = "rbxassetid://88487215361078",
 		Recoil = "rbxassetid://91078709332652",
+		Draw = "rbxassetid://140196503254268",
 	},
 	PipeClub = {
 		Swing1 = "rbxassetid://82962110525176",
@@ -193,6 +195,7 @@ local WEAPONS: { [string]: Set } = {
 		Deflect = "rbxassetid://134842883474710",
 		Blocked = "rbxassetid://103111635167366",
 		Recoil = "rbxassetid://140161423301940",
+		Draw = "rbxassetid://108851480142440",
 	},
 }
 Clips.WEAPONS = table.freeze(WEAPONS)
@@ -201,13 +204,14 @@ Clips.WEAPONS = table.freeze(WEAPONS)
 -- mask on and off (with both hands, or the left alone with a weapon in the right) and the run and
 -- crouch-walk loops (the Legs ones leave the arms to a weapon's hold).
 Clips.BODY = table.freeze({
-	WatchRaise = "",
-	WatchHold = "",
-	WatchLower = "",
-	MaskOn = "",
-	MaskOff = "",
-	MaskOnOneHand = "",
-	MaskOffOneHand = "",
+	-- assets/blender/scripts/action_clips.py
+	WatchRaise = "rbxassetid://102515382746509",
+	WatchHold = "rbxassetid://119434795125307",
+	WatchLower = "rbxassetid://77610417984459",
+	MaskOn = "rbxassetid://90386311778188",
+	MaskOff = "rbxassetid://89229256639816",
+	MaskOnOneHand = "rbxassetid://122143349551893",
+	MaskOffOneHand = "rbxassetid://95028844025736",
 	Run = "",
 	RunLegs = "",
 	CrouchWalk = "",

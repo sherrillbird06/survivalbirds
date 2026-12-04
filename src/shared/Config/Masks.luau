@@ -28,6 +28,9 @@ table.sort(ASSETS)
 local Masks = {}
 
 Masks.ASSETS = table.freeze(ASSETS)
+-- Seconds after a mask is put on or taken off that the character is redressed: with the redress's
+-- own 0.15 s coalesce, the mask changes as the hands reach the face (Config/Clips MaskOn, MaskOff).
+Masks.SWAP_AT = 0.45
 
 -- The mask a gas mask of this rarity is; an unknown rarity wears the Worn one.
 function Masks.forRarity(rarity: string): Mask
