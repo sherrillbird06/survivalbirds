@@ -4,6 +4,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
+local Foliage = require(ReplicatedStorage.Shared.Config.Foliage)
+local Map = require(ReplicatedStorage.Shared.Config.Map)
 local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
 
 -- The mean cover over a 200 x 200 grid of road at a given growth and edge.
@@ -95,5 +97,31 @@ return function(t: Spec.T)
 			sides[tree.side] += 1
 		end
 		t.truthy(sides[-1] > 0 and sides[1] > 0, "trees on both sides")
+	end)
+
+	t.test("every grown-over style is a district's style", function()
+		local styles: { [string]: boolean } = {}
+		for _, district in Map.DISTRICTS do
+			styles[district.style] = true
+		end
+		local any = false
+		for style, growth in Foliage.ROAD_GROWTH do
+			any = true
+			t.truthy(styles[style] == true, `{style} is a district style`)
+			t.truthy(growth >= 0 and growth <= 1, `{style} growth {growth}`)
+		end
+		t.truthy(any, "some styles grow")
+	end)
+
+	t.test("the road biome keeps to the cap", function()
+		t.truthy(Foliage.ROAD.perCell > 0 and Foliage.ROAD.perCell <= 40, `perCell {Foliage.ROAD.perCell}`)
+		for _, entry in Foliage.ROAD.plants do
+			local kit = entry.kit or "Groundcover"
+			t.truthy(kit == "Groundcover" or kit == "Flora", `{entry.name} from {kit}`)
+		end
+		t.truthy(
+			Foliage.ROAD_PARTS.Road == true and Foliage.ROAD_PARTS.Sidewalk == true,
+			"roads and sidewalks grow"
+		)
 	end)
 end

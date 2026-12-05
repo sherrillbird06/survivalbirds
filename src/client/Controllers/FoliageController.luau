@@ -2,8 +2,10 @@
 -- Dense ground cover round the player (Config/Foliage). The world is cut into cells; every cell
 -- within RADIUS of the camera is filled with plants chosen by a Random seeded from the cell, so
 -- the same cell always grows the same plants, for every player. A ray down finds the ground at
--- each spot, and its terrain material picks the biome; anything that isn't terrain (a road, a
--- floor, a roof) stays bare. Cells that fall out of range give their plants back to a pool.
+-- each spot, and its terrain material picks the biome. Roads and sidewalks (Foliage.ROAD_PARTS)
+-- grow the road biome where their district's roads are grown over (Util/RoadGrowth), counted
+-- apart from the terrain's plants; anything else (a floor, a roof) stays bare. Cells that fall
+-- out of range give their plants back to a pool.
 -- Cells are keyed by a number made from their coordinates: a Vector2 key is a new object every
 -- frame, so a table never finds it again and the same cells were refilled endlessly.
 
@@ -12,13 +14,15 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Foliage = require(ReplicatedStorage.Shared.Config.Foliage)
+local Map = require(ReplicatedStorage.Shared.Config.Map)
+local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
 
 local FoliageController = { priority = 92 }
 
-type Placed = { model: Model, name: string }
+type Placed = { model: Model, key: string }
 type Cell = { x: number, z: number, placed: { Placed } }
 
-local kit: Instance? = nil
+local kits: { [string]: Instance } = {}
 local folder: Folder
 local pools: { [string]: { Model } } = {}
 local cells: { [number]: Cell } = {}
@@ -26,11 +30,12 @@ local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 rays.IgnoreWater = false
 
-local function take(name: string): Model?
-	local pool = pools[name]
+local function take(key: string, kitName: string, name: string): Model?
+	local pool = pools[key]
 	if pool and #pool > 0 then
 		return table.remove(pool)
 	end
+	local kit = kits[kitName]
 	local source = kit and kit:FindFirstChild(name)
 	if source == nil or not source:IsA("Model") then
 		return nil
@@ -40,10 +45,10 @@ end
 
 local function give(placed: Placed)
 	placed.model.Parent = nil
-	local pool = pools[placed.name]
+	local pool = pools[placed.key]
 	if pool == nil then
 		pool = {}
-		pools[placed.name] = pool
+		pools[placed.key] = pool
 	end
 	table.insert(pool, placed.model)
 end
@@ -67,35 +72,55 @@ local function cellKey(x: number, z: number): number
 	return (x + 32768) * 65536 + (z + 32768)
 end
 
+-- Stands one plant from `biome` at the hit, scaled and turned by the cell's Random.
+local function grow(rng: Random, biome: Foliage.Biome, hit: RaycastResult, placed: { Placed })
+	local entry = pick(rng, biome.plants)
+	local kitName = entry.kit or "Groundcover"
+	local key = kitName .. "/" .. entry.name
+	local model = take(key, kitName, entry.name)
+	if model then
+		local scale = rng:NextNumber(entry.scale[1], entry.scale[2])
+		if math.abs(model:GetScale() - scale) > 0.01 then
+			model:ScaleTo(scale)
+		end
+		local frame = CFrame.lookAlong(
+			hit.Position,
+			Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit,
+			hit.Normal
+		)
+		model:PivotTo(frame)
+		model.Parent = folder
+		table.insert(placed, { model = model, key = key })
+	end
+end
+
 local function fill(cx: number, cz: number)
 	local placed: { Placed } = {}
 	cells[cellKey(cx, cz)] = { x = cx, z = cz, placed = placed }
 	local size = Foliage.CELL
 	local rng = Random.new((cx * 73856093 + cz * 19349663 + Foliage.SEED) % 2147483647)
 	local x0, z0 = cx * size, cz * size
+	local onTerrain, onRoad = 0, 0
 	for _ = 1, Foliage.SAMPLES do
 		local x, z = x0 + rng:NextNumber(0, size), z0 + rng:NextNumber(0, size)
 		local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -900, 0), rays)
-		if hit and hit.Instance == Workspace.Terrain then
+		local part = hit and hit.Instance
+		if hit and part == Workspace.Terrain then
 			local biome = Foliage.BIOMES[hit.Material.Name]
-			if biome and #placed < biome.perCell then
-				local entry = pick(rng, biome.plants)
-				local model = take(entry.name)
-				if model then
-					local scale = rng:NextNumber(entry.scale[1], entry.scale[2])
-					if math.abs(model:GetScale() - scale) > 0.01 then
-						model:ScaleTo(scale)
-					end
-					local up = hit.Normal
-					local frame = CFrame.lookAlong(
-						hit.Position,
-						Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit,
-						up
-					)
-					model:PivotTo(frame)
-					model.Parent = folder
-					table.insert(placed, { model = model, name = entry.name })
-				end
+			if biome and onTerrain < biome.perCell then
+				onTerrain += 1
+				grow(rng, biome, hit, placed)
+			end
+		elseif hit and part and part:IsA("BasePart") and Foliage.ROAD_PARTS[part.Name] then
+			local district = Map.districtAt(hit.Position.X, hit.Position.Z)
+			local growth = if district then Foliage.ROAD_GROWTH[district.style] or 0 else 0
+			local edge = RoadGrowth.edge(part.CFrame, part.Size, hit.Position)
+			if
+				rng:NextNumber() < RoadGrowth.cover(growth, hit.Position.X, hit.Position.Z, edge)
+				and onRoad < Foliage.ROAD.perCell
+			then
+				onRoad += 1
+				grow(rng, Foliage.ROAD, hit, placed)
 			end
 		else
 			rng:NextNumber() -- keep the sequence the same whatever was hit
@@ -115,9 +140,14 @@ end
 
 function FoliageController.start()
 	local assets = ReplicatedStorage:WaitForChild("Assets", 30)
-	kit = assets and assets:WaitForChild("Groundcover", 30)
-	if kit == nil then
+	local groundcover = assets and assets:WaitForChild("Groundcover", 30)
+	if assets == nil or groundcover == nil then
 		return
+	end
+	kits.Groundcover = groundcover
+	local flora = assets:FindFirstChild("Flora")
+	if flora then
+		kits.Flora = flora
 	end
 	folder = Instance.new("Folder")
 	folder.Name = "Groundcover"
