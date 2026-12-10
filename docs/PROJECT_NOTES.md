@@ -61,6 +61,12 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
 Travel in Studio can't teleport: a train or gate says "WOULD TRAVEL TO …". The QA hook's `board`,
 `climb`, `down` and `travelling` drive it (Studio's synthetic key presses don't trigger prompts).
 
+Release 29 (2026-12-10, the hub only, at the owner's request): release 28's hub file synced to the repo
+(commit d40c77b: the combat HUD, gun and hit feel, the shot tails, the blade whoosh on its marker,
+the K-91's moving bolt), `Map.AREA = "Hub"`, Game.luau kept at the committed 0.19.0 (the held
+0.20.0 note describes the roads, which only a rebake of the surface places ships), and published
+over the Undercroft. The surface places still run release 28; no save format changed between them.
+
 The live game (still private: you, collaborators and invited early testers) is release 28
 (0.19.0, the Undercroft rebuilt as a lit metro station), published to all four places on 2026-12-04
 (releases 26 and 27, 0.17.0 and 0.18.0, earlier the same day): Undercroft, North (288k instances), Suburbs
