@@ -47,6 +47,24 @@ function CombatHud.holdFill(heldFor: number?, duration: number): number
 	return math.clamp(heldFor / duration, 0, 1)
 end
 
+-- A dark backing's transparency as its widget fades: its own see-through strength (`base`) at
+-- full alpha, gone at none. Backings fade here rather than in a CanvasGroup, which clips them to
+-- the widget and washes their black out to grey.
+function CombatHud.backingTransparency(base: number, alpha: number): number
+	return 1 - (1 - base) * math.clamp(alpha, 0, 1)
+end
+
+-- The strengths (0..1) of `count` strips that make a backing's soft edge, outermost first: a
+-- smoothstep sampled at each strip's middle, so the edge has no hard line.
+function CombatHud.featherStrengths(count: number): { number }
+	local strengths = {}
+	for index = 1, count do
+		local t = (index - 0.5) / count
+		strengths[index] = t * t * (3 - 2 * t)
+	end
+	return strengths
+end
+
 local KEY_NAMES: { [string]: string } = {
 	LeftShift = "SHIFT",
 	RightShift = "SHIFT",

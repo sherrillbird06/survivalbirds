@@ -63,4 +63,23 @@ return function(t: Spec.T)
 		t.equal(CombatHud.keyLabel("Space", " "), "SPACE", "a blank layout string")
 		t.equal(CombatHud.keyLabel("Backquote", "`"), "`", "a symbol from the layout")
 	end)
+
+	t.test("a backing fades with its widget from its own see-through strength", function()
+		t.near(CombatHud.backingTransparency(0.55, 1), 0.55, 1e-6, "shown")
+		t.near(CombatHud.backingTransparency(0.55, 0), 1, 1e-6, "hidden")
+		t.near(CombatHud.backingTransparency(0.55, 0.4), 0.82, 1e-6, "idle")
+		t.near(CombatHud.backingTransparency(0.55, 1.3), 0.55, 1e-6, "clamped high")
+		t.near(CombatHud.backingTransparency(0.55, -0.2), 1, 1e-6, "clamped low")
+	end)
+
+	t.test("a backing's feathered edge steps up smoothly from nothing to full", function()
+		local steps = CombatHud.featherStrengths(4)
+		t.equal(#steps, 4, "one strength per strip")
+		t.near(steps[1], 0.04296875, 1e-6, "outermost strip is faint")
+		t.near(steps[2], 0.31640625, 1e-6, "second strip")
+		for index = 1, 4 do
+			t.near(steps[index] + steps[5 - index], 1, 1e-6, `symmetric about the middle at {index}`)
+		end
+		t.equal(#CombatHud.featherStrengths(0), 0, "no strips")
+	end)
 end

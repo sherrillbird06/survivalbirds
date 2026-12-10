@@ -15,6 +15,9 @@ local HudStyle = {}
 HudStyle.FONT = Font.new(CONDENSED, Enum.FontWeight.Medium)
 HudStyle.FONT_BOLD = Font.new(CONDENSED, Enum.FontWeight.Bold)
 HudStyle.WHITE = WHITE
+HudStyle.BLACK = BLACK
+-- The backing's see-through strength at full alpha.
+HudStyle.BACKING = 0.55
 
 local function rule(sheet: StyleSheet, selector: string, priority: number, properties: { [string]: any })
 	local made = Instance.new("StyleRule")
@@ -47,7 +50,7 @@ local function build(): StyleSheet
 		sheet,
 		".HudBacking",
 		1,
-		{ BackgroundColor3 = BLACK, BackgroundTransparency = 0.55, BorderSizePixel = 0 }
+		{ BackgroundColor3 = BLACK, BackgroundTransparency = HudStyle.BACKING, BorderSizePixel = 0 }
 	)
 	sheet.Parent = ReplicatedStorage
 	return sheet

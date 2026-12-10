@@ -1,11 +1,14 @@
 --!strict
 -- What's on screen while playing (brief §7.2): one ScreenGui assembled from small widgets. Each
 -- widget's mount(gui) builds its instances and may return a per-frame update.
--- There is no HUD (owner's call, 2026-11-16): no bars, hotbar, ammo count, crosshair, tracker or
--- hit markers. What's left is what happens to you, not a readout: messages (pickups, warnings),
--- the red at the screen's edge when you're hurt, and the mask's rim and fog (Radiation). Your
--- weapons are what's on your back, in your holster and in your sheath (keys 1, 2, 3; V puts away).
--- The other widgets' modules stay in the folder, unmounted.
+-- No HUD while unarmed (owner's calls, 2026-11-16 and 2026-12-10): exploring shows only what
+-- happens to you, not a readout: messages (pickups, warnings), the red at the screen's edge when
+-- you're hurt, the mask's rim and fog (Radiation), and E prompts on the things you can use.
+-- With a weapon out (keys 1, 2, 3; V puts it away), a compact combat HUD fades in on its own
+-- ScreenGui, AG_Combat: the reticle, hit marks and kill lines, and the weapon, ammo and health
+-- cluster bottom right. It dims after a few idle seconds and fades out on a holster. There are
+-- still no bars, hotbar, tracker or damage numbers. The other widgets' modules stay in the
+-- folder, unmounted.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -42,6 +45,8 @@ local hurtAt = -math.huge
 
 -- Text drawn through a CanvasGroup goes soft (its texture's resolution is capped), so a holder's
 -- pieces sit in the holder itself at full strength and move into a CanvasGroup only to fade.
+-- Backings (attribute Backing) stay out of it: the group would clip them to the holder and turn
+-- their black grey, so they fade by their own transparency instead.
 local function fade(holder: GuiObject, alpha: number)
 	local found = holder:FindFirstChild("Fader")
 	local fader: CanvasGroup
@@ -59,7 +64,7 @@ local function fade(holder: GuiObject, alpha: number)
 		local from: Instance = if fading then holder else fader
 		local to: Instance = if fading then fader else holder
 		for _, child in from:GetChildren() do
-			if child ~= fader and not child:IsA("UIComponent") then
+			if child ~= fader and not child:IsA("UIComponent") and not child:GetAttribute("Backing") then
 				child.Parent = to
 			end
 		end
@@ -67,6 +72,17 @@ local function fade(holder: GuiObject, alpha: number)
 	end
 	fader.Visible = fading
 	fader.GroupTransparency = 1 - alpha
+	for _, child in holder:GetChildren() do
+		if child:GetAttribute("Backing") then
+			for _, strip in child:GetChildren() do
+				local strength = strip:GetAttribute("Strength")
+				if strip:IsA("GuiObject") and type(strength) == "number" then
+					strip.BackgroundTransparency =
+						CombatHud.backingTransparency(HudStyle.BACKING, alpha * strength)
+				end
+			end
+		end
+	end
 end
 
 local function watchHealth(character: Model)

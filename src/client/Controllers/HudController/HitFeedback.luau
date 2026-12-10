@@ -9,9 +9,10 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
+local CombatHud = require(Shared.Util.CombatHud)
 local HudStyle = require(script.Parent.HudStyle)
 
-type Popup = { label: TextLabel, startedAt: number }
+type Popup = { line: Frame, label: TextLabel, startedAt: number }
 
 local MARKER_TIME = 0.25
 local MARKER_DIAMETER = 30
@@ -90,16 +91,30 @@ function HitFeedback.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())
 
 	local function popup(text: string)
 		popupOrder += 1
+		-- On the same dark see-through backing as the prompts, so it reads on pale tile.
+		local line = Instance.new("Frame")
+		line.AutomaticSize = Enum.AutomaticSize.XY
+		line.Size = UDim2.fromOffset(0, 0)
+		line.LayoutOrder = popupOrder
+		line.BackgroundColor3 = HudStyle.BLACK
+		line.BackgroundTransparency = HudStyle.BACKING
+		line.BorderSizePixel = 0
+		line.Parent = popupList
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 6)
+		pad.PaddingRight = UDim.new(0, 6)
+		pad.PaddingTop = UDim.new(0, 2)
+		pad.PaddingBottom = UDim.new(0, 2)
+		pad.Parent = line
 		local label = Instance.new("TextLabel")
 		label.AutomaticSize = Enum.AutomaticSize.XY
 		label.Size = UDim2.fromOffset(0, 16)
 		label.Text = text
-		label.LayoutOrder = popupOrder
 		HudStyle.tag(label, "Hud", "HudSmall")
-		label.Parent = popupList
-		table.insert(popups, { label = label, startedAt = os.clock() })
+		label.Parent = line
+		table.insert(popups, { line = line, label = label, startedAt = os.clock() })
 		while #popups > POPUP_LIMIT do
-			popups[1].label:Destroy()
+			popups[1].line:Destroy()
 			table.remove(popups, 1)
 		end
 	end
@@ -123,10 +138,13 @@ function HitFeedback.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())
 			local entry = popups[index]
 			local alpha = (now - entry.startedAt) / POPUP_TIME
 			if alpha >= 1 then
-				entry.label:Destroy()
+				entry.line:Destroy()
 				table.remove(popups, index)
 			elseif alpha > 0.7 then
-				entry.label.TextTransparency = (alpha - 0.7) / 0.3
+				local fadeOut = (alpha - 0.7) / 0.3
+				entry.label.TextTransparency = fadeOut
+				entry.line.BackgroundTransparency =
+					CombatHud.backingTransparency(HudStyle.BACKING, 1 - fadeOut)
 			end
 		end
 	end

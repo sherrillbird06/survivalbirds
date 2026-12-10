@@ -35,6 +35,12 @@ local SILHOUETTE_FOV = 12
 local SILHOUETTE_SKIP: { [string]: boolean } = { Sling = true }
 local VIEW_SIZE = Vector2.new(190, 56)
 local GEAR_EVERY = 0.5 -- seconds between checks of the worn helmet and vest
+-- The dark backing reaches this far past the cluster's top-left, and fades out over its top
+-- FEATHER_HEIGHT pixels (in FEATHER_STRIPS strips) and its left FEATHER_SHARE.
+local BACKING_REACH = Vector2.new(90, 50)
+local FEATHER_HEIGHT = 56
+local FEATHER_STRIPS = 8
+local FEATHER_SHARE = 0.34
 
 local player = Players.LocalPlayer
 
@@ -94,6 +100,48 @@ end
 
 -- A small flat glyph built from frames: a helmet's dome over its brim, or a vest's body with
 -- two shoulder straps.
+-- Dark see-through backing behind the cluster, so its white reads on pale tile and fog as well
+-- as on dark walls. A UIGradient feathers one direction only, so the left edge is a gradient
+-- and the top edge is a stack of strips stepping up in strength. HudController's fade() sets
+-- each strip's transparency from its Strength, outside the CanvasGroup (which would clip it).
+local function backing(holder: Frame)
+	local container = Instance.new("Frame")
+	container.Name = "Backing"
+	container.AnchorPoint = Vector2.new(1, 1)
+	container.Position = UDim2.new(1, MARGIN, 1, MARGIN)
+	container.Size = UDim2.new(1, BACKING_REACH.X + MARGIN, 1, BACKING_REACH.Y + MARGIN)
+	container.BackgroundTransparency = 1
+	container.ZIndex = 0
+	container:SetAttribute("Backing", true)
+	container.Parent = holder
+	local leftEdge = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(FEATHER_SHARE * 0.35, 0.75),
+		NumberSequenceKeypoint.new(FEATHER_SHARE * 0.7, 0.25),
+		NumberSequenceKeypoint.new(FEATHER_SHARE, 0),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	local stripHeight = FEATHER_HEIGHT / FEATHER_STRIPS
+	local function strip(position: UDim2, size: UDim2, strength: number)
+		local frame = Instance.new("Frame")
+		frame.Position = position
+		frame.Size = size
+		frame.BackgroundColor3 = HudStyle.BLACK
+		frame.BackgroundTransparency = CombatHud.backingTransparency(HudStyle.BACKING, strength)
+		frame.BorderSizePixel = 0
+		frame.ZIndex = 0
+		frame:SetAttribute("Strength", strength)
+		frame.Parent = container
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = leftEdge
+		gradient.Parent = frame
+	end
+	for index, strength in CombatHud.featherStrengths(FEATHER_STRIPS) do
+		strip(UDim2.fromOffset(0, (index - 1) * stripHeight), UDim2.new(1, 0, 0, stripHeight), strength)
+	end
+	strip(UDim2.fromOffset(0, FEATHER_HEIGHT), UDim2.new(1, 0, 1, -FEATHER_HEIGHT), 1)
+end
+
 local function glyph(parent: Instance, kind: "Helmet" | "Vest", x: number): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = kind
@@ -224,6 +272,8 @@ function CombatCluster.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> (
 	holder.Parent = combat
 	local scale = Instance.new("UIScale")
 	scale.Parent = holder
+
+	backing(holder)
 
 	local health = arc(holder, "Health", HEALTH_RADIUS, Vector2.new(6, 2))
 	local stamina = arc(holder, "Stamina", STAMINA_RADIUS, Vector2.new(4, 1))
