@@ -20,7 +20,7 @@ CaptureSpots.LIST = {
 	North = {
 		spot("Ridge", -6272, -2432, -5800, 6, -2700),
 		spot("Reservoir", 1664, -6272, 200, 4, -6272),
-		spot("Financial", -1408, -3456, -900, 20, -3000),
+		spot("Financial", -1344, -3456, -900, 20, -3300),
 		spot("RailYard", 4224, -6016, 5400, 4, -6016),
 		spot("FinancialPlaza", -2300, -3700, -1900, 6, -3500),
 		spot("EmptyReservoirMeadow", 2432, -5504, 2000, 6, -6000),
@@ -28,7 +28,7 @@ CaptureSpots.LIST = {
 		spot("EmptyRidgeForest", -4736, -1664, -4300, 6, -2000),
 		spot("RoadAlong", -1100, -3008, -300, 6, -3008),
 		spot("BuildingFront", -1344, -3200, -1220, 18, -3200),
-		spot("Junction", -1304, -3352, -1344, 2, -3392),
+		spot("Junction", -1338, -3330, -1344, 2, -3400),
 		spot("BorderFinancialRail", 3072, -2600, 3072, 6, -3600),
 	},
 	Suburbs = {
