@@ -82,6 +82,5 @@ Facades.ROAD = table.freeze({
 	alongV = "rbxassetid://127430768238873",
 	length = 40,
 })
-Facades.CROSSWALK = table.freeze({ texture = "rbxassetid://111470201261658", depth = 9 })
 
 return table.freeze(Facades)

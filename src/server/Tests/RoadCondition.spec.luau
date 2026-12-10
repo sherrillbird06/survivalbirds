@@ -155,4 +155,18 @@ return function(t: Spec.T)
 		t.equal(RoadCondition.surface("City", 0.1), "AG_RoadSound", "sound at 0.1")
 		t.equal(RoadCondition.surface("City", 0.95), "AG_RoadFailing", "failing at 0.95")
 	end)
+	t.test("every wear has all seven markings, each its own image", function()
+		local seen: { [string]: string } = {}
+		for _, wear in { "Crisp", "Faded", "Gone" } do
+			local set = (Roads.MARKS :: any)[wear] :: { [string]: string }
+			t.truthy(set ~= nil, `marks for {wear}`)
+			for _, kind in { "centre", "dashed", "edge", "stop", "zebra", "arrow", "box" } do
+				local id = set[kind]
+				t.truthy(string.match(id, "^rbxassetid://%d+$") ~= nil, `{wear} {kind} is {id}`)
+				t.truthy(seen[id] == nil, `{wear} {kind} repeats {seen[id]}`)
+				seen[id] = `{wear} {kind}`
+			end
+		end
+		t.truthy(Roads.MARK_TILE > 0 and Roads.ZEBRA.depth > 0, "mark tile and zebra depth")
+	end)
 end

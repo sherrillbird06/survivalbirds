@@ -14,6 +14,7 @@ export type Marks = {
 	stop: string,
 	zebra: string,
 	arrow: string,
+	box: string,
 }
 
 -- The class a city style's grid is laid as.
@@ -51,16 +52,42 @@ Roads.SURFACES = {
 	Track = { "AG_RoadGravel", "AG_RoadGravel", "AG_RoadDirt", "AG_RoadDirt" },
 } :: { [Class]: { string } }
 
--- Marking decals by wear (texture ids). Empty until the markings are uploaded; a bed skips an
--- empty one.
-local function marks(): Marks
-	return { centre = "", dashed = "", edge = "", stop = "", zebra = "", arrow = "" }
-end
+-- Marking Textures by wear (assets/textures/build_road_tex.py). centre, dashed and edge span the
+-- road's whole width (V) and repeat every MARK_TILE studs along it (U); stop spans half the road,
+-- zebra the whole crossing, arrow a lane pair (U across, V along, pointing toward V = 0, the left
+-- turn in the lane at U = 0), box a whole junction. On an unrotated part's Top face V = 0 is its
+-- +Z end and U = 0 its +X side, so an unrotated arrow piece serves traffic heading +Z.
 Roads.MARKS = {
-	Crisp = marks(),
-	Faded = marks(),
-	Gone = marks(),
+	Crisp = {
+		centre = "rbxassetid://93233168638740",
+		dashed = "rbxassetid://133352237621232",
+		edge = "rbxassetid://116641791950847",
+		stop = "rbxassetid://88721654194967",
+		zebra = "rbxassetid://83299120261528",
+		arrow = "rbxassetid://111215834013154",
+		box = "rbxassetid://106745132567576",
+	},
+	Faded = {
+		centre = "rbxassetid://129139345889288",
+		dashed = "rbxassetid://88028199593109",
+		edge = "rbxassetid://71221134587341",
+		stop = "rbxassetid://101103974385645",
+		zebra = "rbxassetid://72031727287708",
+		arrow = "rbxassetid://117197936244336",
+		box = "rbxassetid://70641125555080",
+	},
+	Gone = {
+		centre = "rbxassetid://117936408497617",
+		dashed = "rbxassetid://100284721949727",
+		edge = "rbxassetid://82639246033226",
+		stop = "rbxassetid://108313480096436",
+		zebra = "rbxassetid://105481310724085",
+		arrow = "rbxassetid://83499450492545",
+		box = "rbxassetid://112977401980284",
+	},
 } :: { [Wear]: Marks }
+Roads.MARK_TILE = 40 -- studs of road one centre, dashed or edge tile covers (12 of paint a dash)
+Roads.ZEBRA = { depth = 9 } -- studs along the road a crossing's bars run
 
 -- What a road sheds, per 1,000 square studs at condition 1 (fewer as condition falls).
 Roads.DETAIL_RATES = {

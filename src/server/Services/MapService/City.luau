@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Facades = require(ReplicatedStorage.Shared.Config.Facades)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
+local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
 local Buildings = require(script.Parent.Buildings)
 local CityDressing = require(script.Parent.CityDressing)
 local Dressing = require(script.Parent.Dressing)
@@ -475,17 +477,19 @@ local function furniture(parent: Instance, inner: Rect)
 	end
 end
 
--- Crosswalks on the four arms of a crossing, and a traffic signal on its corner.
-local function crossing(parent: Instance, x: number, z: number, half: number, road: number)
+-- Crosswalks on the four arms of a crossing, worn as the roads of a district of `age` are
+-- there, and a traffic signal on its corner.
+local function crossing(parent: Instance, x: number, z: number, half: number, road: number, age: number)
 	local rng = Dressing.rng
 	local top = 0.64
 	local offset = half + 6
+	local wear: Roads.Wear = RoadCondition.wear(RoadCondition.at(x, z, age))
 	for _, side in { -1, 1 } do
 		if rng:NextNumber() < STREET.crosswalkChance and not blocked(x, z + side * offset, road / 2) then
-			Dressing.crosswalk(parent, Vector3.new(x, top, z + side * offset), road, false)
+			Dressing.crosswalk(parent, Vector3.new(x, top, z + side * offset), road, false, wear)
 		end
 		if rng:NextNumber() < STREET.crosswalkChance and not blocked(x + side * offset, z, road / 2) then
-			Dressing.crosswalk(parent, Vector3.new(x + side * offset, top, z), road, true)
+			Dressing.crosswalk(parent, Vector3.new(x + side * offset, top, z), road, true, wear)
 		end
 	end
 	if rng:NextNumber() < STREET.signalChance and not blocked(x, z, half + 8) then
@@ -579,7 +583,7 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 			kerbs(parent, inner, overgrowth)
 			planting(parent, inner, footprints, overgrowth)
 			furniture(parent, inner)
-			crossing(parent, xs[i], zs[j], half, style.road)
+			crossing(parent, xs[i], zs[j], half, style.road, Roads.AGE[district.style] or 0.6)
 			if foggyStreets then
 				CityDressing.barriers(parent, Vector3.new(xs[i], 0, zs[j]), style.road)
 			end

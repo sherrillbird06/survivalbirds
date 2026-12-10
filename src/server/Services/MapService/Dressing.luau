@@ -14,6 +14,7 @@ local Facades = require(ReplicatedStorage.Shared.Config.Facades)
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 
 local TUNING = Props.DRESSING
 local MOSS = Color3.fromRGB(72, 92, 50)
@@ -453,9 +454,17 @@ function Dressing.roadMarks(road: BasePart, alongX: boolean, width: number)
 	texture.Parent = road
 end
 
--- Zebra bars across a road, `width` wide, in the road's own direction when `alongX` is false.
-function Dressing.crosswalk(parent: Instance, position: Vector3, width: number, alongX: boolean)
-	local walk = Facades.CROSSWALK
+-- Zebra bars across a road, `width` wide, in the road's own direction when `alongX` is false,
+-- as worn as `wear` (Roads.MARKS).
+function Dressing.crosswalk(
+	parent: Instance,
+	position: Vector3,
+	width: number,
+	alongX: boolean,
+	wear: Roads.Wear
+)
+	local texture = Roads.MARKS[wear].zebra
+	local depth = Roads.ZEBRA.depth
 	local part = Instance.new("Part")
 	part.Name = "Crosswalk"
 	part.Anchored = true
@@ -464,14 +473,14 @@ function Dressing.crosswalk(parent: Instance, position: Vector3, width: number, 
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(width, 0.05, walk.depth)
+	part.Size = Vector3.new(width, 0.05, depth)
 	part.CFrame = CFrame.new(position) * CFrame.Angles(0, if alongX then math.pi / 2 else 0, 0)
-	local texture = Instance.new("Texture")
-	texture.Texture = walk.texture
-	texture.Face = Enum.NormalId.Top
-	texture.StudsPerTileU = width
-	texture.StudsPerTileV = walk.depth
-	texture.Parent = part
+	local bars = Instance.new("Texture")
+	bars.Texture = texture
+	bars.Face = Enum.NormalId.Top
+	bars.StudsPerTileU = width
+	bars.StudsPerTileV = depth
+	bars.Parent = part
 	part.Parent = parent
 end
 
