@@ -194,7 +194,8 @@ local function track(instance: Instance)
 				local direction = instance:GetAttribute("HitDir")
 				local power = instance:GetAttribute("HitPower")
 				if typeof(direction) == "Vector3" and type(power) == "number" then
-					poser:hit(direction, if instance == player.Character then power * LOCAL_FLINCH else power)
+					local scale = if instance == player.Character then LOCAL_FLINCH else 1
+					poser:hit(direction, power * scale, instance:GetAttribute("HitHead") == true)
 				end
 			end)
 			instance:GetAttributeChangedSignal("Reloading"):Connect(function()

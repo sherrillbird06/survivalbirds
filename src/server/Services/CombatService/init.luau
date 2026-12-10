@@ -305,6 +305,7 @@ function CombatService.damage(
 		local seq = victim:GetAttribute("HitSeq")
 		victim:SetAttribute("HitDir", direction)
 		victim:SetAttribute("HitPower", power)
+		victim:SetAttribute("HitHead", headshot == true)
 		victim:SetAttribute("HitSeq", (if type(seq) == "number" then seq else 0) + 1)
 	end
 	local victimPlayer = Players:GetPlayerFromCharacter(victim)

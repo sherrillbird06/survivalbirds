@@ -44,8 +44,9 @@ export type Input = {
 export type Poser = {
 	remove: (self: Poser) -> (),
 	apply: (self: Poser, dt: number, input: Input) -> (),
-	-- A round hit this rig: `direction` is the shot's travel direction in world space.
-	hit: (self: Poser, direction: Vector3, power: number) -> (),
+	-- A round hit this rig: `direction` is the shot's travel direction in world space; `head` if it
+	-- was a headshot, which snaps the head back as well.
+	hit: (self: Poser, direction: Vector3, power: number, head: boolean?) -> (),
 	-- The weapon in hand fired.
 	fired: (self: Poser) -> (),
 }
@@ -90,6 +91,10 @@ local WATCH_KEYS: { WatchKey } = {
 local WATCH_HOLD = 0.44 -- seconds to get it up; then it's held there, breathing
 local WATCH_LOWER_RATE = 1.7 -- lowering runs this many times faster
 local FLINCH_DEGREES = 34
+-- A headshot snaps the head back about 14 degrees. For an impulse into this spring (damping 0.5) the
+-- peak is 0.546 / frequency of the kick, so the kick is the degrees times frequency / 0.546.
+local NECK_SPRING = table.freeze({ frequency = 13, damping = 0.5 })
+local NECK_KICK = 14 * NECK_SPRING.frequency / 0.546
 local GAIT = Movement.GAIT
 local rad = math.rad
 
@@ -173,6 +178,19 @@ end
 
 local Pose = {}
 
+Pose.NECK_SPRING = NECK_SPRING
+
+-- The flinch's kick for a round that hit: `into` is the shot's direction in the root's space (+Z
+-- from in front). Returns the body spring's velocity (x bent back, y twisted, z tipped) and the
+-- neck's, in degrees per second: none unless it was a headshot.
+function Pose.flinchKick(into: Vector3, power: number, head: boolean): (Vector3, number)
+	local strength = (0.35 + power) * FLINCH_DEGREES * 22 -- velocity: the spring turns it into degrees
+	-- shot from in front (into = +Z) bends the body back; from the side, it twists and tips away
+	local body = Vector3.new(into.Z, -into.X * 0.9, -into.X) * strength
+	-- the head goes back from a shot in front or to the side, forward from one behind
+	return body, if not head then 0 elseif into.Z < -0.3 then -NECK_KICK else NECK_KICK
+end
+
 -- Where a melee move has the blade at `phase`: eased between its keys (Config/Melee).
 local function sampleMove(keys: { MeleeConfig.Key }, phase: number): (Vector3, Vector3, number, number)
 	local a, b = keys[1], keys[#keys]
@@ -231,6 +249,8 @@ function Pose.new(rig: Model): Poser?
 	local recoil = Spring.new(0, 26, 0.6)
 	-- x: bent back (+) or forward (-) by the hit, y: twisted, z: leaning sideways
 	local flinch = Spring.vector(Vector3.zero, 13, 0.5)
+	-- a headshot throws the head back (degrees)
+	local neckSnap = Spring.new(0, NECK_SPRING.frequency, NECK_SPRING.damping)
 	-- a heavy hit buckles the knees for a moment
 	local buckle = Spring.new(0, 9, 0.55)
 	local gait = Spring.new(0, 8, 1)
@@ -560,15 +580,14 @@ function Pose.new(rig: Model): Poser?
 		table.clear(applied)
 	end
 
-	function poser.hit(_self: Poser, direction: Vector3, power: number)
+	function poser.hit(_self: Poser, direction: Vector3, power: number, head: boolean?)
 		local root = rig:FindFirstChild("HumanoidRootPart")
 		if root == nil or not root:IsA("BasePart") then
 			return
 		end
-		local into = root.CFrame:VectorToObjectSpace(direction)
-		local strength = (0.35 + power) * FLINCH_DEGREES * 22 -- velocity: the spring turns it into degrees
-		-- shot from in front (into = +Z) bends the body back; from the side, it twists and tips away
-		flinch.velocity += Vector3.new(into.Z, -into.X * 0.9, -into.X) * strength
+		local body, neck = Pose.flinchKick(root.CFrame:VectorToObjectSpace(direction), power, head == true)
+		flinch.velocity += body
+		neckSnap.velocity += neck
 		buckle.velocity += math.max(0, power - 0.25) * 9
 	end
 
@@ -619,6 +638,7 @@ function Pose.new(rig: Model): Poser?
 		supportHand:step(dt)
 		recoil:step(dt)
 		local f = flinch:step(dt)
+		local snapped = neckSnap:step(dt)
 		local k = math.max(0, buckle:step(dt))
 		flinchNow, leanNow = f, l
 
@@ -913,6 +933,11 @@ function Pose.new(rig: Model): Poser?
 					set("Root", hips:Inverse() * CFrame.new(0, rise, 0) * hips)
 				end
 			end
+		end
+
+		-- Last, so nothing blended over the neck above takes it back out (a rig with no Neck skips it).
+		if math.abs(snapped) > 1e-3 then
+			set("Neck", CFrame.Angles(rad(snapped), 0, 0))
 		end
 	end
 
