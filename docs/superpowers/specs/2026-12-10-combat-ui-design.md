@@ -169,3 +169,88 @@ sounds louder than they are now: the tail adds length, not volume.
 
 The exact offsets, angles and timings within the numbers above, the scope's line weights, and the
 reverb and echo settings for each space.
+
+## Part 3: Animations
+
+Approved on the owner's behalf, as their standing instruction says ("anything that requires my
+input feel free to go ahead and auto approve it"). The calls below are mine.
+
+### Why
+
+The reel's lesson: animate in Blender, not the default animator, and lay each sound on the
+animation's own timeline, so the whoosh lands with the cut and the click with the magazine. The
+clips show a rifle slung on the back and drawn over the shoulder, and vaulting.
+
+### What exists
+
+- **Melee:** every move is authored in Blender in the reference's style (combat_clips.py,
+  guard_clips.py), with the draws.
+- **R4 and P9:** reload, clear and fire are authored. The draws are procedural reaches
+  (Actions.DrawBack, DrawHip), and putting a gun away is instant.
+- **K-91:** nothing authored; it keeps the procedural pose.
+- **Vault and mantle:** move the body procedurally and have no animation
+  (Movement.ANIMATIONS is empty).
+- **Sounds:** the clips already carry markers (MagOut, MagIn, BoltBack, Strike…), but nothing
+  listens to them. Reload sounds are timed by fractions of the reload (SoundController RELOADS),
+  and the whoosh plays on the click, before the wind-up.
+
+### What this part adds
+
+1. **Sounds on the clip's timeline.** A marker named in a table (Config/Clips MARKER_SOUNDS)
+   plays its sound when any character's clip reaches it: your own unpositioned, others' at their
+   body.
+   - A weapon whose clip carries the markers no longer plays the timed reload steps, or the
+     whoosh on the click.
+   - The whoosh moves to the Strike marker.
+2. **Gun draw and holster, authored.**
+   - The R4 and the K-91 come off the back, over the right shoulder.
+   - The P9 comes up from the right thigh.
+   - Putting a gun away to empty hands (V, or its slot pressed again) plays the reverse. The
+     server keeps the gun in hand for the holster's length, and it can't fire or reload in that
+     time.
+   - Swapping straight to another weapon stays quick: no holster, only the next draw.
+3. **The K-91 set:** draw and holster; the reload (bolt up and back, the stripper clip pushed in
+   in two strokes, bolt home); fire and aimed fire with the bolt worked after each shot; the jam
+   clear.
+4. **Vault and mantle.**
+   - Vault: a left hand planted on the top, legs swung through to the side.
+   - Mantle: both hands on the top, a knee up, stand.
+   - Each is fitted to the move's time. The right arm keeps whatever it holds.
+5. **Melee, judged against the reference.** Contact sheets of every swing against
+   combat-animation-reference. Only what falls short is retuned.
+
+### Approaches
+
+- **Clips from the existing Blender pipeline** (chosen). The anim_lib and build_weapon_clips
+  solvers start and end each clip on Util/Pose's own hold, then build_clips.luau makes the
+  KeyframeSequence and Open Cloud uploads it. Alternatives:
+  - Roblox's Animation Editor by hand: the reel's lesson is against it.
+  - Studio's generated animations: no control over the hold they must end on.
+- **Holster delay on the server** (chosen), because that is where the weapon lives. Delaying the
+  client's request instead would let a lagging client fire through it.
+- **Markers, not time fractions**, so a clip retimed in Blender keeps its sounds in step with no
+  code change.
+
+### Constraints
+
+- Uploads go to the owner's inventory through Open Cloud. This needs the asset:read and
+  asset:write scopes, which aren't granted today (2026-12-10). Everything up to the upload is
+  built and committed without them. Until a clip is uploaded, the game keeps today's procedural
+  pose for it.
+- Clips start and end on Util/Pose's hold, so blending in and out never pops.
+- No gore. Nothing copied from the reference clips beyond movement feel.
+
+### Done when
+
+- Specs are green and `scripts/check.sh` passes.
+- Blender contact sheets of every new clip read as intended.
+- Once uploaded, judged in Play in game lighting:
+  - each draw comes from where the weapon rides, and each holster goes back there;
+  - the K-91's bolt moves on each shot;
+  - a vault plants a hand;
+  - the reload's clicks land with the magazine.
+
+### Left to the builder
+
+Each clip's exact keys and timing within the times above, the holster times (0.4–0.6 s), and
+which markers each new clip carries.
