@@ -17,8 +17,8 @@ local HudStyle = require(script.HudStyle)
 
 type Update = (dt: number) -> ()
 type Widget = { mount: (gui: ScreenGui) -> Update? }
--- The armed readout: each widget puts its pieces in CanvasGroups directly under `combat`, and
--- those groups fade together with the weapon (Util/CombatHud).
+-- The armed readout: each widget puts its pieces in one positioned Frame (a holder) directly under
+-- `combat`, and the holders fade together with the weapon (Util/CombatHud).
 type CombatWidget = { mount: (gui: ScreenGui, combat: Frame) -> Update? }
 
 local WIDGETS: { Widget } = {
@@ -34,6 +34,35 @@ local player = Players.LocalPlayer
 -- When the weapon was last drawn or put away, and the last shot, reload, swing or hit taken.
 local changedAt = -math.huge
 local hurtAt = -math.huge
+
+-- Text drawn through a CanvasGroup goes soft (its texture's resolution is capped), so a holder's
+-- pieces sit in the holder itself at full strength and move into a CanvasGroup only to fade.
+local function fade(holder: GuiObject, alpha: number)
+	local found = holder:FindFirstChild("Fader")
+	local fader: CanvasGroup
+	if found and found:IsA("CanvasGroup") then
+		fader = found
+	else
+		fader = Instance.new("CanvasGroup")
+		fader.Name = "Fader"
+		fader.Size = UDim2.fromScale(1, 1)
+		fader.BackgroundTransparency = 1
+		fader.Parent = holder
+	end
+	local fading = alpha < 1
+	if holder:GetAttribute("Fading") ~= fading then
+		local from: Instance = if fading then holder else fader
+		local to: Instance = if fading then fader else holder
+		for _, child in from:GetChildren() do
+			if child ~= fader and not child:IsA("UIComponent") then
+				child.Parent = to
+			end
+		end
+		holder:SetAttribute("Fading", fading)
+	end
+	fader.Visible = fading
+	fader.GroupTransparency = 1 - alpha
+end
 
 local function watchHealth(character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10)
@@ -72,11 +101,21 @@ function HudController.start()
 		end
 	end
 
+	-- The armed readout has a ScreenGui of its own with no safe-area inset, so the reticle sits at
+	-- the true centre of the screen, where shots go.
+	local combatGui = Instance.new("ScreenGui")
+	combatGui.Name = "AG_Combat"
+	combatGui.IgnoreGuiInset = true
+	combatGui.ScreenInsets = Enum.ScreenInsets.None
+	combatGui.ResetOnSpawn = false
+	combatGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	HudStyle.link(combatGui)
 	local combat = Instance.new("Frame")
 	combat.Name = "Combat"
 	combat.Size = UDim2.fromScale(1, 1)
 	combat.BackgroundTransparency = 1
-	combat.Parent = gui
+	combat.Visible = false
+	combat.Parent = combatGui
 	for _, widget in COMBAT_WIDGETS do
 		local update = widget.mount(gui, combat)
 		if update then
@@ -84,6 +123,7 @@ function HudController.start()
 		end
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")
+	combatGui.Parent = gui.Parent
 
 	WeaponController.EquippedChanged:Connect(function()
 		changedAt = os.clock()
@@ -96,16 +136,20 @@ function HudController.start()
 		task.spawn(watchHealth, player.Character)
 	end
 
+	local shownAlpha = -1
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()
 		local armed = WeaponController.getEquipped() ~= nil
 		local activity = math.max(WeaponController.getLastActivity(), hurtAt, changedAt)
 		local alpha = CombatHud.alpha(armed, now - changedAt, now - activity)
-		combat.Visible = alpha > 0
-		combat:SetAttribute("Alpha", alpha)
-		for _, child in combat:GetChildren() do
-			if child:IsA("CanvasGroup") then
-				child.GroupTransparency = 1 - alpha
+		if alpha ~= shownAlpha then
+			shownAlpha = alpha
+			combat.Visible = alpha > 0
+			combat:SetAttribute("Alpha", alpha)
+			for _, holder in combat:GetChildren() do
+				if holder:IsA("GuiObject") then
+					fade(holder, alpha)
+				end
 			end
 		end
 		for _, update in updates do
