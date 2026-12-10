@@ -648,14 +648,6 @@ end
 
 type Tree = FillConfig.Tree
 
--- Where a tree takes root: soft ground, not rock, paving or sand. A sidewalk too, beside a road,
--- where the roots have lifted the slabs.
-local SOIL: { [Enum.Material]: boolean } = {
-	[Enum.Material.Grass] = true,
-	[Enum.Material.LeafyGrass] = true,
-	[Enum.Material.Mud] = true,
-	[Enum.Material.Ground] = true,
-}
 local CROWN_FROM = 14 -- studs up: the crown must clear walls and other crowns from here
 local TRUNKS: { [string]: number } = {}
 for _, entry in Wild.SCATTER do
@@ -710,8 +702,9 @@ local function trunkCollider(at: Vector3, width: number)
 	part.Parent = grove
 end
 
--- A tree from `kinds` at (x, z), on soil (or a sidewalk when `paved`), with room for its trunk
--- and its crown clear of walls, weeds round its foot. Whether it grew.
+-- A tree from `kinds` at (x, z), on soil or broken paving (FillConfig.TREE_GROUND; a sidewalk too
+-- when `paved`), with room for its trunk and its crown clear of walls, weeds round its foot.
+-- Whether it grew.
 local function tree(x: number, z: number, kinds: { Tree }, paved: boolean): boolean
 	local kind = weighted(kinds)
 	local from = if kind.kit == "Wild" then woods else flora
@@ -720,7 +713,8 @@ local function tree(x: number, z: number, kinds: { Tree }, paved: boolean): bool
 		return false
 	end
 	local _, surface, material = ground(x, z)
-	if not (surface == "terrain" and material and SOIL[material] or paved and surface == "walk") then
+	local rooted = surface == "terrain" and material and FillConfig.TREE_GROUND[material.Name]
+	if not (rooted or paved and surface == "walk") then
 		return false
 	end
 	local at = spot(x, z, 4, if paved then PAVED else OPEN, 30)

@@ -105,16 +105,20 @@ local function fill(cx: number, cz: number)
 		local x, z = x0 + rng:NextNumber(0, size), z0 + rng:NextNumber(0, size)
 		local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -900, 0), rays)
 		local part = hit and hit.Instance
-		if hit and part == Workspace.Terrain then
+		local paved = hit and part == Workspace.Terrain and Foliage.PAVED_TERRAIN[hit.Material.Name]
+		if hit and part == Workspace.Terrain and not paved then
 			local biome = Foliage.BIOMES[hit.Material.Name]
 			if biome and onTerrain < biome.perCell then
 				onTerrain += 1
 				grow(rng, biome, hit, placed)
 			end
-		elseif hit and part and part:IsA("BasePart") and Foliage.ROAD_PARTS[part.Name] then
+		elseif hit and part and (paved or part:IsA("BasePart") and Foliage.ROAD_PARTS[part.Name]) then
 			local district = Map.districtAt(hit.Position.X, hit.Position.Z)
 			local growth = if district then Foliage.ROAD_GROWTH[district.style] or 0 else 0
-			local edge = RoadGrowth.edge(part.CFrame, part.Size, hit.Position)
+			-- a plaza has no kerbs: grow it as a road half way out
+			local edge = if paved
+				then 0.5
+				else RoadGrowth.edge((part :: BasePart).CFrame, (part :: BasePart).Size, hit.Position)
 			if
 				rng:NextNumber() < RoadGrowth.cover(growth, hit.Position.X, hit.Position.Z, edge)
 				and onRoad < Foliage.ROAD.perCell

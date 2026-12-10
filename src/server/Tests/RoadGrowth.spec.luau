@@ -127,6 +127,23 @@ return function(t: Spec.T)
 		)
 	end)
 
+	t.test("paving grows like a road", function()
+		for _, name in { "Pavement", "Asphalt", "Concrete" } do
+			t.truthy(Foliage.PAVED_TERRAIN[name] == true, `{name} terrain grows the road layer`)
+			t.truthy(Foliage.BIOMES[name] == nil, `{name} has no biome of its own`)
+		end
+		t.truthy(Foliage.PAVED_TERRAIN.Grass == nil, "grass keeps its own biome")
+	end)
+
+	t.test("trees root in soil and broken paving", function()
+		for _, name in { "Grass", "LeafyGrass", "Mud", "Ground", "Pavement" } do
+			t.truthy(FillConfig.TREE_GROUND[name] == true, `trees root in {name}`)
+		end
+		for _, name in { "Rock", "Sand", "Water", "Slate" } do
+			t.truthy(FillConfig.TREE_GROUND[name] == nil, `no trees in {name}`)
+		end
+	end)
+
 	t.test("tree config stays in budget", function()
 		local planted = 0
 		for style, tuning in FillConfig.STYLES do

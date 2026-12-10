@@ -83,6 +83,14 @@ end
 -- Most trees one district plants (verges and lots together): a surface area holds at most its
 -- district count times this.
 Fill.TREE_CAP = 500
+-- Terrain a tree takes root in: soft ground, and paving the roots have lifted. Not rock or sand.
+Fill.TREE_GROUND = table.freeze({
+	Grass = true,
+	LeafyGrass = true,
+	Mud = true,
+	Ground = true,
+	Pavement = true,
+}) :: { [string]: boolean }
 
 local function tree(kit: string, name: string, weight: number, low: number, high: number): Tree
 	return table.freeze({ kit = kit, name = name, weight = weight, scale = table.freeze({ low, high }) })

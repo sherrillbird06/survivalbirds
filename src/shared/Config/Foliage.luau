@@ -56,6 +56,10 @@ Foliage.BIOMES = table.freeze({
 -- (Util/RoadGrowth.cover lays it in patches, kerbs first), and what grows there. Styles not
 -- listed keep their roads bare.
 Foliage.ROAD_PARTS = table.freeze({ Road = true, ValleyRoad = true, DamRoad = true, Sidewalk = true })
+-- Terrain paving (the plazas and lots between the towers) grows like a road: the same plants,
+-- the same patches, as broken up as the district's roads.
+Foliage.PAVED_TERRAIN =
+	table.freeze({ Pavement = true, Asphalt = true, Concrete = true }) :: { [string]: boolean }
 Foliage.ROAD_GROWTH = table.freeze({
 	Forest = 0.85,
 	Suburbs = 0.7,
