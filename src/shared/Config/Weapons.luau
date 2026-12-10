@@ -261,7 +261,7 @@ local DEFS: { WeaponDef } = {
 
 -- The bolt-action long rifle (the forest-sniping and container-yard clips, Deadfall's scoped Mosin):
 -- five rounds, a bolt to work between shots, wild from the hip and dead on through its 4x scope,
--- which sways with your breath until you hold it (HudController/Scope). A head shot kills.
+-- which blacks out all but its round lens (HudController/Scope). A head shot kills.
 table.insert(DEFS, {
 	id = "K91Rifle",
 	displayName = "K-91 Longrifle",

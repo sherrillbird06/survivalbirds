@@ -29,6 +29,7 @@ local WIDGETS: { Widget } = {
 	require(script.Notices),
 	require(script.Radiation),
 	require(script.Prompts),
+	require(script.Scope),
 }
 
 local COMBAT_WIDGETS: { CombatWidget } = {

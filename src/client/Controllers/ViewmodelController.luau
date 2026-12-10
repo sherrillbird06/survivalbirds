@@ -136,7 +136,9 @@ local function render(dt: number)
 	local current = model
 	local threshold = CameraController.FIRST_PERSON_THRESHOLD
 	local alpha = CameraController.getAimAlpha()
-	if camera == nil or current == nil or def == nil or alpha <= threshold then
+	-- a scoped sight shows the scope's view instead of the gun (HudController/Scope)
+	local scoped = def ~= nil and def.ads.sight == "Scope"
+	if camera == nil or current == nil or def == nil or alpha <= threshold or scoped then
 		if current and current.Parent then
 			current.Parent = nil
 		end
