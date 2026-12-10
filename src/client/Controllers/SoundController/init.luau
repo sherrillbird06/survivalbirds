@@ -34,6 +34,7 @@ type Emitter = { attachment: Attachment, sound: Sound }
 type Walker = { last: Vector3, walked: number }
 
 local POOL_SIZE = 28
+local NEAR = 8 -- studs: world sounds play at full volume this close, then roll off
 local SURFACE_SOUND: { [string]: string } = {
 	Concrete = "Hit_Concrete",
 	Metal = "Hit_Metal",
@@ -173,7 +174,7 @@ local function shotSounds(def: Weapons.WeaponDef, at: Vector3?)
 	if id then
 		local camera = Workspace.CurrentCamera
 		local distance = if at and camera then (camera.CFrame.Position - at).Magnitude else 0
-		Tail.play(id, ShotTail.gain(distance, Audio.SOUNDS[fire].rollOff or 120), speed)
+		Tail.play(id, ShotTail.gain(distance, NEAR, Audio.SOUNDS[fire].rollOff or 120), speed)
 	end
 	if def.id == "K91Rifle" then
 		task.delay(BOLT_DELAY, play, "Bolt_Cycle")
@@ -373,7 +374,7 @@ function SoundController.init()
 		attachment.Parent = part
 		local sound = Instance.new("Sound")
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
-		sound.RollOffMinDistance = 8
+		sound.RollOffMinDistance = NEAR
 		sound.SoundGroup = worldGroup
 		sound.Parent = attachment
 		emitters[index] = { attachment = attachment, sound = sound }

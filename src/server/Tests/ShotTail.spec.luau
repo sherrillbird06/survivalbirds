@@ -21,11 +21,28 @@ return function(t: Spec.T)
 
 	t.test("a far shot keeps its tail longer than its crack", function()
 		local volume = Audio.TAIL.volume
-		t.near(ShotTail.gain(0, 900), volume, 1e-6, "your own shot")
-		t.near(ShotTail.gain(900, 900), 0, 1e-6, "at the edge of hearing")
-		t.near(ShotTail.gain(1200, 900), 0, 1e-6, "past it")
-		t.near(ShotTail.gain(450, 900), volume * math.sqrt(0.5), 1e-6, "halfway")
-		t.truthy(ShotTail.gain(450, 900) > volume * 0.5, "falls slower than a straight line")
+		t.near(ShotTail.gain(0, 8, 900), volume, 1e-6, "your own shot")
+		t.near(ShotTail.gain(8, 8, 900), volume, 1e-6, "within the crack's full-volume reach")
+		t.near(ShotTail.gain(900, 8, 900), 0, 1e-6, "at the edge of hearing")
+		t.near(ShotTail.gain(1200, 8, 900), 0, 1e-6, "past it")
+		for _, distance in { 50, 200, 450 } do
+			local crack = ShotTail.crack(distance, 8, 900)
+			t.truthy(
+				ShotTail.gain(distance, 8, 900) / volume > crack,
+				`falls slower than the crack at {distance}`
+			)
+		end
+	end)
+
+	t.test("a distant fight stays distant: the tail adds length, not loudness", function()
+		t.near(
+			ShotTail.crack(450, 8, 900),
+			8 / 450 * 0.5,
+			1e-9,
+			"the crack's share, as the emitters roll off"
+		)
+		t.truthy(ShotTail.gain(450, 8, 900) < 0.03, "a shot 450 studs off is a faint ring")
+		t.truthy(ShotTail.gain(200, 8, 900) < ShotTail.gain(50, 8, 900), "farther is quieter")
 	end)
 
 	t.test("an enclosed space rings longest and the open is short and soft", function()
