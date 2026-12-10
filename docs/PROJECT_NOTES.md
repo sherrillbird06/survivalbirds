@@ -58,8 +58,22 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
    release. MapService's look (skybox, lighting) is applied at server start, so a synced file picks
    up its changes without a rebake.
 
-Travel in Studio can't teleport: a train or gate says "WOULD TRAVEL TO …". The QA hook's `board`,
-`climb`, `down` and `travelling` drive it (Studio's synthetic key presses don't trigger prompts).
+Travel in Studio: a test of one of the game's published places (opened from Roblox, so `game.GameId`
+is the game's) really teleports, and Roblox opens the destination as a new test server; a local
+file can't, and a train or gate there says "WOULD TRAVEL TO …" (`Util/Travel.canTeleport`). Release
+30 checked it: from the published hub, the departures board's Haven train landed at Haven station
+in the Suburbs place. The surface places still run release 28's code, which says "WOULD TRAVEL" in
+Studio, so the gates back down only work live until those places are republished. The QA hook's
+`board`, `climb`, `down` and `travelling` drive trips (Studio's synthetic key presses don't trigger
+prompts). Publishing over a place fails while anyone has it open in Studio (it's a Team Create
+place): close those sessions first.
+
+Release 30 (2026-12-10, the hub only, from the owner's bug report): release 29's hub file synced to
+commit 1b4d9ce (trains really leave in Studio tests of the published places; an enamel departures
+board listing every stop on the south wall by the spawn, a STAIRS UP TO HAVEN plate, and the vault
+and mantle wiring, idle until their clips are uploaded),
+`Map.AREA = "Hub"`, Game.luau kept at the committed 0.19.0, and published over the Undercroft. Saved
+as `build/release30_Hub.rbxl`.
 
 Release 29 (2026-12-10, the hub only, at the owner's request): release 28's hub file synced to the repo
 (commit d40c77b: the combat HUD, gun and hit feel, the shot tails, the blade whoosh on its marker,
