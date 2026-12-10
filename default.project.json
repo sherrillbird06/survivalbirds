@@ -123,6 +123,105 @@
           "RoughnessMap": "rbxassetid://89060192238178"
         }
       },
+      "AG_RoadSound": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 16,
+          "ColorMap": "rbxassetid://129832581523964",
+          "NormalMap": "rbxassetid://82012957233171",
+          "RoughnessMap": "rbxassetid://140180544763588"
+        }
+      },
+      "AG_RoadWorn": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 16,
+          "ColorMap": "rbxassetid://112674736495688",
+          "NormalMap": "rbxassetid://113692965848651",
+          "RoughnessMap": "rbxassetid://132808500693413"
+        }
+      },
+      "AG_RoadCracked": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 16,
+          "ColorMap": "rbxassetid://115963890334459",
+          "NormalMap": "rbxassetid://124434242802836",
+          "RoughnessMap": "rbxassetid://84924787031012"
+        }
+      },
+      "AG_RoadFailing": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Asphalt",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 16,
+          "ColorMap": "rbxassetid://135122181194989",
+          "NormalMap": "rbxassetid://114660536212511",
+          "RoughnessMap": "rbxassetid://138421412005876"
+        }
+      },
+      "AG_RoadSlab": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 32,
+          "ColorMap": "rbxassetid://121023115975976",
+          "NormalMap": "rbxassetid://134852920995786",
+          "RoughnessMap": "rbxassetid://127511753342591"
+        }
+      },
+      "AG_RoadSlabPatched": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 32,
+          "ColorMap": "rbxassetid://137344547184699",
+          "NormalMap": "rbxassetid://90702252008920",
+          "RoughnessMap": "rbxassetid://131432693234202"
+        }
+      },
+      "AG_RoadGravel": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Pebble",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 10,
+          "ColorMap": "rbxassetid://123768834172187",
+          "NormalMap": "rbxassetid://104044655309435",
+          "RoughnessMap": "rbxassetid://117807303684672"
+        }
+      },
+      "AG_RoadDirt": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Ground",
+          "MaterialPattern": "Organic",
+          "StudsPerTile": 14,
+          "ColorMap": "rbxassetid://98436926424567",
+          "NormalMap": "rbxassetid://135494755641703",
+          "RoughnessMap": "rbxassetid://87567992147012"
+        }
+      },
+      "AG_PavedSlab": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Pavement",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 24,
+          "ColorMap": "rbxassetid://126652441123700",
+          "NormalMap": "rbxassetid://86358312653073",
+          "RoughnessMap": "rbxassetid://138166499656164"
+        }
+      },
       "AG_Sidewalk": {
         "$className": "MaterialVariant",
         "$properties": {
