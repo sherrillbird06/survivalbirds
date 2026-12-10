@@ -143,6 +143,8 @@ def body_sheet(root, clip):
         colors.update({side + "UpperArm": cloth, side + "LowerArm": cloth, side + "Hand": skin,
                        side + "UpperLeg": pants, side + "LowerLeg": pants, side + "Foot": boot})
     body = {name: box(name, A.SIZES[name], col) for name, col in colors.items()}
+    if hasattr(clip, "scenery"):  # the clip brings its own ground (and what it climbs), set each moment
+        return body, parts_map, fixed, objs
     rest = body_lib.body_frames(clip.stance.t)
     floor_y = min(rest[s + "Foot"].translation.y for s in ("Left", "Right")) - A.SIZES["LeftFoot"][1] / 2
     floor = box("Floor", (12, 0.02, 12), (0.42, 0.43, 0.45, 1))
@@ -201,9 +203,14 @@ def render(root, clip, body, parts_map, fixed, objs, views, ut_world=None, times
     size = cell or CELL
     bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y = size
     rows = []
+    scenery = {}
     for cam in cams:
         row = []
         for t in times:
+            for name, box_size, frame, color in (clip.scenery(t) if hasattr(clip, "scenery") else []):
+                if name not in scenery:
+                    scenery[name] = box(name, tuple(box_size), color)
+                scenery[name].matrix_world = to_blender(frame)
             poses, weapon, part_frames = clip.sample(t)
             if ut_world is None:  # a full-body clip: every part from its joints
                 import body_lib

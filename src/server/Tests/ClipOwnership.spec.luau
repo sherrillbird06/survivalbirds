@@ -248,6 +248,15 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("only the run and the crouch-walk are gait loops, though the vault owns the gait too", function()
+		for _, clip in { "Run", "RunLegs", "CrouchWalk", "CrouchWalkLegs" } do
+			t.equal(Clips.isGaitLoop(clip), true, clip)
+		end
+		for _, clip in { "Vault", "Mantle", "MantleOneHand", "WatchHold" } do
+			t.equal(Clips.isGaitLoop(clip), false, clip)
+		end
+	end)
+
 	t.test("a gun's holster clip owns the arms", function()
 		local o = Clips.ownership({ { name = "AG_Clip_R4Carbine_Holster", weight = 1 } })
 		t.equal(o.leftArm, 1)

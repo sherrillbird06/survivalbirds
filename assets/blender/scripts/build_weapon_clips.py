@@ -289,9 +289,9 @@ import melee_clips  # noqa: E402
 
 import body_lib  # noqa: E402
 
-# the full-body modules (combat_clips, guard_clips, action_clips, gait_clips) add their clips here
+# the full-body modules (combat_clips, guard_clips, action_clips, gait_clips, vault_clips) add their clips here
 BODY_MODULES = []
-for _module in ("combat_clips", "guard_clips", "action_clips", "gait_clips"):
+for _module in ("combat_clips", "guard_clips", "action_clips", "gait_clips", "vault_clips"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), _module + ".py")):
         BODY_MODULES.append(__import__(_module))
 _bodied = {make().name for m in BODY_MODULES for make in m.CLIPS}

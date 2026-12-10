@@ -281,6 +281,12 @@ function Clips.chooseGait(state: string, speed: number, forward: number, playing
 	return nil
 end
 
+-- Whether a Body clip is one of the gait loops GaitController plays (the run and the crouch-walk, with
+-- or without the arms); the vault and the mantle own the gait too, but ClipController plays them.
+function Clips.isGaitLoop(clip: string): boolean
+	return Clips.GAIT[(string.gsub(clip, "Legs$", ""))] ~= nil
+end
+
 -- The playback speed of a gait loop (Run or CrouchWalk, or their Legs variants) for the body
 -- moving over the ground at groundSpeed studs/s.
 function Clips.gaitSpeed(clip: string, groundSpeed: number): number
