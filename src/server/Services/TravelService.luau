@@ -373,6 +373,7 @@ local function promptAt(at: Vector3, action: string, object: string, triggered: 
 	anchor.Size = Vector3.new(2, 2, 2)
 	anchor.Position = at
 	local p = Instance.new("ProximityPrompt")
+	p.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	p.ActionText = action
 	p.ObjectText = object
 	p.KeyboardKeyCode = Enum.KeyCode.F

@@ -111,6 +111,7 @@ local function setupWardrobe(instance: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = "Change clothes"
 	prompt.ObjectText = "Wardrobe"
 	prompt.KeyboardKeyCode = Enum.KeyCode.F

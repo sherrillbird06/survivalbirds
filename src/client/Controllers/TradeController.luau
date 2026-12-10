@@ -359,6 +359,7 @@ local function updatePrompts()
 			local prompt: ProximityPrompt? = prompts[character]
 			if prompt == nil and root then
 				local made = Instance.new("ProximityPrompt")
+				made.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 				made.ActionText = "Trade"
 				made.ObjectText = other.DisplayName
 				made.KeyboardKeyCode = Enum.KeyCode.G

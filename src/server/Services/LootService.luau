@@ -221,6 +221,7 @@ local function buildPack(
 	anchor.CFrame = CFrame.new(ground + Vector3.yAxis * 0.8)
 	anchor.Parent = model
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = "Open"
 	prompt.ObjectText = `{string.upper(owner)}'S PACK`
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
@@ -497,6 +498,7 @@ local function setupCrate(instance: Instance)
 	end
 	local crate = instance
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	-- a container can name itself (a house's drawers, a fridge) and ask for line of sight, so its
 	-- prompt doesn't show through the wall from the next room
 	local label = crate:GetAttribute("ObjectText")

@@ -105,6 +105,7 @@ end
 
 local function prompt(part: BasePart, action: string, object: string, hold: number, triggered: (Player) -> ())
 	local p = Instance.new("ProximityPrompt")
+	p.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	p.ActionText = action
 	p.ObjectText = object
 	p.KeyboardKeyCode = Enum.KeyCode.F

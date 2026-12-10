@@ -375,6 +375,7 @@ local function mountAttachPrompt(character: Model)
 	anchor.Position = Vector3.new(0, 1, 0)
 	anchor.Parent = root
 	local made = Instance.new("ProximityPrompt")
+	made.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	made.ActionText = "Attach loot"
 	made.ObjectText = "Extraction"
 	made.KeyboardKeyCode = Enum.KeyCode.F

@@ -197,6 +197,7 @@ local function prompt(
 	range: number
 ): ProximityPrompt
 	local made = Instance.new("ProximityPrompt")
+	made.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	made.ActionText = action
 	made.ObjectText = object
 	made.KeyboardKeyCode = Enum.KeyCode.F

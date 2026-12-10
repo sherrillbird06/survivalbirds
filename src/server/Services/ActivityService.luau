@@ -194,6 +194,7 @@ local function setupStart(instance: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = "Start"
 	prompt.ObjectText = run.def.title
 	prompt.KeyboardKeyCode = Enum.KeyCode.F

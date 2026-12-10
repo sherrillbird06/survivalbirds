@@ -38,4 +38,40 @@ function CombatHud.ammoText(mag: number, reserve: number): (string, string)
 	return tostring(mag), "/ " .. tostring(reserve)
 end
 
+-- How far a held prompt has filled, 0..1, from how long it has been held (nil: not held) and its
+-- HoldDuration. A tap prompt (duration 0) never fills.
+function CombatHud.holdFill(heldFor: number?, duration: number): number
+	if heldFor == nil or duration <= 0 then
+		return 0
+	end
+	return math.clamp(heldFor / duration, 0, 1)
+end
+
+local KEY_NAMES: { [string]: string } = {
+	LeftShift = "SHIFT",
+	RightShift = "SHIFT",
+	LeftControl = "CTRL",
+	RightControl = "CTRL",
+	LeftAlt = "ALT",
+	RightAlt = "ALT",
+	Return = "ENTER",
+	Space = "SPACE",
+	Tab = "TAB",
+	Backspace = "BKSP",
+}
+
+-- The text on a prompt's key box: the letter the keyboard layout gives (UserInputService:
+-- GetStringForKeyCode), upper-cased, or a short name when the layout gives nothing printable.
+function CombatHud.keyLabel(keyName: string, fromLayout: string): string
+	local named = KEY_NAMES[keyName]
+	if named then
+		return named
+	end
+	local printed = string.gsub(fromLayout, "%s", "")
+	if printed ~= "" then
+		return string.upper(printed)
+	end
+	return string.upper(keyName)
+end
+
 return CombatHud

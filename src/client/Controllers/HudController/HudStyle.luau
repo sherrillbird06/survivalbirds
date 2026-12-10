@@ -54,7 +54,7 @@ local function build(): StyleSheet
 end
 
 -- Links the HUD's StyleSheet to `gui`, building it the first time.
-function HudStyle.link(gui: ScreenGui)
+function HudStyle.link(gui: LayerCollector)
 	local found = ReplicatedStorage:FindFirstChild("HudStyle")
 	local sheet = if found and found:IsA("StyleSheet") then found else build()
 	local link = Instance.new("StyleLink")

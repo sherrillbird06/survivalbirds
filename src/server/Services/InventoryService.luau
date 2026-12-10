@@ -860,6 +860,7 @@ local function promptOn(
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = actionText
 	prompt.ObjectText = objectText
 	prompt.KeyboardKeyCode = Enum.KeyCode.F

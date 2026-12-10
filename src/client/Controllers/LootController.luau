@@ -190,6 +190,7 @@ local function addMarker(drop: Types.LootDrop)
 	tag.Parent = part
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = "Pick up"
 	prompt.ObjectText = drop.label
 	prompt.KeyboardKeyCode = Enum.KeyCode.F

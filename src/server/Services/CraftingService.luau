@@ -94,6 +94,7 @@ local function addBench(instance: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.Name = "CraftPrompt"
 	prompt.ActionText = "Work"
 	prompt.ObjectText = "Workbench"

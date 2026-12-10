@@ -52,6 +52,7 @@ function Givers.build(spot: BasePart, giver: QuestGivers.Giver, onTalk: (Player)
 	model:AddTag(NPC_TAG)
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = `{giver.displayName} · {giver.title}`
 	prompt.KeyboardKeyCode = Enum.KeyCode.F

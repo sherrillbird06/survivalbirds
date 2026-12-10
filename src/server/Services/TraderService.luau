@@ -199,6 +199,7 @@ local function standUp(station: BasePart, trader: Traders.Trader)
 	task.spawn(Look.apply, rig, look)
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by HudController/Prompts
 	prompt.ActionText = "Trade"
 	prompt.ObjectText = `{trader.name}, {trader.title}`
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
