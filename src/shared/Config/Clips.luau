@@ -30,6 +30,8 @@ export type Set = {
 	-- melee: taken out of its holster (fitted to its Config/Actions draw), the guard held (looped),
 	-- the guard going up (the parry), a parry landing, a hit landing on the guard, and being parried
 	Draw: string?,
+	-- a gun put back where it rides (Clips.HOLSTER_TIME)
+	Holster: string?,
 	Block: string?,
 	Parry: string?,
 	Deflect: string?,
@@ -60,6 +62,8 @@ local BODY_MOVE: { Region } = { "leftArm", "rightArm", "waist", "stance" }
 local LEFT: { Region } = { "leftArm" }
 local LOOP_ALL: { Region } = { "leftArm", "rightArm", "waist", "gait" }
 local LOOP_LEGS: { Region } = { "waist", "gait" }
+local CLIMB: { Region } = { "leftArm", "waist", "stance", "gait" }
+local CLIMB_BOTH: { Region } = { "leftArm", "rightArm", "waist", "stance", "gait" }
 
 -- Which regions each clip owns, by its name (the part after the set in AG_Clip_<set>_<clip>), so
 -- every client reads it off any rig's playing tracks.
@@ -69,6 +73,7 @@ Clips.OWNS = table.freeze({
 	Fire = ARMS,
 	FireAim = ARMS,
 	Draw = ARMS,
+	Holster = ARMS,
 	Swing1 = BODY_MOVE,
 	Swing2 = BODY_MOVE,
 	Swing3 = BODY_MOVE,
@@ -90,6 +95,11 @@ Clips.OWNS = table.freeze({
 	CrouchWalk = LOOP_ALL,
 	RunLegs = LOOP_LEGS,
 	CrouchWalkLegs = LOOP_LEGS,
+	-- the vault and the mantle take the body and the left hand; a weapon in the right hand keeps
+	-- its hold (the mantle with nothing in hand puts both hands on the top)
+	Vault = CLIMB,
+	MantleOneHand = CLIMB,
+	Mantle = CLIMB_BOTH,
 } :: { [string]: { Region } })
 
 -- Each clip's priority over the Animator's own (Clips.PRIORITY for any left out): the loops sit
@@ -111,6 +121,9 @@ Clips.PRIORITY_OF = table.freeze({
 	Deflect = Enum.AnimationPriority.Action3,
 	Blocked = Enum.AnimationPriority.Action3,
 	Recoil = Enum.AnimationPriority.Action3,
+	Vault = Enum.AnimationPriority.Action4,
+	Mantle = Enum.AnimationPriority.Action4,
+	MantleOneHand = Enum.AnimationPriority.Action4,
 } :: { [string]: Enum.AnimationPriority })
 
 -- The clips that loop until stopped.
@@ -201,8 +214,9 @@ local WEAPONS: { [string]: Set } = {
 Clips.WEAPONS = table.freeze(WEAPONS)
 
 -- Clips that go with no weapon (AG_Clip_Body_<clip>): reading the watch (up, held, down), the gas
--- mask on and off (with both hands, or the left alone with a weapon in the right) and the run and
--- crouch-walk loops (the Legs ones leave the arms to a weapon's hold).
+-- mask on and off (with both hands, or the left alone with a weapon in the right), the run and
+-- crouch-walk loops (the Legs ones leave the arms to a weapon's hold) and the vault and the mantle
+-- (MovementController's, fitted to their move). An id left "" isn't played.
 Clips.BODY = table.freeze({
 	-- assets/blender/scripts/action_clips.py
 	WatchRaise = "rbxassetid://102515382746509",
@@ -217,7 +231,22 @@ Clips.BODY = table.freeze({
 	RunLegs = "rbxassetid://138855928066422",
 	CrouchWalk = "rbxassetid://87315734896879",
 	CrouchWalkLegs = "rbxassetid://97813933336139",
+	-- assets/blender/scripts/vault_clips.py
+	Vault = "",
+	Mantle = "",
+	MantleOneHand = "",
 } :: { [string]: string })
+
+-- The Body clip a movement move plays (MovementController.ActionStarted): the vault one-handed
+-- always (the left hand plants), the mantle with both hands unless a weapon is in the right.
+function Clips.forMove(move: string, armed: boolean): string?
+	if move == "Vault" then
+		return "Vault"
+	elseif move == "Mantle" then
+		return if armed then "MantleOneHand" else "Mantle"
+	end
+	return nil
+end
 
 -- The gait loops' authored pace: one cycle (two steps) covers the ground the body moves at
 -- `speed` studs/s (Config/Movement: a sprint's 7 stud steps at 21; a crouch's 4.4 x 0.6 stud

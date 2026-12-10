@@ -11,7 +11,8 @@
 -- Drawing a blade plays its draw out of the holster (fitted to the draw's action). The Body clips
 -- go with no weapon: the watch raised, held and lowered with WatchController, and the gas mask
 -- put on or taken off when the server says so (MaskSwap, MaskSwapAt; AppearanceService), with the
--- left hand alone while a weapon is in the right.
+-- left hand alone while a weapon is in the right. The vault and the mantle play over their move
+-- (MovementController.ActionStarted), fitted to its length.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +28,7 @@ local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
 local GuardController = require(script.Parent.GuardController)
 local WatchController = require(script.Parent.WatchController)
+local MovementController = require(script.Parent.MovementController)
 
 type WeaponDef = Weapons.WeaponDef
 
@@ -102,6 +104,22 @@ local function load(def: WeaponDef?)
 	end
 end
 
+-- Speeds a just-started track up or down so it lasts `seconds`.
+local function fit(track: AnimationTrack, seconds: number?)
+	if seconds and seconds > 0 then
+		-- the length isn't known until the animation has loaded
+		task.spawn(function()
+			local waited = 0
+			while track.Length <= 0 and waited < 1 do
+				waited += task.wait()
+			end
+			if track.Length > 0 and track.IsPlaying then
+				track:AdjustSpeed(track.Length / seconds)
+			end
+		end)
+	end
+end
+
 -- Plays a clip so it lasts `seconds` (or at its own speed without one), stopping every other
 -- clip but `keep` (a guard beat plays over the held block).
 local function play(name: string, fade: number, seconds: number?, keep: string?)
@@ -116,18 +134,7 @@ local function play(name: string, fade: number, seconds: number?, keep: string?)
 	end
 	track:Stop(0)
 	track:Play(fade)
-	if seconds and seconds > 0 then
-		-- the length isn't known until the animation has loaded
-		task.spawn(function()
-			local waited = 0
-			while track.Length <= 0 and waited < 1 do
-				waited += task.wait()
-			end
-			if track.Length > 0 and track.IsPlaying then
-				track:AdjustSpeed(track.Length / seconds)
-			end
-		end)
-	end
+	fit(track, seconds)
 end
 
 local function loadBody(): boolean
@@ -164,11 +171,12 @@ local function loadBody(): boolean
 	return true
 end
 
-local function playBody(name: string, fade: number)
+local function playBody(name: string, fade: number, seconds: number?)
 	local track: AnimationTrack? = bodyTracks[name]
 	if track then
 		track:Stop(0)
 		track:Play(fade)
+		fit(track, seconds)
 	end
 end
 
@@ -322,6 +330,12 @@ function ClipController.start()
 			play("FireAim", Clips.FIRE_FADE, nil)
 		else
 			play("Fire", Clips.FIRE_FADE, nil)
+		end
+	end)
+	MovementController.ActionStarted:Connect(function(move: string, seconds: number)
+		local clip = Clips.forMove(move, WeaponController.getEquipped() ~= nil)
+		if clip and loadBody() then
+			playBody(clip, Clips.FIRE_FADE, seconds)
 		end
 	end)
 	GuardController.Result.Event:Connect(function(kind: string)

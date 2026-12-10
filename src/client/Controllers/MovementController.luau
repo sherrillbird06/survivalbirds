@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Signal = require(ReplicatedStorage.Packages.Signal)
 local Trove = require(ReplicatedStorage.Packages.Trove)
 
 local Shared = ReplicatedStorage.Shared
@@ -57,7 +58,11 @@ local overlapParams = OverlapParams.new()
 overlapParams.FilterType = Enum.RaycastFilterType.Exclude
 overlapParams.RespectCanCollide = true
 
-local MovementController = { priority = 30 }
+local MovementController = {
+	priority = 30,
+	-- a timed move starting: ("Vault" | "Mantle", seconds); ClipController plays its clip over it
+	ActionStarted = Signal.new(),
+}
 
 function MovementController.getState(): State
 	return state
@@ -356,7 +361,8 @@ local function tryVault(r: Rig): boolean
 	r.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
 	local humanoid = r.humanoid
-	beginAction("Vault", if vaulting then Vault.VAULT_TIME else Vault.MANTLE_TIME, function(alpha: number)
+	local seconds = if vaulting then Vault.VAULT_TIME else Vault.MANTLE_TIME
+	beginAction("Vault", seconds, function(alpha: number)
 		local eased = 1 - (1 - alpha) ^ 2
 		align.Position = alongPath(path, eased)
 	end, function()
@@ -366,6 +372,7 @@ local function tryVault(r: Rig): boolean
 		end
 	end, "Walk")
 	playAnimation(if vaulting then "Vault" else "Mantle")
+	MovementController.ActionStarted:Fire(if vaulting then "Vault" else "Mantle", seconds)
 	return true
 end
 

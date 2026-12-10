@@ -219,6 +219,42 @@ return function(t: Spec.T)
 		t.equal(o.waist, 0)
 	end)
 
+	t.test("a vault takes the legs, the waist and the left hand, never the gun hand", function()
+		for _, clip in { "Vault", "MantleOneHand" } do
+			local o = Clips.ownership({ { name = `AG_Clip_Body_{clip}`, weight = 1 } })
+			for _, region in { "leftArm", "waist", "stance", "gait" } do
+				t.equal(o[region], 1, `{clip} {region}`)
+			end
+			t.equal(o.rightArm, 0, `{clip} leaves the right arm to the hold`)
+		end
+		local o = Clips.ownership({ { name = "AG_Clip_Body_Mantle", weight = 1 } })
+		t.equal(o.rightArm, 1, "with nothing in hand both hands go on the top")
+		t.equal(o.gait, 1)
+	end)
+
+	t.test("a vault or a mantle plays its clip, one-handed with a weapon in hand", function()
+		t.equal(Clips.forMove("Vault", false), "Vault")
+		t.equal(Clips.forMove("Vault", true), "Vault")
+		t.equal(Clips.forMove("Mantle", false), "Mantle")
+		t.equal(Clips.forMove("Mantle", true), "MantleOneHand")
+		t.equal(Clips.forMove("Slide", false), nil, "a move with no clip")
+		for _, clip in { "Vault", "Mantle", "MantleOneHand" } do
+			t.truthy(Clips.BODY[clip] ~= nil, `Body {clip} has a slot for its id`)
+			t.equal(
+				Clips.PRIORITY_OF[clip],
+				Enum.AnimationPriority.Action4,
+				`{clip} plays over a swing or a reload`
+			)
+		end
+	end)
+
+	t.test("a gun's holster clip owns the arms", function()
+		local o = Clips.ownership({ { name = "AG_Clip_R4Carbine_Holster", weight = 1 } })
+		t.equal(o.leftArm, 1)
+		t.equal(o.rightArm, 1)
+		t.equal(o.waist, 0)
+	end)
+
 	t.test("a stopped track owns nothing, and other animations are ignored", function()
 		local o = Clips.ownership({
 			{ name = "AG_Clip_PipeClub_Critical", weight = 0 },
