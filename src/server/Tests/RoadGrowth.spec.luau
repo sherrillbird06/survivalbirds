@@ -136,7 +136,7 @@ return function(t: Spec.T)
 	end)
 
 	t.test("trees root in soil and broken paving", function()
-		for _, name in { "Grass", "LeafyGrass", "Mud", "Ground", "Pavement" } do
+		for _, name in { "Grass", "LeafyGrass", "Mud", "Ground", "Pavement", "Concrete", "Asphalt" } do
 			t.truthy(FillConfig.TREE_GROUND[name] == true, `trees root in {name}`)
 		end
 		for _, name in { "Rock", "Sand", "Water", "Slate" } do
