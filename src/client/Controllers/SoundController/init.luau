@@ -27,6 +27,8 @@ local CombatConfig = require(Shared.Config.Combat)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
+local ShotTail = require(Shared.Util.ShotTail)
+local Tail = require(script.Tail)
 
 type Emitter = { attachment: Attachment, sound: Sound }
 type Walker = { last: Vector3, walked: number }
@@ -98,12 +100,12 @@ function SoundController.group(): SoundGroup
 	return worldGroup
 end
 
--- Your own sound: no position, always full and clear.
-function SoundController.play(name: string)
+-- Your own sound: no position, always full and clear. Returns the recording and speed it played.
+function SoundController.play(name: string): (string?, number)
 	local def = Audio.SOUNDS[name]
 	local id = def and pickId(def)
 	if id == nil then
-		return
+		return nil, 1
 	end
 	local existing: Sound? = localSounds[name]
 	local sound: Sound
@@ -116,30 +118,34 @@ function SoundController.play(name: string)
 		sound.Parent = SoundService
 		localSounds[name] = sound
 	end
+	local speed = pitchOf(def)
 	sound.SoundId = id
 	sound.Volume = def.volume
-	sound.PlaybackSpeed = pitchOf(def)
+	sound.PlaybackSpeed = speed
 	sound.TimePosition = 0
 	sound:Play()
+	return id, speed
 end
 
--- A sound out in the world.
-function SoundController.playAt(name: string, position: Vector3)
+-- A sound out in the world. Returns the recording and speed it played.
+function SoundController.playAt(name: string, position: Vector3): (string?, number)
 	local def = Audio.SOUNDS[name]
 	local id = def and pickId(def)
 	if id == nil or #emitters == 0 then
-		return
+		return nil, 1
 	end
 	local emitter = emitters[nextEmitter]
 	nextEmitter = nextEmitter % #emitters + 1
 	emitter.attachment.WorldPosition = position
 	local sound = emitter.sound
+	local speed = pitchOf(def)
 	sound.SoundId = id
 	sound.Volume = def.volume
-	sound.PlaybackSpeed = pitchOf(def)
+	sound.PlaybackSpeed = speed
 	sound.RollOffMaxDistance = def.rollOff or 120
 	sound.TimePosition = 0
 	sound:Play()
+	return id, speed
 end
 
 function SoundController.impact(position: Vector3, surface: string)
@@ -153,16 +159,22 @@ local function fireSound(def: Weapons.WeaponDef): string
 	return if def.class == "Pistol" then "Pistol_Fire" else "Rifle_Fire"
 end
 
--- A shot, and for a bolt-action, the bolt worked a moment after.
+-- A shot, with its tail in the space you're in (Tail), and for a bolt-action, the bolt worked a
+-- moment after.
 local function shotSounds(def: Weapons.WeaponDef, at: Vector3?)
-	local function play(name: string)
+	local function play(name: string): (string?, number)
 		if at then
-			SoundController.playAt(name, at)
-		else
-			SoundController.play(name)
+			return SoundController.playAt(name, at)
 		end
+		return SoundController.play(name)
 	end
-	play(fireSound(def))
+	local fire = fireSound(def)
+	local id, speed = play(fire)
+	if id then
+		local camera = Workspace.CurrentCamera
+		local distance = if at and camera then (camera.CFrame.Position - at).Magnitude else 0
+		Tail.play(id, ShotTail.gain(distance, Audio.SOUNDS[fire].rollOff or 120), speed)
+	end
 	if def.id == "K91Rifle" then
 		task.delay(BOLT_DELAY, play, "Bolt_Cycle")
 	end
@@ -193,6 +205,24 @@ local function track(instance: Instance)
 			end)
 		end
 	end)
+end
+
+-- The space the camera is in, for the shots' tails: a roof overhead (anything solid within 40
+-- studs straight up; leaves and other non-colliding dressing don't count) makes it enclosed.
+local spaceParams = RaycastParams.new()
+spaceParams.FilterType = Enum.RaycastFilterType.Exclude
+spaceParams.RespectCanCollide = true
+local ROOF_REACH = 40
+local function stepSpace()
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local at = camera.CFrame.Position
+	spaceParams.FilterDescendantsInstances = CollectionService:GetTagged(CombatConfig.COMBATANT_TAG)
+	local roofed = Workspace:Raycast(at, Vector3.yAxis * ROOF_REACH, spaceParams) ~= nil
+	local district = Map.districtAt(at.X, at.Z)
+	Tail.setSpace(ShotTail.space(Map.AREA, if district then district.style else nil, roofed))
 end
 
 local function stepFootsteps()
@@ -275,6 +305,7 @@ local function stepMask()
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character == nil or humanoid == nil then
 		muffle.Enabled = false
+		Tail.setMuffled(false)
 		breath:Stop()
 		return
 	end
@@ -282,6 +313,7 @@ local function stepMask()
 		and character:GetAttribute("Masked") == true
 		and character:GetAttribute("SafeAir") ~= true
 	muffle.Enabled = inUse
+	Tail.setMuffled(inUse)
 	if not inUse then
 		if breath.IsPlaying then
 			breath:Stop()
@@ -315,6 +347,7 @@ function SoundController.init()
 	muffle.LowGain = Audio.MASK_MUFFLE.low
 	muffle.Enabled = false
 	muffle.Parent = worldGroup
+	Tail.init(Audio.MASK_MUFFLE)
 	local maskGroup = Instance.new("SoundGroup")
 	maskGroup.Name = "Mask"
 	maskGroup.Parent = SoundService
@@ -454,7 +487,7 @@ function SoundController.start()
 	for _, instance in CollectionService:GetTagged(tag) do
 		track(instance)
 	end
-	local last = 0
+	local last, lastSpace = 0, 0
 	RunService.Heartbeat:Connect(function()
 		stepReload()
 		stepMask()
@@ -462,6 +495,10 @@ function SoundController.start()
 		if now - last > 0.08 then
 			last = now
 			stepFootsteps()
+		end
+		if now - lastSpace > 0.25 then
+			lastSpace = now
+			stepSpace()
 		end
 	end)
 end

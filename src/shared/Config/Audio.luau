@@ -128,6 +128,30 @@ Audio.BED_FADE = 4 -- seconds to crossfade between beds
 -- Inside the mask (SoundController): your breathing, and the world muffled through the rubber.
 Audio.MASK_BREATH = table.freeze({ id = "rbxassetid://104496017243441", volume = 0.55 })
 Audio.MASK_MUFFLE = table.freeze({ high = -16, mid = -5, low = 1 }) -- EqualizerSoundEffect gains, dB
+
+-- A shot's tail (SoundController/Tail, Util/ShotTail): the same recording as the crack, run through
+-- the reverb and echo of the space you're in, on the Audio API. `volume` is the tail of your own
+-- shot, never louder than the shots themselves: it adds length, not volume. `pool` players take
+-- turns, enough for full auto. Per space: the reverb's decay (s) and wet level (dB), the echo's
+-- delay (s), feedback (0..1) and wet level (dB). The Undercroft's tiled halls ring long and dense,
+-- a street throws the shot back off the buildings, and the open lets it go soft and short.
+export type TailSpace =
+	{ decay: number, wet: number, echoDelay: number, echoFeedback: number, echoWet: number }
+Audio.TAIL = table.freeze({
+	volume = 0.5,
+	pool = 8,
+	spaces = table.freeze({
+		Enclosed = table.freeze({
+			decay = 3.2,
+			wet = -4,
+			echoDelay = 0.12,
+			echoFeedback = 0.25,
+			echoWet = -18,
+		}),
+		Street = table.freeze({ decay = 1.6, wet = -9, echoDelay = 0.32, echoFeedback = 0.35, echoWet = -10 }),
+		Open = table.freeze({ decay = 0.7, wet = -15, echoDelay = 0.5, echoFeedback = 0.1, echoWet = -30 }),
+	}) :: { [string]: TailSpace },
+})
 -- Your heart when you're hurt (InjuryController): one beat, looped faster the worse it is.
 Audio.HEARTBEAT = table.freeze({ id = "rbxassetid://71395510617597", volume = 0.75 })
 -- The Geiger counter on your forearm (WatchController): a loop of clicks, faster the hotter.
