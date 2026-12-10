@@ -14,6 +14,7 @@ local Buildings = require(script.Parent.Buildings)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 local RoadBed = require(script.Parent.RoadBed)
+local RoadDressing = require(script.Parent.RoadDressing)
 local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 
 type District = Map.District
@@ -71,7 +72,7 @@ function Regions.forest(parent: Instance, district: District, rng: Random)
 		Enum.Material.Ground,
 		function(road)
 			road:SetAttribute("AlongX", true)
-			RoadBed.lay(parent, road, "Track", Roads.AGE.Forest, {})
+			RoadDressing.carriageway(parent, RoadBed.lay(parent, road, "Track", Roads.AGE.Forest, {}))
 		end
 	)
 	-- cabins
@@ -170,7 +171,10 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 		function(road)
 			-- the deck's side shows along the dam, so it stays seen and the bed sits on it
 			road:SetAttribute("AlongX", true)
-			RoadBed.lay(parent, road, "Service", Roads.AGE.Reservoir, {}, true)
+			RoadDressing.carriageway(
+				parent,
+				RoadBed.lay(parent, road, "Service", Roads.AGE.Reservoir, {}, true)
+			)
 		end
 	)
 	local drop = r.level + 3

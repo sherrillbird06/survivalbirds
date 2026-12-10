@@ -174,20 +174,23 @@ function RoadCondition.details(
 	for k = math.ceil((from + 2) / Roads.MANHOLE_EVERY), math.floor((to - 2) / Roads.MANHOLE_EVERY) do
 		add("Manhole", k * Roads.MANHOLE_EVERY, (if k % 2 == 0 then 1 else -1) * width / 4, 3, 0)
 	end
-	local offset = Roads.DRAIN_EVERY / 2
-	for k = math.ceil((from + 1 - offset) / Roads.DRAIN_EVERY), math.floor((to - 1 - offset) / Roads.DRAIN_EVERY) do
-		local along = k * Roads.DRAIN_EVERY + offset
-		add("Drain", along, -(half - 1), 3, 0)
-		add("Drain", along, half - 1, 3, math.pi)
+	-- gullies alternate sides, each side every DRAIN_EVERY; edge pieces have the kerb face at their
+	-- origin and the road on their -X
+	local every = Roads.DRAIN_EVERY
+	for _, side in { 1, -1 } do
+		local offset = if side > 0 then every / 4 else every * 3 / 4
+		for k = math.ceil((from + 1.5 - offset) / every), math.floor((to - 1.5 - offset) / every) do
+			add("Drain", k * every + offset, side * half, 3, if side > 0 then 0 else math.pi)
+		end
 	end
 	for _ = 1, count(length * 2 / Roads.DRIFT_EVERY * condition, rng) do
 		local side = if rng:NextNumber() < 0.5 then -1 else 1
 		add(
 			"Drift",
 			rng:NextNumber(from, to),
-			side * (half - 1.5),
+			side * half,
 			rng:NextNumber(4, 8),
-			rng:NextNumber(-0.2, 0.2)
+			(if side > 0 then 0 else math.pi) + rng:NextNumber(-0.2, 0.2)
 		)
 	end
 	return details

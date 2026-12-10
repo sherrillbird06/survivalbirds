@@ -125,16 +125,14 @@ return function(t: Spec.T)
 
 	t.test("every hole the kit cuts stays on the carriageway", function()
 		local POTHOLES = { "RoadPotholeS", "RoadPotholeM", "RoadPotholeL" }
+		local OTHERS = { Broken = "RoadBroken", Manhole = "RoadManhole", Drain = "RoadDrain" }
 		local function piece(detail: RoadCondition.Detail): string
-			if detail.kind == "Broken" then
-				return "RoadBroken"
-			end
-			return POTHOLES[table.find(Roads.POTHOLE_SIZES, detail.size) :: number]
+			return OTHERS[detail.kind] or POTHOLES[table.find(Roads.POTHOLE_SIZES, detail.size) :: number]
 		end
 		for seed = 1, 60 do
 			local details = RoadCondition.details(0.95, -64, 64, 44, Random.new(seed))
 			for _, detail in details do
-				if detail.kind == "Pothole" or detail.kind == "Broken" then
+				if detail.kind == "Pothole" or OTHERS[detail.kind] then
 					local hole = RoadKitLayout.PIECES[piece(detail)].hole :: Rect2
 					local c, s = math.cos(detail.yaw), math.sin(detail.yaw)
 					local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
@@ -159,6 +157,31 @@ return function(t: Spec.T)
 						`{piece(detail)} at {detail.across} into the kerb`
 					)
 				end
+			end
+		end
+	end)
+
+	t.test("drains and drifts sit against the kerb, facing the road", function()
+		local found = 0
+		for seed = 1, 30 do
+			for _, detail in RoadCondition.details(0.95, -128, 128, 44, Random.new(seed)) do
+				if detail.kind == "Drain" or detail.kind == "Drift" then
+					found += 1
+					-- an edge piece's kerb face is its X = 0, the road on its -X
+					t.near(math.abs(detail.across), 22, 1e-6, `{detail.kind} at {detail.across}`)
+					local inward = -math.cos(detail.yaw) -- the road side's direction across, in road X
+					t.truthy(inward * detail.across < 0, `{detail.kind} at {detail.across} faces the kerb`)
+				end
+			end
+		end
+		t.truthy(found > 0, "drains and drifts were laid")
+		-- gullies alternate sides down the road, never facing each other
+		local sides = {}
+		for _, detail in RoadCondition.details(0.5, -600, 600, 44, Random.new(4)) do
+			if detail.kind == "Drain" then
+				local key = math.floor(detail.along + 0.5)
+				t.truthy(sides[key] == nil, `two drains face each other at {key}`)
+				sides[key] = detail.across
 			end
 		end
 	end)

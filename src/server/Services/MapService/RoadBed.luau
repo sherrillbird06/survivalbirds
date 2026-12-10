@@ -62,35 +62,86 @@ local LINES: { [Roads.Class]: { string } } = {
 	Track = {},
 }
 
--- The road-kit piece a hole-cutting detail is laid as.
-function RoadBed.holePiece(detail: Detail): string?
-	if detail.kind == "Broken" then
-		return "RoadBroken"
-	elseif detail.kind == "Pothole" then
-		local index = table.find(Roads.POTHOLE_SIZES, detail.size)
-		return if index then POTHOLES[index] else nil
+local CRACKS = { "RoadCrackA", "RoadCrackB", "RoadCrackC" }
+-- The kit piece each kind is laid as, and the length along the road the kit made it at (a detail's
+-- size over it scales the piece); kinds with no length are laid at the kit's size.
+local PIECES: { [string]: string } = {
+	Broken = "RoadBroken",
+	Manhole = "RoadManhole",
+	Drain = "RoadDrain",
+	Patch = "RoadPatch",
+	Tyre = "RoadTyre",
+	Oil = "RoadOil",
+	Drift = "RoadDrift",
+}
+local LENGTHS: { [string]: number } = { Patch = 6, Crack = 10, Tyre = 14, Oil = 4, Drift = 6 }
+-- the kinds that are holes in the bed, not laid on it
+local CUTS = { Pothole = true, Broken = true, Manhole = true, Drain = true }
+
+-- The marking kinds of `class` whose lines cross a bed from `b0` to `b1` across a road `width`
+-- wide (a bed beside a hole needn't carry the lines that miss it).
+function RoadBed.lines(class: Roads.Class, b0: number, b1: number, width: number): { string }
+	local s0, s1 = (b0 + width / 2) / width, (b1 + width / 2) / width
+	local out = {}
+	for _, kind in LINES[class] do
+		local shares: { number } = Roads.MARK_LINES[kind] or {}
+		for _, share in shares do
+			if share + Roads.MARK_REACH > s0 and share - Roads.MARK_REACH < s1 then
+				table.insert(out, kind)
+				break
+			end
+		end
 	end
-	return nil
+	return out
+end
+
+-- The road-kit piece a detail is laid as and the scale it's laid at, or nil for a kind the kit
+-- hasn't got. A crack's kind (A, B or C) follows from its size, as the bed stores it.
+function RoadBed.piece(detail: Detail): (string?, number)
+	if detail.kind == "Pothole" then
+		local index = table.find(Roads.POTHOLE_SIZES, detail.size)
+		return if index then POTHOLES[index] else nil, 1
+	end
+	local length = LENGTHS[detail.kind]
+	local scale = if length then detail.size / length else 1
+	if detail.kind == "Crack" then
+		return CRACKS[math.floor(detail.size * 1000 + 0.5) % #CRACKS + 1], scale
+	end
+	return PIECES[detail.kind], scale
+end
+
+-- A rect in a piece's own frame, scaled and turned onto the road at `detail`.
+local function placed(r: Rect2, detail: Detail, scale: number): Rect2
+	local c, s = math.cos(detail.yaw), math.sin(detail.yaw)
+	local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, corner in { { r.a0, r.b0 }, { r.a0, r.b1 }, { r.a1, r.b0 }, { r.a1, r.b1 } } do
+		local ca, cb = corner[1] * scale, corner[2] * scale
+		local a = detail.along + ca * c - cb * s
+		local b = detail.across + ca * s + cb * c
+		a0, a1, b0, b1 = math.min(a0, a), math.max(a1, a), math.min(b0, b), math.max(b1, b)
+	end
+	return { a0 = a0, b0 = b0, a1 = a1, b1 = b1 }
 end
 
 -- The hole a detail needs in the bed, in the road frame, or nil.
 function RoadBed.hole(detail: Detail): Rect2?
-	local name = RoadBed.holePiece(detail)
-	local entry = name and RoadKitLayout.PIECES[name]
-	local hole = entry and entry.hole
-	if not hole then
+	if not CUTS[detail.kind] then
 		return nil
 	end
-	local c, s = math.cos(detail.yaw), math.sin(detail.yaw)
-	local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
-	for _, corner in
-		{ { hole.a0, hole.b0 }, { hole.a0, hole.b1 }, { hole.a1, hole.b0 }, { hole.a1, hole.b1 } }
-	do
-		local a = detail.along + corner[1] * c - corner[2] * s
-		local b = detail.across + corner[1] * s + corner[2] * c
-		a0, a1, b0, b1 = math.min(a0, a), math.max(a1, a), math.min(b0, b), math.max(b1, b)
+	local name, scale = RoadBed.piece(detail)
+	local entry = name and RoadKitLayout.PIECES[name]
+	local hole = entry and entry.hole
+	return if hole then placed(hole, detail, scale) else nil
+end
+
+-- What a detail covers on the road, in the road frame (a point if the kit hasn't its piece).
+function RoadBed.footprint(detail: Detail): Rect2
+	local name, scale = RoadBed.piece(detail)
+	local entry = name and RoadKitLayout.PIECES[name]
+	if not entry then
+		return { a0 = detail.along, b0 = detail.across, a1 = detail.along, b1 = detail.across }
 	end
-	return { a0 = a0, b0 = b0, a1 = a1, b1 = b1 }
+	return placed(entry.footprint, detail, scale)
 end
 
 local function overlaps(p: Rect2, q: Rect2): boolean
@@ -140,22 +191,47 @@ function RoadBed.plan(
 		local condition = RoadCondition.at(centre.X, centre.Z, age)
 		local holes: { Rect2 } = {}
 		local kept: { Detail } = {}
-		for _, detail in RoadCondition.details(condition, span.from, span.to, width, rng) do
+		local details = RoadCondition.details(condition, span.from, span.to, width, rng)
+		local function clear(detail: Detail, area: Rect2?): boolean
 			if banned[detail.kind] then
-				continue
+				return false
 			end
-			local hole = RoadBed.hole(detail)
-			local clear = true
 			for _, s in skip do
-				if (hole and overlaps(hole, s)) or within(s, detail.along, detail.across) then
-					clear = false
+				if (area and overlaps(area, s)) or within(s, detail.along, detail.across) then
+					return false
 				end
 			end
-			if clear then
-				table.insert(kept, detail)
-				if hole then
+			for _, h in holes do
+				if area and overlaps(area, h) then
+					return false
+				end
+			end
+			return true
+		end
+		-- the holes first, covers before the wear (they're laid at fixed spacing), none over
+		-- another; then what lies on the bed, none over a hole
+		for _, covers in { true, false } do
+			for _, detail in details do
+				local hole = RoadBed.hole(detail)
+				local cover = detail.kind == "Manhole" or detail.kind == "Drain"
+				if hole and cover == covers and clear(detail, hole) then
+					table.insert(kept, detail)
 					table.insert(holes, hole)
 				end
+			end
+		end
+		for _, detail in details do
+			if RoadBed.hole(detail) then
+				continue
+			end
+			-- on its own piece (whose holes are known) and on the road; a gutter drift banks up
+			-- against the kerb, so it may lean past it
+			local foot = RoadBed.footprint(detail)
+			local on = foot.a0 >= span.from - 1e-6
+				and foot.a1 <= span.to + 1e-6
+				and (detail.kind == "Drift" or (foot.b0 >= -width / 2 - 1e-6 and foot.b1 <= width / 2 + 1e-6))
+			if on and clear(detail, foot) then
+				table.insert(kept, detail)
 			end
 		end
 		local rect = { a0 = span.from, b0 = -width / 2, a1 = span.to, b1 = width / 2 }
@@ -263,7 +339,7 @@ function RoadBed.lay(
 			bed.Color = Color3.fromRGB(shade, shade, shade)
 			bed.Size = Vector3.new(r.a1 - r.a0, depth, r.b1 - r.b0)
 			bed.CFrame = frame * CFrame.new((r.b0 + r.b1) / 2, lift - depth / 2, (r.a0 + r.a1) / 2) * TURN
-			for _, kind in LINES[class] do
+			for _, kind in RoadBed.lines(class, r.b0, r.b1, width) do
 				local texture = Instance.new("Texture")
 				texture.Name = "Marks"
 				texture.Face = Enum.NormalId.Top

@@ -86,6 +86,14 @@ Roads.MARKS = {
 		box = "rbxassetid://112977401980284",
 	},
 } :: { [Wear]: Marks }
+-- Where each line kind is painted, as shares of the road's width from its -across edge
+-- (build_road_tex.py), and how far either side of that a line's paint reaches.
+Roads.MARK_LINES = {
+	centre = { 0.4875, 0.5125 },
+	dashed = { 0.25, 0.75 },
+	edge = { 0.055, 0.945 },
+} :: { [string]: { number } }
+Roads.MARK_REACH = 0.008
 Roads.MARK_TILE = 40 -- studs of road one centre, dashed or edge tile covers (12 of paint a dash)
 Roads.ZEBRA = { depth = 9 } -- studs along the road a crossing's bars run
 
@@ -102,7 +110,7 @@ Roads.DETAIL_ORDER = { "Pothole", "Broken", "Patch", "Crack", "Tyre", "Oil" } --
 Roads.POTHOLE_SIZES = { 2.5, 4, 6 } -- RoadPotholeS, M and L
 Roads.BROKEN_SIZE = 12 -- RoadBroken's length along the road (8 across)
 Roads.MANHOLE_EVERY = 120 -- studs along the centre band
-Roads.DRAIN_EVERY = 60 -- studs along each edge
+Roads.DRAIN_EVERY = 180 -- studs along each edge; the two sides alternate, half this apart
 Roads.DRIFT_EVERY = 40 -- studs of gutter a drift of leaves and grit, at condition 1
 -- What a class never sheds: a dirt or gravel track has no asphalt to patch, crack or break up,
 -- and no covers or gullies.

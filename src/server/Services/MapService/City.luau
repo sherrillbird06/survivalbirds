@@ -18,6 +18,7 @@ local CityDressing = require(script.Parent.CityDressing)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
 local RoadBed = require(script.Parent.RoadBed)
+local RoadDressing = require(script.Parent.RoadDressing)
 local TownSection = require(script.Parent.TownSection)
 local WildSection = require(script.Parent.WildSection)
 
@@ -148,7 +149,7 @@ local function layBeds(parent: Instance, class: Roads.Class, age: number)
 				end
 			end
 		end
-		RoadBed.lay(parent, road, class, age, skip, road.Name == "Bridge")
+		RoadDressing.carriageway(parent, RoadBed.lay(parent, road, class, age, skip, road.Name == "Bridge"))
 	end
 end
 

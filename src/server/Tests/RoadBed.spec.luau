@@ -82,6 +82,61 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("covers cut holes too, holes never overlap, and nothing lies over a hole", function()
+		local kinds = {}
+		for seed = 1, 12 do
+			local holes: { Rect2 } = {}
+			for _, piece in plan("City", seed).pieces do
+				local cutting = 0
+				for _, detail in piece.details do
+					kinds[detail.kind] = true
+					if RoadBed.hole(detail) then
+						cutting += 1
+					end
+				end
+				t.equal(cutting, #piece.holes, `seed {seed}: one hole per hole-cutting detail`)
+				for _, h in piece.holes do
+					table.insert(holes, h)
+				end
+			end
+			for i, p in holes do
+				for j = i + 1, #holes do
+					t.truthy(not overlaps(p, holes[j]), `seed {seed}: holes {i} and {j} overlap`)
+				end
+			end
+			for _, piece in plan("City", seed).pieces do
+				for _, detail in piece.details do
+					if not RoadBed.hole(detail) then
+						local foot = RoadBed.footprint(detail)
+						for _, h in holes do
+							t.truthy(not overlaps(foot, h), `seed {seed}: {detail.kind} lies over a hole`)
+						end
+					end
+				end
+			end
+		end
+		t.truthy(kinds.Manhole and kinds.Drain, "manholes and drains are laid")
+		t.truthy(
+			RoadBed.hole({ kind = "Manhole", along = 0, across = 9, size = 3, yaw = 0 }),
+			"a manhole cuts"
+		)
+		t.truthy(RoadBed.hole({ kind = "Drain", along = 0, across = 18, size = 3, yaw = 0 }), "a drain cuts")
+	end)
+
+	t.test("a bed carries only the markings whose lines cross it", function()
+		local function same(got: { string }, want: { string }, label: string)
+			table.sort(got)
+			t.equal(table.concat(got, ","), table.concat(want, ","), label)
+		end
+		same(RoadBed.lines("City", -18, 18, 36), { "centre", "edge" }, "a whole city road")
+		same(RoadBed.lines("City", -18, -15, 36), { "edge" }, "the strip at the kerb, the line 2 in")
+		same(RoadBed.lines("City", -18, -17, 36), {}, "a hair at the kerb, short of the line")
+		same(RoadBed.lines("City", -5, 5, 36), { "centre" }, "the middle")
+		same(RoadBed.lines("City", 2, 10, 36), {}, "a lane's middle")
+		same(RoadBed.lines("Arterial", -10, -8, 36), { "dashed" }, "on the lane line")
+		same(RoadBed.lines("Residential", -18, 18, 36), { "edge" }, "a residential road")
+	end)
+
 	t.test("slab roads break at whole pairs of slabs", function()
 		for seed = 1, 12 do
 			local pieces = plan("Service", seed).pieces
