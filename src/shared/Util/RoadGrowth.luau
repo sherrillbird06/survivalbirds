@@ -18,6 +18,12 @@ function RoadGrowth.cover(growth: number, x: number, z: number, edge: number): n
 	return math.clamp((patch + growth * 1.4 - 0.75) * 1.6, 0, 1)
 end
 
+-- A district's growth on a road in `condition` (RoadCondition.at): a failing road has more of its
+-- surface broken open to roots, a sound one less.
+function RoadGrowth.scaled(growth: number, condition: number): number
+	return math.clamp(growth * (0.6 + 0.8 * condition), 0, 1)
+end
+
 -- How far across a road part `point` is: 0 on the line down its middle, 1 at (or past) either
 -- long side. Read in the part's own frame, so it holds whichever way the road runs or tilts.
 function RoadGrowth.edge(frame: CFrame, size: Vector3, point: Vector3): number

@@ -1,0 +1,158 @@
+--!strict
+-- How worn a road is, where, and what it's lost
+-- (docs/superpowers/specs/2026-12-09-environment-overhaul-design.md §6.1-6.2).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Spec = require(script.Parent.Spec)
+local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
+local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
+
+type Rect2 = RoadCondition.Rect2
+
+local function area(r: Rect2): number
+	return (r.a1 - r.a0) * (r.b1 - r.b0)
+end
+
+local function overlap(p: Rect2, q: Rect2): number
+	local a = math.min(p.a1, q.a1) - math.max(p.a0, q.a0)
+	local b = math.min(p.b1, q.b1) - math.max(p.b0, q.b0)
+	return math.max(a, 0) * math.max(b, 0)
+end
+
+local function mean(age: number): number
+	local sum, n = 0, 0
+	for x = -1000, 1000, 40 do
+		for z = -1000, 1000, 40 do
+			sum += RoadCondition.at(x, z, age)
+			n += 1
+		end
+	end
+	return sum / n
+end
+
+return function(t: Spec.T)
+	t.test("condition stays in 0..1 and repeats", function()
+		for x = -900, 900, 61 do
+			for z = -900, 900, 67 do
+				for _, age in { 0, 0.5, 1 } do
+					local c = RoadCondition.at(x, z, age)
+					t.truthy(c >= 0 and c <= 1, `condition {c} at {x}, {z}`)
+					t.equal(RoadCondition.at(x, z, age), c, `the same condition at {x}, {z}`)
+				end
+			end
+		end
+	end)
+
+	t.test("older districts are worse", function()
+		local old, young = mean(0.9), mean(0.3)
+		t.truthy(old > young + 0.3, `mean {old} at age 0.9 against {young} at 0.3`)
+	end)
+
+	t.test("a long road varies", function()
+		local seen, kinds = {}, 0
+		for x = -1024, 1024, 16 do
+			local surface = RoadCondition.surface("City", RoadCondition.at(x, 3000, 0.6))
+			if not seen[surface] then
+				seen[surface] = true
+				kinds += 1
+			end
+		end
+		t.truthy(kinds >= 3, `{kinds} surfaces along 2,048 studs`)
+	end)
+
+	t.test("pieces tile the road", function()
+		for seed = 1, 5 do
+			local pieces = RoadCondition.pieces(2048, 128, seed)
+			t.near(pieces[1].from, -1024, 1e-6, `seed {seed} starts at the road's end`)
+			t.near(pieces[#pieces].to, 1024, 1e-6, `seed {seed} ends at the road's end`)
+			for i, piece in pieces do
+				local length = piece.to - piece.from
+				t.truthy(length <= 128 + 1e-6, `seed {seed} piece {i} is {length} long`)
+				if i < #pieces then
+					t.truthy(length >= 76.8 - 1e-6, `seed {seed} piece {i} is only {length} long`)
+					t.near(pieces[i + 1].from, piece.to, 1e-6, `seed {seed} piece {i} meets the next`)
+				end
+			end
+		end
+	end)
+
+	t.test("cut leaves no overlap and loses no area", function()
+		local rect = { a0 = -64, b0 = -22, a1 = 64, b1 = 22 }
+		local holes = {
+			{ a0 = -10, b0 = -4, a1 = -2, b1 = 4 },
+			{ a0 = 20, b0 = -22, a1 = 30, b1 = 22 },
+		}
+		local pieces = RoadCondition.cut(rect, holes)
+		local total = 0
+		for _, piece in pieces do
+			total += area(piece)
+			for _, hole in holes do
+				t.near(overlap(piece, hole), 0, 1e-6, "a piece over a hole")
+			end
+		end
+		for _, hole in holes do
+			total += area(hole)
+		end
+		t.near(total, area(rect), 1e-6, "pieces and holes make the rect")
+		for i = 1, #pieces do
+			for j = i + 1, #pieces do
+				t.near(overlap(pieces[i], pieces[j]), 0, 1e-6, `pieces {i} and {j} overlap`)
+			end
+		end
+	end)
+
+	t.test("potholes keep off piece ends", function()
+		for seed = 1, 60 do
+			local details = RoadCondition.details(0.95, -64, 64, 44, Random.new(seed))
+			for _, detail in details do
+				if detail.kind == "Pothole" or detail.kind == "Broken" then
+					local margin = 1.5 + detail.size / 2
+					t.truthy(
+						detail.along >= -64 + margin - 1e-6,
+						`{detail.kind} at {detail.along} by the start`
+					)
+					t.truthy(detail.along <= 64 - margin + 1e-6, `{detail.kind} at {detail.along} by the end`)
+					t.truthy(
+						math.abs(detail.across) + detail.size / 2 <= 22,
+						`{detail.kind} off the carriageway`
+					)
+				end
+			end
+		end
+	end)
+
+	t.test("failing roads shed more detail", function()
+		local worn, sound = 0, 0
+		for seed = 1, 50 do
+			worn += #RoadCondition.details(0.9, -64, 64, 44, Random.new(seed))
+			sound += #RoadCondition.details(0.1, -64, 64, 44, Random.new(seed))
+		end
+		t.truthy(worn > sound * 2, `{worn} details at 0.9 against {sound} at 0.1`)
+	end)
+
+	t.test("failing roads grow more", function()
+		t.truthy(RoadGrowth.scaled(0.5, 0.9) > RoadGrowth.scaled(0.5, 0.1), "more growth on a worse road")
+		t.near(RoadGrowth.scaled(1, 1), 1, 1e-9, "clamped at 1")
+		t.near(RoadGrowth.scaled(0, 1), 0, 1e-9, "nothing from nothing")
+	end)
+
+	t.test("every class has four surfaces, and each starts with AG_Road", function()
+		local surfaces = (Roads.SURFACES :: any) :: { [string]: { string } }
+		for _, class in { "Arterial", "City", "Residential", "Service", "Track" } do
+			local list: { string } = surfaces[class] or {}
+			t.equal(#list, 4, `{class} has four`)
+			for _, name in list do
+				t.equal(string.sub(name, 1, 7), "AG_Road", `{class} {name}`)
+			end
+		end
+	end)
+
+	t.test("wear follows the condition", function()
+		t.equal(RoadCondition.wear(0.2), "Crisp", "0.2")
+		t.equal(RoadCondition.wear(0.5), "Faded", "0.5")
+		t.equal(RoadCondition.wear(0.9), "Gone", "0.9")
+		t.equal(RoadCondition.surface("City", 0.1), "AG_RoadSound", "sound at 0.1")
+		t.equal(RoadCondition.surface("City", 0.95), "AG_RoadFailing", "failing at 0.95")
+	end)
+end
