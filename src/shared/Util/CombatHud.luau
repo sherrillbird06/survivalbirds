@@ -12,13 +12,16 @@ CombatHud.IDLE_AFTER = 6 -- seconds armed with no shot, reload, swing or damage
 CombatHud.IDLE_EASE = 0.5 -- seconds the dim takes
 CombatHud.IDLE_ALPHA = 0.4
 
--- 0..1: `armed` with a weapon out, `sinceChange` seconds since the last draw or holster,
--- `sinceActivity` seconds since the last shot, reload, swing or hit taken.
-function CombatHud.alpha(armed: boolean, sinceChange: number, sinceActivity: number): number
+-- 0..1: `armed` with a weapon out, `sinceChange` seconds since the last draw, holster or death,
+-- `sinceActivity` seconds since the last shot, reload, swing or hit taken, and `from` the alpha
+-- shown at that change, so a fade carries on from where the layer was (default: a draw fades in
+-- from nothing, a holster out from full).
+function CombatHud.alpha(armed: boolean, sinceChange: number, sinceActivity: number, from: number?): number
 	if not armed then
-		return 1 - math.clamp(sinceChange / CombatHud.FADE_OUT, 0, 1)
+		return (from or 1) * (1 - math.clamp(sinceChange / CombatHud.FADE_OUT, 0, 1))
 	end
-	local fade = math.clamp(sinceChange / CombatHud.FADE_IN, 0, 1)
+	local start = from or 0
+	local fade = start + (1 - start) * math.clamp(sinceChange / CombatHud.FADE_IN, 0, 1)
 	local idle = math.clamp((sinceActivity - CombatHud.IDLE_AFTER) / CombatHud.IDLE_EASE, 0, 1)
 	return fade * (1 - idle * (1 - CombatHud.IDLE_ALPHA))
 end

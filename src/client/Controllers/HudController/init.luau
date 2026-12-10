@@ -39,9 +39,17 @@ local COMBAT_WIDGETS: { CombatWidget } = {
 
 local player = Players.LocalPlayer
 
--- When the weapon was last drawn or put away, and the last shot, reload, swing or hit taken.
+-- When the weapon was last drawn or put away (the server puts it away on a death too), the alpha
+-- shown then, and the last hit taken while armed.
 local changedAt = -math.huge
+local fadeFrom = 0
 local hurtAt = -math.huge
+local shownAlpha = 0
+
+local function changed()
+	changedAt = os.clock()
+	fadeFrom = shownAlpha
+end
 
 -- Text drawn through a CanvasGroup goes soft (its texture's resolution is capped), so a holder's
 -- pieces sit in the holder itself at full strength and move into a CanvasGroup only to fade.
@@ -146,25 +154,24 @@ function HudController.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	combatGui.Parent = gui.Parent
 
-	WeaponController.EquippedChanged:Connect(function()
-		changedAt = os.clock()
-	end)
+	WeaponController.EquippedChanged:Connect(changed)
 	player.CharacterAdded:Connect(function(character: Model)
-		changedAt = os.clock()
+		changed()
 		task.spawn(watchHealth, character)
 	end)
 	if player.Character then
 		task.spawn(watchHealth, player.Character)
 	end
 
-	local shownAlpha = -1
+	local faded = -1
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()
 		local armed = WeaponController.getEquipped() ~= nil
 		local activity = math.max(WeaponController.getLastActivity(), hurtAt, changedAt)
-		local alpha = CombatHud.alpha(armed, now - changedAt, now - activity)
-		if alpha ~= shownAlpha then
-			shownAlpha = alpha
+		local alpha = CombatHud.alpha(armed, now - changedAt, now - activity, fadeFrom)
+		shownAlpha = alpha
+		if alpha ~= faded then
+			faded = alpha
 			combat.Visible = alpha > 0
 			combat:SetAttribute("Alpha", alpha)
 			for _, holder in combat:GetChildren() do

@@ -98,8 +98,6 @@ local function rule(parent: Instance, name: string, position: UDim2, size: UDim2
 	return frame
 end
 
--- A small flat glyph built from frames: a helmet's dome over its brim, or a vest's body with
--- two shoulder straps.
 -- Dark see-through backing behind the cluster, so its white reads on pale tile and fog as well
 -- as on dark walls. A UIGradient feathers one direction only, so the left edge is a gradient
 -- and the top edge is a stack of strips stepping up in strength. HudController's fade() sets
@@ -142,6 +140,8 @@ local function backing(holder: Frame)
 	strip(UDim2.fromOffset(0, FEATHER_HEIGHT), UDim2.new(1, 0, 1, -FEATHER_HEIGHT), 1)
 end
 
+-- A small flat glyph built from frames: a helmet's dome over its brim, or a vest's body with
+-- two shoulder straps.
 local function glyph(parent: Instance, kind: "Helmet" | "Vest", x: number): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = kind
