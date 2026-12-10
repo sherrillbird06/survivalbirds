@@ -263,6 +263,30 @@ function Clips.gaitSpeed(clip: string, groundSpeed: number): number
 	return math.clamp(groundSpeed / gait.speed, Clips.GAIT_MIN, Clips.GAIT_MAX)
 end
 
+-- The sound each clip marker plays (Config/Audio), so a clip's sounds sit on its own timeline: the
+-- whoosh at the cut, the draw as the hand closes on the grip, the bolt as it's worked. Markers not
+-- here are silent: the shot (Fire), the mask swap (Swap) and the crit's tell (Tell) sound on their
+-- own events, and the reloads' MagOut, MagIn and Slap are carried by the whole recorded reload
+-- (SoundController RELOADS) laid over the clip.
+Clips.MARKER_SOUNDS = table.freeze({
+	Strike = "Swing",
+	Grab = "Draw",
+	Seat = "Draw",
+	BoltOpen = "Bolt_Open",
+	RoundsIn = "Bolt_Insert",
+	BoltClose = "Bolt_Close",
+	BoltCycle = "Bolt_Cycle",
+} :: { [string]: string })
+
+-- Which of a weapon's event sounds its uploaded clips voice from their markers instead (Swing: the
+-- whoosh; Draw; Holster; Bolt: a bolt-action's bolt after the shot). Only clips that carry the
+-- markers belong here, or the sound would go missing.
+Clips.VOICED = table.freeze({
+	Knife = table.freeze({ Swing = true }),
+	ScrapMachete = table.freeze({ Swing = true }),
+	PipeClub = table.freeze({ Swing = true }),
+} :: { [string]: { [string]: boolean } })
+
 function Clips.get(weaponId: string): Set?
 	return WEAPONS[weaponId]
 end

@@ -24,6 +24,8 @@ local Net = require(Shared.Net)
 local Audio = require(Shared.Config.Audio)
 local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
+local Clips = require(Shared.Config.Clips)
+local ClipSounds = require(Shared.Util.ClipSounds)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
@@ -176,9 +178,50 @@ local function shotSounds(def: Weapons.WeaponDef, at: Vector3?)
 		local distance = if at and camera then (camera.CFrame.Position - at).Magnitude else 0
 		Tail.play(id, ShotTail.gain(distance, NEAR, Audio.SOUNDS[fire].rollOff or 120), speed)
 	end
-	if def.id == "K91Rifle" then
+	if def.id == "K91Rifle" and not ClipSounds.voiced(def.id, "Bolt") then
 		task.delay(BOLT_DELAY, play, "Bolt_Cycle")
 	end
+end
+
+-- A clip's sounds, from its own markers (Clips.MARKER_SOUNDS): your own unpositioned, anyone
+-- else's at their body. Anything that isn't one of the game's clips is passed over at once. A
+-- track played again before it stopped is already voiced.
+local voiced: { [AnimationTrack]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function voice(model: Model, animationTrack: AnimationTrack)
+	local animation: Animation? = animationTrack.Animation
+	if
+		voiced[animationTrack]
+		or animation == nil
+		or Clips.clipNameOf(Clips.nameOf(animation.Name, animation.AnimationId)) == nil
+	then
+		return
+	end
+	voiced[animationTrack] = true
+	local connections: { RBXScriptConnection } = {}
+	for marker in Clips.MARKER_SOUNDS do
+		table.insert(
+			connections,
+			animationTrack:GetMarkerReachedSignal(marker):Connect(function()
+				local sound = ClipSounds.soundFor(marker)
+				if sound == nil then
+					return
+				elseif model == player.Character then
+					SoundController.play(sound)
+				else
+					local root = model:FindFirstChild("HumanoidRootPart")
+					if root and root:IsA("BasePart") then
+						SoundController.playAt(sound, root.Position)
+					end
+				end
+			end)
+		)
+	end
+	animationTrack.Stopped:Once(function()
+		voiced[animationTrack] = nil
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end)
 end
 
 local function track(instance: Instance)
@@ -195,6 +238,14 @@ local function track(instance: Instance)
 		-- the Creature attribute is set by the time the Humanoid is in
 		if model:FindFirstChildOfClass("Humanoid") == nil then
 			model:WaitForChild("Humanoid", 5)
+		end
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local animator = humanoid
+			and (humanoid:FindFirstChildOfClass("Animator") or humanoid:WaitForChild("Animator", 5))
+		if animator and animator:IsA("Animator") then
+			animator.AnimationPlayed:Connect(function(animationTrack: AnimationTrack)
+				voice(model, animationTrack)
+			end)
 		end
 		-- a creature growls as it winds up to strike (Agent / CreatureService set TellAt)
 		if model:GetAttribute("Creature") ~= nil then
@@ -383,7 +434,11 @@ function SoundController.init()
 
 	WeaponController.Fired:Connect(function(def: Weapons.WeaponDef)
 		if def.melee then
-			SoundController.play("Swing") -- the blade cuts the air; what it hits makes the rest
+			-- the blade cuts the air (from the clip's Strike marker, if it has one); what it hits
+			-- makes the rest
+			if not ClipSounds.voiced(def.id, "Swing") then
+				SoundController.play("Swing")
+			end
 			return
 		end
 		shotSounds(def, nil)
@@ -396,7 +451,7 @@ function SoundController.init()
 		SoundController.play("Dry_Click")
 	end)
 	WeaponController.EquippedChanged:Connect(function(def: Weapons.WeaponDef?)
-		if def then
+		if def and not ClipSounds.voiced(def.id, "Draw") then
 			SoundController.play("Draw")
 		end
 	end)
