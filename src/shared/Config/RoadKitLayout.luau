@@ -7,8 +7,13 @@
 -- sidewalk on +X; KerbCorner's sidewalk is the +X, +Z quarter. A piece's `Bed` mesh takes the
 -- road bed's Material and MaterialVariant where it's laid.
 
+-- Signs, signals and blades stand on the sidewalk from the same origin. `colliders` are boxes
+-- for posts and masts (the meshes don't collide); `names` are the street blades' plates, made
+-- as Parts by the importer and lettered where they're placed.
+
 export type Rect2 = { a0: number, b0: number, a1: number, b1: number }
-export type Piece = { footprint: Rect2, hole: Rect2? }
+export type Box = { cframe: CFrame, size: Vector3 }
+export type Piece = { footprint: Rect2, hole: Rect2?, colliders: { Box }?, names: { [string]: Box }? }
 
 local Layout = {}
 
@@ -49,6 +54,266 @@ Layout.PIECES = table.freeze({
 		hole = { a0 = -1.700, b0 = -1.700, a1 = 1.700, b1 = 1.700 },
 	}),
 	RoadTyre = table.freeze({ footprint = { a0 = -7.000, b0 = -3.000, a1 = 7.000, b1 = 3.000 } }),
+	SignNoEntry = table.freeze({
+		footprint = { a0 = -0.220, b0 = 0.200, a1 = 0.100, b1 = 2.600 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 5.000, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 9.000, 0.400),
+			},
+		},
+	}),
+	SignNoEntryBent = table.freeze({
+		footprint = { a0 = -0.100, b0 = -1.730, a1 = 4.452, b1 = 1.500 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 1.322, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 1.644, 0.400),
+			},
+		},
+	}),
+	SignNoEntryFallen = table.freeze({ footprint = { a0 = -0.100, b0 = 0.206, a1 = 8.843, b1 = 2.550 } }),
+	SignOneWay = table.freeze({
+		footprint = { a0 = -0.160, b0 = -0.100, a1 = 0.100, b1 = 2.900 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 5.000, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 9.000, 0.400),
+			},
+		},
+	}),
+	SignOneWayBent = table.freeze({
+		footprint = { a0 = -0.100, b0 = -1.934, a1 = 2.993, b1 = 1.500 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 1.657, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 2.314, 0.400),
+			},
+		},
+	}),
+	SignOneWayFallen = table.freeze({ footprint = { a0 = -0.100, b0 = 0.194, a1 = 8.272, b1 = 3.141 } }),
+	SignSpeed = table.freeze({
+		footprint = { a0 = -0.220, b0 = 0.400, a1 = 0.100, b1 = 2.400 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 5.000, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 9.000, 0.400),
+			},
+		},
+	}),
+	SignSpeedBent = table.freeze({
+		footprint = { a0 = -0.441, b0 = -3.908, a1 = 0.287, b1 = 1.500 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 1.474, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 1.948, 0.400),
+			},
+		},
+	}),
+	SignSpeedFallen = table.freeze({ footprint = { a0 = -0.100, b0 = 0.703, a1 = 9.028, b1 = 2.667 } }),
+	SignStop = table.freeze({
+		footprint = { a0 = -0.220, b0 = 0.200, a1 = 0.100, b1 = 2.600 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 5.000, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 9.000, 0.400),
+			},
+		},
+	}),
+	SignStopBent = table.freeze({
+		footprint = { a0 = -3.161, b0 = -1.693, a1 = 0.100, b1 = 1.500 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 1.520, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 2.039, 0.400),
+			},
+		},
+	}),
+	SignStopFallen = table.freeze({ footprint = { a0 = -0.100, b0 = 0.499, a1 = 8.831, b1 = 2.847 } }),
+	SignYield = table.freeze({
+		footprint = { a0 = -0.220, b0 = 0.100, a1 = 0.100, b1 = 2.700 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 5.000, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 9.000, 0.400),
+			},
+		},
+	}),
+	SignYieldBent = table.freeze({
+		footprint = { a0 = -4.228, b0 = -1.861, a1 = 0.100, b1 = 1.500 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 1.336, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 1.672, 0.400),
+			},
+		},
+	}),
+	SignYieldFallen = table.freeze({ footprint = { a0 = -0.100, b0 = 0.158, a1 = 8.958, b1 = 2.719 } }),
+	SignalDead = table.freeze({
+		footprint = { a0 = -0.700, b0 = 0.982, a1 = 0.700, b1 = 4.200 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.600, 11.500, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(1.300, 22.000, 1.300),
+			},
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(3.200, 2.100, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(1.600, 3.200, 1.000),
+			},
+		},
+	}),
+	SignalHanging = table.freeze({
+		footprint = { a0 = -0.700, b0 = 0.982, a1 = 0.700, b1 = 4.200 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.600, 11.500, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(1.300, 22.000, 1.300),
+			},
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(3.200, 2.100, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(1.600, 3.200, 1.000),
+			},
+		},
+	}),
+	StreetBlade = table.freeze({
+		footprint = { a0 = -0.110, b0 = 1.290, a1 = 0.110, b1 = 1.510 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 5.000, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 9.000, 0.400),
+			},
+		},
+		names = {
+			Name1 = {
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 11.750, 0.000),
+					Vector3.new(0.000, 0.000, 1.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(3.600, 0.600, 0.050),
+			},
+			Name2 = {
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 11.050, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(3.600, 0.600, 0.050),
+			},
+		},
+	}),
+	StreetBladeBent = table.freeze({
+		footprint = { a0 = -3.688, b0 = -4.148, a1 = 0.100, b1 = 1.500 },
+		colliders = {
+			{
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.400, 1.221, 0.000),
+					Vector3.new(-1.000, 0.000, 0.000),
+					Vector3.new(0.000, 1.000, 0.000)
+				),
+				size = Vector3.new(0.400, 1.443, 0.400),
+			},
+		},
+		names = {
+			Name1 = {
+				cframe = CFrame.fromMatrix(
+					Vector3.new(-3.838, 9.486, -3.441),
+					Vector3.new(-0.479, 0.066, 0.875),
+					Vector3.new(-0.534, 0.769, -0.351)
+				),
+				size = Vector3.new(3.600, 0.600, 0.050),
+			},
+			Name2 = {
+				cframe = CFrame.fromMatrix(
+					Vector3.new(-3.464, 8.948, -3.195),
+					Vector3.new(-0.697, -0.636, -0.333),
+					Vector3.new(-0.534, 0.769, -0.351)
+				),
+				size = Vector3.new(3.600, 0.600, 0.050),
+			},
+		},
+	}),
+	StreetBladeFallen = table.freeze({
+		footprint = { a0 = -0.100, b0 = 1.263, a1 = 12.083, b1 = 1.558 },
+		names = {
+			Name1 = {
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.443, 2.314, 11.722),
+					Vector3.new(0.040, -0.999, -0.018),
+					Vector3.new(0.000, -0.018, 1.000)
+				),
+				size = Vector3.new(3.600, 0.600, 0.050),
+			},
+			Name2 = {
+				cframe = CFrame.fromMatrix(
+					Vector3.new(1.443, 2.326, 11.022),
+					Vector3.new(-0.999, -0.040, -0.001),
+					Vector3.new(0.000, -0.018, 1.000)
+				),
+				size = Vector3.new(3.600, 0.600, 0.050),
+			},
+		},
+	}),
 	WalkHeave = table.freeze({ footprint = { a0 = -2.000, b0 = -3.500, a1 = 2.000, b1 = 3.500 } }),
 	WalkTreeGrate = table.freeze({ footprint = { a0 = -3.400, b0 = -3.400, a1 = 3.400, b1 = 3.400 } }),
 } :: { [string]: Piece })

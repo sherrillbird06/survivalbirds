@@ -1,7 +1,9 @@
 -- Studio command-bar step after importing assets/export/Road_Kit.fbx (scale 0.01, Upload to Roblox
 -- on): turns the imported model into ReplicatedStorage.Assets.RoadKit, one Model per piece pivoted
 -- on its origin (Config/RoadKitLayout has each one's footprint and hole), each mesh's look from its
--- <Piece>_<Mat> name, then selects the folder for assets/roblox/RoadKit.rbxm.
+-- <Piece>_<Mat> name, then selects the folder for assets/roblox/RoadKit.rbxm. Street blades get their
+-- Name1 and Name2 plates as Parts from RoadKitLayout, each lettered on both faces by a SurfaceGui whose
+-- TextLabel "Text" is filled where the blade is placed.
 --
 -- Asphalt-family meshes take the road's own MaterialVariants (MeshParts tile them by studs, like
 -- Parts), so a pothole's rim matches the bed it's cut into: a piece's `Bed` mesh is re-surfaced with
@@ -30,6 +32,11 @@ local SETS = {
 	Iron = { id("79728466358360"), id("125983343998494"), id("140419001046457"), rgb(110, 100, 92) },
 	-- The sidewalk's slab maps (MaterialService.AG_Sidewalk); the mesh's UVs sit in one slab.
 	Walk = { id("72687960637099"), id("127099588541888"), id("76910719606288"), rgb(235, 232, 224) },
+	-- assets/textures/build_sign_tex.py: every sign's face and its aluminium back
+	Sign = { id("78671986829275"), nil, id("99056869858807") },
+	-- the benchmark's dark paint and walk-signal atlas (import_benchmark.luau)
+	PaintDark = { id("81497962806014"), nil, id("101720573316304") },
+	Detail = { id("93673836366026") },
 }
 -- The road's MaterialVariants: { material, variant, colour }
 local VARIANT = {
@@ -51,6 +58,10 @@ local ALPHA = {
 local PLAIN = {
 	Tar = { mat("Rubber", M.SmoothPlastic), rgb(23, 22, 21) },
 	Void = { M.SmoothPlastic, rgb(6, 6, 6) },
+	Post = { M.Metal, rgb(118, 120, 116) },
+	Signal = { M.Metal, rgb(118, 94, 36) },
+	Lens = { M.SmoothPlastic, rgb(38, 35, 30) }, -- dead and dirty
+	Cable = { mat("Rubber", M.SmoothPlastic), rgb(18, 18, 18) },
 }
 
 local kit = workspace:FindFirstChild("Road_Kit")
@@ -142,6 +153,55 @@ for _, part in kit:GetDescendants() do
 end
 for _, model in models do
 	model:PivotTo(CFrame.identity)
+end
+
+local Layout = require(game.ReplicatedStorage.Shared.Config.RoadKitLayout)
+local function lettered(part: BasePart)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = face.Name
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 60
+		gui.LightInfluence = 1
+		local border = Instance.new("Frame")
+		border.BackgroundTransparency = 1
+		border.Position = UDim2.fromOffset(4, 4)
+		border.Size = UDim2.new(1, -8, 1, -8)
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = rgb(200, 200, 190)
+		stroke.Thickness = 2.5
+		stroke.Parent = border
+		border.Parent = gui
+		local label = Instance.new("TextLabel")
+		label.Name = "Text"
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromOffset(12, 5)
+		label.Size = UDim2.new(1, -24, 1, -10)
+		label.Font = Enum.Font.GothamMedium
+		label.TextScaled = true
+		label.TextColor3 = rgb(212, 210, 198)
+		label.Text = ""
+		label.Parent = gui
+		gui.Parent = part
+	end
+end
+for name, model in models do
+	local entry = Layout.PIECES[name]
+	for plate, box in (entry and entry.names) or {} do
+		local part = Instance.new("Part")
+		part.Name = plate
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.Material = M.Metal
+		part.Color = rgb(30, 82, 52)
+		part.Size = box.size
+		part.CFrame = box.cframe
+		lettered(part)
+		part.Parent = model
+	end
 end
 folder.Parent = assets
 kit:Destroy()

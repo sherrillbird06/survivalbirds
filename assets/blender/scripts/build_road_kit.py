@@ -48,6 +48,7 @@ SLAB = 4  # sidewalk slab (AG_Sidewalk: 2 x 2 slabs to an 8 stud tile)
 B.TILE.update({
     "Bed": 16, "Patch": 16, "Edge": 16, "Gravel": 10, "Subbase": 14, "Soil": 14, "Litter": 14, "Grit": 10,
     "Tar": 4, "Iron": 3, "Walk": 8, "Void": 4, "Puddle": 8, "Stone": 10, "Concrete": 16, "Bark": 7,
+    "Post": 4, "Sign": 1, "Cable": 4,
 })
 
 pieces = {}  # asset -> {"footprint": (x0, x1, y0, y1), "hole": (x0, x1, y0, y1) or None}
@@ -790,6 +791,259 @@ def tree_grate(g, seed):
     piece(g, (-3.4, 3.4, -3.4, 3.4))
 
 
+# --- signs and signals (Task 9) ---------------------------------------------------------------------------
+# Signs and masts are edge pieces too: the origin is on the road's top at the kerb face, and they stand
+# on the sidewalk (-x here, Roblox +X). Faces look along -y (Roblox -Z), at traffic heading +Z.
+
+ATLAS = 2048  # assets/textures/road/Signs.png: 4 x 4 cells of 512 (build_sign_tex.py)
+CELL_PX = 512
+POST_X = -1.4  # a sign post's distance behind the kerb face
+SIGN_Z = KERB_H + 7.4  # a sign's centre
+PLATE = 0.05
+frames = {}  # asset -> list of {"kind": "collider" | name, "c", "r", "u", "size"} in Blender coordinates
+
+
+def px_uv(px, py):
+    return (px / ATLAS, 1 - py / ATLAS)
+
+
+def sign_spec(kind):
+    """A sign's outline (s right, t up, counter-clockwise), its atlas mapper, and its bolt heights."""
+    c = CELL_PX
+    if kind == "Stop":
+        R = 1.2
+        k = R * math.tan(math.pi / 8)
+        pts = [(R, -k), (R, k), (k, R), (-k, R), (-R, k), (-R, -k), (-k, -R), (k, -R)]
+        return pts, lambda s, t: (c / 2 + s / R * c / 2, c / 2 - t / R * c / 2), (R * 0.84, -R * 0.84)
+    if kind == "Yield":
+        W = 2.6
+        h = W * math.sqrt(3) / 2
+        hp = c * math.sqrt(3) / 2
+        pts = [(0, -h / 2), (W / 2, h / 2), (-W / 2, h / 2)]
+        return pts, lambda s, t: (c + c / 2 + s / (W / 2) * c / 2, (h / 2 - t) / h * hp), (h / 2 - 40 / hp * h, h / 2 - 0.72 * c / hp * h)
+    if kind == "Speed":
+        w, H, ch = 1.0, 1.25, 0.07
+        pts = [(w, -H + ch), (w, H - ch), (w - ch, H), (-w + ch, H), (-w, H - ch), (-w, -H + ch), (-w + ch, -H), (w - ch, -H)]
+        return pts, lambda s, t: (2 * c + c / 2 + s / w * c * 0.4, c / 2 - t / H * c / 2), (H * 0.844, -H * 0.844)
+    if kind == "NoEntry":
+        R = 1.2
+        pts = [(R * math.cos(math.tau * i / 24), R * math.sin(math.tau * i / 24)) for i in range(24)]
+        return pts, lambda s, t: (3 * c + c / 2 + s / R * c / 2, c / 2 - t / R * c / 2), (R * 0.84, -R * 0.84)
+    if kind == "OneWay":
+        W, H = 1.5, 0.5
+        hp = c * 2 / 3
+        pts = [(W, -H), (W, H), (-W, H), (-W, -H)]
+        return pts, lambda s, t: (c + s / W * c, c + hp / 2 - t / H * hp / 2), ()
+    raise ValueError(kind)
+
+
+def plate(g, kind, centre, right, upv):
+    """A sign plate cut to its outline: the face from the atlas, the aluminium back, a thin rim."""
+    pts, to_px, bolts = sign_spec(kind)
+    centre, right, upv = Vector(centre), Vector(right).normalized(), Vector(upv).normalized()
+    n = right.cross(upv)  # the face's normal
+    extent = max(max(abs(s), abs(t)) for s, t in pts)
+
+    def P(s, t, side):
+        return centre + right * s + upv * t + n * (side * PLATE / 2)
+
+    def back_uv(s, t):
+        return px_uv(2 * CELL_PX + CELL_PX / 2 + s / extent * 250, CELL_PX + CELL_PX / 2 - t / extent * 250)
+
+    B.add(g, "Sign", [P(s, t, 1) for s, t in pts], [px_uv(*to_px(s, t)) for s, t in pts])
+    rev = pts[::-1]
+    B.add(g, "Sign", [P(s, t, -1) for s, t in rev], [back_uv(s, t) for s, t in rev])
+    for i in range(len(pts)):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        B.add(g, "Sign", [P(*a, -1), P(*b, -1), P(*b, 1), P(*a, 1)], [back_uv(*a)] * 2 + [back_uv(*b)] * 2)
+    for t in bolts:
+        B.block(g, "Post", tuple(P(0, t, 1) + n * 0.02), (0.08, 0.08, 0.08))
+    return n
+
+
+def collider(asset, c, r, u, size):
+    frames.setdefault(asset, []).append({"kind": "collider", "c": Vector(c), "r": Vector(r).normalized(),
+                                         "u": Vector(u).normalized(), "size": size})
+
+
+def blade_frame(asset, name, c, r, u):
+    frames.setdefault(asset, []).append({"kind": name, "c": Vector(c), "r": Vector(r).normalized(),
+                                         "u": Vector(u).normalized(), "size": (3.6, 0.6, 0.05)})
+
+
+def snapshot(g):
+    return ({key: len(m["v"]) for key, m in B.meshes.items() if key[0] == g}, len(frames.get(g, [])))
+
+
+def since(g, snap):
+    """The vertices (as (mesh, index)) and frames added to g after `snap`."""
+    verts, nframes = snap
+    out = []
+    for key, m in B.meshes.items():
+        if key[0] == g:
+            out += [(m, i) for i in range(verts.get(key, 0), len(m["v"]))]
+    return out, frames.get(g, [])[nframes:]
+
+
+def move(g, snap, M):
+    verts, fr = since(g, snap)
+    for m, i in verts:
+        m["v"][i] = tuple(M @ Vector(m["v"][i]))
+    R = M.to_3x3()
+    for f in fr:
+        f["c"] = M @ f["c"]
+        f["r"] = (R @ f["r"]).normalized()
+        f["u"] = (R @ f["u"]).normalized()
+
+
+def lowest(g, snap):
+    verts, fr = since(g, snap)
+    z = min((m["v"][i][2] for m, i in verts), default=0.0)
+    for f in fr:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                p = f["c"] + f["r"] * (sx * f["size"][0] / 2) + f["u"] * (sy * f["size"][1] / 2)
+                z = min(z, p.z)
+    return z
+
+
+def about(pivot, axis, angle):
+    p = Vector(pivot)
+    return Matrix.Translation(p) @ Matrix.Rotation(angle, 4, Vector(axis).normalized()) @ Matrix.Translation(-p)
+
+
+def post(g, z0, z1, x=POST_X, y=0.0, r=0.1):
+    B.tube(g, "Post", (x, y, z0), (x, y, z1), r, r, 8)
+    B.cap(g, "Post", (x, y, z1), (0, 0, 1), r, 8)
+
+
+def sign_top(g, kind, z0):
+    """Everything above z0 on the post: the post and the plate, upright."""
+    h = max(t for _, t in sign_spec(kind)[0])
+    post(g, z0, SIGN_Z + h - 0.15)
+    plate(g, kind, (POST_X, -0.135, SIGN_Z), (1, 0, 0), (0, 0, 1))
+
+
+def blade_top(g, z0):
+    """A street-name post above z0: post, cross bracket and the two blade frames (lettered in game)."""
+    top = KERB_H + 10.2
+    post(g, z0, top)
+    # the cap clamps the plates by their edges only, so the names read whole
+    B.block(g, "Post", (POST_X, 0, top + 0.06), (0.22, 0.22, 0.14))
+    B.block(g, "Post", (POST_X, 0, top + 0.7), (0.2, 0.2, 0.16))
+    B.block(g, "Post", (POST_X, 0, top + 1.37), (0.2, 0.2, 0.08))
+    blade_frame(g, "Name2", (POST_X, 0, top + 0.35), (1, 0, 0), (0, 0, 1))  # across the road
+    blade_frame(g, "Name1", (POST_X, 0, top + 1.05), (0, 1, 0), (0, 0, 1))  # along it
+
+
+def sign(asset, kind, state, seed):
+    r = random.Random(seed)
+    g = asset
+    base = (POST_X, 0, KERB_H)
+    build_top = blade_top if kind == "Blade" else (lambda gg, z0: sign_top(gg, kind, z0))
+    if state == "":
+        post(g, KERB_H - 0.2, KERB_H + 0.3)
+        build_top(g, KERB_H + 0.3)
+        collider(asset, (POST_X, 0, KERB_H + 4.5), (1, 0, 0), (0, 0, 1), (0.4, 9.0, 0.4))
+    elif state == "Bent":
+        knee = KERB_H + r.uniform(1.4, 2.4)
+        post(g, KERB_H - 0.2, knee)
+        snap = snapshot(g)
+        build_top(g, knee)
+        # spun on its post, then folded over at the knee toward the road and along it
+        move(g, snap, about(base, (0, 0, 1), r.uniform(0.3, 0.6) * r.choice((-1, 1))))
+        lean = Vector((r.uniform(0.4, 0.8), r.uniform(-0.9, 0.9), 0)).normalized()
+        move(g, snap, about((POST_X, 0, knee), Vector((0, 0, 1)).cross(lean), r.uniform(0.55, 0.85)))
+        collider(asset, (POST_X, 0, (KERB_H + knee) / 2), (1, 0, 0), (0, 0, 1), (0.4, knee - KERB_H, 0.4))
+    elif state == "Fallen":
+        post(g, KERB_H - 0.2, KERB_H + 0.25)
+        B.block(g, "Post", (POST_X + 0.04, 0.02, KERB_H + 0.3), (0.16, 0.12, 0.1), yaw=0.4)  # the torn lip
+        snap = snapshot(g)
+        build_top(g, KERB_H + 0.3)
+        move(g, snap, about(base, (0, 0, 1), r.uniform(-0.25, 0.25)))
+        # down along the sidewalk, face up
+        move(g, snap, about((POST_X, 0, KERB_H + 0.3), (1, 0, 0), -math.pi / 2 + r.uniform(-0.03, 0.03)))
+        move(g, snap, Matrix.Translation((r.uniform(-0.3, 0.1), r.uniform(0.3, 0.8), KERB_H + 0.01 - lowest(g, snap))))
+    bounds_piece(asset, ground=None)
+
+
+def mast(asset, hang, seed):
+    """The benchmark's mast-arm signal, dead: dark, dirty lenses. `hang`: the far head down on its cable."""
+    r = random.Random(seed)
+    g = asset
+    b = Vector((-1.6, 0, KERB_H))
+    rd = Vector((1, 0, 0))
+    face = (0, -1)
+    B.tube(g, "PaintDark", b, b + Z * 2.0, 0.65, 0.5, 10)
+    B.tube(g, "PaintDark", b + Z * 2.0, b + Z * 22, 0.45, 0.32, 10)
+    B.cap(g, "PaintDark", b + Z * 22, (0, 0, 1), 0.32, 10)
+    start = b + Z * 19.8
+    end = start + rd * 25 + Z * 1.6
+    B.tube(g, "PaintDark", start, end, 0.28, 0.12, 8)
+    B.tube(g, "PaintDark", b + Z * 22, start + rd * 12 + Z * 0.8, 0.07, 0.07, 5)
+    for along in (12, 23):
+        h = start + (end - start) * (along / 25)
+        if hang and along == 23:
+            B.tube(g, "PaintDark", h, h - Z * 0.35, 0.07, 0.07, 5)  # the sheared hanger
+            drop = r.uniform(6.0, 7.0)
+            top = h - Z * drop + rd * r.uniform(-0.3, 0.3)
+            mid = (h + top) / 2 + Vector((0.25, -0.2, -0.3))
+            B.tube(g, "Cable", h - Z * 0.1, mid, 0.05, 0.05, 5)
+            B.tube(g, "Cable", mid, top, 0.05, 0.05, 5)
+            snap = snapshot(g)
+            B.signal_head(g, h - Z * 2.2, face[0], face[1])
+            centre = h - Z * 2.2
+            pivot = centre + Z * 1.55
+            move(g, snap, about(pivot, (0, 0, 1), r.uniform(0.5, 0.9)))
+            move(g, snap, about(pivot, (1, 0.3, 0), r.uniform(0.45, 0.65)))
+            move(g, snap, Matrix.Translation(top - pivot))
+        else:
+            B.signal_head(g, h - Z * 2.2, face[0], face[1])
+            B.tube(g, "PaintDark", h, h - Z * 0.7, 0.07, 0.07, 5)
+    n = Vector((face[0], face[1], 0)).normalized()
+    B.signal_head(g, b + Z * 13 + n * 0.9, face[0], face[1])
+    walk = Vector((rd.y, rd.x, 0)).normalized() * -1
+    box_c = b + Z * 9.4 + rd * 1.6
+    yaw = math.atan2(-walk.x, walk.y) + math.pi
+    B.block(g, "Signal", box_c, (2.2, 0.8, 2.2), yaw)
+    s = Vector((walk.y, -walk.x, 0))
+    fc = box_c + walk * 0.42
+    a, b_, c2, d = B.D_WALK
+    B.add(g, "Detail", [fc - s * 0.92 - Z * 0.92, fc + s * 0.92 - Z * 0.92, fc + s * 0.92 + Z * 0.92, fc - s * 0.92 + Z * 0.92],
+          [(a, b_), (c2, b_), (c2, d), (a, d)])
+    B.tube(g, "Signal", b + Z * 9.4, box_c, 0.09, 0.09, 5)
+    B.block(g, "PaintDark", b + Z * 4.3 + walk * 0.5, (0.5, 0.35, 0.8), yaw)
+    # the controller cabinet stands on its own concrete plinth (the benchmark's hovers a stud up)
+    B.block(g, "Concrete", b - rd * 1.6 + Z * 0.06, (2.0, 1.4, 0.32))
+    B.block(g, "PaintDark", b - rd * 1.6 + Z * 1.62, (1.6, 1.0, 2.8))
+    collider(asset, b + Z * 11, (1, 0, 0), (0, 0, 1), (1.3, 22.0, 1.3))
+    collider(asset, b - rd * 1.6 + Z * 1.6, (1, 0, 0), (0, 0, 1), (1.6, 3.2, 1.0))
+    bounds_piece(asset, ground=KERB_H + 4)
+
+
+def bounds_piece(asset, ground):
+    """Records a piece's footprint from its vertices (only those below `ground`, if given)."""
+    xs, ys = [], []
+    for key, m in B.meshes.items():
+        if key[0] == asset:
+            for v in m["v"]:
+                if ground is None or v[2] < ground:
+                    xs.append(v[0])
+                    ys.append(v[1])
+    piece(asset, (min(xs), max(xs), min(ys), max(ys)))
+
+
+def signs():
+    seed = 40
+    for kind, name in (("Stop", "SignStop"), ("Yield", "SignYield"), ("Speed", "SignSpeed"),
+                       ("NoEntry", "SignNoEntry"), ("OneWay", "SignOneWay"), ("Blade", "StreetBlade")):
+        for state in ("", "Bent", "Fallen"):
+            seed += 1
+            sign(name + state, kind, state, seed)
+    mast("SignalDead", False, 60)
+    mast("SignalHanging", True, 61)
+
+
 def build():
     pothole("RoadPotholeS", 2.5, 11)
     pothole("RoadPotholeM", 4.0, 12)
@@ -810,6 +1064,7 @@ def build():
     kerb_dropped("KerbDropped", 26)
     walk_heave("WalkHeave", 27)
     tree_grate("WalkTreeGrate", 28)
+    signs()
 
 
 # --- output ------------------------------------------------------------------------------------------------
@@ -830,17 +1085,38 @@ def layout():
         "-- sidewalk on +X; KerbCorner's sidewalk is the +X, +Z quarter. A piece's `Bed` mesh takes the",
         "-- road bed's Material and MaterialVariant where it's laid.",
         "",
+        "-- Signs, signals and blades stand on the sidewalk from the same origin. `colliders` are boxes",
+        "-- for posts and masts (the meshes don't collide); `names` are the street blades' plates, made",
+        "-- as Parts by the importer and lettered where they're placed.",
+        "",
         "export type Rect2 = { a0: number, b0: number, a1: number, b1: number }",
-        "export type Piece = { footprint: Rect2, hole: Rect2? }",
+        "export type Box = { cframe: CFrame, size: Vector3 }",
+        "export type Piece = { footprint: Rect2, hole: Rect2?, colliders: { Box }?, names: { [string]: Box }? }",
         "",
         "local Layout = {}",
         "",
         "Layout.PIECES = table.freeze({",
     ]
+    def rb(v):
+        return f"Vector3.new({0.0 - v.x:.3f}, {v.z + 0.0:.3f}, {v.y + 0.0:.3f})"
+
+    def box(f):
+        sx, sy, sz = f["size"]
+        return (f"{{ cframe = CFrame.fromMatrix({rb(f['c'])}, {rb(f['r'])}, {rb(f['u'])}), "
+                f"size = Vector3.new({sx:.3f}, {sy:.3f}, {sz:.3f}) }}")
+
     for asset in sorted(pieces):
         entry = pieces[asset]
         hole = f", hole = {rect(entry['hole'])}" if entry["hole"] else ""
-        lines.append(f"\t{asset} = table.freeze({{ footprint = {rect(entry['footprint'])}{hole} }}),")
+        extra = ""
+        own = frames.get(asset, [])
+        cols = [box(f) for f in own if f["kind"] == "collider"]
+        names = [f"{f['kind']} = {box(f)}" for f in own if f["kind"] != "collider"]
+        if cols:
+            extra += ", colliders = { " + ", ".join(cols) + " }"
+        if names:
+            extra += ", names = { " + ", ".join(sorted(names)) + " }"
+        lines.append(f"\t{asset} = table.freeze({{ footprint = {rect(entry['footprint'])}{hole}{extra} }}),")
     lines += ["} :: { [string]: Piece })", "", "return table.freeze(Layout)", ""]
     with open(os.path.join(ROOT, "src", "shared", "Config", "RoadKitLayout.luau"), "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines))
@@ -851,7 +1127,9 @@ PREVIEW_COLORS = {
     "Subbase": (0.38, 0.32, 0.25), "Soil": (0.27, 0.2, 0.14), "Litter": (0.4, 0.3, 0.16), "Grit": (0.45, 0.43, 0.4),
     "Tar": (0.03, 0.03, 0.03), "Iron": (0.25, 0.2, 0.17), "Walk": (0.62, 0.6, 0.56), "Void": (0.0, 0.0, 0.0),
     "Puddle": (0.18, 0.24, 0.27), "Stone": (0.55, 0.54, 0.5), "Concrete": (0.6, 0.59, 0.56), "Bark": (0.33, 0.25, 0.18),
-    "Skid": (0.05, 0.05, 0.05), "Oil": (0.08, 0.06, 0.05),
+    "Skid": (0.05, 0.05, 0.05), "Oil": (0.08, 0.06, 0.05), "Sign": (0.7, 0.25, 0.22), "Post": (0.55, 0.56, 0.55),
+    "PaintDark": (0.1, 0.1, 0.1), "Signal": (0.5, 0.4, 0.1), "Lens": (0.04, 0.04, 0.04), "Detail": (0.3, 0.3, 0.3),
+    "Cable": (0.02, 0.02, 0.02),
 }
 
 
