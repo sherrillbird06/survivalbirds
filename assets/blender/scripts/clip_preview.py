@@ -21,6 +21,22 @@ WEAPONS = {
     "ScrapMachete": ("Weapons_ScrapMachete.blend", {}, ["ScrapMachete_Body"]),
     "PipeClub": ("Weapons_PipeClub.blend", {}, ["PipeClub_Body"]),
 }
+# weapons with no mesh, drawn as the game builds them from boxes (Config/Weapons model.parts: size,
+# Handle-relative centre); the moving parts' boxes are listed in their own rest frame's Handle space
+_K91_WOOD, _K91_METAL = (0.36, 0.22, 0.12, 1), (0.16, 0.17, 0.18, 1)
+GREYBOX = {
+    "K91Rifle": {
+        "Body": [((0.2, 0.5, 0.3), (0, 0, 0), _K91_METAL), ((0.24, 0.42, 1.5), (0, 0.26, 0.85), _K91_WOOD),
+                 ((0.26, 0.6, 0.2), (0, 0.18, 1.6), _K91_METAL), ((0.2, 0.3, 0.5), (0, 0.2, 0.05), _K91_WOOD),
+                 ((0.24, 0.26, 1.7), (0, 0.32, -1.25), _K91_WOOD), ((0.22, 0.24, 0.9), (0, 0.42, -0.25), _K91_METAL),
+                 ((0.09, 0.09, 1.5), (0, 0.44, -2.4), _K91_METAL), ((0.12, 0.12, 0.12), (0, 0.44, -3.2), _K91_METAL),
+                 ((0.16, 0.16, 0.5), (0, 0.22, -0.4), _K91_METAL), ((0.14, 0.14, 1.1), (0, 0.66, -0.3), _K91_METAL),
+                 ((0.24, 0.24, 0.34), (0, 0.66, -0.98), _K91_METAL), ((0.2, 0.2, 0.26), (0, 0.66, 0.36), _K91_METAL),
+                 ((0.18, 0.2, 0.08), (0, 0.55, -0.6), _K91_METAL), ((0.18, 0.2, 0.08), (0, 0.55, 0.05), _K91_METAL)],
+        "Bolt": [((0.34, 0.06, 0.06), (0.2, 0.42, 0.05), (0.75, 0.7, 0.6, 1)),
+                 ((0.1, 0.1, 0.1), (0.38, 0.38, 0.05), (0.75, 0.7, 0.6, 1))],
+    },
+}
 # shrunk to fit in Studio (tools/build_weapon_setup.py FIT)
 FIT = {"ScrapMachete": 0.7, "PipeClub": 0.7}
 VIEWS = [((4.6, 1.4, -5.2), (0.2, -0.45, -1.1)), ((-5.6, 0.9, -1.6), (0.0, -0.45, -1.0))]
@@ -70,7 +86,38 @@ def box(name, size, color):
     return obj
 
 
+def greybox(name, specs):
+    """One object of boxes (size, Handle-relative centre, colour), its origin on the Handle."""
+    verts, faces, mats, face_mats = [], [], {}, []
+    for size, centre, color in specs:
+        base = len(verts)
+        sx, sy, sz = size
+        for x in (-sx / 2, sx / 2):
+            for y in (-sy / 2, sy / 2):
+                for z in (-sz / 2, sz / 2):
+                    verts.append(tuple(P.to_3x3() @ (Vector(centre) + Vector((x, y, z)))))
+        for f in [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]:
+            faces.append(tuple(base + i for i in f))
+            face_mats.append(mats.setdefault(color, len(mats)))
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    for color in mats:
+        mat = bpy.data.materials.new(name)
+        mat.diffuse_color = color
+        mesh.materials.append(mat)
+    for poly, index in zip(mesh.polygons, face_mats):
+        poly.material_index = index
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
 def load_weapon(root, weapon_id):
+    if weapon_id in GREYBOX:
+        groups = GREYBOX[weapon_id]
+        objs = {f"{weapon_id}_{group}": greybox(f"{weapon_id}_{group}", specs) for group, specs in groups.items()}
+        parts = {group: f"{weapon_id}_{group}" for group in groups if group != "Body"}
+        return parts, [f"{weapon_id}_Body"], objs
     if weapon_id not in WEAPONS:  # the unarmed clips (the watch, the mask)
         return {}, [], {}
     blend, parts, fixed = WEAPONS[weapon_id]

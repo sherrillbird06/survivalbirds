@@ -20,12 +20,16 @@ from anim_lib import Track, cf, deg, rx, ry, rz  # noqa: E402
 from clip_holds import CAPTURED, HOLDS  # noqa: E402
 
 I = Matrix.Identity(4)
-AK, P9 = "R4Carbine", "P9Sidearm"
+AK, P9, K91 = "R4Carbine", "P9Sidearm", "K91Rifle"
 # the gun's moving parts on the Handle (build_weapon_clips.PARTS): held at rest through a draw
 PARTS = {
     AK: {"Magazine": cf(0, -0.2712, -0.8357), "Bolt": cf(0.1402, 0.4001, -0.5855)},
     P9: {"Slide": cf(0, 0.2967, -0.3515), "Magazine": cf(0, -0.0258, 0.0017), "Hammer": cf(0, 0.3047, 0.081)},
+    K91: {"Bolt": cf(0.2, 0.42, 0.05)},
 }
+# the K-91 is a rifle like the AK: the same hold (Config/WeaponHolds Rifle) and stance
+HOLDS.setdefault(K91, HOLDS[AK])
+CAPTURED.setdefault(K91, CAPTURED[AK])
 # where the left hand hangs before it comes to the gun (UpperTorso space, by the left thigh)
 LEFT_HANG = Vector((-1.05, -1.05, -0.12))
 
@@ -93,8 +97,8 @@ def moved(frame, dx=0.0, dy=0.0, dz=0.0):
     return cf(dx, dy, dz) @ frame
 
 
-def ak_frames():
-    hold = HOLDS[AK].weapon(False)
+def ak_frames(weapon_id=AK):
+    hold = HOLDS[weapon_id].weapon(False)
     back = slung_rifle()
     # pulled out from the back to the right side, the muzzle swinging up and over to the right
     out = cf(0.95, -0.3, 0.72) @ rz(deg(-25)) @ rx(deg(90))
@@ -105,22 +109,24 @@ def ak_frames():
     return back, out, side, near, hold
 
 
-def ak_draw():
-    back, out, side, near, hold = ak_frames()
-    gun = Keys([(0, back), (0.13, out), (0.28, side), (0.42, near), (0.5, hold)])
-    pole = Keys([(0, Vector((1, -0.1, 0.9))), (0.13, Vector((1, -0.2, 0.6))), (0.28, Vector((1, -0.7, 0.3))),
-                 (0.5, HOLDS[AK].right_pole(False))])
-    left = Keys([(0, LEFT_HANG), (0.24, LEFT_HANG), (0.4, support(AK)), (0.5, support(AK))])
-    return DrawClip("R4Carbine_Draw", AK, 0.5, gun, pole, left, [["Grab", 0.03]])
+def ak_draw(weapon_id=AK, length=0.5):
+    back, out, side, near, hold = ak_frames(weapon_id)
+    k = length / 0.5
+    gun = Keys([(0, back), (0.13 * k, out), (0.28 * k, side), (0.42 * k, near), (length, hold)])
+    pole = Keys([(0, Vector((1, -0.1, 0.9))), (0.13 * k, Vector((1, -0.2, 0.6))), (0.28 * k, Vector((1, -0.7, 0.3))),
+                 (length, HOLDS[weapon_id].right_pole(False))])
+    left = Keys([(0, LEFT_HANG), (0.24 * k, LEFT_HANG), (0.4 * k, support(weapon_id)), (length, support(weapon_id))])
+    return DrawClip(f"{weapon_id}_Draw", weapon_id, length, gun, pole, left, [["Grab", 0.03]])
 
 
-def ak_holster():
-    back, out, side, near, hold = ak_frames()
-    gun = Keys([(0, hold), (0.08, near), (0.22, side), (0.37, out), (0.5, back, "out")])
-    pole = Keys([(0, HOLDS[AK].right_pole(False)), (0.22, Vector((1, -0.7, 0.3))), (0.37, Vector((1, -0.2, 0.6))),
-                 (0.5, Vector((1, -0.1, 0.9)))])
-    left = Keys([(0, support(AK)), (0.08, support(AK)), (0.24, LEFT_HANG), (0.5, LEFT_HANG)])
-    return DrawClip("R4Carbine_Holster", AK, 0.5, gun, pole, left, [["Seat", 0.47]])
+def ak_holster(weapon_id=AK, length=0.5):
+    back, out, side, near, hold = ak_frames(weapon_id)
+    k = length / 0.5
+    gun = Keys([(0, hold), (0.08 * k, near), (0.22 * k, side), (0.37 * k, out), (length, back, "out")])
+    pole = Keys([(0, HOLDS[weapon_id].right_pole(False)), (0.22 * k, Vector((1, -0.7, 0.3))),
+                 (0.37 * k, Vector((1, -0.2, 0.6))), (length, Vector((1, -0.1, 0.9)))])
+    left = Keys([(0, support(weapon_id)), (0.08 * k, support(weapon_id)), (0.24 * k, LEFT_HANG), (length, LEFT_HANG)])
+    return DrawClip(f"{weapon_id}_Holster", weapon_id, length, gun, pole, left, [["Seat", length - 0.03]])
 
 
 def p9_frames():
@@ -151,4 +157,5 @@ def p9_holster():
     return DrawClip("P9Sidearm_Holster", P9, 0.4, gun, pole, left, [["Seat", 0.38]])
 
 
-CLIPS = [ak_draw, ak_holster, p9_draw, p9_holster]
+CLIPS = [ak_draw, ak_holster, p9_draw, p9_holster,
+         lambda: ak_draw(K91, 0.5), lambda: ak_holster(K91, 0.55)]  # the K-91 rides on the back too

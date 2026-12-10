@@ -32,6 +32,7 @@ PARTS = {
     "R4Carbine": {"Magazine": cf(0, -0.2712, -0.8357), "Bolt": cf(0.1402, 0.4001, -0.5855)},
     "P9Sidearm": {"Slide": cf(0, 0.2967, -0.3515), "Magazine": cf(0, -0.0258, 0.0017),
                   "Hammer": cf(0, 0.3047, 0.081)},
+    "K91Rifle": {"Bolt": cf(0.2, 0.42, 0.05)},  # the part-built rifle's Bolt (Config/Weapons, WeaponModel)
 }
 I = Matrix.Identity(4)
 BELT = Vector((-0.78, -1.12, -0.5))  # the left hip pouch, UpperTorso space
@@ -282,6 +283,7 @@ def p9_fire(aiming):
 
 
 import gun_draw_clips  # noqa: E402
+import k91_clips  # noqa: E402
 import knife_clips  # noqa: E402
 import melee_clips  # noqa: E402
 
@@ -304,6 +306,7 @@ CLIPS = [ak_reload, ak_clear, lambda: ak_fire(False), lambda: ak_fire(True), p9_
 CLIPS += [make for make in knife_clips.CLIPS + melee_clips.CLIPS if make().name not in _bodied]
 CLIPS += [make for m in BODY_MODULES for make in m.CLIPS]
 CLIPS += gun_draw_clips.CLIPS  # the guns drawn from where they ride and put back
+CLIPS += k91_clips.CLIPS  # the bolt-action, worked by hand
 TEST_CLIPS = [_rest(w) for w in body_lib.WEAPONS]  # preview-only: the stance each body clip starts on
 
 
