@@ -33,6 +33,8 @@ animation work. Further notes are in docs/PROJECT_NOTES.md.
     strict typing);
   - in Studio, `list_roblox_skills` and `get_best_practices` first, and prefer what they list
     (StyleSheet UI, PreferredInput prompts, Audio API, Animation Graphs).
+- Project skills in `.claude/skills` (sources in its SOURCES.md): roblox-luau, roblox-ui (safe areas,
+  CanvasGroup blur, gamepad focus), roblox-animation-vfx and game-feel (shake, hit-stop, tiers).
 - **Animation and models:** Blender, through the Blender MCP. Characters animate in Blender, not the
   default animator. Uploads go to the owner's inventory through Open Cloud.
 - **References:** watch videos with watch-video, and keep notes on them in memory.
