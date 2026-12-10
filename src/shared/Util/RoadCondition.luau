@@ -99,7 +99,8 @@ end
 -- What a piece of road from `from` to `to` along it, `width` wide, has shed at `condition`:
 -- potholes, broken slabs, patches, cracks, tyre marks and oil by area; manholes down the centre
 -- band and drains at both edges at fixed spacing; drifts of leaves and grit in the gutters.
--- Potholes and broken slabs are real holes, so they keep 1.5 studs clear of the piece's ends.
+-- Potholes and broken slabs are real holes, and the kit's holes run past their size (a pothole's
+-- crumbled rim), so they keep 1.5 studs clear of the piece's ends and of the kerbs.
 function RoadCondition.details(
 	condition: number,
 	from: number,
@@ -121,9 +122,9 @@ function RoadCondition.details(
 					then Roads.BROKEN_SIZE
 					else Roads.POTHOLE_SIZES[rng:NextInteger(1, #Roads.POTHOLE_SIZES)]
 				local margin = 1.5 + size / 2
-				if length > 2 * margin and half > size / 2 then
+				if length > 2 * margin and half > margin then
 					local along = rng:NextNumber(from + margin, to - margin)
-					local across = rng:NextNumber(-(half - size / 2), half - size / 2)
+					local across = rng:NextNumber(-(half - margin), half - margin)
 					add(kind, along, across, size, rng:NextInteger(0, 3) * math.pi / 2)
 				end
 			elseif kind == "Patch" then

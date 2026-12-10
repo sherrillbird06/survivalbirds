@@ -7,6 +7,7 @@ local Spec = require(script.Parent.Spec)
 local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
 local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
 local Roads = require(ReplicatedStorage.Shared.Config.Roads)
+local RoadKitLayout = require(ReplicatedStorage.Shared.Config.RoadKitLayout)
 
 type Rect2 = RoadCondition.Rect2
 
@@ -116,6 +117,46 @@ return function(t: Spec.T)
 					t.truthy(
 						math.abs(detail.across) + detail.size / 2 <= 22,
 						`{detail.kind} off the carriageway`
+					)
+				end
+			end
+		end
+	end)
+
+	t.test("every hole the kit cuts stays on the carriageway", function()
+		local POTHOLES = { "RoadPotholeS", "RoadPotholeM", "RoadPotholeL" }
+		local function piece(detail: RoadCondition.Detail): string
+			if detail.kind == "Broken" then
+				return "RoadBroken"
+			end
+			return POTHOLES[table.find(Roads.POTHOLE_SIZES, detail.size) :: number]
+		end
+		for seed = 1, 60 do
+			local details = RoadCondition.details(0.95, -64, 64, 44, Random.new(seed))
+			for _, detail in details do
+				if detail.kind == "Pothole" or detail.kind == "Broken" then
+					local hole = RoadKitLayout.PIECES[piece(detail)].hole :: Rect2
+					local c, s = math.cos(detail.yaw), math.sin(detail.yaw)
+					local a0, a1, b0, b1 = math.huge, -math.huge, math.huge, -math.huge
+					for _, corner in
+						{
+							{ hole.a0, hole.b0 },
+							{ hole.a0, hole.b1 },
+							{ hole.a1, hole.b0 },
+							{ hole.a1, hole.b1 },
+						}
+					do
+						local a = detail.along + corner[1] * c - corner[2] * s
+						local b = detail.across + corner[1] * s + corner[2] * c
+						a0, a1, b0, b1 = math.min(a0, a), math.max(a1, a), math.min(b0, b), math.max(b1, b)
+					end
+					t.truthy(
+						a0 >= -64 - 1e-6 and a1 <= 64 + 1e-6,
+						`{piece(detail)} at {detail.along} past an end`
+					)
+					t.truthy(
+						b0 >= -22 - 1e-6 and b1 <= 22 + 1e-6,
+						`{piece(detail)} at {detail.across} into the kerb`
 					)
 				end
 			end

@@ -218,6 +218,51 @@ def box(wear):
     save(f"Mark_{wear}_box", cover, YELLOW, wear_mask(h, w, wear, across_lanes=lanes))
 
 
+# --- stains the road kit lays over the bed (RoadOil, RoadTyre): drawn after every marking so the
+# marks keep their random draws
+
+
+def oil():
+    """Where cars stood leaking: a few overlapping soft blotches gone into the asphalt, each with a
+    darker tide mark where it stopped spreading, and drips round them."""
+    n = 512
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float64) / n - 0.5
+    warp = fractal(n, n, 3.4) - 0.5
+    cover = np.zeros((n, n))
+    for cx, cy, size in ((0.02, -0.04, 0.3), (-0.13, 0.12, 0.17), (0.16, 0.13, 0.13), (-0.06, -0.2, 0.11)):
+        r = np.hypot(xs - cx, ys - cy) / (size * (1 + 0.55 * warp))
+        body = np.clip((1 - r) / 0.35, 0, 1) ** 1.2
+        tide = np.exp(-(((r - 0.9) / 0.07) ** 2)) * (r < 1.05)
+        cover = np.maximum(cover, 0.42 * body + 0.28 * np.clip((0.6 - r) / 0.6, 0, 1) + 0.3 * tide)
+    drips = np.zeros((n, n))
+    for _ in range(18):
+        a, d = rng.uniform(0, 2 * np.pi), rng.uniform(0.3, 0.46)
+        cx, cy, rad = np.cos(a) * d, np.sin(a) * d, rng.uniform(0.005, 0.018)
+        drips = np.maximum(drips, np.clip(1 - np.hypot(xs - cx, ys - cy) / rad, 0, 1) ** 0.5)
+    cover = np.clip(cover + 0.45 * drips, 0, 1) * (0.8 + 0.2 * fractal(n, n, 1.5))
+    edge = np.clip(np.minimum.reduce([xs + 0.5, 0.5 - xs, ys + 0.5, 0.5 - ys]) / 0.04, 0, 1)
+    save("Stain_Oil", cover * edge * 0.85, (24, 19, 15), np.ones((n, n)))
+
+
+def tyre():
+    """Two skid marks laid side by side, U across a car's track (6 studs), V along 14 studs:
+    heavy where the wheels locked, thinning out, the tread showing in each."""
+    h, w = 1024, 256
+    v = np.arange(h, dtype=np.float64)[:, None] / h * np.ones((1, w))
+    u = np.ones((h, 1)) * np.arange(w, dtype=np.float64)[None, :] / w
+    bend = 0.035 * np.sin(v * np.pi * 0.9 + 0.3) + 0.01 * (fractal(h, 1, 2.8)[:, 0][:, None] - 0.5)
+    half = 0.75 / 6 / 2
+    cover = np.zeros((h, w))
+    for centre in (0.5 - 2.3 / 6, 0.5 + 2.3 / 6):
+        d = np.abs(u - centre - bend) / half
+        streak = np.clip((1 - d) / 0.25, 0, 1)
+        tread = 0.7 + 0.3 * np.cos((u - centre - bend) / half * np.pi * 3) ** 2
+        cover = np.maximum(cover, streak * tread)
+    along = np.clip(v / 0.06, 0, 1) * (1 - 0.75 * v) * np.clip((1 - v) / 0.25, 0, 1)
+    breakup = 0.3 + 0.7 * above(fractal(h, w, 2.2), 0.7, 0.6)
+    save("Stain_Tyre", cover * along * breakup * 0.7, (20, 20, 20), np.ones((h, w)))
+
+
 if __name__ == "__main__":
     for wear in WEARS:
         centre(wear)
@@ -228,4 +273,6 @@ if __name__ == "__main__":
         arrow(wear)
     for wear in WEARS:  # drawn last so the marks above keep their random draws
         box(wear)
+    oil()
+    tyre()
     print("markings written to", OUT)
