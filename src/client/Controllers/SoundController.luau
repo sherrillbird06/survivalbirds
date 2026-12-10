@@ -1,8 +1,8 @@
 --!strict
 -- Plays Config/Audio on game events, so nothing is timed by guesswork: shots when a shot
 -- happens (and the bolt worked after a bolt-action one), a weapon's reload laid over its reload
--- time, a swing with a blade, a death when a Humanoid dies, a step per stride walked on what's
--- underfoot, a growl when a creature winds up. Being hit makes no sound of its own.
+-- time, a swing with a blade, a step per stride walked on what's underfoot, a growl when a
+-- creature winds up. Being hit makes no sound of its own, and nor does dying (owner, 2026-12-10).
 -- World sounds come from a pool of positioned emitters, your own from the camera.
 -- Wearing the mask outside, you hear yourself breathe in it and the world comes through muffled
 -- (Audio.MASK_*), as in Metro: everything here plays through the "World" sound group, whose
@@ -179,21 +179,16 @@ local function track(instance: Instance)
 		return if root and root:IsA("BasePart") then root.Position else nil
 	end
 	task.spawn(function()
-		local humanoid = model:FindFirstChildOfClass("Humanoid") or model:WaitForChild("Humanoid", 5)
+		-- the Creature attribute is set by the time the Humanoid is in
+		if model:FindFirstChildOfClass("Humanoid") == nil then
+			model:WaitForChild("Humanoid", 5)
+		end
 		-- a creature growls as it winds up to strike (Agent / CreatureService set TellAt)
 		if model:GetAttribute("Creature") ~= nil then
 			model:GetAttributeChangedSignal("TellAt"):Connect(function()
 				local at = position()
 				if at and rng:NextNumber() < 0.7 then
 					SoundController.playAt("Growl", at)
-				end
-			end)
-		end
-		if humanoid and humanoid:IsA("Humanoid") then
-			humanoid.Died:Once(function()
-				local at = position()
-				if at and model:GetAttribute("Creature") == nil then
-					SoundController.playAt("Death", at)
 				end
 			end)
 		end
