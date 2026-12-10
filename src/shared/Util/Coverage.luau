@@ -31,6 +31,13 @@ function Coverage.span(a0: number, a1: number, origin: number, sub: number): (nu
 	return math.floor((a0 - origin) / sub), math.floor((a1 - origin) / sub)
 end
 
+-- The first and last index of the `sub`-stud subcells, counted from `origin`, whose centre lies in
+-- a0..a1; first > last when it holds none. The audit samples each subcell at its centre, as a ray
+-- from above would, so a small prop doesn't fill a whole subcell.
+function Coverage.centres(a0: number, a1: number, origin: number, sub: number): (number, number)
+	return math.ceil((a0 - origin) / sub - 0.5), math.floor((a1 - origin) / sub - 0.5)
+end
+
 -- A cell's symbol from its covered and water subcells out of `samples`.
 function Coverage.symbol(covered: number, water: number, samples: number): string
 	if water > samples / 2 then

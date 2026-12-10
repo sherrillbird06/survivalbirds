@@ -4,6 +4,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
+local CaptureSpots = require(ReplicatedStorage.Shared.Config.CaptureSpots)
 local Coverage = require(ReplicatedStorage.Shared.Util.Coverage)
 
 return function(t: Spec.T)
@@ -14,6 +16,17 @@ return function(t: Spec.T)
 		a, b = Coverage.span(30, 70, 0, 32)
 		t.equal(a, 0, "first of 30..70")
 		t.equal(b, 2, "last of 30..70")
+	end)
+
+	t.test("centres picks the subcells whose centre an interval holds", function()
+		local a, b = Coverage.centres(0, 10, 0, 32)
+		t.truthy(a > b, "0..10 holds no centre")
+		a, b = Coverage.centres(30, 70, 0, 32)
+		t.equal(a, 1, "first centre in 30..70")
+		t.equal(b, 1, "last centre in 30..70")
+		a, b = Coverage.centres(-100, 100, 0, 32)
+		t.equal(a, -3, "first centre in -100..100")
+		t.equal(b, 2, "last centre in -100..100")
 	end)
 
 	t.test("symbols follow the thresholds", function()
@@ -50,5 +63,20 @@ return function(t: Spec.T)
 		t.equal(Coverage.meets({ empty = 0.04, sparse = 0.19, cells = 10 }, target), true, "under both")
 		t.equal(Coverage.meets({ empty = 0.06, sparse = 0.19, cells = 10 }, target), false, "too empty")
 		t.equal(Coverage.meets({ empty = 0.04, sparse = 0.21, cells = 10 }, target), false, "too sparse")
+	end)
+
+	t.test("capture spots stand in their areas", function()
+		for _, area in { "North", "Suburbs", "SouthEast" } do
+			local spots: { CaptureSpots.Spot } = CaptureSpots.LIST[area] or {}
+			t.equal(#spots, 12, `{area} has 12 spots`)
+			local rect = Areas.LIST[area].rect :: any
+			for i, spot in spots do
+				local inside = spot.eye.X > rect.x0
+					and spot.eye.X < rect.x1
+					and spot.eye.Z > rect.z0
+					and spot.eye.Z < rect.z1
+				t.truthy(inside, `{area} {i} {spot.name} inside the area`)
+			end
+		end
 	end)
 end
