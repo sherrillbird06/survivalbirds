@@ -361,6 +361,29 @@ The audit's empty strips along district borders, river banks and the map's edge 
 - **Wind.** It keeps moving the terrain grass (GlobalWind). The kit plants and trees sway only
   where their models already do.
 
+### 6.10 From the owner's reels (2026-12-10)
+
+The owner sent five short videos on beating "AI slop" and asked for everything in them
+(notes in memory, `reels-direction`). They approved this split on 2026-12-10:
+- **In milestone 1 (roads):**
+  - every road-kit piece under a face budget;
+  - wet asphalt and slab in the rain, with rings on the puddles;
+  - a few street lamps still burning;
+  - a seam check on every tiling texture;
+  - a reachability check: the roads leave nothing a player can't reach.
+- **Milestone 1b (after 0.20.0):**
+  - a project rules file (palette, fonts, how the game should feel), read at the start of every
+    session;
+  - our own project skills for maps, textures and models;
+  - deploy and extraction cutscenes;
+  - layered hit sounds;
+  - creature packs that steer round each other;
+  - lit windows;
+  - optional film grain (an Options toggle, off by default unless the owner likes it).
+- **Not possible in Roblox:** the C++ and Godot libraries named in the fifth video (Jolt,
+  Terrain3D, Effekseer, Voxel Tools, Recast). Only their ideas carry over, through Roblox's own
+  physics, terrain, particles and pathfinding.
+
 ## 7. Performance
 
 Baseline (0.20.0, North, dev laptop, Clear, 13:00): CPU 10.65 ms, GPU 7.67 ms, 306k instances.
@@ -407,6 +430,7 @@ Emptiest first; each one is its own plan, written when the last is done.
 |---|---|---|---|
 | 0 | Audit and capture tooling, baseline sets | all | numbers and captures to beat |
 | 1 | Road kit; every existing street rebuilt in segments with condition, markings, detail, infrastructure | all | first release, with the held 0.20.0 overgrowth |
+| 1b | The reels' pass (§6.10): rules file, project skills, cutscenes, layered hits, pack steering, lit windows, film grain option | all | release |
 | 2 | Network: highway, rural roads over new relief, service roads, tracks, border endings (overhead map first) | North, then South-east, Suburbs | release |
 | 3 | Scenes and edge dressing, North (Reservoir, Rail Yard, Ridge, Financial edges) | North | release |
 | 4 | Scenes and edge dressing, South-east (Industrial, Port, borders and banks, then Downtown, Hospital, Contested) | South-east | release |
