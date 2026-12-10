@@ -70,13 +70,31 @@ local function fromGreybox(def: WeaponDef): Model
 	sight.Position = def.model.sight
 	sight.Parent = handle
 
+	-- everything is welded fast to the handle, except a bolt: it rides on a Motor6D from the handle
+	-- (named for the clips' "Bolt" pose, so they can work it), with its other parts (the knob)
+	-- welded to it
+	local bolt = model:FindFirstChild("Bolt")
 	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant ~= handle then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = handle
-			weld.Part1 = descendant
-			weld.Parent = descendant
+		if not descendant:IsA("BasePart") or descendant == handle then
+			continue
 		end
+		if descendant == bolt then
+			local motor = Instance.new("Motor6D")
+			motor.Name = "Bolt"
+			motor.Part0 = handle
+			motor.Part1 = descendant
+			motor.C0 = handle.CFrame:ToObjectSpace(descendant.CFrame)
+			motor.Parent = descendant
+			continue
+		end
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = if bolt
+				and bolt:IsA("BasePart")
+				and string.sub(descendant.Name, 1, 4) == "Bolt"
+			then bolt
+			else handle
+		weld.Part1 = descendant
+		weld.Parent = descendant
 	end
 	return model
 end

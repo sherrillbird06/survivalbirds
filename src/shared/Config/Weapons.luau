@@ -327,7 +327,7 @@ table.insert(DEFS, {
 				Enum.Material.Metal
 			),
 			part(
-				"BoltHandle",
+				"Bolt", -- the bolt handle: a moving part (WeaponModel), worked by the clips
 				Vector3.new(0.34, 0.06, 0.06),
 				Vector3.new(0.2, 0.42, 0.05),
 				GUNMETAL,
