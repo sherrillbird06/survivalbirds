@@ -442,18 +442,6 @@ function Dressing.weathering(part: BasePart)
 	end
 end
 
--- Worn markings along a road part (Kit.road).
-function Dressing.roadMarks(road: BasePart, alongX: boolean, width: number)
-	local marks = Facades.ROAD
-	local texture = Instance.new("Texture")
-	texture.Name = "Marks"
-	texture.Face = Enum.NormalId.Top
-	texture.Texture = if alongX then marks.alongU else marks.alongV
-	texture.StudsPerTileU = if alongX then marks.length else width
-	texture.StudsPerTileV = if alongX then width else marks.length
-	texture.Parent = road
-end
-
 -- Zebra bars across a road, `width` wide, in the road's own direction when `alongX` is false,
 -- as worn as `wear` (Roads.MARKS).
 function Dressing.crosswalk(

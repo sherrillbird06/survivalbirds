@@ -104,6 +104,12 @@ Roads.BROKEN_SIZE = 12 -- RoadBroken's length along the road (8 across)
 Roads.MANHOLE_EVERY = 120 -- studs along the centre band
 Roads.DRAIN_EVERY = 60 -- studs along each edge
 Roads.DRIFT_EVERY = 40 -- studs of gutter a drift of leaves and grit, at condition 1
+-- What a class never sheds: a dirt or gravel track has no asphalt to patch, crack or break up,
+-- and no covers or gullies.
+Roads.NOT_ON = {
+	Track = { Broken = true, Patch = true, Crack = true, Manhole = true, Drain = true },
+} :: { [Class]: { [string]: boolean } }
+Roads.SLAB_RUN = 64 -- studs: slab roads break their beds at whole pairs of slabs (AG_RoadSlab tiles at 32)
 
 -- Plain, invented street names for the blades at junctions.
 Roads.STREET_NAMES = {

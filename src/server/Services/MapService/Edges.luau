@@ -17,9 +17,34 @@ local BIG_MODEL = 400 -- a model wider than this is judged piece by piece, not b
 local CHUNK = 1024 -- terrain is cleared in blocks this wide
 local LOW, HIGH = -260, 520 -- the height terrain and walls span (the metro floor is at -64)
 local PIECE = 2000 -- a part is at most 2,048 studs long: a border's wall and ridge go in pieces
+local RIDGE_REACH = 100 -- studs in from a border the ridge's rock can heap (core 60, boulders to 96)
 
 local Edges = {}
 
+-- Whether any of a part reaches into the kept ground: its middle, or (for a long part such as a road)
+-- points along its length no further apart than a big model is wide.
+local function reaches(part: BasePart, keep: (Vector3) -> boolean): boolean
+	if keep(part.Position) then
+		return true
+	end
+	local size = part.Size
+	local axis = if size.X >= size.Z then part.CFrame.RightVector else part.CFrame.LookVector
+	local half = math.max(size.X, size.Z) / 2
+	if half <= BIG_MODEL / 2 then
+		return false
+	end
+	local steps = math.ceil(half / (BIG_MODEL / 2))
+	for i = 1, steps do
+		local d = half * i / steps
+		if keep(part.Position + axis * d) or keep(part.Position - axis * d) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Removes what lies outside `keep` from `container`: folders by their contents, big models piece by
+-- piece, the rest by where they stand; a long part stays if any of it reaches in.
 local function crop(container: Instance, keep: (Vector3) -> boolean)
 	for _, child in container:GetChildren() do
 		if child:IsA("Folder") then
@@ -35,7 +60,7 @@ local function crop(container: Instance, keep: (Vector3) -> boolean)
 				child:Destroy()
 			end
 		elseif child:IsA("BasePart") then
-			if not keep(child.Position) then
+			if not reaches(child, keep) then
 				child:Destroy()
 			end
 		end
@@ -60,6 +85,8 @@ local function clearTerrain(x0: number, z0: number, x1: number, z1: number)
 		x += w
 	end
 end
+
+Edges.crop = crop
 
 -- Cuts the built world (Workspace.Map, Workspace.MapZones and the terrain) down to `area`.
 function Edges.cropTo(area: Areas.AreaId, map: Instance, zones: Instance)
@@ -109,6 +136,22 @@ function Edges.borders(area: Areas.AreaId): { Border }
 		table.insert(out, { axis = "Z", at = rect.z1, from = rect.x0, to = rect.x1, inward = -1 })
 	end
 	return out
+end
+
+-- Whether a point lies under `area`'s border ridge: within its reach inside a border it shares.
+function Edges.underRidge(area: Areas.AreaId): (position: Vector3) -> boolean
+	local borders = Edges.borders(area)
+	return function(position: Vector3): boolean
+		for _, border in borders do
+			local across = if border.axis == "X" then position.X else position.Z
+			local along = if border.axis == "X" then position.Z else position.X
+			local depth = (across - border.at) * border.inward
+			if depth >= 0 and depth <= RIDGE_REACH and along >= border.from and along <= border.to then
+				return true
+			end
+		end
+		return false
+	end
 end
 
 -- A border's length cut into pieces no longer than a part can be, end to end.

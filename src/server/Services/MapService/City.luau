@@ -17,6 +17,7 @@ local Buildings = require(script.Parent.Buildings)
 local CityDressing = require(script.Parent.CityDressing)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
+local RoadBed = require(script.Parent.RoadBed)
 local TownSection = require(script.Parent.TownSection)
 local WildSection = require(script.Parent.WildSection)
 
@@ -82,7 +83,17 @@ local function roadLine(parent: Instance, fixed: number, a: number, b: number, w
 			local deck = if alongX
 				then Vector3.new(length, 3, width + 4)
 				else Vector3.new(width + 4, 3, length)
-			Kit.part(parent, "Bridge", deck, CFrame.new(x, -0.9, z), Kit.CONCRETE, Enum.Material.Concrete)
+			Kit.part(
+				parent,
+				"Bridge",
+				deck,
+				CFrame.new(x, -0.9, z),
+				Kit.CONCRETE,
+				Enum.Material.Concrete,
+				function(part)
+					part:SetAttribute("AlongX", alongX)
+				end
+			)
 			for _, side in { -1, 1 } do
 				local offset = (width / 2 + 2.5) * side
 				local railSize = if alongX then Vector3.new(length, 3.6, 1) else Vector3.new(1, 3.6, length)
@@ -100,6 +111,44 @@ local function roadLine(parent: Instance, fixed: number, a: number, b: number, w
 		elseif length > 4 then
 			Kit.road(parent, x, z, length, width, alongX)
 		end
+	end
+end
+
+-- Lays beds on the grid's roads and bridges. A road along Z leaves the squares where a road
+-- along X crosses it, so each junction is laid once, by the road along X.
+local function layBeds(parent: Instance, class: Roads.Class, age: number)
+	local alongX: { BasePart } = {}
+	local all: { BasePart } = {}
+	for _, child in parent:GetChildren() do
+		if (child.Name == "Road" or child.Name == "Bridge") and child:IsA("BasePart") then
+			table.insert(all, child)
+			if child:GetAttribute("AlongX") then
+				table.insert(alongX, child)
+			end
+		end
+	end
+	for _, road in all do
+		local skip: { RoadCondition.Rect2 } = {}
+		if not road:GetAttribute("AlongX") then
+			local x0, x1 = road.Position.X - road.Size.X / 2, road.Position.X + road.Size.X / 2
+			local z0, z1 = road.Position.Z - road.Size.Z / 2, road.Position.Z + road.Size.Z / 2
+			for _, cross in alongX do
+				local cx0, cx1 = cross.Position.X - cross.Size.X / 2, cross.Position.X + cross.Size.X / 2
+				local cz0, cz1 = cross.Position.Z - cross.Size.Z / 2, cross.Position.Z + cross.Size.Z / 2
+				local ix0, ix1, iz0, iz1 =
+					math.max(x0, cx0), math.min(x1, cx1), math.max(z0, cz0), math.min(z1, cz1)
+				if ix1 > ix0 and iz1 > iz0 then
+					-- an unrotated road along Z: a is world Z from its centre, b world X
+					table.insert(skip, {
+						a0 = iz0 - road.Position.Z,
+						a1 = iz1 - road.Position.Z,
+						b0 = ix0 - road.Position.X,
+						b1 = ix1 - road.Position.X,
+					})
+				end
+			end
+		end
+		RoadBed.lay(parent, road, class, age, skip, road.Name == "Bridge")
 	end
 end
 
@@ -556,6 +605,7 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 		table.insert(zs, z)
 		roadLine(parent, z, rect.x0, rect.x1, style.road, true)
 	end
+	layBeds(parent, Roads.CLASS_BY_STYLE[district.style] or "City", Roads.AGE[district.style] or 0.6)
 	for i = 1, #xs - 1 do
 		for j = 1, #zs - 1 do
 			breathe()

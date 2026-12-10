@@ -76,11 +76,4 @@ Facades.WEATHERING = table.freeze({
 	sideChance = 0.6,
 })
 
--- Road markings; one tile is `length` studs along the road, the road's width across.
-Facades.ROAD = table.freeze({
-	alongU = "rbxassetid://82439695135073",
-	alongV = "rbxassetid://127430768238873",
-	length = 40,
-})
-
 return table.freeze(Facades)

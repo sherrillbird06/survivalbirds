@@ -119,11 +119,13 @@ end
 
 local ROAD_TOP = 0.6
 
+-- The road's collider; RoadBed lays what's seen on it. `AlongX` tells RoadBed which way it runs.
 function Kit.road(parent: Instance, x: number, z: number, length: number, width: number, alongX: boolean)
 	local size = if alongX then Vector3.new(length, 0.6, width) else Vector3.new(width, 0.6, length)
-	local road = Kit.part(parent, "Road", size, CFrame.new(x, 0.3, z), Kit.ASPHALT, Enum.Material.Asphalt)
-	road.MaterialVariant = "AG_Asphalt"
-	Dressing.roadMarks(road, alongX, width)
+	Kit.part(parent, "Road", size, CFrame.new(x, 0.3, z), Kit.ASPHALT, Enum.Material.Asphalt, function(road)
+		road.MaterialVariant = "AG_Asphalt"
+		road:SetAttribute("AlongX", alongX)
+	end)
 end
 
 -- A strip of raised sidewalk, its top at `top`.

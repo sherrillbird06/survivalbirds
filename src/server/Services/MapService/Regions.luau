@@ -13,6 +13,8 @@ local Props = require(ReplicatedStorage.Shared.Config.Props)
 local Buildings = require(script.Parent.Buildings)
 local Dressing = require(script.Parent.Dressing)
 local Kit = require(script.Parent.Kit)
+local RoadBed = require(script.Parent.RoadBed)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 
 type District = Map.District
 
@@ -66,7 +68,11 @@ function Regions.forest(parent: Instance, district: District, rng: Random)
 		Vector3.new(rect.x1 - rect.x0, 0.6, 24),
 		CFrame.new((rect.x0 + rect.x1) / 2, 0.3, valleyZ),
 		Color3.fromRGB(110, 92, 70),
-		Enum.Material.Ground
+		Enum.Material.Ground,
+		function(road)
+			road:SetAttribute("AlongX", true)
+			RoadBed.lay(parent, road, "Track", Roads.AGE.Forest, {})
+		end
 	)
 	-- cabins
 	for _ = 1, 14 do
@@ -160,7 +166,12 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 		Vector3.new(width, 1, 20),
 		CFrame.new(0, r.level + 14.5, damZ),
 		Kit.ASPHALT,
-		Enum.Material.Asphalt
+		Enum.Material.Asphalt,
+		function(road)
+			-- the deck's side shows along the dam, so it stays seen and the bed sits on it
+			road:SetAttribute("AlongX", true)
+			RoadBed.lay(parent, road, "Service", Roads.AGE.Reservoir, {}, true)
+		end
 	)
 	local drop = r.level + 3
 	local spillway = Kit.part(

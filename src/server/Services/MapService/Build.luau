@@ -99,6 +99,15 @@ function Build.run(area: Areas.AreaId): string
 	-- the world is whole: keep this place's area and close its borders
 	timed("Crop", function()
 		Edges.cropTo(area, map, zones)
+		-- the border's ridge would bury the verge and lot trees along it
+		local fill = map:FindFirstChild("Fill")
+		local trees = fill and fill:FindFirstChild("Trees")
+		if trees then
+			local under = Edges.underRidge(area)
+			Edges.crop(trees, function(position: Vector3): boolean
+				return not under(position)
+			end)
+		end
 		local edges = Instance.new("Folder")
 		edges.Name = "Edges"
 		Edges.close(area, edges, Random.new(Map.SEED + 1))
