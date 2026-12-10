@@ -263,6 +263,15 @@ function Clips.gaitSpeed(clip: string, groundSpeed: number): number
 	return math.clamp(groundSpeed / gait.speed, Clips.GAIT_MIN, Clips.GAIT_MAX)
 end
 
+-- How long each gun's holster clip takes to put it back where it rides (the rifles onto the back,
+-- the pistol into the thigh holster). The server keeps the gun in hand for that long, unusable
+-- (Util/Holster); a gun with no Holster clip goes at once.
+Clips.HOLSTER_TIME = table.freeze({
+	R4Carbine = 0.5,
+	P9Sidearm = 0.4,
+	K91Rifle = 0.55,
+} :: { [string]: number })
+
 -- The sound each clip marker plays (Config/Audio), so a clip's sounds sit on its own timeline: the
 -- whoosh at the cut, the draw as the hand closes on the grip, the bolt as it's worked. Markers not
 -- here are silent: the shot (Fire), the mask swap (Swap) and the crit's tell (Tell) sound on their

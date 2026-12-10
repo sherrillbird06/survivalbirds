@@ -23,6 +23,7 @@ local GearStats = require(Shared.Util.GearStats)
 local WeaponModel = require(Shared.Util.WeaponModel)
 local Items = require(Shared.Config.Items)
 local Weapons = require(Shared.Config.Weapons)
+local Holster = require(Shared.Util.Holster)
 local CombatConfig = require(Shared.Config.Combat)
 local GlassConfig = require(Shared.Config.Glass)
 local MeleeConfig = require(Shared.Config.Melee)
@@ -53,6 +54,9 @@ type CombatState = {
 	meleeScale: number, -- the swing being applied's damage share
 	critReadyAt: number,
 	critUntil: number,
+	-- a gun being put away (its holster clip): kept in hand, unusable, until the token's delay ends
+	holstering: boolean,
+	holsterToken: number,
 }
 
 local MAX_COORDINATE = 100_000
@@ -181,9 +185,12 @@ end
 local function holster(player: Player, state: CombatState)
 	state.reloadToken += 1
 	state.reloading = false
+	state.holsterToken += 1 -- whatever was being put away is put away now
+	state.holstering = false
 	if player.Character then
 		player.Character:SetAttribute("Reloading", nil)
 		player.Character:SetAttribute("Clearing", nil)
+		player.Character:SetAttribute("Holstering", nil)
 	end
 	if state.tool then
 		state.tool:Destroy()
@@ -204,13 +211,38 @@ local function equip(player: Player, slot: number)
 		return
 	end
 	local previous = state.item
-	holster(player, state)
-
 	local slotName = Items.HOTBAR_SLOTS[slot]
 	local item = if slotName then InventoryService.getEquipped(player, slotName) else nil
 	local template = if item then Items.get(item.itemId) else nil
 	local def = if template and template.weaponId then Weapons.get(template.weaponId) else nil
-	if item == nil or def == nil or (previous and previous.id == item.id) then
+	local toEmptyHands = item == nil or def == nil or (previous ~= nil and previous.id == item.id)
+
+	-- putting a gun away to empty hands plays its holster clip: the gun stays in hand, unusable,
+	-- until it's back where it rides (Util/Holster). Pressing to put it away again changes nothing.
+	if toEmptyHands and state.holstering then
+		return
+	end
+	local delay = Holster.delay(if state.equipped then state.equipped.id else nil, toEmptyHands)
+	if delay > 0 then
+		state.reloadToken += 1
+		state.reloading = false
+		character:SetAttribute("Reloading", nil)
+		character:SetAttribute("Clearing", nil)
+		state.holsterToken += 1
+		state.holstering = true
+		local token = state.holsterToken
+		character:SetAttribute("Holstering", delay)
+		task.delay(delay, function()
+			if state.holsterToken == token then
+				holster(player, state)
+				updateSlung(player, state)
+			end
+		end)
+		return
+	end
+
+	holster(player, state)
+	if toEmptyHands or item == nil or def == nil then
 		updateSlung(player, state)
 		return -- holster slot, empty slot, or pressing the held slot again
 	end
@@ -532,6 +564,9 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	if state == nil or character == nil or def == nil or item == nil or def.id ~= shot.weaponId then
 		return -- in flight across a weapon swap or death; nothing to correct
 	end
+	if state.holstering then
+		return -- being put away
+	end
 	if GuardService.isStunned(character) or (def.melee and GuardService.isBlocking(character)) then
 		return -- reeling from a parry or a broken guard, or swinging behind a raised guard
 	end
@@ -639,7 +674,14 @@ local function onCrit(player: Player)
 	local character, humanoid = aliveCharacter(player)
 	local def = state and state.equipped
 	local now = os.clock()
-	if state == nil or character == nil or humanoid == nil or def == nil or not def.melee then
+	if
+		state == nil
+		or character == nil
+		or humanoid == nil
+		or def == nil
+		or not def.melee
+		or state.holstering
+	then
 		return
 	end
 	if now < state.critReadyAt or GuardService.isStunned(character) or GuardService.isBlocking(character) then
@@ -719,7 +761,15 @@ local function onReload(player: Player, weaponId: string)
 	local state = states[player]
 	local def = state and state.equipped
 	local item = state and state.item
-	if state == nil or def == nil or item == nil or def.id ~= weaponId or state.reloading or def.melee then
+	if
+		state == nil
+		or def == nil
+		or item == nil
+		or def.id ~= weaponId
+		or state.reloading
+		or def.melee
+		or state.holstering
+	then
 		return
 	end
 	-- a jammed gun: R works the action to clear it instead of reloading
@@ -816,6 +866,8 @@ local function onPlayerAdded(player: Player)
 		meleeScale = 1,
 		critReadyAt = 0,
 		critUntil = 0,
+		holstering = false,
+		holsterToken = 0,
 	}
 	states[player] = state
 

@@ -202,6 +202,9 @@ local function canFire(def: WeaponDef): boolean
 	if def.melee and character and character:GetAttribute("Blocking") == true then
 		return false
 	end
+	if character and character:GetAttribute("Holstering") ~= nil then
+		return false -- being put away (CombatService keeps it in hand for its holster clip)
+	end
 	return (def.melee or (not reloading and current ~= nil and current.mag > 0 and not current.jammed))
 		and state ~= "Roll"
 		and state ~= "Vault"

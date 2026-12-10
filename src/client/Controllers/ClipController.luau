@@ -209,6 +209,20 @@ local function stepWatch()
 	watchShown = raised
 end
 
+-- Each frame: a gun being put away (the server sets Holstering to the clip's time as it starts).
+local holsterSeen: unknown = nil
+local function stepHolster()
+	local character = player.Character
+	local seconds = if character then character:GetAttribute("Holstering") else nil
+	if seconds == holsterSeen then
+		return
+	end
+	holsterSeen = seconds
+	if type(seconds) == "number" and tracks.Holster then
+		play("Holster", Clips.FIRE_FADE, seconds)
+	end
+end
+
 -- Each frame: a mask going on or coming off (the server stamps MaskSwapAt as it starts).
 local function stepMask()
 	local character = player.Character
@@ -278,10 +292,15 @@ end
 function ClipController.start()
 	WeaponController.EquippedChanged:Connect(function(def: WeaponDef?)
 		load(def)
-		if def and def.melee and tracks.Draw then
-			-- drawn from where it rides, in the time its draw action takes (ActionController)
-			local fromBack = MeleeConfig.setFor(def.id).sling.part == "UpperTorso"
-			local action = Actions.get(if fromBack then "DrawBack" else "DrawSheath")
+		if def and tracks.Draw then
+			-- drawn from where it rides, in the time its draw action takes (ActionController): a
+			-- blade from its sheath or the club off the back, a rifle off the back, the pistol
+			-- from the thigh
+			local fromBack = if def.melee
+				then MeleeConfig.setFor(def.id).sling.part == "UpperTorso"
+				else def.class ~= "Pistol"
+			local action =
+				Actions.get(if fromBack then "DrawBack" elseif def.melee then "DrawSheath" else "DrawHip")
 			play("Draw", Clips.FIRE_FADE, if action then action.duration else nil)
 		end
 	end)
@@ -315,6 +334,7 @@ function ClipController.start()
 		stepGuard()
 		stepWatch()
 		stepMask()
+		stepHolster()
 	end)
 	local function spawned(character: Model)
 		maskSeen = character:GetAttribute("MaskSwapAt") -- a respawn's issued mask just appears

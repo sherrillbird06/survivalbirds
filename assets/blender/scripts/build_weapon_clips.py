@@ -281,6 +281,7 @@ def p9_fire(aiming):
                 {"Slide": slide, "Hammer": hammer, "Magazine": mag}, [["Fire", 0.0]])
 
 
+import gun_draw_clips  # noqa: E402
 import knife_clips  # noqa: E402
 import melee_clips  # noqa: E402
 
@@ -302,6 +303,7 @@ CLIPS = [ak_reload, ak_clear, lambda: ak_fire(False), lambda: ak_fire(True), p9_
          lambda: p9_fire(False), lambda: p9_fire(True)]
 CLIPS += [make for make in knife_clips.CLIPS + melee_clips.CLIPS if make().name not in _bodied]
 CLIPS += [make for m in BODY_MODULES for make in m.CLIPS]
+CLIPS += gun_draw_clips.CLIPS  # the guns drawn from where they ride and put back
 TEST_CLIPS = [_rest(w) for w in body_lib.WEAPONS]  # preview-only: the stance each body clip starts on
 
 
