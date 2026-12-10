@@ -49,6 +49,9 @@ Fill.TARP_COLORS = table.freeze({
 	Color3.fromRGB(56, 60, 64),
 })
 
+-- A tree or bush Fill plants (Assets.Wild or Assets.Flora), picked by weight, scaled within `scale`.
+export type Tree = { kit: string, name: string, weight: number, scale: { number } }
+
 export type Style = {
 	poles: boolean, -- wired pole lines along roads
 	wrecks: number, -- abandoned cars per 1000 studs of road
@@ -60,6 +63,9 @@ export type Style = {
 	fence: "Wood" | "Chain",
 	razor: number, -- chance a chain run is topped with razor wire
 	wrecksOffRoad: number, -- cars left on open ground (yards, verges)
+	-- trees (docs/superpowers/specs/2026-12-04-overgrowth-design.md): `verge` studs apart down
+	-- each side of a road (none when nil), `lots` more on open ground anywhere in the district
+	trees: { verge: number?, lots: number, kinds: { Tree } }?,
 	street: { -- what lies along a road (Assets.Yard), per step studs of road a side
 		step: number,
 		puddles: number,
@@ -74,8 +80,45 @@ local function style(t: Style): Style
 	return table.freeze(t)
 end
 
+-- Most trees one district plants (verges and lots together): a surface area holds at most its
+-- district count times this.
+Fill.TREE_CAP = 500
+
+local function tree(kit: string, name: string, weight: number, low: number, high: number): Tree
+	return table.freeze({ kit = kit, name = name, weight = weight, scale = table.freeze({ low, high }) })
+end
+
+-- Birches, oaks cut to street size, a dead snag, saplings and bushes: what takes a town back.
+local BROADLEAF = table.freeze({
+	tree("Wild", "BirchA", 4, 0.75, 1.05),
+	tree("Wild", "BirchB", 3, 0.75, 1.05),
+	tree("Wild", "OakA", 2, 0.45, 0.62),
+	tree("Wild", "OakB", 2, 0.45, 0.62),
+	tree("Wild", "OakC", 1, 0.45, 0.6),
+	tree("Wild", "SnagA", 1, 0.75, 1),
+	tree("Flora", "Sapling", 3, 0.9, 1.4),
+	tree("Flora", "BushA", 2, 1, 1.4),
+	tree("Flora", "BushB", 2, 0.9, 1.3),
+})
+-- The same with spruces, for the hills and the reservoir's shores.
+local MIXED = table.freeze({
+	tree("Wild", "SpruceA", 3, 0.6, 0.9),
+	tree("Wild", "SpruceB", 3, 0.6, 0.9),
+	tree("Wild", "SpruceC", 2, 0.6, 0.85),
+	tree("Wild", "BirchA", 3, 0.75, 1.05),
+	tree("Wild", "BirchB", 2, 0.75, 1.05),
+	tree("Wild", "SnagA", 1, 0.75, 1),
+	tree("Flora", "Sapling", 2, 0.9, 1.4),
+	tree("Flora", "BushA", 2, 1, 1.4),
+})
+
+local function trees(verge: number?, lots: number, kinds: { Tree })
+	return table.freeze({ verge = verge, lots = lots, kinds = kinds })
+end
+
 Fill.STYLES = table.freeze({
 	Forest = style({
+		trees = trees(50, 0, MIXED),
 		poles = true,
 		wrecks = 4,
 		jam = 0.35,
@@ -88,6 +131,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 6,
 	}),
 	Suburbs = style({
+		trees = trees(60, 160, BROADLEAF),
 		poles = true,
 		wrecks = 1.2,
 		jam = 0.2,
@@ -101,6 +145,7 @@ Fill.STYLES = table.freeze({
 		street = { step = 38, puddles = 0.3, litter = 0.3, barriers = 0.04, signs = 0.7, speed = 0.4 },
 	}),
 	Industrial = style({
+		trees = trees(90, 140, BROADLEAF),
 		poles = true,
 		wrecks = 0.8,
 		jam = 0.15,
@@ -113,6 +158,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 14,
 	}),
 	RailYard = style({
+		trees = trees(80, 140, BROADLEAF),
 		poles = false,
 		wrecks = 0,
 		jam = 0,
@@ -125,6 +171,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 12,
 	}),
 	Port = style({
+		trees = trees(100, 80, BROADLEAF),
 		poles = false,
 		wrecks = 0,
 		jam = 0,
@@ -137,6 +184,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 8,
 	}),
 	Reservoir = style({
+		trees = trees(70, 120, MIXED),
 		poles = false,
 		wrecks = 6,
 		jam = 0.3,
@@ -150,6 +198,7 @@ Fill.STYLES = table.freeze({
 	}),
 	-- city districts are dressed by City.luau already: only camps, dumps and border checkpoints
 	Downtown = style({
+		trees = trees(80, 160, BROADLEAF),
 		poles = false,
 		wrecks = 0,
 		jam = 0,
@@ -162,6 +211,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 0,
 	}),
 	Financial = style({
+		trees = trees(70, 220, BROADLEAF),
 		poles = false,
 		wrecks = 0,
 		jam = 0,
@@ -174,6 +224,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 0,
 	}),
 	Hospital = style({
+		trees = trees(70, 120, BROADLEAF),
 		poles = false,
 		wrecks = 0,
 		jam = 0,
@@ -186,6 +237,7 @@ Fill.STYLES = table.freeze({
 		wrecksOffRoad = 0,
 	}),
 	Contested = style({
+		trees = trees(90, 120, BROADLEAF),
 		poles = false,
 		wrecks = 0,
 		jam = 0,

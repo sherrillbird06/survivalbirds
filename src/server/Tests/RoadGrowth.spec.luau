@@ -4,6 +4,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
+local FillConfig = require(ReplicatedStorage.Shared.Config.Fill)
 local Foliage = require(ReplicatedStorage.Shared.Config.Foliage)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
@@ -123,5 +125,30 @@ return function(t: Spec.T)
 			Foliage.ROAD_PARTS.Road == true and Foliage.ROAD_PARTS.Sidewalk == true,
 			"roads and sidewalks grow"
 		)
+	end)
+
+	t.test("tree config stays in budget", function()
+		local planted = 0
+		for style, tuning in FillConfig.STYLES do
+			local trees = tuning.trees
+			if trees then
+				planted += 1
+				t.truthy(trees.verge == nil or trees.verge >= 40, `{style} verge spacing {trees.verge}`)
+				t.truthy(trees.lots >= 0 and trees.lots <= 600, `{style} lot trees {trees.lots}`)
+				t.truthy(#trees.kinds > 0, `{style} has tree kinds`)
+				for _, kind in trees.kinds do
+					t.truthy(kind.kit == "Wild" or kind.kit == "Flora", `{kind.name} from {kind.kit}`)
+					t.truthy(
+						kind.weight > 0 and kind.scale[1] > 0 and kind.scale[2] >= kind.scale[1],
+						`{kind.name} weight and scale`
+					)
+				end
+			end
+		end
+		t.truthy(planted >= 8, `{planted} styles plant trees`)
+		for _, id in Areas.SURFACE do
+			local most = #Areas.LIST[id].districts * FillConfig.TREE_CAP
+			t.truthy(most <= 2500, `{id} holds at most {most} trees`)
+		end
 	end)
 end

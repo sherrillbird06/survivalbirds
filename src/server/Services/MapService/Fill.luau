@@ -1,8 +1,9 @@
 --!strict
 -- World fill (Config/Fill): spreads the street kit (ReplicatedStorage.Assets.StreetKit) over
 -- the districts the city doesn't dress. Wired pole lines down the roads, abandoned cars and
--- jams, checkpoints at district borders, survivor camps, dumped furniture, fence runs, and grass
--- planted round all of it the way the benchmark street does. Everything stands on what a ray
+-- jams, checkpoints at district borders, survivor camps, dumped furniture, fence runs, trees
+-- along the verges and in the lots, and grass planted round all of it the way the benchmark
+-- street does. Everything stands on what a ray
 -- finds (terrain, road or sidewalk) and keeps clear of buildings, water and the game's sites.
 -- Runs last in the build, from its own Random. Does nothing without Assets.StreetKit.
 
@@ -15,6 +16,8 @@ local FillConfig = require(ReplicatedStorage.Shared.Config.Fill)
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 local Layout = require(ReplicatedStorage.Shared.Config.StreetKitLayout)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
+local Wild = require(ReplicatedStorage.Shared.Config.Wild)
 local breathe = require(script.Parent.Breathe)
 
 type Rect = Map.Rect
@@ -32,6 +35,7 @@ local rng = Random.new(Map.SEED + FillConfig.SEED_OFFSET)
 local kit: Instance
 local yard: Instance? = nil
 local flora: Instance? = nil
+local woods: Instance? = nil
 local folder: Folder
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Include
@@ -49,20 +53,21 @@ local function inBenchmark(x: number, z: number): boolean
 	return dx > rect.x0 - 10 and dx < rect.x1 + 10 and dz > rect.z0 - 10 and dz < rect.z1 + 10
 end
 
--- What a ray straight down finds: the point and whether it's open ground, a road, or neither.
-local function ground(x: number, z: number): (Vector3?, string)
+-- What a ray straight down finds: the point, whether it's open ground, a road, or neither, and
+-- what it's made of.
+local function ground(x: number, z: number): (Vector3?, string, Enum.Material?)
 	local hit = Workspace:Raycast(Vector3.new(x, 500, z), Vector3.new(0, -700, 0), rays)
 	if hit == nil or hit.Material == Enum.Material.Water then
-		return nil, "none"
+		return nil, "none", nil
 	end
 	if hit.Instance == Workspace.Terrain then
-		return hit.Position, "terrain"
+		return hit.Position, "terrain", hit.Material
 	elseif ROAD[hit.Instance.Name] then
-		return hit.Position, "road"
+		return hit.Position, "road", hit.Material
 	elseif GROUND[hit.Instance.Name] then
-		return hit.Position, "walk"
+		return hit.Position, "walk", hit.Material
 	end
-	return nil, "none"
+	return nil, "none", nil
 end
 
 -- Nothing solid (a wall, a tree trunk, another prop) in a box over the spot.
@@ -639,6 +644,145 @@ local function offRoadWreck(rect: Rect)
 	end
 end
 
+-- --- trees ------------------------------------------------------------------------------------------
+
+type Tree = FillConfig.Tree
+
+-- Where a tree takes root: soft ground, not rock, paving or sand. A sidewalk too, beside a road,
+-- where the roots have lifted the slabs.
+local SOIL: { [Enum.Material]: boolean } = {
+	[Enum.Material.Grass] = true,
+	[Enum.Material.LeafyGrass] = true,
+	[Enum.Material.Mud] = true,
+	[Enum.Material.Ground] = true,
+}
+local CROWN_FROM = 14 -- studs up: the crown must clear walls and other crowns from here
+local TRUNKS: { [string]: number } = {}
+for _, entry in Wild.SCATTER do
+	if entry.trunk then
+		TRUNKS[entry.model] = entry.trunk
+	end
+end
+local extents: { [string]: Vector3 } = {}
+local grove: Folder
+
+local function weighted(kinds: { Tree }): Tree
+	local total = 0
+	for _, kind in kinds do
+		total += kind.weight
+	end
+	local roll = rng:NextNumber(0, total)
+	for _, kind in kinds do
+		roll -= kind.weight
+		if roll <= 0 then
+			return kind
+		end
+	end
+	return kinds[#kinds]
+end
+
+-- Nothing solid where the crown spreads: no wall, roof, bridge or another tree's trunk.
+local function crownClear(at: Vector3, size: Vector3): boolean
+	local top = size.Y * 0.9
+	if top <= CROWN_FROM then
+		return true
+	end
+	local box = CFrame.new(at + Vector3.new(0, (CROWN_FROM + top) / 2, 0))
+	local span = Vector3.new(size.X * 0.6, top - CROWN_FROM, size.Z * 0.6)
+	for _, part in Workspace:GetPartBoundsInBox(box, span, overlap) do
+		if part.CanCollide then
+			return false
+		end
+	end
+	return true
+end
+
+local function trunkCollider(at: Vector3, width: number)
+	local part = Instance.new("Part")
+	part.Name = "TrunkCollider"
+	part.Shape = Enum.PartType.Cylinder
+	part.Anchored = true
+	part.Transparency = 1
+	part.CastShadow = false
+	part.CanTouch = false
+	part.Size = Vector3.new(30, width, width)
+	part.CFrame = CFrame.new(at + Vector3.new(0, 15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	part.Parent = grove
+end
+
+-- A tree from `kinds` at (x, z), on soil (or a sidewalk when `paved`), with room for its trunk
+-- and its crown clear of walls, weeds round its foot. Whether it grew.
+local function tree(x: number, z: number, kinds: { Tree }, paved: boolean): boolean
+	local kind = weighted(kinds)
+	local from = if kind.kit == "Wild" then woods else flora
+	local source = from and from:FindFirstChild(kind.name)
+	if source == nil or not source:IsA("Model") then
+		return false
+	end
+	local _, surface, material = ground(x, z)
+	if not (surface == "terrain" and material and SOIL[material] or paved and surface == "walk") then
+		return false
+	end
+	local at = spot(x, z, 4, if paved then PAVED else OPEN, 30)
+	if at == nil then
+		return false
+	end
+	local key = kind.kit .. "/" .. kind.name
+	local size: Vector3 = extents[key] or source:GetExtentsSize()
+	extents[key] = size
+	local scale = rng:NextNumber(kind.scale[1], kind.scale[2])
+	if not crownClear(at, size * scale) then
+		return false
+	end
+	local model = source:Clone()
+	model:ScaleTo(scale)
+	model:PivotTo(CFrame.new(at - Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, rng:NextNumber(0, TAU), 0))
+	model.Parent = grove
+	local trunk = TRUNKS[kind.name]
+	if trunk then
+		trunkCollider(at, trunk * scale)
+		plant(at, rng:NextInteger(3, 6), 2, 7)
+	else
+		plant(at, rng:NextInteger(1, 3), 1.5, 4)
+	end
+	return true
+end
+
+-- Trees down a district's road verges, then in its open lots, up to FillConfig.TREE_CAP.
+local function forest(rect: Rect, roads: { Road }, trees: { verge: number?, lots: number, kinds: { Tree } })
+	local planted = 0
+	local verge = trees.verge
+	if verge then
+		for _, road in roads do
+			breathe()
+			for _, at in RoadGrowth.vergeTrees(road.length, verge, rng) do
+				if planted >= FillConfig.TREE_CAP then
+					return
+				end
+				local p = road.centre
+					+ road.along * at.along
+					+ road.across * at.side * (road.width / 2 + at.out)
+				if tree(p.X, p.Z, trees.kinds, true) then
+					planted += 1
+				end
+			end
+		end
+	end
+	for _ = 1, trees.lots do
+		breathe()
+		for _ = 1, 6 do
+			if planted >= FillConfig.TREE_CAP then
+				return
+			end
+			local x, z = randomIn(rect, 20)
+			if tree(x, z, trees.kinds, false) then
+				planted += 1
+				break
+			end
+		end
+	end
+end
+
 local function chance(count: number): number
 	return math.floor(count + rng:NextNumber())
 end
@@ -652,9 +796,13 @@ function Fill.build(map: Instance)
 	kit = source
 	flora = (assets :: Instance):FindFirstChild("Flora")
 	yard = (assets :: Instance):FindFirstChild("Yard")
+	woods = (assets :: Instance):FindFirstChild("Wild")
 	folder = Instance.new("Folder")
 	folder.Name = "Fill"
 	folder.Parent = map
+	grove = Instance.new("Folder")
+	grove.Name = "Trees"
+	grove.Parent = folder
 	rays.FilterDescendantsInstances = { map, Workspace.Terrain }
 	overlap.FilterDescendantsInstances = { map }
 	for _, district in Map.DISTRICTS do
@@ -715,6 +863,17 @@ function Fill.build(map: Instance)
 					breathe()
 					garden(child)
 				end
+			end
+		end
+	end
+	-- trees last, over everything else, so they keep clear of it (and the props' own layout
+	-- doesn't shift with them)
+	if woods or flora then
+		for _, district in Map.DISTRICTS do
+			local tuning = FillConfig.STYLES[district.style]
+			local parent = map:FindFirstChild(district.id)
+			if tuning and tuning.trees and parent then
+				forest(district.rect, roadsIn(parent), tuning.trees)
 			end
 		end
 	end
