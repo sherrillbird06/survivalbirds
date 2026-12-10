@@ -8,7 +8,9 @@ return table.freeze({
 	FIRST_PERSON = false,
 	EYE_FORWARD = 0.35, -- the eye sits this far ahead of the head's centre, clear of the collar
 	FOCUS_HEIGHT = 1.6, -- eye height above HumanoidRootPart when standing
-	SHOULDER_OFFSET = Vector3.new(2.5, 1.1, 6.6), -- x = shoulder side, z = distance behind
+	-- x = shoulder side, z = distance behind: close and low, so the character fills the lower left
+	-- as in the owner's 2026-12-10 clips (docs/superpowers/specs/2026-12-10-combat-ui-design.md)
+	SHOULDER_OFFSET = Vector3.new(2.1, 0.85, 4.4),
 	COLLISION_RADIUS = 0.45,
 	PITCH_MIN = math.rad(-75),
 	PITCH_MAX = math.rad(70),
