@@ -82,6 +82,30 @@ function Travel.leaveKind(travelling: boolean, inCombat: boolean): "Travel" | "C
 	return if inCombat then "CombatLog" else "Quit"
 end
 
+-- Whether a trip can really teleport: always on a live server; in Studio only in a test of one of
+-- the game's own published places (Roblox runs the destination as a new test server), never from
+-- a local file.
+function Travel.canTeleport(isStudio: boolean, gameId: number): boolean
+	return not isStudio or gameId == Areas.UNIVERSE_ID
+end
+
+export type Departures = { title: string, stops: { string } }
+
+-- What the station's departures board lists: each surface area and every stop the board's menu
+-- offers there, in the menu's order.
+function Travel.departures(): { Departures }
+	local rows = {}
+	for _, area in Areas.SURFACE do
+		local def = Areas.LIST[area]
+		local stops = {}
+		for _, gate in def.gates do
+			table.insert(stops, gate.name)
+		end
+		table.insert(rows, { title = string.upper(def.displayName), stops = stops })
+	end
+	return rows
+end
+
 -- Whether a client's choice on the platform's board is a real trip: up to a surface area, to one
 -- of its own gates (or its main station when none is named).
 function Travel.validBoard(area: string, gate: string?): boolean

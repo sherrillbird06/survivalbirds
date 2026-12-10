@@ -19,8 +19,10 @@ return table.freeze({
 	SURFACE_HATCH = Vector3.new(30, 0, -40),
 	-- where you come out of the stairwell, relative to ORIGIN
 	SPAWN = Vector3.new(70, 0, -18),
-	-- the trains' board on the platform by the dead train car, relative to ORIGIN (TravelService)
-	BOARD = Vector3.new(-20, 4, 12.5),
+	-- the departures board (TravelService), relative to ORIGIN: on the south wall under the
+	-- station's name, a few steps from the spawn, facing the platform
+	BOARD = Vector3.new(60, 5.75, -27.75),
+	BOARD_FACING = Vector3.new(0, 0, 1),
 
 	-- The station's layout (Util/HubLayout; docs/superpowers/specs/2026-12-04-undercroft-station-design.md).
 	-- The hall's columns and the ceiling's cross-beams over them, every COLUMN_STEP along x.

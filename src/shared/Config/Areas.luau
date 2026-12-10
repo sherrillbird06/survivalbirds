@@ -93,6 +93,9 @@ end
 local Areas = {}
 
 Areas.LIST = LIST
+-- The "Aftergrowth test" game every place belongs to: Studio tests of its published places can
+-- teleport between them (Util/Travel.canTeleport); a local file can't.
+Areas.UNIVERSE_ID = 10774291668
 Areas.SURFACE = table.freeze({ "North", "Suburbs", "SouthEast" } :: { AreaId })
 
 -- The area a surface position is in (by its district), or nil off the districts.

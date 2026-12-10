@@ -14,6 +14,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Hub = require(Shared.Config.Hub)
 local HubLayout = require(Shared.Util.HubLayout)
+local Travel = require(Shared.Util.Travel)
 local Map = require(Shared.Config.Map)
 local Areas = require(Shared.Config.Areas)
 local TravelService = require(script.Parent.TravelService)
@@ -527,6 +528,91 @@ local function prompt(part: BasePart, action: string, object: string, triggered:
 	p.Triggered:Connect(triggered)
 end
 
+-- The station's enamel: the name boards' navy and their cream lettering.
+local ENAMEL = Color3.fromRGB(24, 32, 70)
+local ENAMEL_TEXT = Color3.fromRGB(232, 228, 214)
+
+local function enamelLine(
+	parent: Instance,
+	order: number,
+	text: string,
+	height: number,
+	font: Enum.Font,
+	size: number,
+	width: number?
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.LayoutOrder = order
+	label.Size = UDim2.new(width or 1, 0, 0, height)
+	label.Text = text
+	label.Font = font
+	label.TextSize = size
+	label.TextWrapped = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextColor3 = ENAMEL_TEXT
+	label.Parent = parent
+	return label
+end
+
+-- The departures board on the south wall by the spawn: an enamel board like the station's name
+-- boards, listing every stop its menu offers (Util/Travel.departures).
+local function departuresBoard(): Part
+	local board = box("TrainBoard", Vector3.new(11, 6.5, 0.3), Hub.BOARD, ENAMEL, Enum.Material.SmoothPlastic)
+	local at = origin.Position + Hub.BOARD
+	board.CFrame = CFrame.lookAt(at, at + Hub.BOARD_FACING)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 1
+	local frame = Instance.new("Frame")
+	frame.BackgroundTransparency = 1
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.new(1, -16, 1, -16)
+	local edge = Instance.new("UIStroke")
+	edge.Color = ENAMEL_TEXT
+	edge.Thickness = 3
+	edge.Parent = frame
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 18)
+	pad.PaddingRight = UDim.new(0, 18)
+	pad.PaddingTop = UDim.new(0, 12)
+	pad.Parent = frame
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Padding = UDim.new(0, 6)
+	list.Parent = frame
+	enamelLine(frame, 1, "TRAINS · UP TOP", 46, Enum.Font.GothamBold, 40)
+	local rule = Instance.new("Frame")
+	rule.LayoutOrder = 2
+	rule.Size = UDim2.new(1, 0, 0, 2)
+	rule.BackgroundColor3 = ENAMEL_TEXT
+	rule.BorderSizePixel = 0
+	rule.Parent = frame
+	for k, row in Travel.departures() do
+		local line = Instance.new("Frame")
+		line.LayoutOrder = 2 + k
+		line.BackgroundTransparency = 1
+		line.Size = UDim2.new(1, 0, 0, 46)
+		local across = Instance.new("UIListLayout")
+		across.FillDirection = Enum.FillDirection.Horizontal
+		across.VerticalAlignment = Enum.VerticalAlignment.Center
+		across.SortOrder = Enum.SortOrder.LayoutOrder
+		across.Parent = line
+		enamelLine(line, 1, row.title, 46, Enum.Font.GothamBold, 21, 0.38)
+		local stops = enamelLine(line, 2, table.concat(row.stops, " · "), 46, Enum.Font.Gotham, 20, 0.62)
+		local gap = Instance.new("UIPadding")
+		gap.PaddingLeft = UDim.new(0, 10)
+		gap.Parent = stops
+		line.Parent = frame
+	end
+	frame.Parent = gui
+	gui.Parent = board
+	return board
+end
+
 local function surfacePoint(): CFrame
 	local haven = Map.SITES.Haven.position + Hub.SURFACE_HATCH
 	local hit = Workspace:Raycast(haven + Vector3.new(0, 300, 0), Vector3.new(0, -600, 0))
@@ -824,20 +910,23 @@ local function build()
 	end)
 	TravelService.setStairwell(exit.Position)
 
-	-- the board on the platform by the dead train: pick an area and a station, and ride up
-	local boardAt = origin * CFrame.new(Hub.BOARD - Vector3.new(0, 0, 0.5))
-	local board = box("TrainBoard", Vector3.new(7, 4, 0.4), Hub.BOARD, WOOD_DARK, Enum.Material.Wood)
-	boardText(
-		CFrame.lookAt(boardAt.Position + Vector3.new(0, 0, -0.25), boardAt.Position + Vector3.new(0, 0, -5)),
-		Vector2.new(6.4, 1.2),
-		"TRAINS · UP TOP",
-		Color3.fromRGB(230, 214, 180),
-		Enum.Font.SpecialElite
-	)
-	prompt(board, "Board a train", "The Undercroft line", function(player: Player)
+	-- the departures board a few steps from the spawn: pick an area and a station, and ride up
+	local board = departuresBoard()
+	prompt(board, "Board a train", "Departures · every stop", function(player: Player)
 		TravelService.openBoard(player)
 	end)
 	TravelService.setPlatform(board.Position)
+	-- and the stairwell's own plate on the wall by its foot, so it isn't taken for the only way out
+	local plate = Vector3.new(L / 2 - 19.75, 7.5, -W / 2 + 0.15)
+	box("StairsPlate", Vector3.new(6.5, 1.5, 0.2), plate, ENAMEL, Enum.Material.SmoothPlastic)
+	local plateAt = origin.Position + plate + Vector3.new(0, 0, 0.12)
+	boardText(
+		CFrame.lookAt(plateAt, plateAt + Vector3.zAxis),
+		Vector2.new(6.3, 1.4),
+		"STAIRS UP TO HAVEN",
+		ENAMEL_TEXT,
+		Enum.Font.GothamBold
+	)
 
 	-- spawn, clean air, no fighting
 	local spawn = Instance.new("SpawnLocation")

@@ -5,7 +5,9 @@
 -- together, to one server. Before a teleport the server writes where each rider is going into
 -- their profile (expedition.travel); the server they arrive in reads it (ExpeditionService,
 -- Util/Travel.arrival). Nothing about a trip comes from the client but the board's choice, which
--- is checked. Studio can't teleport: there a trip says where it would go and leaves nobody.
+-- is checked. A Studio test of one of the game's published places teleports like a live server
+-- (Roblox opens the destination as a new test server); a local file can't, and there a trip says
+-- where it would go and leaves nobody (Util/Travel.canTeleport).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -175,11 +177,19 @@ function TravelService.send(
 	if #going == 0 then
 		return
 	end
-	if (RunService:IsStudio() and not studioTeleports) or placeId == nil then
-		-- no places to go to here: say where it would have gone, and leave everyone where they are
+	if
+		(not Travel.canTeleport(RunService:IsStudio(), game.GameId) and not studioTeleports)
+		or placeId == nil
+	then
+		-- a local file in Studio has no places to go to: say where it would have gone, and leave
+		-- everyone where they are
 		for _, player in going do
 			setRecord(player, nil)
-			InventoryService.notify(player, `WOULD TRAVEL TO {string.upper(label)}`, "Info")
+			InventoryService.notify(
+				player,
+				`WOULD TRAVEL TO {string.upper(label)} · OPEN THE PUBLISHED PLACE TO RIDE`,
+				"Info"
+			)
 		end
 		return
 	end

@@ -106,6 +106,26 @@ return function(t: Spec.T)
 		t.truthy(boardNote and string.find(boardNote, "NORTH") ~= nil)
 	end)
 
+	t.test("trains really leave from Studio only in the game's own places", function()
+		t.equal(Travel.canTeleport(false, 0), true, "a live server always sends")
+		t.equal(Travel.canTeleport(true, Areas.UNIVERSE_ID), true, "a Studio test of a published place")
+		t.equal(Travel.canTeleport(true, 0), false, "a Studio test of a local file")
+		t.equal(Travel.canTeleport(true, 123), false, "a Studio test of another game")
+	end)
+
+	t.test("the departures board names every stop the board offers, area by area", function()
+		local rows = Travel.departures()
+		t.equal(#rows, #Areas.SURFACE)
+		for i, area in Areas.SURFACE do
+			local def = Areas.LIST[area]
+			t.equal(rows[i].title, string.upper(def.displayName))
+			t.equal(#rows[i].stops, #def.gates)
+			for k, gate in def.gates do
+				t.equal(rows[i].stops[k], gate.name)
+			end
+		end
+	end)
+
 	t.test("only a failure that can pass is tried again", function()
 		t.truthy(Travel.retryable("Failure"))
 		t.truthy(Travel.retryable("Flooded"))

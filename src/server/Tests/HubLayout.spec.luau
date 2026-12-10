@@ -22,7 +22,7 @@ end
 local function used(): { [string]: Vector3 }
 	local list: { [string]: Vector3 } = {
 		spawn = Hub.SPAWN + Vector3.new(0, 2.5, 0),
-		board = Hub.BOARD - Vector3.new(0, 0, 1.5),
+		board = Vector3.new(Hub.BOARD.X, 2.5, Hub.BOARD.Z) + Hub.BOARD_FACING * 2,
 	}
 	for _, spot in Hub.TRADERS do
 		list[`trader {spot.id}`] = spot.at + Vector3.new(0, 2.5, 0)
@@ -66,6 +66,16 @@ return function(t: Spec.T)
 					t.truthy(flat(at, column) >= 4, `column at {at.X} clear of the hall column at {column.X}`)
 				end
 			end
+		end
+	)
+
+	t.test(
+		"the train board hangs on the spawn's platform wall, facing the platform, in sight of the spawn",
+		function()
+			t.truthy(math.sign(Hub.BOARD.Z) == math.sign(Hub.SPAWN.Z), "on the spawn's platform")
+			t.truthy(math.abs(Hub.BOARD.Z) >= Hub.WIDTH / 2 - 0.5, "on the wall")
+			t.truthy(Hub.BOARD_FACING:Dot(-Vector3.new(0, 0, Hub.BOARD.Z)) > 0, "facing out from the wall")
+			t.truthy(flat(Hub.BOARD, Hub.SPAWN) <= 20, "a few steps from the spawn")
 		end
 	)
 
