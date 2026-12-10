@@ -62,11 +62,24 @@ Travel in Studio: a test of one of the game's published places (opened from Robl
 is the game's) really teleports, and Roblox opens the destination as a new test server; a local
 file can't, and a train or gate there says "WOULD TRAVEL TO …" (`Util/Travel.canTeleport`). Release
 30 checked it: from the published hub, the departures board's Haven train landed at Haven station
-in the Suburbs place. The surface places still run release 28's code, which says "WOULD TRAVEL" in
-Studio, so the gates back down only work live until those places are republished. The QA hook's
+in the Suburbs place. Since release 31 the surface places run the same travel code. The QA hook's
 `board`, `climb`, `down` and `travelling` drive trips (Studio's synthetic key presses don't trigger
 prompts). Publishing over a place fails while anyone has it open in Studio (it's a Team Create
-place): close those sessions first.
+place): close those sessions first. After Publish As from a local file, Studio may reopen that
+window as a Team Create session of the published place: close it too. In the Publish As dialog
+the experience search box ignores typed text (scroll to the "Aftergrowth test" tile instead), and
+its place list leaves out `_1` (North): type `11272026_1` in the place search box. Publishing all
+three surface files in one sitting ran Studio low on memory and one window crashed on close (a
+driver error); close each release file once it's published.
+
+Release 31 (2026-12-10, the three surface places, at the owner's request): release 28's North,
+Suburbs and South-east files synced to commit 64d5f57 (everything since release 28: the combat HUD,
+gun and hit feel, vault and mantle wiring, the travel fixes), `Map.AREA` set to each area, Game.luau
+kept at the committed 0.19.0, and published over `_1`, `_2` and `_3`. Code only: their baked maps are
+still release 28's, so the road work since then (and its held 0.20.0 note) ships with the next
+rebake. Each file was play-tested first (the baked map loaded, 37 server and 40 client modules
+started). Saved as `build/release31_{North,Suburbs,SouthEast}.rbxl`. All four places now run the
+same code.
 
 Release 30 (2026-12-10, the hub only, from the owner's bug report): release 29's hub file synced to
 commit 1b4d9ce (trains really leave in Studio tests of the published places; an enamel departures
@@ -81,7 +94,8 @@ the K-91's moving bolt), `Map.AREA = "Hub"`, Game.luau kept at the committed 0.1
 0.20.0 note describes the roads, which only a rebake of the surface places ships), and published
 over the Undercroft. The surface places still run release 28; no save format changed between them.
 
-The live game (still private: you, collaborators and invited early testers) is release 28
+The live game (still private: you, collaborators and invited early testers) runs release 30's
+hub and release 31's surface places, all at commit 64d5f57. Their maps were last baked in release 28
 (0.19.0, the Undercroft rebuilt as a lit metro station), published to all four places on 2026-12-04
 (releases 26 and 27, 0.17.0 and 0.18.0, earlier the same day): Undercroft, North (288k instances), Suburbs
 (565k), South-east (427k). Its servers weren't restarted from here (the Studio assistant has no
