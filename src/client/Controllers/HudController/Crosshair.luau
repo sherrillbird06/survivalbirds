@@ -1,16 +1,16 @@
 --!strict
--- Tight circular crosshair whose radius matches the weapon's current spread cone,
--- and the red-dot reticle shown when aiming through a red-dot sight. Iron sights
--- need no overlay: the viewmodel's posts line up with the screen center.
+-- The combat HUD's reticle (docs/superpowers/specs/2026-12-10-combat-ui-design.md): a thin circle
+-- whose radius matches the weapon's current spread cone, a small dot for a blade, and the red dot
+-- shown when aiming through a red-dot sight. Iron sights need no overlay: the viewmodel's posts
+-- line up with the screen centre.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local CameraController = require(script.Parent.Parent.CameraController)
 local WeaponController = require(script.Parent.Parent.WeaponController)
+local HudStyle = require(script.Parent.HudStyle)
 
-local MIN_DIAMETER = 8
+local MIN_DIAMETER = 10
 local MAX_DIAMETER = 160
 local RED_DOT = Color3.fromRGB(255, 48, 40)
 
@@ -29,16 +29,30 @@ local function circle(parent: Instance, name: string): Frame
 	return frame
 end
 
-function Crosshair.mount(gui: ScreenGui): ((dt: number) -> ())?
-	local ring = circle(gui, "Crosshair")
+function Crosshair.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())?
+	local holder = Instance.new("Frame")
+	holder.Name = "Reticle"
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(MAX_DIAMETER + 8, MAX_DIAMETER + 8)
+	holder.BackgroundTransparency = 1
+	holder.Parent = combat
+
+	local ring = circle(holder, "Ring")
 	ring.Size = UDim2.fromOffset(MIN_DIAMETER, MIN_DIAMETER)
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.TEXT
-	stroke.Thickness = 1.25
-	stroke.Transparency = 0.15
+	stroke.Color = HudStyle.WHITE
+	stroke.Thickness = 1
+	stroke.Transparency = 0.25
 	stroke.Parent = ring
 
-	local dot = circle(gui, "RedDot")
+	local bladeDot = circle(holder, "BladeDot")
+	bladeDot.Size = UDim2.fromOffset(3, 3)
+	bladeDot.BackgroundColor3 = HudStyle.WHITE
+	bladeDot.BackgroundTransparency = 0.2
+	bladeDot.Visible = false
+
+	local dot = circle(holder, "RedDot")
 	dot.Size = UDim2.fromOffset(4, 4)
 	dot.BackgroundColor3 = RED_DOT
 	dot.BackgroundTransparency = 0
@@ -52,8 +66,10 @@ function Crosshair.mount(gui: ScreenGui): ((dt: number) -> ())?
 		local def = WeaponController.getEquipped()
 		local aimedIn = CameraController.getAimAlpha() > CameraController.FIRST_PERSON_THRESHOLD
 
-		ring.Visible = not aimedIn
-		dot.Visible = aimedIn and def ~= nil and def.ads.sight == "RedDot"
+		local blade = def ~= nil and def.melee == true
+		ring.Visible = not aimedIn and not blade
+		bladeDot.Visible = blade
+		dot.Visible = aimedIn and def ~= nil and not blade and def.ads.sight == "RedDot"
 
 		-- Project the spread cone onto the screen: tan(spread) / tan(fov / 2) of half the viewport height.
 		local spread = math.rad(WeaponController.getSpread())

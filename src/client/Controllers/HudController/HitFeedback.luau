@@ -1,7 +1,7 @@
 --!strict
--- Feedback for server-confirmed hits: a crosshair hitmarker on every hit (white,
--- red on a kill, larger on a headshot) and a kill popup beside the crosshair
--- only when the kill was another player. No damage numbers by design.
+-- Feedback for server-confirmed hits, part of the combat HUD: four short arcs round the reticle on
+-- every hit (white, red on a kill, larger on a headshot), and a kill line beside the reticle only
+-- when the kill was another player. No damage numbers by design.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,50 +9,78 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
-local Style = require(script.Parent.Style)
+local HudStyle = require(script.Parent.HudStyle)
 
 type Popup = { label: TextLabel, startedAt: number }
 
-local MARKER_TIME = 0.28
-local MARKER_ARM = Vector2.new(9, 2)
-local MARKER_OFFSET = 9
+local MARKER_TIME = 0.25
+local MARKER_DIAMETER = 30
+local MARKER_THICKNESS = 2
+local HEADSHOT_SCALE = 1.4
 local POPUP_TIME = 2.2
 local POPUP_LIMIT = 4
 
+-- A conical gradient tiled four times round the ring leaves four arcs of ARC_SHARE of a quarter
+-- each, centred on the diagonals.
+local ARC_SHARE = 0.34
+local ARC_ROTATION = 0 -- Studio-checked: 0 puts the arcs on the diagonals
+
 local HitFeedback = {}
 
-function HitFeedback.mount(gui: ScreenGui): ((dt: number) -> ())?
-	-- Hitmarker: four short diagonal arms around the screen center.
+local function arcs(): NumberSequence
+	local from, to = 0.5 - ARC_SHARE / 2, 0.5 + ARC_SHARE / 2
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(from - 0.001, 1),
+		NumberSequenceKeypoint.new(from, 0),
+		NumberSequenceKeypoint.new(to, 0),
+		NumberSequenceKeypoint.new(to + 0.001, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+function HitFeedback.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())?
+	local holder = Instance.new("Frame")
+	holder.Name = "Hits"
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(420, 220)
+	holder.BackgroundTransparency = 1
+	holder.Parent = combat
+
 	local marker = Instance.new("Frame")
 	marker.Name = "Hitmarker"
 	marker.AnchorPoint = Vector2.new(0.5, 0.5)
 	marker.Position = UDim2.fromScale(0.5, 0.5)
-	marker.Size = UDim2.fromOffset(1, 1)
+	marker.Size = UDim2.fromOffset(MARKER_DIAMETER, MARKER_DIAMETER)
 	marker.BackgroundTransparency = 1
-	marker.Parent = gui
+	marker.Parent = holder
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = marker
 	local scale = Instance.new("UIScale")
 	scale.Parent = marker
-	local arms: { Frame } = {}
-	for _, diagonal in { Vector2.new(1, 1), Vector2.new(-1, 1), Vector2.new(1, -1), Vector2.new(-1, -1) } do
-		local arm = Instance.new("Frame")
-		arm.AnchorPoint = Vector2.new(0.5, 0.5)
-		arm.Size = UDim2.fromOffset(MARKER_ARM.X, MARKER_ARM.Y)
-		arm.Position = UDim2.fromOffset(diagonal.X * MARKER_OFFSET, diagonal.Y * MARKER_OFFSET)
-		arm.Rotation = if diagonal.X * diagonal.Y > 0 then 45 else -45
-		arm.BorderSizePixel = 0
-		arm.BackgroundTransparency = 1
-		arm.Parent = marker
-		table.insert(arms, arm)
-	end
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = MARKER_THICKNESS
+	stroke.Color = HudStyle.WHITE
+	stroke.Transparency = 1
+	stroke.Parent = marker
+	local gradient = Instance.new("UIGradient")
+	gradient.Type = Enum.GradientType.Conical
+	gradient.Scale = 0.25
+	gradient.TileMode = Enum.GradientTileMode.Repeat
+	gradient.Rotation = ARC_ROTATION
+	gradient.Transparency = arcs()
+	gradient.Parent = stroke
 	local markerAt = -math.huge
 
-	-- Player-kill popups stack downward from just right of the crosshair.
+	-- Player-kill lines stack downward from just right of the reticle.
 	local popupList = Instance.new("Frame")
 	popupList.Name = "KillFeed"
 	popupList.Position = UDim2.new(0.5, 40, 0.5, 26)
-	popupList.Size = UDim2.fromOffset(300, 100)
+	popupList.Size = UDim2.fromOffset(170, 80)
 	popupList.BackgroundTransparency = 1
-	popupList.Parent = gui
+	popupList.Parent = holder
 	local listLayout = Instance.new("UIListLayout")
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Padding = UDim.new(0, 2)
@@ -62,9 +90,13 @@ function HitFeedback.mount(gui: ScreenGui): ((dt: number) -> ())?
 
 	local function popup(text: string)
 		popupOrder += 1
-		local label = Style.label(popupList, text, 13, true)
+		local label = Instance.new("TextLabel")
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.Size = UDim2.fromOffset(0, 16)
+		label.Text = text
 		label.LayoutOrder = popupOrder
-		label.TextStrokeTransparency = 0.7
+		HudStyle.tag(label, "Hud", "HudSmall")
+		label.Parent = popupList
 		table.insert(popups, { label = label, startedAt = os.clock() })
 		while #popups > POPUP_LIMIT do
 			popups[1].label:Destroy()
@@ -74,11 +106,8 @@ function HitFeedback.mount(gui: ScreenGui): ((dt: number) -> ())?
 
 	Net.HitConfirm:onClient(function(hit: Types.HitConfirm)
 		markerAt = os.clock()
-		local color = if hit.killed then Theme.DANGER else Theme.TEXT
-		for _, arm in arms do
-			arm.BackgroundColor3 = color
-		end
-		scale.Scale = if hit.headshot then 1.35 else 1
+		stroke.Color = if hit.killed then Theme.DANGER else HudStyle.WHITE
+		scale.Scale = if hit.headshot then HEADSHOT_SCALE else 1
 
 		if hit.killed and hit.targetIsPlayer then
 			popup(`KILLED  {string.upper(hit.targetName)}`)
@@ -87,11 +116,8 @@ function HitFeedback.mount(gui: ScreenGui): ((dt: number) -> ())?
 
 	return function()
 		local now = os.clock()
-
 		local markerAlpha = math.clamp((now - markerAt) / MARKER_TIME, 0, 1)
-		for _, arm in arms do
-			arm.BackgroundTransparency = markerAlpha
-		end
+		stroke.Transparency = markerAlpha * markerAlpha
 
 		for index = #popups, 1, -1 do
 			local entry = popups[index]

@@ -27,7 +27,10 @@ local WIDGETS: { Widget } = {
 	require(script.Radiation),
 }
 
-local COMBAT_WIDGETS: { CombatWidget } = {}
+local COMBAT_WIDGETS: { CombatWidget } = {
+	require(script.Crosshair),
+	require(script.HitFeedback),
+}
 
 local player = Players.LocalPlayer
 
