@@ -100,6 +100,47 @@ Roads.ZEBRA = { depth = 9 } -- studs along the road a crossing's bars run
 -- better condition than `below`, and no more than `max` in an area.
 Roads.LIT_LAMPS = table.freeze({ share = 1 / 6, below = 0.5, max = 40 })
 
+-- Wet roads (design §6.10): each road surface and the sidewalk slab has a wet twin, darker and
+-- shining (assets/textures/build_materials.py wet()). While it rains (Weather.amounts' rain at
+-- `from` or more) WeatherController wears the twins on what's tagged `tag` within `reach` studs,
+-- looking again every `every` seconds, and pools the potholes and rings the puddles tagged
+-- `puddles` within `puddleReach`, `rings` rings a second on each at full rain.
+Roads.WET = table.freeze({
+	AG_RoadSound = "AG_RoadSoundWet",
+	AG_RoadWorn = "AG_RoadWornWet",
+	AG_RoadCracked = "AG_RoadCrackedWet",
+	AG_RoadFailing = "AG_RoadFailingWet",
+	AG_RoadSlab = "AG_RoadSlabWet",
+	AG_RoadSlabPatched = "AG_RoadSlabPatchedWet",
+	AG_RoadGravel = "AG_RoadGravelWet",
+	AG_RoadDirt = "AG_RoadDirtWet",
+	AG_Sidewalk = "AG_SidewalkWet",
+} :: { [string]: string })
+Roads.RAIN = table.freeze({
+	from = 0.15,
+	reach = 220,
+	every = 2,
+	tag = "AG_Wets",
+	puddles = "AG_Puddle",
+	puddleReach = 120,
+	rings = 6,
+	ring = "rbxassetid://111147024079519",
+})
+
+local DRY: { [string]: string } = {}
+for dry, wet in Roads.WET do
+	DRY[wet] = dry
+end
+
+-- The variant a surface wearing `name` should wear, `wet` or not: its twin, or back to itself.
+-- A variant with no twin (or none) stays as it is.
+function Roads.surface(name: string, wet: boolean): string
+	if wet then
+		return Roads.WET[name] or name
+	end
+	return DRY[name] or name
+end
+
 -- What a road sheds, per 1,000 square studs at condition 1 (fewer as condition falls).
 Roads.DETAIL_RATES = {
 	Pothole = 0.5,

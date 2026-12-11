@@ -154,6 +154,19 @@ def hole(name, rim, dark, cracks):
     image.save(os.path.join(OUT, name + ".png"))
 
 
+def rain_ring():
+    """A raindrop's ring on standing water, seen from above: a thin bright rim, a fainter second
+    ring inside it, nothing in the middle. The emitter grows and fades it (WeatherController)."""
+    size = 128
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float32)
+    r = np.hypot(xs - (size - 1) / 2, ys - (size - 1) / 2) / (size / 2)
+    rim = np.exp(-(((r - 0.86) / 0.045) ** 2))
+    inner = 0.4 * np.exp(-(((r - 0.62) / 0.05) ** 2))
+    alpha = np.clip(rim + inner, 0, 1) * (r < 1)
+    rgb = np.full((size, size, 3), 235, dtype=np.float32)
+    return Image.fromarray(np.dstack([rgb, alpha * 255]).astype(np.uint8), "RGBA")
+
+
 smoke().save(os.path.join(OUT, "Fx_Smoke.png"))
 flash().save(os.path.join(OUT, "Fx_Flash.png"))
 spark().save(os.path.join(OUT, "Fx_Spark.png"))
@@ -162,4 +175,5 @@ blood(1)
 blood(2)
 hole("Decal_Hole", (150, 145, 135), (22, 20, 18), True)
 hole("Decal_HoleMetal", (190, 186, 176), (28, 28, 30), False)
+rain_ring().save(os.path.join(OUT, "Fx_RainRing.png"))
 print("fx written")

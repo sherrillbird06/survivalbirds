@@ -336,6 +336,7 @@ function RoadBed.lay(
 			bed.CanTouch = false
 			bed.Material = BASE[piece.variant] or Enum.Material.Asphalt
 			bed.MaterialVariant = piece.variant
+			bed:AddTag(Roads.RAIN.tag) -- wet in the rain (WeatherController)
 			bed.Color = Color3.fromRGB(shade, shade, shade)
 			bed.Size = Vector3.new(r.a1 - r.a0, depth, r.b1 - r.b0)
 			bed.CFrame = frame * CFrame.new((r.b0 + r.b1) / 2, lift - depth / 2, (r.a0 + r.a1) / 2) * TURN
@@ -407,6 +408,7 @@ function RoadBed.square(
 	bed.CanTouch = false
 	bed.Material = BASE[variant] or Enum.Material.Asphalt
 	bed.MaterialVariant = variant
+	bed:AddTag(Roads.RAIN.tag)
 	bed.Color = Color3.fromRGB(shade, shade, shade)
 	bed.Size = Vector3.new(rect.x1 - rect.x0, depth, rect.z1 - rect.z0)
 	bed.CFrame = CFrame.new(cx, frame.Position.Y + lift - depth / 2, cz)

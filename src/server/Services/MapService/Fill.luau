@@ -16,6 +16,7 @@ local FillConfig = require(ReplicatedStorage.Shared.Config.Fill)
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
 local Layout = require(ReplicatedStorage.Shared.Config.StreetKitLayout)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
 local Wild = require(ReplicatedStorage.Shared.Config.Wild)
 local breathe = require(script.Parent.Breathe)
@@ -384,7 +385,11 @@ local function streetLife(road: Road, tuning: { [string]: any })
 				local p = base + road.across * side * (half - rng:NextNumber(2.5, 5))
 				local at = spot(p.X, p.Z, 2, PAVED, 3)
 				if at then
-					yardPiece(if rng:NextNumber() < 0.5 then "Puddle" else "PuddleSmall", anyWay(at))
+					local puddle =
+						yardPiece(if rng:NextNumber() < 0.5 then "Puddle" else "PuddleSmall", anyWay(at))
+					if puddle then
+						puddle:AddTag(Roads.RAIN.puddles) -- rings in the rain (WeatherController)
+					end
 				end
 			end
 			if rng:NextNumber() < tuning.litter then

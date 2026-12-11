@@ -11,8 +11,11 @@
 --   * in a storm, lightning flashes at Weather.strikes times, the same for everyone, and its thunder
 --     follows a second or few later (Weather.thunder);
 --   * a minute before a fallout a siren sounds far off and your wrist comes up to the Geiger
---     counter (WatchController.glance).
+--     counter (WatchController.glance);
+--   * in the rain the roads near you wear their wet twins, the potholes fill and rings spread on
+--     the puddles (Config/Roads RAIN), and dry again when it stops.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local SkyConfig = require(ReplicatedStorage.Shared.Config.Sky)
 local Weather = require(ReplicatedStorage.Shared.Util.Weather)
 local WeatherGrid = require(ReplicatedStorage.Shared.Util.WeatherGrid)
@@ -39,6 +43,10 @@ local player = Players.LocalPlayer
 local rng = Random.new()
 
 local WeatherController = { priority = 90 }
+
+local RAIN = Roads.RAIN
+local POOL_COLOR = Color3.fromRGB(40, 44, 48) -- the yard puddles' water
+local POOL_LEVEL = 0.8 -- of the way up a pothole's gravel the water stands
 
 type Loop = { sound: Sound, volume: number }
 -- A square of sky over the camera: its rain stops when there's a roof over a corner or its middle,
@@ -102,6 +110,89 @@ local function emitter(name: string, def: SkyConfig.Particle, parent: Part): Par
 	e.Acceleration = Vector3.new(0, -def.fall, 0)
 	e.Parent = parent
 	return e
+end
+
+-- Whether `instance` is within `reach` of `eye`: a part by its nearest point (beds run long), a
+-- model by its pivot.
+local function within(instance: Instance, eye: Vector3, reach: number): boolean
+	if instance:IsA("BasePart") then
+		local here = instance.CFrame:PointToObjectSpace(eye)
+		local half = instance.Size / 2
+		local nearest = Vector3.new(
+			math.clamp(here.X, -half.X, half.X),
+			math.clamp(here.Y, -half.Y, half.Y),
+			math.clamp(here.Z, -half.Z, half.Z)
+		)
+		return (here - nearest).Magnitude <= reach
+	elseif instance:IsA("Model") then
+		return (instance:GetPivot().Position - eye).Magnitude <= reach
+	end
+	return false
+end
+
+-- Puts `instance` (a part, or every part of a model) in its wet or dry surface.
+local function wear(instance: Instance, wet: boolean)
+	if instance:IsA("BasePart") then
+		instance.MaterialVariant = Roads.surface(instance.MaterialVariant, wet)
+		return
+	end
+	for _, part in instance:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.MaterialVariant = Roads.surface(part.MaterialVariant, wet)
+		end
+	end
+end
+
+-- Rain rings on a sheet of water, lying flat on it: they rise a hair, so they face up.
+local function rings(parent: BasePart): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "AG_RainRings"
+	e.Texture = RAIN.ring
+	e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e.Speed = NumberRange.new(0.02)
+	e.Lifetime = NumberRange.new(0.45, 0.7)
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(1, 0.6, 0.15),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Color = ColorSequence.new(Color3.fromRGB(200, 204, 206))
+	e.LightInfluence = 1
+	e.ZOffset = 0.05
+	e.Rate = 0
+	e.Parent = parent
+	return e
+end
+
+-- The water a pothole holds in the rain: a sheet part way up its gravel, the road lip round the
+-- hole hiding its edges. Nil for a pothole with no gravel.
+local function pool(pothole: Model): BasePart?
+	local gravel = pothole:FindFirstChild("Gravel")
+	if not (gravel and gravel:IsA("BasePart")) then
+		return nil
+	end
+	local sheet = Instance.new("Part")
+	sheet.Name = "AG_RainPool"
+	sheet.Anchored = true
+	sheet.CanCollide = false
+	sheet.CanQuery = false
+	sheet.CanTouch = false
+	sheet.CastShadow = false
+	sheet.Material = Enum.Material.SmoothPlastic
+	sheet.Color = POOL_COLOR
+	sheet.Reflectance = 0.35
+	sheet.Size = Vector3.new(gravel.Size.X * 0.95, 0.02, gravel.Size.Z * 0.95)
+	local y = gravel.Position.Y - gravel.Size.Y / 2 + gravel.Size.Y * POOL_LEVEL
+	local turn = pothole:GetPivot().Rotation
+	sheet.CFrame = CFrame.new(gravel.Position.X, y, gravel.Position.Z) * turn
+	sheet.Parent = pothole
+	return sheet
 end
 
 local function loop(name: string, def: { id: string, volume: number }, group: SoundGroup): Loop
@@ -208,6 +299,10 @@ function WeatherController.start()
 	local warnedFor = -1
 	local lastScan = Workspace:GetServerTimeNow()
 	local nextTick = 0
+	local nextWet = 0
+	local worn: { [Instance]: true } = {} -- wearing its wet twin
+	type Puddle = { water: BasePart, made: BasePart?, rings: ParticleEmitter }
+	local puddles: { [Instance]: Puddle } = {}
 	local along = CFrame.lookAlong(Vector3.zero, config.wind) -- the round carrier sends dust downwind
 
 	local function roofOver(point: Vector3): boolean
@@ -290,6 +385,56 @@ function WeatherController.start()
 		end
 	end
 
+	-- Wets what's near in the rain and dries it after; fills and rings the puddles near enough.
+	local function wetten(eye: Vector3)
+		local falling = amounts.rain * (1 - UndergroundController.blend())
+		local raining = falling >= RAIN.from
+		for instance in worn do
+			if instance.Parent == nil then
+				worn[instance] = nil -- streamed out; it comes back dry
+			end
+		end
+		for _, instance in CollectionService:GetTagged(RAIN.tag) do
+			local wet = raining and within(instance, eye, RAIN.reach)
+			if wet and not worn[instance] then
+				wear(instance, true)
+				worn[instance] = true
+			elseif not wet and worn[instance] then
+				wear(instance, false)
+				worn[instance] = nil
+			end
+		end
+		for instance, p in puddles do
+			if instance.Parent == nil or not raining or not within(instance, eye, RAIN.puddleReach) then
+				p.rings:Destroy()
+				if p.made then
+					p.made:Destroy()
+				end
+				puddles[instance] = nil
+			end
+		end
+		if not raining then
+			return
+		end
+		for _, instance in CollectionService:GetTagged(RAIN.puddles) do
+			if
+				puddles[instance]
+				or not instance:IsA("Model")
+				or not within(instance, eye, RAIN.puddleReach)
+			then
+				continue
+			end
+			local made = if instance:FindFirstChild("Gravel") then pool(instance) else nil
+			local water = made or instance:FindFirstChildWhichIsA("BasePart", true)
+			if water then
+				puddles[instance] = { water = water, made = made, rings = rings(water) }
+			end
+		end
+		for _, p in puddles do
+			p.rings.Rate = RAIN.rings * falling * math.max(p.water.Size.X * p.water.Size.Z / 10, 0.5)
+		end
+	end
+
 	RunService.Heartbeat:Connect(function(dt: number)
 		local cam = Workspace.CurrentCamera
 		if cam == nil then
@@ -311,6 +456,10 @@ function WeatherController.start()
 			read(eye)
 		end
 		scan(Workspace:GetServerTimeNow())
+		if clock >= nextWet then
+			nextWet = clock + RAIN.every
+			wetten(eye)
+		end
 
 		local under = UndergroundController.blend()
 		local inside = if covered then Audio.WEATHER.indoors else 1

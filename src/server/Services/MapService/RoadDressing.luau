@@ -99,13 +99,18 @@ function RoadDressing.carriageway(parent: Instance, beds: { BasePart }): { Model
 			model:PivotTo(
 				frame * CFrame.new(detail.across, lift, detail.along) * CFrame.Angles(0, detail.yaw, 0)
 			)
-			-- the lip round a hole is the bed's own surface
+			-- the lip round a hole is the bed's own surface; it wets with the bed, and a pothole
+			-- fills in the rain (WeatherController)
 			for _, part in model:GetDescendants() do
 				if part.Name == "Bed" and part:IsA("BasePart") then
 					part.Material = bed.Material
 					part.MaterialVariant = bed.MaterialVariant
 					part.Color = bed.Color
 				end
+			end
+			model:AddTag(Roads.RAIN.tag)
+			if detail.kind == "Pothole" then
+				model:AddTag(Roads.RAIN.puddles)
 			end
 			model.Parent = folder
 			table.insert(laid, model)

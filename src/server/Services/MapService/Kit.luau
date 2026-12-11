@@ -9,6 +9,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local Dressing = require(script.Parent.Dressing)
 
 local Kit = {}
@@ -139,6 +140,7 @@ function Kit.sidewalk(parent: Instance, x: number, z: number, width: number, dep
 		Enum.Material.Concrete
 	)
 	slab.MaterialVariant = "AG_Sidewalk"
+	slab:AddTag(Roads.RAIN.tag) -- wet in the rain (WeatherController)
 end
 
 -- A clear, breakable sheet of glass (Config/Glass, GlassService).

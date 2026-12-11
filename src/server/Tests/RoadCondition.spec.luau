@@ -264,4 +264,35 @@ return function(t: Spec.T)
 		t.near(lit / n, Roads.LIT_LAMPS.share, 0.04, `{lit} of {n} lit`)
 		t.truthy(Roads.LIT_LAMPS.max == 40, "no more than 40 in an area")
 	end)
+
+	t.test("every road surface has a wet twin", function()
+		local wet = (Roads :: any).WET :: { [string]: string }
+		t.truthy(wet ~= nil, "Roads.WET")
+		local materials = game:GetService("MaterialService")
+		local names: { string } = { "AG_Sidewalk" }
+		for _, list in (Roads.SURFACES :: any) :: { [string]: { string } } do
+			table.move(list, 1, #list, #names + 1, names)
+		end
+		for _, name in names do
+			local twin = wet[name]
+			t.equal(twin, name .. "Wet", name)
+			local dry = materials:FindFirstChild(name)
+			local variant = twin and materials:FindFirstChild(twin)
+			t.truthy(variant ~= nil and variant:IsA("MaterialVariant"), `{twin} is a MaterialVariant`)
+			if dry and variant and dry:IsA("MaterialVariant") and variant:IsA("MaterialVariant") then
+				t.equal(variant.BaseMaterial, dry.BaseMaterial, `{twin} on {name}'s material`)
+				t.equal(variant.StudsPerTile, dry.StudsPerTile, `{twin} tiles as {name}`)
+			end
+		end
+	end)
+
+	t.test("a surface turns wet in the rain and dry after", function()
+		local surface = (Roads :: any).surface :: (string, boolean) -> string
+		t.equal(surface("AG_RoadWorn", true), "AG_RoadWornWet")
+		t.equal(surface("AG_RoadWornWet", true), "AG_RoadWornWet", "stays wet")
+		t.equal(surface("AG_RoadWornWet", false), "AG_RoadWorn")
+		t.equal(surface("AG_RoadWorn", false), "AG_RoadWorn", "stays dry")
+		t.equal(surface("AG_KerbStone", true), "AG_KerbStone", "no twin, no change")
+		t.equal(surface("", true), "", "no variant")
+	end)
 end

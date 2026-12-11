@@ -45,12 +45,46 @@ def normal_from(height, strength):
     return (n * 0.5 + 0.5) * 255
 
 
+# The surfaces that get a wet twin for the rain (<Name>Wet_*.png; Config/Roads WET): every road
+# surface and the sidewalk slab.
+WET = {"RoadSound", "RoadWorn", "RoadCracked", "RoadFailing", "RoadSlab", "RoadSlabPatched", "RoadGravel", "RoadDirt", "Sidewalk"}
+
+
 def save(name, color, height, rough, strength=6.0):
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(np.clip(color, 0, 255).astype(np.uint8), "RGB").save(os.path.join(OUT, name + "_Color.png"))
     Image.fromarray(normal_from(height, strength).astype(np.uint8), "RGB").save(os.path.join(OUT, name + "_Normal.png"))
     Image.fromarray((np.clip(rough, 0, 1) * 255).astype(np.uint8), "L").save(os.path.join(OUT, name + "_Rough.png"))
     print(name)
+    if name in WET:
+        wet(name, color, height, rough, strength)
+
+
+def wet(name, color, height, rough, strength):
+    """The surface soaked: a fifth darker and a touch richer, smoother, the proud stones drying
+    first, and water standing flat in the lowest tenth (cracks, pits and holes). Under the game's
+    rain light a smooth dark surface reads black rather than shiny (judged in Studio, 2026-12-11),
+    so the soak is held to what still shows the grain: darker by colour, not by gloss. Draws
+    nothing random, so the dry sets after it come out the same."""
+    h = np.broadcast_to(np.asarray(height, dtype=np.float64), (SIZE, SIZE))
+    r = np.broadcast_to(np.asarray(rough, dtype=np.float64), (SIZE, SIZE))
+    c = np.asarray(color, dtype=np.float64)
+    # water gathers over a few studs, not grain by grain: judge the lows and highs on the smoothed
+    # surface, so the pools are whole and the film breaks over the stones as a body
+    low, high = blur(h, 6), blur(h, 2)
+    level = np.quantile(low, 0.08)
+    spread = max(np.quantile(low, 0.92) - level, 1e-6)
+    pool = np.clip((level - low) / (spread * 0.1) + 0.5, 0, 1)  # standing below the level
+    lo, hi = np.quantile(high, [0.6, 0.97])
+    proud = np.clip((high - lo) / max(hi - lo, 1e-6), 0, 1)  # dries first
+    grey = c.mean(axis=2, keepdims=True)
+    soaked = (grey + (c - grey) * 1.1) * (0.78 + 0.1 * proud[:, :, None])
+    soaked = soaked * (1 - pool[:, :, None]) + c * 0.55 * pool[:, :, None]
+    film = np.clip(r * 0.6 + 0.15 * proud, 0, 1)
+    film = film * (1 - pool) + 0.2 * pool
+    water = level + spread * 0.02
+    flat = h * (1 - pool) + np.maximum(h, water) * pool  # the water's top hides the hole's floor
+    save(name + "Wet", soaked, flat, film, strength)
 
 
 def running_bond(courses, per_course, mortar):
