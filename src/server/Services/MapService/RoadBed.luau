@@ -2,9 +2,10 @@
 -- Lays a road's visible surface (docs/superpowers/specs/2026-12-09-environment-overhaul-design.md
 -- §6.1-6.3): the road part stays as the invisible collider, and its top is covered by beds, one
 -- per piece of up to Roads.SEGMENT studs, each wearing its class's surface for the condition
--- there and as much paint as it has left. Beds are cut round the junctions the crossing road
--- lays and round the holes its potholes and broken patches need, and carry what the piece has
--- shed in a `Details` attribute for RoadDressing.
+-- there and as much paint as it has left. Beds are cut round the junction squares (each gets a
+-- bed of its own, RoadBed.square, which RoadDressing.junction marks) and round the holes its
+-- potholes and broken patches need, and carry what the piece has shed in a `Details` attribute
+-- for RoadDressing.
 --
 -- A road's frame has its origin on the top face's centre, Z along the road and X across it, like
 -- the road kit's pieces; `along` and `across` are studs in it. A bed is turned so its own X runs
@@ -294,8 +295,7 @@ local function round(value: number): number
 	return math.floor(value * 1000 + 0.5) / 1000
 end
 
--- Covers `road` with beds and returns them. `skip` is in the road's frame (junction squares the
--- crossing road lays). `keepVisible`: a bridge deck stays seen, the bed just over it.
+-- Covers `road` with beds and returns them. `skip` is in the road's frame (the junction squares). `keepVisible`: a bridge deck stays seen, the bed just over it.
 function RoadBed.lay(
 	parent: Instance,
 	road: BasePart,
@@ -373,6 +373,47 @@ function RoadBed.lay(
 		end
 	end
 	return beds
+end
+
+-- Lays the bed of the junction square x0..x1, z0..z1 where `road` (the one along X) crosses
+-- another: one bed of the surface its condition gives, no lines. Nil inside the benchmark street.
+function RoadBed.square(
+	parent: Instance,
+	road: BasePart,
+	rect: { x0: number, z0: number, x1: number, z1: number },
+	class: Roads.Class,
+	age: number,
+	keepVisible: boolean?
+): BasePart?
+	local cx, cz = (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2
+	local frame = roadFrame(road)
+	local bench = benchmarkSkip(frame)
+	if bench then
+		local p = frame:PointToObjectSpace(Vector3.new(cx, frame.Position.Y, cz))
+		if p.Z > bench.a0 and p.Z < bench.a1 and p.X > bench.b0 and p.X < bench.b1 then
+			return nil
+		end
+	end
+	local condition = RoadCondition.at(cx, cz, age)
+	local variant = RoadCondition.surface(class, condition)
+	local lift = if keepVisible then LIFT else 0
+	local depth = if keepVisible then THICKNESS else math.min(road.Size.Y, MAX_DEPTH)
+	local shade = 255 - Random.new(math.floor(cx * 13 + cz * 7) + 1):NextInteger(0, 12)
+	local bed = Instance.new("Part")
+	bed.Name = "RoadBed"
+	bed.Anchored = true
+	bed.CanCollide = false
+	bed.CanQuery = false
+	bed.CanTouch = false
+	bed.Material = BASE[variant] or Enum.Material.Asphalt
+	bed.MaterialVariant = variant
+	bed.Color = Color3.fromRGB(shade, shade, shade)
+	bed.Size = Vector3.new(rect.x1 - rect.x0, depth, rect.z1 - rect.z0)
+	bed.CFrame = CFrame.new(cx, frame.Position.Y + lift - depth / 2, cz)
+	bed:SetAttribute("Condition", round(condition))
+	bed:SetAttribute("Junction", true)
+	bed.Parent = parent
+	return bed
 end
 
 return RoadBed

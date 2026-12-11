@@ -118,40 +118,74 @@ end
 
 -- Lays beds on the grid's roads and bridges. A road along Z leaves the squares where a road
 -- along X crosses it, so each junction is laid once, by the road along X.
-local function layBeds(parent: Instance, class: Roads.Class, age: number)
+-- Lays the beds of a district's roads and returns the junction squares' beds by `squareKey`. Each
+-- road is cut round the squares where it crosses another, and each square gets one bed of its own.
+local function squareKey(x: number, z: number): string
+	return `{math.floor(x + 0.5)},{math.floor(z + 0.5)}`
+end
+
+local function layBeds(parent: Instance, class: Roads.Class, age: number): { [string]: BasePart }
 	local alongX: { BasePart } = {}
-	local all: { BasePart } = {}
+	local alongZ: { BasePart } = {}
 	for _, child in parent:GetChildren() do
 		if (child.Name == "Road" or child.Name == "Bridge") and child:IsA("BasePart") then
-			table.insert(all, child)
-			if child:GetAttribute("AlongX") then
-				table.insert(alongX, child)
-			end
+			table.insert(if child:GetAttribute("AlongX") then alongX else alongZ, child)
 		end
 	end
-	for _, road in all do
-		local skip: { RoadCondition.Rect2 } = {}
-		if not road:GetAttribute("AlongX") then
-			local x0, x1 = road.Position.X - road.Size.X / 2, road.Position.X + road.Size.X / 2
-			local z0, z1 = road.Position.Z - road.Size.Z / 2, road.Position.Z + road.Size.Z / 2
-			for _, cross in alongX do
-				local cx0, cx1 = cross.Position.X - cross.Size.X / 2, cross.Position.X + cross.Size.X / 2
-				local cz0, cz1 = cross.Position.Z - cross.Size.Z / 2, cross.Position.Z + cross.Size.Z / 2
-				local ix0, ix1, iz0, iz1 =
-					math.max(x0, cx0), math.min(x1, cx1), math.max(z0, cz0), math.min(z1, cz1)
-				if ix1 > ix0 and iz1 > iz0 then
-					-- an unrotated road along Z: a is world Z from its centre, b world X
-					table.insert(skip, {
-						a0 = iz0 - road.Position.Z,
-						a1 = iz1 - road.Position.Z,
-						b0 = ix0 - road.Position.X,
-						b1 = ix1 - road.Position.X,
-					})
+	local skips: { [BasePart]: { RoadCondition.Rect2 } } = {}
+	local squares: { [string]: BasePart } = {}
+	for _, road in alongZ do
+		skips[road] = skips[road] or {}
+		local x0, x1 = road.Position.X - road.Size.X / 2, road.Position.X + road.Size.X / 2
+		local z0, z1 = road.Position.Z - road.Size.Z / 2, road.Position.Z + road.Size.Z / 2
+		for _, cross in alongX do
+			skips[cross] = skips[cross] or {}
+			local cx0, cx1 = cross.Position.X - cross.Size.X / 2, cross.Position.X + cross.Size.X / 2
+			local cz0, cz1 = cross.Position.Z - cross.Size.Z / 2, cross.Position.Z + cross.Size.Z / 2
+			local ix0, ix1, iz0, iz1 =
+				math.max(x0, cx0), math.min(x1, cx1), math.max(z0, cz0), math.min(z1, cz1)
+			if ix1 > ix0 and iz1 > iz0 then
+				-- an unrotated road along Z: a is world Z from its centre, b world X; one along X
+				-- is turned a quarter: a is world X, b minus world Z
+				table.insert(skips[road], {
+					a0 = iz0 - road.Position.Z,
+					a1 = iz1 - road.Position.Z,
+					b0 = ix0 - road.Position.X,
+					b1 = ix1 - road.Position.X,
+				})
+				table.insert(skips[cross], {
+					a0 = ix0 - cross.Position.X,
+					a1 = ix1 - cross.Position.X,
+					b0 = cross.Position.Z - iz1,
+					b1 = cross.Position.Z - iz0,
+				})
+				local bed = RoadBed.square(
+					parent,
+					cross,
+					{ x0 = ix0, z0 = iz0, x1 = ix1, z1 = iz1 },
+					class,
+					age,
+					road.Name == "Bridge" or cross.Name == "Bridge"
+				)
+				if bed then
+					squares[squareKey((ix0 + ix1) / 2, (iz0 + iz1) / 2)] = bed
 				end
 			end
 		end
-		RoadDressing.carriageway(parent, RoadBed.lay(parent, road, class, age, skip, road.Name == "Bridge"))
 	end
+	for _, road in alongZ do
+		RoadDressing.carriageway(
+			parent,
+			RoadBed.lay(parent, road, class, age, skips[road] or {}, road.Name == "Bridge")
+		)
+	end
+	for _, road in alongX do
+		RoadDressing.carriageway(
+			parent,
+			RoadBed.lay(parent, road, class, age, skips[road] or {}, road.Name == "Bridge")
+		)
+	end
+	return squares
 end
 
 local function blocked(x: number, z: number, radius: number): boolean
@@ -534,42 +568,32 @@ local function furniture(parent: Instance, inner: Rect)
 	end
 end
 
--- Crosswalks on the four arms of a crossing, worn as the roads of a district of `age` are
--- there, and a traffic signal on its corner.
-local function crossing(parent: Instance, x: number, z: number, half: number, road: number, age: number)
-	local rng = Dressing.rng
-	local top = 0.64
-	local offset = half + 6
-	local wear: Roads.Wear = RoadCondition.wear(RoadCondition.at(x, z, age))
-	for _, side in { -1, 1 } do
-		if rng:NextNumber() < STREET.crosswalkChance and not blocked(x, z + side * offset, road / 2) then
-			Dressing.crosswalk(parent, Vector3.new(x, top, z + side * offset), road, false, wear)
-		end
-		if rng:NextNumber() < STREET.crosswalkChance and not blocked(x + side * offset, z, road / 2) then
-			Dressing.crosswalk(parent, Vector3.new(x + side * offset, top, z), road, true, wear)
-		end
-	end
-	if rng:NextNumber() < STREET.signalChance and not blocked(x, z, half + 8) then
-		local corner = Vector3.new(x - half - 3, SIDEWALK_TOP, z + half + 3)
-		Dressing.place(parent, "TrafficSignal", CFrame.new(corner) * CFrame.Angles(0, 0, 0))
-	end
-end
-
 -- Street furniture along a block's north and west kerbs (clear of the
--- crossings): lamps, a dumpster, barrels, and grass breaking through.
-local function kerbs(parent: Instance, inner: Rect, overgrowth: number)
+-- crossings): lamps, a few still burning on the roads of `class` and `age`, a dumpster, barrels,
+-- and grass breaking through.
+local function kerbs(parent: Instance, inner: Rect, overgrowth: number, class: Roads.Class, age: number)
 	local tuning = Props.DRESSING
 	local rng = Dressing.rng
 	local north = inner.z0 - 4
 	local west = inner.x0 - 4
+	local function lamp(at: Vector3, facing: Vector3)
+		local model, fallen = Dressing.lamp(parent, at, facing)
+		if
+			model
+			and not fallen
+			and RoadCondition.lampBurns(at.X, at.Z, class, RoadCondition.at(at.X, at.Z, age))
+		then
+			RoadDressing.burn(model)
+		end
+	end
 	for x = inner.x0 + tuning.lampSpacing / 2, inner.x1, tuning.lampSpacing do
 		if not blocked(x, north, 2) then
-			Dressing.lamp(parent, Vector3.new(x, SIDEWALK_TOP, north), -Vector3.zAxis)
+			lamp(Vector3.new(x, SIDEWALK_TOP, north), -Vector3.zAxis)
 		end
 	end
 	for z = inner.z0 + tuning.lampSpacing / 2, inner.z1, tuning.lampSpacing do
 		if not blocked(west, z, 2) then
-			Dressing.lamp(parent, Vector3.new(west, SIDEWALK_TOP, z), -Vector3.xAxis)
+			lamp(Vector3.new(west, SIDEWALK_TOP, z), -Vector3.xAxis)
 		end
 	end
 	local function spot(): Vector3
@@ -613,7 +637,10 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 		table.insert(zs, z)
 		roadLine(parent, z, rect.x0, rect.x1, style.road, true)
 	end
-	layBeds(parent, Roads.CLASS_BY_STYLE[district.style] or "City", Roads.AGE[district.style] or 0.6)
+	local class: Roads.Class = Roads.CLASS_BY_STYLE[district.style] or "City" :: Roads.Class
+	local age = Roads.AGE[district.style] or 0.6
+	local squares = layBeds(parent, class, age)
+	local walks: { Rect } = {} -- every slab laid so far, for the junctions' posts
 	for i = 1, #xs - 1 do
 		for j = 1, #zs - 1 do
 			breathe()
@@ -638,6 +665,7 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 				end
 			end
 			local laid = sidewalks(parent, inner)
+			table.move(laid, 1, #laid, #walks + 1, walks)
 			local driveways: { Vector3 } = {}
 			if district.style == "Suburbs" then
 				for _, foot in footprints do
@@ -649,15 +677,28 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 				parent,
 				inner,
 				KERB_ROAD_TOP,
-				Roads.AGE[district.style] or 0.6,
+				age,
 				Random.new(math.floor(inner.x0 * 11 + inner.z0 * 17)),
 				laid,
 				driveways
 			)
-			kerbs(parent, inner, overgrowth)
+			kerbs(parent, inner, overgrowth, class, age)
 			planting(parent, inner, footprints, overgrowth)
 			furniture(parent, inner)
-			crossing(parent, xs[i], zs[j], half, style.road, Roads.AGE[district.style] or 0.6)
+			-- its four corners' blocks are laid by now; it draws from a Random of its own too
+			RoadDressing.junction(
+				parent,
+				Vector3.new(xs[i], 0, zs[j]),
+				half,
+				KERB_ROAD_TOP,
+				class,
+				age,
+				math.floor(xs[i] / style.block + 0.5),
+				math.floor(zs[j] / style.block + 0.5),
+				Random.new(math.floor(xs[i] * 5 + zs[j] * 3)),
+				walks,
+				squares[squareKey(xs[i], zs[j])]
+			)
 			if foggyStreets then
 				CityDressing.barriers(parent, Vector3.new(xs[i], 0, zs[j]), style.road)
 			end

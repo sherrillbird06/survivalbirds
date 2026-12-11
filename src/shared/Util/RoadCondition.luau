@@ -32,6 +32,17 @@ function RoadCondition.surface(class: Roads.Class, condition: number): string
 	return list[index]
 end
 
+-- Whether the street lamp at (x, z) still burns (design §6.10): about one in Roads.LIT_LAMPS.share on
+-- City and Arterial streets in better condition than `below`. The same lamp always answers the
+-- same; RoadDressing keeps an area to `max`.
+function RoadCondition.lampBurns(x: number, z: number, class: Roads.Class, condition: number): boolean
+	local lit = Roads.LIT_LAMPS
+	if condition >= lit.below or (class ~= "City" and class ~= "Arterial") then
+		return false
+	end
+	return Random.new(math.floor(x * 7 + z * 13 + 0.5)):NextNumber() < lit.share
+end
+
 -- How much paint is left.
 function RoadCondition.wear(condition: number): Wear
 	if condition < 0.35 then

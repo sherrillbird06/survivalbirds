@@ -233,4 +233,35 @@ return function(t: Spec.T)
 		end
 		t.truthy(Roads.MARK_TILE > 0 and Roads.ZEBRA.depth > 0, "mark tile and zebra depth")
 	end)
+	t.test("street names are stable and differ", function()
+		t.equal(Roads.streetName("X", 3), Roads.streetName("X", 3), "the same street twice")
+		local seen: { [string]: boolean } = {}
+		for index = 1, 10 do
+			local name = Roads.streetName("X", index)
+			t.truthy(not seen[name], `X {index} repeats {name}`)
+			seen[name] = true
+			t.truthy(name ~= Roads.streetName("Z", index), `X and Z {index} share {name}`)
+		end
+	end)
+	t.test("a few lamps still burn on sound city streets", function()
+		local lit, n = 0, 0
+		for x = -3000, 3000, 97 do
+			for z = -2000, 2000, 89 do
+				n += 1
+				local burns = RoadCondition.lampBurns(x, z, "City", 0.2)
+				t.equal(burns, RoadCondition.lampBurns(x, z, "City", 0.2), "the same lamp twice")
+				if burns then
+					lit += 1
+				end
+				t.equal(
+					RoadCondition.lampBurns(x, z, "City", Roads.LIT_LAMPS.below),
+					false,
+					"on a worn street"
+				)
+				t.equal(RoadCondition.lampBurns(x, z, "Residential", 0.2), false, "off the city's grid")
+			end
+		end
+		t.near(lit / n, Roads.LIT_LAMPS.share, 0.04, `{lit} of {n} lit`)
+		t.truthy(Roads.LIT_LAMPS.max == 40, "no more than 40 in an area")
+	end)
 end

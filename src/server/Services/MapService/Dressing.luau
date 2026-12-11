@@ -627,12 +627,14 @@ end
 
 -- A street lamp at `position` with its arm reaching along `facing` (over the road);
 -- some have fallen across it.
-function Dressing.lamp(parent: Instance, position: Vector3, facing: Vector3)
+-- Returns the lamp and whether it fell.
+function Dressing.lamp(parent: Instance, position: Vector3, facing: Vector3): (Model?, boolean)
 	local pivot = CFrame.lookAlong(position, facing)
-	if rng:NextNumber() < TUNING.fallenLampChance then
+	local fallen = rng:NextNumber() < TUNING.fallenLampChance
+	if fallen then
 		pivot *= CFrame.Angles(-math.rad(rng:NextNumber(70, 84)), 0, 0)
 	end
-	Dressing.place(parent, "StreetLamp", pivot)
+	return Dressing.place(parent, "StreetLamp", pivot), fallen
 end
 
 -- Kerbside clutter facing `facing`: a dumpster, a few barrels, or grass in the cracks.

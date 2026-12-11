@@ -96,6 +96,9 @@ Roads.MARK_LINES = {
 Roads.MARK_REACH = 0.008
 Roads.MARK_TILE = 40 -- studs of road one centre, dashed or edge tile covers (12 of paint a dash)
 Roads.ZEBRA = { depth = 9 } -- studs along the road a crossing's bars run
+-- The street lamps still burning (RoadCondition.lampBurns): this share of them, on streets in
+-- better condition than `below`, and no more than `max` in an area.
+Roads.LIT_LAMPS = table.freeze({ share = 1 / 6, below = 0.5, max = 40 })
 
 -- What a road sheds, per 1,000 square studs at condition 1 (fewer as condition falls).
 Roads.DETAIL_RATES = {
@@ -162,5 +165,14 @@ Roads.STREET_NAMES = {
 	"Linnet Avenue",
 	"Morrow Road",
 }
+
+-- The name of the `index`th road of a grid running along `axis`: the roads along X take the odd
+-- names, those along Z the even, so the two at a junction never share one; past twenty they repeat.
+function Roads.streetName(axis: "X" | "Z", index: number): string
+	local names = Roads.STREET_NAMES
+	local half = math.floor(#names / 2)
+	local slot = (index - 1) % half
+	return names[slot * 2 + (if axis == "X" then 1 else 2)]
+end
 
 return Roads
