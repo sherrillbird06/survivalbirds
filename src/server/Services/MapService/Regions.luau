@@ -169,8 +169,10 @@ function Regions.reservoir(parent: Instance, district: District, rng: Random)
 		Kit.ASPHALT,
 		Enum.Material.Asphalt,
 		function(road)
-			-- the deck's side shows along the dam, so it stays seen and the bed sits on it
+			-- the deck's side shows along the dam, so it stays seen and the bed sits on it; it wears
+			-- its own variant, not the yards' asphalt override
 			road:SetAttribute("AlongX", true)
+			road.MaterialVariant = "AG_RoadWorn"
 			RoadDressing.carriageway(
 				parent,
 				RoadBed.lay(parent, road, "Service", Roads.AGE.Reservoir, {}, true)

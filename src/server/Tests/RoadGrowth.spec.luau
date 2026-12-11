@@ -9,6 +9,8 @@ local FillConfig = require(ReplicatedStorage.Shared.Config.Fill)
 local Foliage = require(ReplicatedStorage.Shared.Config.Foliage)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
+local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
+local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 
 -- The mean cover over a 200 x 200 grid of road at a given growth and edge.
 local function mean(growth: number, edge: number): number
@@ -167,5 +169,33 @@ return function(t: Spec.T)
 			local most = #Areas.LIST[id].districts * FillConfig.TREE_CAP
 			t.truthy(most <= 2500, `{id} holds at most {most} trees`)
 		end
+	end)
+
+	t.test("paved ground is weathered", function()
+		local variants = WorldLook.GROUND_VARIANTS :: { [Enum.Material]: string }
+		t.truthy(variants ~= nil, "ground variants")
+		for style, material in WorldLook.PAVED do
+			local variant = variants[material]
+			t.truthy(
+				variant ~= nil and string.sub(variant, 1, 3) == "AG_",
+				`{style}'s {material.Name} is weathered`
+			)
+		end
+		t.equal(variants[Enum.Material.Mud], "AG_ForestFloor")
+		for _, style in { "Industrial", "Port", "RailYard" } do
+			t.equal(WorldLook.PAVED[style], Enum.Material.Asphalt, `{style} is old asphalt`)
+		end
+	end)
+
+	t.test("growth follows the road's condition", function()
+		for _, p in { Vector2.new(120, -340), Vector2.new(-2200, 900), Vector2.new(1500, 1500) } do
+			for _, age in { 0, 0.5, 1 } do
+				local expected = RoadGrowth.scaled(0.6, RoadCondition.at(p.X, p.Y, age))
+				t.near(RoadGrowth.at(0.6, p.X, p.Y, age), expected, 1e-9, `at {p} aged {age}`)
+			end
+			-- a failing district's road is more grown over than a new one's at the same spot
+			t.truthy(RoadGrowth.at(0.6, p.X, p.Y, 1) > RoadGrowth.at(0.6, p.X, p.Y, 0), `{p}`)
+		end
+		t.equal(RoadGrowth.at(0, 0, 0, 1), 0, "no growth stays none")
 	end)
 end

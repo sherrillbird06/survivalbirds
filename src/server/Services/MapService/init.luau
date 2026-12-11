@@ -87,8 +87,10 @@ local function applyLook()
 	rays.Spread = WorldLook.SUN_RAYS.spread
 	rays.Parent = Lighting
 
-	if MaterialService:FindFirstChild("AG_ForestFloor") then
-		MaterialService:SetBaseMaterialOverride(Enum.Material.Mud, "AG_ForestFloor")
+	for material, variant in WorldLook.GROUND_VARIANTS do
+		if MaterialService:FindFirstChild(variant) then
+			MaterialService:SetBaseMaterialOverride(material, variant)
+		end
 	end
 	local terrain = Workspace.Terrain
 	for material, color in WorldLook.TERRAIN_COLORS do

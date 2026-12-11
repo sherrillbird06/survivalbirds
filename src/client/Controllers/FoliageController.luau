@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 local Foliage = require(ReplicatedStorage.Shared.Config.Foliage)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local RoadGrowth = require(ReplicatedStorage.Shared.Util.RoadGrowth)
+local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 
 local FoliageController = { priority = 92 }
 
@@ -114,7 +115,15 @@ local function fill(cx: number, cz: number)
 			end
 		elseif hit and part and (paved or part:IsA("BasePart") and Foliage.ROAD_PARTS[part.Name]) then
 			local district = Map.districtAt(hit.Position.X, hit.Position.Z)
-			local growth = if district then Foliage.ROAD_GROWTH[district.style] or 0 else 0
+			-- grown over by the district, and more where its road has failed
+			local growth = if district
+				then RoadGrowth.at(
+					Foliage.ROAD_GROWTH[district.style] or 0,
+					hit.Position.X,
+					hit.Position.Z,
+					Roads.AGE[district.style] or 0.6
+				)
+				else 0
 			-- a plaza has no kerbs: grow it as a road half way out
 			local edge = if paved
 				then 0.5

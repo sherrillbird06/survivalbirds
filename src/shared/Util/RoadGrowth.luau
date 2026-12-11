@@ -3,6 +3,10 @@
 -- plant grows at a point on a road, for FoliageController's road layer, and where trees stand
 -- along a road's verges, for MapService/Fill. Pure: numbers in, numbers out.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
+
 local RoadGrowth = {}
 
 -- The chance a plant grows at (x, z) on a road whose district is `growth` grown over (0..1),
@@ -22,6 +26,12 @@ end
 -- surface broken open to roots, a sound one less.
 function RoadGrowth.scaled(growth: number, condition: number): number
 	return math.clamp(growth * (0.6 + 0.8 * condition), 0, 1)
+end
+
+-- A district's `growth` on its road at (x, z), the district `age` (Roads.AGE): scaled by the
+-- road's condition there.
+function RoadGrowth.at(growth: number, x: number, z: number, age: number): number
+	return RoadGrowth.scaled(growth, RoadCondition.at(x, z, age))
 end
 
 -- How far across a road part `point` is: 0 on the line down its middle, 1 at (or past) either
