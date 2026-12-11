@@ -18,6 +18,7 @@ local SkyConfig = require(ReplicatedStorage.Shared.Config.Sky)
 local ZoneService = require(script.Parent.ZoneService)
 local InventoryService = require(script.Parent.InventoryService)
 local Build = require(script.Build)
+local Effect = require(script.Effect)
 
 local MapService = { priority = -20 } -- before the dev range and every system that reads the map
 
@@ -66,26 +67,20 @@ local function applyLook()
 	clouds.Color = WorldLook.CLOUDS.color
 	clouds.Parent = Workspace.Terrain
 
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name = "WorldGrade"
+	local grade = Effect.one(Lighting, "ColorCorrectionEffect", "WorldGrade") :: ColorCorrectionEffect
 	grade.Saturation = WorldLook.GRADE.saturation
 	grade.Contrast = WorldLook.GRADE.contrast
 	grade.Brightness = WorldLook.GRADE.brightness
 	grade.TintColor = WorldLook.GRADE.tint
-	grade.Parent = Lighting
 
-	local bloom = Instance.new("BloomEffect")
-	bloom.Name = "WorldBloom"
+	local bloom = Effect.one(Lighting, "BloomEffect", "WorldBloom") :: BloomEffect
 	bloom.Intensity = WorldLook.BLOOM.intensity
 	bloom.Size = WorldLook.BLOOM.size
 	bloom.Threshold = WorldLook.BLOOM.threshold
-	bloom.Parent = Lighting
 
-	local rays = Instance.new("SunRaysEffect")
-	rays.Name = "WorldRays"
+	local rays = Effect.one(Lighting, "SunRaysEffect", "WorldRays") :: SunRaysEffect
 	rays.Intensity = WorldLook.SUN_RAYS.intensity
 	rays.Spread = WorldLook.SUN_RAYS.spread
-	rays.Parent = Lighting
 
 	for material, variant in WorldLook.GROUND_VARIANTS do
 		if MaterialService:FindFirstChild(variant) then
