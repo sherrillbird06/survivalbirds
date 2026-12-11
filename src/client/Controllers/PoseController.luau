@@ -15,6 +15,7 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local CombatConfig = require(Shared.Config.Combat)
 local Pose = require(Shared.Util.Pose)
+local SwingTiming = require(Shared.Util.SwingTiming)
 local MeleeConfig = require(ReplicatedStorage.Shared.Config.Melee)
 local Weapons = require(Shared.Config.Weapons)
 local Clips = require(Shared.Config.Clips)
@@ -64,10 +65,8 @@ local function reloadPhaseOf(model: Model): number?
 	return math.min(1, (os.clock() - started) / def.reloadTime)
 end
 
--- Another rig's melee move, from the attributes the server sets: SwingSeq/SwingKind arrive as
--- the blade connects (so the move is drawn from that point on), CritAt when a critical attack
--- starts.
-local seenSwing: { [Model]: { seq: number, at: number } } = setmetatable({}, { __mode = "k" }) :: any
+-- Another rig's melee move, from the attributes the server sets as it starts: SwingAt/SwingKind
+-- for an M1 (drawn over its wind-up, Util/SwingTiming), CritAt for a critical attack.
 local function remoteSwing(model: Model): (number?, number?)
 	local critAt = model:GetAttribute("CritAt")
 	local weapon = model:GetAttribute("Weapon")
@@ -78,22 +77,21 @@ local function remoteSwing(model: Model): (number?, number?)
 			return 5, phase
 		end
 	end
-	local seq = model:GetAttribute("SwingSeq")
+	local at = model:GetAttribute("SwingAt")
 	local kind = model:GetAttribute("SwingKind")
-	if type(seq) ~= "number" or type(kind) ~= "number" then
+	if type(at) ~= "number" or type(kind) ~= "number" then
 		return nil, nil
 	end
 	local tool = model:FindFirstChildOfClass("Tool")
 	local def = if tool then Weapons.get(tool.Name) else nil
-	local duration = if def then 60 / def.rpm else 0.45
-	local seen = seenSwing[model]
-	local now = os.clock()
-	if seen == nil or seen.seq ~= seq then
-		seen = { seq = seq, at = now - duration * MeleeConfig.STRIKE_AT }
-		seenSwing[model] = seen
+	if def == nil or not def.melee then
+		return nil, nil
 	end
-	local phase = (now - seen.at) / duration
-	return if phase < 1 then kind else nil, if phase < 1 then phase else nil
+	local phase = SwingTiming.phase(def.id, 60 / def.rpm, Workspace:GetServerTimeNow() - at)
+	if phase == nil then
+		return nil, nil
+	end
+	return kind, phase
 end
 
 -- How long another rig's guard has been up, from when this client saw it go up.

@@ -37,6 +37,8 @@
 --                                 the short id "profile" prints, or an item id
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
+--   "guard", raised?           -> raises (true, default) or lowers the nearest enemy's guard, as a
+--                                 player's would go up (GuardService): for testing parries
 --   "swipe" / "enter"          -> Vault 7: swipe a card at the reader / go in through the open door
 --   "board", area, gate?       -> boards the platform's train as the board would (stand by it first)
 --   "climb"                    -> takes the Undercroft's stairwell up
@@ -63,6 +65,7 @@ local ItemRoll = require(Shared.Util.ItemRoll)
 local DataService = require(script.Parent.DataService)
 local Spec = require(script.Parent.Parent.Tests.Spec)
 local CombatService = require(script.Parent.CombatService)
+local GuardService = require(script.Parent.GuardService)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local QuestService = require(script.Parent.QuestService)
@@ -442,6 +445,13 @@ local function invoke(command: string, ...: any): any
 		end
 		CombatService.damage(target, tonumber(args[1]) or 20, player.Character, args[2] or "R4Carbine", false)
 		return `shot {target.Name}`
+	elseif command == "guard" then
+		local target = nearestEnemy(player)
+		if target == nil then
+			return "no target"
+		end
+		GuardService.setGuard(target, args[1] ~= false)
+		return `{target.Name} blocking={target:GetAttribute("Blocking")}`
 	elseif command == "swipe" then
 		BunkerService.swipe(player)
 		return "swiped"

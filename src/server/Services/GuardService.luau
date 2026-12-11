@@ -209,15 +209,13 @@ local function onDodge(player: Player)
 	character:SetAttribute("DodgeAt", Workspace:GetServerTimeNow())
 end
 
-local function onGuard(player: Player, raised: boolean)
-	local character = player.Character
-	if character == nil then
-		return
-	end
-	local state = stateOf(character)
+-- Raises (true) or lowers (false) a rig's guard; the first moments of a raise parry. Players
+-- reach it through Net.Guard; the QA hook raises an enemy's to test parrying (DevQaService).
+function GuardService.setGuard(model: Model, raised: boolean)
+	local state = stateOf(model)
 	local now = os.clock()
 	if raised then
-		if state.blocking or now < state.stunnedUntil or not canGuard(character) then
+		if state.blocking or now < state.stunnedUntil or not canGuard(model) then
 			return
 		end
 		state.blocking = true
@@ -229,7 +227,14 @@ local function onGuard(player: Player, raised: boolean)
 		state.blocking = false
 		state.parryUntil = 0
 	end
-	publish(character, state)
+	publish(model, state)
+end
+
+local function onGuard(player: Player, raised: boolean)
+	local character = player.Character
+	if character then
+		GuardService.setGuard(character, raised)
+	end
 end
 
 function GuardService.init()

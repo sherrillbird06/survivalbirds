@@ -27,6 +27,7 @@ local Holster = require(Shared.Util.Holster)
 local CombatConfig = require(Shared.Config.Combat)
 local GlassConfig = require(Shared.Config.Glass)
 local MeleeConfig = require(Shared.Config.Melee)
+local SwingTiming = require(Shared.Util.SwingTiming)
 
 local HitValidation = require(script.HitValidation)
 local Upkeep = require(Shared.Config.Upkeep)
@@ -52,6 +53,7 @@ type CombatState = {
 	combo: number,
 	lastSwingAt: number,
 	meleeScale: number, -- the swing being applied's damage share
+	swing: SwingTiming.Swing?, -- the last M1 announced (Net.Swing); its one hit is checked against it
 	critReadyAt: number,
 	critUntil: number,
 	-- a gun being put away (its holster clip): kept in hand, unusable, until the token's delay ends
@@ -187,6 +189,7 @@ local function holster(player: Player, state: CombatState)
 	state.reloading = false
 	state.holsterToken += 1 -- whatever was being put away is put away now
 	state.holstering = false
+	state.swing = nil
 	if player.Character then
 		player.Character:SetAttribute("Reloading", nil)
 		player.Character:SetAttribute("Clearing", nil)
@@ -595,21 +598,17 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		item.condition = math.max(0, condition - (Upkeep.WEAR[def.id] or 0.001))
 		item.loaded = mag - 1
 	else
-		-- the M1 combo, counted here rather than taken from the client: a swing soon after the
-		-- last carries it on (with slack for the network), otherwise it starts over
+		-- a blade's hit is the blow of the swing announced before it (onSwing), and only once
+		-- that swing's wind-up is through: no hit without a wind-up everyone could see
 		local now = os.clock()
 		if now < state.critUntil then
 			return -- mid critical attack
 		end
-		local window = MeleeConfig.COMBO_WINDOW + 0.25
-		local moves = MeleeConfig.setFor(def.id).combo
-		state.combo = if now - state.lastSwingAt <= window then state.combo % #moves + 1 else 1
-		state.lastSwingAt = now
-		state.meleeScale = moves[state.combo].damage
-		-- other players see the swing (PoseController)
-		local seq = character:GetAttribute("SwingSeq")
-		character:SetAttribute("SwingKind", state.combo)
-		character:SetAttribute("SwingSeq", (if type(seq) == "number" then seq else 0) + 1)
+		local landed, why = SwingTiming.claim(state.swing, def.id, 60 / def.rpm, now)
+		if not landed then
+			reject(player, why or "swing")
+			return
+		end
 	end
 
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -664,6 +663,39 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		GlassService.shot(shot.origin, shot.endPoint)
 	end
 	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
+end
+
+-- An M1 starting (Net.Swing): the combo is counted here rather than taken from the client (a
+-- swing soon after the last carries it on, with slack for the network, otherwise it starts over),
+-- and the swing is stamped on the character so every client draws its wind-up (PoseController).
+-- Its hit arrives later through onFire, which checks it against this swing (Util/SwingTiming).
+local function onSwing(player: Player)
+	local state = states[player]
+	local character = aliveCharacter(player)
+	local def = state and state.equipped
+	if state == nil or character == nil or def == nil or not def.melee or state.holstering then
+		return
+	end
+	local now = os.clock()
+	if now < state.critUntil or GuardService.isStunned(character) or GuardService.isBlocking(character) then
+		return
+	end
+	local clip = 60 / def.rpm
+	-- a swing can't start while the last is still under way (a little slack for the network)
+	local last = state.swing
+	if last and now - last.at < SwingTiming.duration(def.id, clip) * 0.75 then
+		return
+	end
+	local moves = MeleeConfig.setFor(def.id).combo
+	local window = SwingTiming.comboWindow(def.id, clip) + 0.25
+	state.combo = if now - state.lastSwingAt <= window then state.combo % #moves + 1 else 1
+	state.lastSwingAt = now
+	state.meleeScale = moves[state.combo].damage
+	state.swing = { at = now, hit = false }
+	local seq = character:GetAttribute("SwingSeq")
+	character:SetAttribute("SwingKind", state.combo)
+	character:SetAttribute("SwingAt", Workspace:GetServerTimeNow())
+	character:SetAttribute("SwingSeq", (if type(seq) == "number" then seq else 0) + 1)
 end
 
 -- The critical attack (Config/Melee): wound up for a moment where everyone can see it, then
@@ -864,6 +896,7 @@ local function onPlayerAdded(player: Player)
 		combo = 0,
 		lastSwingAt = -math.huge,
 		meleeScale = 1,
+		swing = nil,
 		critReadyAt = 0,
 		critUntil = 0,
 		holstering = false,
@@ -897,6 +930,9 @@ function CombatService.init()
 	Net.Crit:onServer(function(payload: unknown): boolean?
 		return if payload == true then true else nil
 	end, onCrit)
+	Net.Swing:onServer(function(payload: unknown): boolean?
+		return if payload == true then true else nil
+	end, onSwing)
 	Net.Reload:onServer(function(payload: unknown): string?
 		return Guard.string(payload, 40)
 	end, onReload)

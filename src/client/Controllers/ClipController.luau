@@ -24,6 +24,7 @@ local Clips = require(Shared.Config.Clips)
 local Weapons = require(Shared.Config.Weapons)
 local MeleeConfig = require(Shared.Config.Melee)
 local Actions = require(Shared.Config.Actions)
+local SwingTiming = require(Shared.Util.SwingTiming)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
 local GuardController = require(script.Parent.GuardController)
@@ -135,6 +136,49 @@ local function play(name: string, fade: number, seconds: number?, keep: string?)
 	track:Stop(0)
 	track:Play(fade)
 	fit(track, seconds)
+end
+
+-- An M1's clip played over its wind-up (Util/SwingTiming): drawn back to the chamber, held
+-- there, cut through at the clip's own speed, then the follow-through. Each segment sets the
+-- track's speed on schedule; a newer swing, or any clip that stops this one, ends the schedule.
+local swingToken = 0
+local function playSwing(def: WeaponDef, kind: number)
+	local name = `Swing{kind}`
+	local track: AnimationTrack? = tracks[name]
+	if track == nil then
+		return
+	end
+	play(name, Clips.FIRE_FADE, nil)
+	swingToken += 1
+	local token = swingToken
+	local clip = 60 / def.rpm
+	local startedAt = os.clock()
+	task.spawn(function()
+		local waited = 0
+		while track.Length <= 0 and waited < 1 do
+			waited += task.wait()
+		end
+		if track.Length <= 0 then
+			return
+		end
+		local due = startedAt
+		for index, segment in SwingTiming.segments(def.id, clip) do
+			local wait = due - os.clock()
+			if wait > 0 then
+				task.wait(wait)
+			end
+			if token ~= swingToken or not track.IsPlaying then
+				return
+			end
+			if index == 2 then
+				track.TimePosition = segment.from * track.Length -- the hold sits exactly on the chamber
+			end
+			if segment.seconds > 0 then
+				track:AdjustSpeed((segment.to - segment.from) * track.Length / segment.seconds)
+			end
+			due += segment.seconds
+		end
+	end)
 end
 
 local function loadBody(): boolean
@@ -321,7 +365,7 @@ function ClipController.start()
 		if kind == 5 then
 			play("Critical", Clips.FIRE_FADE, MeleeConfig.setFor(def.id).crit.duration)
 		else
-			play(`Swing{kind}`, Clips.FIRE_FADE, 60 / def.rpm)
+			playSwing(def, kind)
 		end
 	end)
 	WeaponController.Fired:Connect(function(def: WeaponDef)

@@ -20,6 +20,7 @@ local GlassConfig = require(Shared.Config.Glass)
 local InputConfig = require(Shared.Config.Input)
 local Upkeep = require(Shared.Config.Upkeep)
 local Ballistics = require(Shared.Util.Ballistics)
+local SwingTiming = require(Shared.Util.SwingTiming)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
 local MovementController = require(script.Parent.MovementController)
@@ -45,6 +46,8 @@ local reloadDuration = 1 -- server-sent, includes gear reload speed
 local swingKind: number? = nil
 local swingStartedAt = 0
 local swingDuration = 1
+local swingWeapon = "" -- an M1's blade and its clip's length, for its phase (Util/SwingTiming)
+local swingClip = 1
 local combo = 0
 local lastSwingAt = -math.huge
 local critReadyAt = 0
@@ -135,17 +138,25 @@ local function currentSpread(def: WeaponDef): number
 	return Ballistics.spread(def, CameraController.getAimAlpha(), moving, crouched, bloom + extra)
 end
 
--- The melee move under way and how far through it (0..1), or nil.
+-- The melee move under way and how far through its clip (0..1), or nil. An M1's phase follows
+-- its wind-up (Util/SwingTiming); the critical attack runs straight through.
 function WeaponController.getSwing(): (number?, number?)
-	if swingKind == nil then
+	local kind = swingKind
+	if kind == nil then
 		return nil, nil
 	end
-	local phase = (os.clock() - swingStartedAt) / swingDuration
-	if phase >= 1 then
+	local elapsed = os.clock() - swingStartedAt
+	local phase: number?
+	if kind == 5 then
+		phase = if elapsed < swingDuration then elapsed / swingDuration else nil
+	else
+		phase = SwingTiming.phase(swingWeapon, swingClip, elapsed)
+	end
+	if phase == nil then
 		swingKind = nil
 		return nil, nil
 	end
-	return swingKind, phase
+	return kind, phase
 end
 
 -- Current cone half-angle in degrees (0 with nothing held), for the crosshair.
@@ -329,21 +340,26 @@ local function fire(def: WeaponDef)
 	end
 end
 
--- An M1: the next swing of the combo (or the first, if the last was too long ago). The blade
--- connects partway through the swing, when the hit is cast and sent.
+-- An M1: the next swing of the combo (or the first, if the last was too long ago). The server
+-- hears it start, so everyone sees the wind-up; the blade connects once the wind-up is through
+-- (Util/SwingTiming), when the hit is cast and sent.
 local function swing(def: WeaponDef, now: number)
 	local moves = MeleeConfig.setFor(def.id).combo
-	combo = if now - lastSwingAt <= MeleeConfig.COMBO_WINDOW then combo % #moves + 1 else 1
+	local clip = 60 / def.rpm
+	combo = if now - lastSwingAt <= SwingTiming.comboWindow(def.id, clip) then combo % #moves + 1 else 1
 	lastSwingAt = now
 	local move = moves[combo]
 	swingKind = combo
 	swingStartedAt = now
-	swingDuration = 60 / def.rpm
+	swingWeapon = def.id
+	swingClip = clip
+	swingDuration = SwingTiming.duration(def.id, clip)
 	nextShotAt = now + swingDuration + move.recovery
 	lastActivityAt = now
 	MovementController.holdAimFacing(FIRE_FACING_SECONDS)
+	Net.Swing:fireServer(true)
 	WeaponController.Swung:Fire(def, combo)
-	task.delay(swingDuration * MeleeConfig.STRIKE_AT, function()
+	task.delay(SwingTiming.windup(def.id, clip), function()
 		if equipped == def and canFire(def) then
 			fire(def)
 		end

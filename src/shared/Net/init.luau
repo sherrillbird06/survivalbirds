@@ -134,6 +134,9 @@ return table.freeze({
 	Act = define("Act", { rate = 4, burst = 6 }) :: Remote<string>,
 	-- client -> server: start a critical attack with the blade held (Config/Melee)
 	Crit = define("Crit", { rate = 1, burst = 2 }) :: Remote<boolean>,
+	-- client -> server: an M1 swing started (its hit follows once the wind-up is through), so
+	-- everyone sees it wind up and the server counts the combo (Util/SwingTiming)
+	Swing = define("Swing", { rate = 4, burst = 6 }) :: Remote<boolean>,
 	-- client -> server: guard raised (true) or lowered (false); the first moments parry
 	Guard = define("Guard", { rate = 8, burst = 12 }) :: Remote<boolean>,
 	-- server -> everyone: a hit was parried, blocked or broke a guard, for sparks and sound
