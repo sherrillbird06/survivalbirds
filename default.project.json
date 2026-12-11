@@ -233,6 +233,17 @@
           "RoughnessMap": "rbxassetid://76910719606288"
         }
       },
+      "AG_KerbStone": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Concrete",
+          "MaterialPattern": "Regular",
+          "StudsPerTile": 4,
+          "ColorMap": "rbxassetid://126679898283590",
+          "NormalMap": "rbxassetid://70590114141890",
+          "RoughnessMap": "rbxassetid://131595458569605"
+        }
+      },
       "AG_RustPaint": {
         "$className": "MaterialVariant",
         "$properties": {

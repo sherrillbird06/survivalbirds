@@ -12,6 +12,7 @@ local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Props = require(ReplicatedStorage.Shared.Config.Props)
 local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
+local KerbLayout = require(ReplicatedStorage.Shared.Util.KerbLayout)
 local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
 local Buildings = require(script.Parent.Buildings)
 local CityDressing = require(script.Parent.CityDressing)
@@ -426,33 +427,39 @@ end
 
 local STREET = WorldLook.STREET
 local SIDEWALK_TOP = STREET.sidewalkTop
+local KERB_ROAD_TOP = 0.6 -- Kit.road's top
 
--- A raised sidewalk all round a block, in short parts so it can stop at water and sites.
-local function sidewalks(parent: Instance, inner: Rect)
-	local depth = 6
-	local function strip(a: number, b: number, fixed: number, alongX: boolean)
+-- A raised sidewalk all round a block, in short parts so it can stop at water and sites. With the
+-- road kit it sits back behind a stone kerb (Util/KerbLayout); without, it runs to the road's edge.
+-- Returns the parts laid, for the kerb to stand only where there's a walk behind it.
+local function sidewalks(parent: Instance, inner: Rect): { Rect }
+	local depth = KerbLayout.DEPTH
+	local rects: { Rect } = if RoadDressing.ready()
+		then KerbLayout.walkRects(inner)
+		else {
+			{ x0 = inner.x0 - depth, z0 = inner.z0 - depth, x1 = inner.x1 + depth, z1 = inner.z0 },
+			{ x0 = inner.x0 - depth, z0 = inner.z1, x1 = inner.x1 + depth, z1 = inner.z1 + depth },
+			{ x0 = inner.x0 - depth, z0 = inner.z0, x1 = inner.x0, z1 = inner.z1 },
+			{ x0 = inner.x1, z0 = inner.z0, x1 = inner.x1 + depth, z1 = inner.z1 },
+		}
+	local laid: { Rect } = {}
+	for _, rect in rects do
+		local alongX = rect.x1 - rect.x0 >= rect.z1 - rect.z0
+		local a, b = if alongX then rect.x0 else rect.z0, if alongX then rect.x1 else rect.z1
 		local pieces = math.max(1, math.ceil((b - a) / STREET.sidewalkPiece))
 		local each = (b - a) / pieces
 		for k = 1, pieces do
-			local mid = a + (k - 0.5) * each
-			local x = if alongX then mid else fixed
-			local z = if alongX then fixed else mid
+			local part: Rect = if alongX
+				then { x0 = a + (k - 1) * each, z0 = rect.z0, x1 = a + k * each, z1 = rect.z1 }
+				else { x0 = rect.x0, z0 = a + (k - 1) * each, x1 = rect.x1, z1 = a + k * each }
+			local x, z = (part.x0 + part.x1) / 2, (part.z0 + part.z1) / 2
 			if not blocked(x, z, each / 2) then
-				Kit.sidewalk(
-					parent,
-					x,
-					z,
-					if alongX then each else depth,
-					if alongX then depth else each,
-					SIDEWALK_TOP
-				)
+				Kit.sidewalk(parent, x, z, part.x1 - part.x0, part.z1 - part.z0, SIDEWALK_TOP)
+				table.insert(laid, part)
 			end
 		end
 	end
-	strip(inner.x0 - depth, inner.x1 + depth, inner.z0 - depth / 2, true)
-	strip(inner.x0 - depth, inner.x1 + depth, inner.z1 + depth / 2, true)
-	strip(inner.z0, inner.z1, inner.x0 - depth / 2, false)
-	strip(inner.z0, inner.z1, inner.x1 + depth / 2, false)
+	return laid
 end
 
 -- Trees, tall grass and ferns: street trees on the south and east kerbs, the rest in
@@ -630,7 +637,23 @@ function City.build(parent: Instance, district: District, style: CityStyle, rng:
 					end
 				end
 			end
-			sidewalks(parent, inner)
+			local laid = sidewalks(parent, inner)
+			local driveways: { Vector3 } = {}
+			if district.style == "Suburbs" then
+				for _, foot in footprints do
+					table.insert(driveways, Vector3.new(foot.x, 0, foot.z))
+				end
+			end
+			-- the kerb draws from a Random of the block's own, so nothing placed after it moves
+			RoadDressing.kerbs(
+				parent,
+				inner,
+				KERB_ROAD_TOP,
+				Roads.AGE[district.style] or 0.6,
+				Random.new(math.floor(inner.x0 * 11 + inner.z0 * 17)),
+				laid,
+				driveways
+			)
 			kerbs(parent, inner, overgrowth)
 			planting(parent, inner, footprints, overgrowth)
 			furniture(parent, inner)
