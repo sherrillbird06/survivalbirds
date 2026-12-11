@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local HttpService = game:GetService("HttpService")
 local Spec = require(script.Parent.Spec)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local KerbLayout = require(ReplicatedStorage.Shared.Util.KerbLayout)
 
 local MapService = ServerScriptService.Server.Services.MapService
 local RoadBed = require(MapService.RoadBed) :: any
@@ -80,6 +81,36 @@ return function(t: Spec.T)
 			local d = (flat(model:GetPivot().Position) - flat(site.position)).Magnitude
 			t.truthy(d >= site.radius, `{model.Name} {math.floor(d)} studs from Haven`)
 		end
+		folder:Destroy()
+	end)
+
+	-- design §7: small pieces don't cast shadows; a road's pieces all lie flat on it
+	t.test("the road's flat pieces cast no shadow", function()
+		local folder, beds, models = dress(5200, 5200)
+		local inner = { x0 = 5300, z0 = 5300, x1 = 5420, z1 = 5420 }
+		local kerbs =
+			RoadDressing.kerbs(folder, inner, 0.6, 1, Random.new(3), KerbLayout.walkRects(inner), {})
+		t.truthy(#beds > 0 and #models > 0 and #kerbs > 0, "a road, its details and its kerb are laid")
+		local pieces: { Instance } = {}
+		for _, bed in beds do
+			table.insert(pieces, bed)
+		end
+		for _, model in models do
+			table.insert(pieces, model)
+		end
+		for _, kerb in kerbs do
+			table.insert(pieces, kerb)
+		end
+		local casting = {}
+		for _, piece in pieces do
+			local parts: { Instance } = if piece:IsA("BasePart") then { piece } else piece:GetDescendants()
+			for _, part in parts do
+				if part:IsA("BasePart") and part.CastShadow then
+					casting[piece.Name] = (casting[piece.Name] or 0) + 1
+				end
+			end
+		end
+		t.equal(next(casting), nil, `pieces casting: {HttpService:JSONEncode(casting)}`)
 		folder:Destroy()
 	end)
 end

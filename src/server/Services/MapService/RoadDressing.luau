@@ -65,6 +65,16 @@ local function benchmarked(at: Vector3): boolean
 	return dx > c.x0 and dx < c.x1 and dz > c.z0 and dz < c.z1
 end
 
+-- A road's details, kerbs and walk pieces lie flat on it: they cast no shadow (design §7, small
+-- pieces don't), which also spares the shadow pass tens of thousands of casters an area.
+local function shadowless(model: Instance)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CastShadow = false
+		end
+	end
+end
+
 -- Lays every detail on `beds` into a "RoadDetail" folder in `parent` and returns the pieces.
 function RoadDressing.carriageway(parent: Instance, beds: { BasePart }): { Model }
 	local source = kit()
@@ -108,6 +118,7 @@ function RoadDressing.carriageway(parent: Instance, beds: { BasePart }): { Model
 					part.Color = bed.Color
 				end
 			end
+			shadowless(model)
 			model:AddTag(Roads.RAIN.tag)
 			if detail.kind == "Pothole" then
 				model:AddTag(Roads.RAIN.puddles)
@@ -155,6 +166,7 @@ function RoadDressing.kerbs(
 	for _, run in KerbLayout.runs(inner, plan, keep) do
 		local part = Kit.part(folder, "Kerb", run.size, run.cframe, stone, Enum.Material.Concrete)
 		part.MaterialVariant = "AG_KerbStone"
+		part.CastShadow = false
 		table.insert(placed, part)
 	end
 	local corner = KerbLayout.CORNER
@@ -164,6 +176,7 @@ function RoadDressing.kerbs(
 		if placement.piece ~= "KerbStraight" and template and template:IsA("Model") and keep(placement) then
 			local model = template:Clone()
 			model:PivotTo(placement.cframe)
+			shadowless(model)
 			if placement.piece == "KerbCorner" then
 				local collider = Kit.part(
 					model,

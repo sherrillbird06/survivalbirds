@@ -334,6 +334,7 @@ function RoadBed.lay(
 			bed.CanCollide = false
 			bed.CanQuery = false
 			bed.CanTouch = false
+			bed.CastShadow = false -- flat on the road (design §7: small pieces cast none)
 			bed.Material = BASE[piece.variant] or Enum.Material.Asphalt
 			bed.MaterialVariant = piece.variant
 			bed:AddTag(Roads.RAIN.tag) -- wet in the rain (WeatherController)
@@ -406,6 +407,7 @@ function RoadBed.square(
 	bed.CanCollide = false
 	bed.CanQuery = false
 	bed.CanTouch = false
+	bed.CastShadow = false
 	bed.Material = BASE[variant] or Enum.Material.Asphalt
 	bed.MaterialVariant = variant
 	bed:AddTag(Roads.RAIN.tag)
