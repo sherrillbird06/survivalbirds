@@ -113,4 +113,50 @@ return function(t: Spec.T)
 		t.equal(next(casting), nil, `pieces casting: {HttpService:JSONEncode(casting)}`)
 		folder:Destroy()
 	end)
+
+	-- design §7: road pieces stream whole. A default-mode model reaches every client as an empty shell
+	-- wherever its parts are, and 50,000 of those cost the SouthEast 3 ms of render CPU a frame.
+	t.test("the road's pieces stream whole", function()
+		local folder, _, models = dress(5200, 5200)
+		local inner = { x0 = 5300, z0 = 5300, x1 = 5420, z1 = 5420 }
+		local kerbs =
+			RoadDressing.kerbs(folder, inner, 0.6, 1, Random.new(3), KerbLayout.walkRects(inner), {})
+		local signs = RoadDressing.junction(
+			folder,
+			Vector3.new(5600, 0, 5600),
+			18,
+			0.6,
+			"City",
+			1,
+			0,
+			0,
+			Random.new(5),
+			{ { x0 = 5500, z0 = 5500, x1 = 5700, z1 = 5700 } },
+			nil
+		)
+		local pieces: { Instance } = {}
+		for _, model in models do
+			table.insert(pieces, model)
+		end
+		for _, list in { kerbs, signs } do
+			for _, piece in list do
+				table.insert(pieces, piece)
+			end
+		end
+		local counted, loose = 0, {}
+		for _, piece in pieces do
+			if piece:IsA("Model") then
+				counted += 1
+				if piece.ModelStreamingMode ~= Enum.ModelStreamingMode.Atomic then
+					loose[piece.Name] = (loose[piece.Name] or 0) + 1
+				end
+			end
+		end
+		t.truthy(
+			#models > 0 and counted > #models and #signs > 0,
+			`details, kerb pieces and signs are laid ({#signs} signs)`
+		)
+		t.equal(next(loose), nil, `not atomic: {HttpService:JSONEncode(loose)}`)
+		folder:Destroy()
+	end)
 end

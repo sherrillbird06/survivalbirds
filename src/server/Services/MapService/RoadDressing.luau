@@ -75,6 +75,12 @@ local function shadowless(model: Instance)
 	end
 end
 
+-- Each piece streams whole (design §7). A default-mode model reaches every client as an empty shell
+-- wherever its parts are; the SouthEast's 50,000 of them cost 3 ms of render CPU a frame.
+local function whole(model: Model)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+end
+
 -- Lays every detail on `beds` into a "RoadDetail" folder in `parent` and returns the pieces.
 function RoadDressing.carriageway(parent: Instance, beds: { BasePart }): { Model }
 	local source = kit()
@@ -119,6 +125,7 @@ function RoadDressing.carriageway(parent: Instance, beds: { BasePart }): { Model
 				end
 			end
 			shadowless(model)
+			whole(model)
 			model:AddTag(Roads.RAIN.tag)
 			if detail.kind == "Pothole" then
 				model:AddTag(Roads.RAIN.puddles)
@@ -177,6 +184,7 @@ function RoadDressing.kerbs(
 			local model = template:Clone()
 			model:PivotTo(placement.cframe)
 			shadowless(model)
+			whole(model)
 			if placement.piece == "KerbCorner" then
 				local collider = Kit.part(
 					model,
@@ -328,6 +336,7 @@ function RoadDressing.junction(
 			if live then p.cframe * CFrame.new(1.6, WorldLook.STREET.sidewalkTop - top, 0) else p.cframe
 		)
 		colliders(model, if live then "SignalDead" else p.piece, p.cframe)
+		whole(model)
 		if p.names then
 			letter(model, p.names)
 		end
