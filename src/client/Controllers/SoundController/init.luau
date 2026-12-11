@@ -342,7 +342,8 @@ local function stepReload()
 			sound.PlaybackSpeed = plan.speed or 1
 		end
 	end
-	local steps = plan.steps
+	-- a reload clip that sounds its own steps from its markers leaves them to it
+	local steps = if ClipSounds.voiced(def.id, "Reload") then nil else plan.steps
 	local step = steps and steps[reloadStep]
 	if step and progress >= step.at then
 		reloadStep += 1

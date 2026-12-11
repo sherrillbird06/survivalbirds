@@ -153,18 +153,29 @@ Clips.NONE = table.freeze({ leftArm = 0, rightArm = 0, waist = 0, stance = 0, ga
 -- the Motor6D grip from WeaponModel.motorGrip); the torso, aim and legs stay with the pose layer.
 local WEAPONS: { [string]: Set } = {
 	R4Carbine = {
+		Draw = "rbxassetid://85276312585937",
+		Holster = "rbxassetid://91360933251593",
 		Reload = "rbxassetid://103434911412599",
 		Clear = "rbxassetid://126297015515753",
 		Fire = "rbxassetid://90815244401796",
 		FireAim = "rbxassetid://128744072524273",
 	},
 	P9Sidearm = {
+		Draw = "rbxassetid://137785007351349",
+		Holster = "rbxassetid://137795845793833",
 		Reload = "rbxassetid://133212892717487",
 		Clear = "rbxassetid://105296097087790",
 		Fire = "rbxassetid://83840297934316",
 		FireAim = "rbxassetid://116771979764881",
 	},
-	K91Rifle = {},
+	K91Rifle = {
+		Draw = "rbxassetid://83207323246353",
+		Holster = "rbxassetid://76677768281440",
+		Reload = "rbxassetid://135443506221868",
+		Clear = "rbxassetid://137362310947931",
+		Fire = "rbxassetid://116664095686124",
+		FireAim = "rbxassetid://86475193190900",
+	},
 	-- assets/blender/scripts/combat_clips.py: full-body moves in the owner's reference style (the
 	-- wind-up coiled on the back foot, the cut swept at full reach with the shoulders unwinding,
 	-- the lead foot stepping in and the body dropping into it, the free arm flung back, a low
@@ -232,9 +243,9 @@ Clips.BODY = table.freeze({
 	CrouchWalk = "rbxassetid://87315734896879",
 	CrouchWalkLegs = "rbxassetid://97813933336139",
 	-- assets/blender/scripts/vault_clips.py
-	Vault = "",
-	Mantle = "",
-	MantleOneHand = "",
+	Vault = "rbxassetid://113335254692483",
+	Mantle = "rbxassetid://126394493599949",
+	MantleOneHand = "rbxassetid://78003825185689",
 } :: { [string]: string })
 
 -- The Body clip a movement move plays (MovementController.ActionStarted): the vault one-handed
@@ -323,12 +334,15 @@ Clips.MARKER_SOUNDS = table.freeze({
 } :: { [string]: string })
 
 -- Which of a weapon's event sounds its uploaded clips voice from their markers instead (Swing: the
--- whoosh; Draw; Holster; Bolt: a bolt-action's bolt after the shot). Only clips that carry the
+-- whoosh; Draw; Holster; Bolt: a bolt-action's bolt after the shot; Reload: the reload's steps). Only clips that carry the
 -- markers belong here, or the sound would go missing.
 Clips.VOICED = table.freeze({
 	Knife = table.freeze({ Swing = true }),
 	ScrapMachete = table.freeze({ Swing = true }),
 	PipeClub = table.freeze({ Swing = true }),
+	R4Carbine = table.freeze({ Draw = true, Holster = true }),
+	P9Sidearm = table.freeze({ Draw = true, Holster = true }),
+	K91Rifle = table.freeze({ Draw = true, Holster = true, Bolt = true, Reload = true }),
 } :: { [string]: { [string]: boolean } })
 
 function Clips.get(weaponId: string): Set?

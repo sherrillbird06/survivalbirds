@@ -29,14 +29,24 @@ return function(t: Spec.T)
 
 	t.test("only a weapon whose clips carry the markers stands its event sound down", function()
 		t.equal(ClipSounds.voiced("Knife", "Swing"), true)
-		t.equal(ClipSounds.voiced("K91Rifle", "Bolt"), false)
 		t.equal(ClipSounds.voiced("Nope", "Swing"), false)
+		-- the guns' uploaded clips carry Grab and Seat (the draw), the K91's its bolt and reload
+		for _, gun in { "R4Carbine", "P9Sidearm", "K91Rifle" } do
+			t.equal(ClipSounds.voiced(gun, "Draw"), true, `{gun} draw`)
+		end
+		t.equal(ClipSounds.voiced("K91Rifle", "Bolt"), true)
+		t.equal(ClipSounds.voiced("K91Rifle", "Reload"), true)
+		t.equal(ClipSounds.voiced("R4Carbine", "Reload"), false)
 		for weaponId, voices in Clips.VOICED do
 			local set = Clips.WEAPONS[weaponId]
 			t.truthy(set ~= nil and next(set) ~= nil, `{weaponId} has clips to voice`)
 			for what in voices do
 				t.truthy(
-					what == "Swing" or what == "Draw" or what == "Bolt" or what == "Holster",
+					what == "Swing"
+						or what == "Draw"
+						or what == "Bolt"
+						or what == "Holster"
+						or what == "Reload",
 					`{weaponId}: {what} is an event sound`
 				)
 			end
