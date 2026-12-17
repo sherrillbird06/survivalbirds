@@ -72,6 +72,17 @@ its place list leaves out `_1` (North): type `11272026_1` in the place search bo
 three surface files in one sitting ran Studio low on memory and one window crashed on close (a
 driver error); close each release file once it's published.
 
+Release 32 (2026-12-17, the Suburbs only, at the owner's go-ahead): `rojo build` at commit 6f6d11e,
+`Map.AREA = "Suburbs"` set before anything required Map, baked fresh (217 s; 702,466 instances;
+1,977 houses tagged, 25,189 foliage meshes at RenderFidelity Performance, furniture casting no
+shadows), Game.luau kept at the committed 0.19.0, play-tested (the baked map loaded, 37 server and
+41 client modules started) and published over `_2`. It ships everything baked since release 28 in
+the Suburbs: the roads and overgrowth, the upstairs fixes, whole-model streaming, near-camera
+furniture and the lighter foliage. The hub, North and South-east still run commit 64d5f57; no save
+format changed between them (DataService untouched). Saved as
+`.claude/worktrees/elastic-robinson-aa6169/build/release32_Suburbs.rbxl`. Servers not restarted from
+here.
+
 Release 31 (2026-12-10, the three surface places, at the owner's request): release 28's North,
 Suburbs and South-east files synced to commit 64d5f57 (everything since release 28: the combat HUD,
 gun and hit feel, vault and mantle wiring, the travel fixes), `Map.AREA` set to each area, Game.luau
