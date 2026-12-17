@@ -1,0 +1,115 @@
+{
+ "scale": 0.93,
+ "pieces": {
+  "frieze": {
+   "bounds": [
+    -2.15,
+    7.0,
+    2.15,
+    8.5
+   ],
+   "holes": 45,
+   "smallest_hole": 0.113,
+   "fine_holes": []
+  },
+  "crown": {
+   "bounds": [
+    -2.5725000000000002,
+    8.95,
+    2.5725000000000002,
+    10.0
+   ],
+   "holes": 21,
+   "smallest_hole": 0.113,
+   "fine_holes": []
+  },
+  "apron": {
+   "bounds": [
+    -2.15,
+    -1.68,
+    2.15,
+    -1.02
+   ],
+   "holes": 37,
+   "smallest_hole": 0.113,
+   "fine_holes": []
+  },
+  "pendant": {
+   "bounds": [
+    -0.9859375,
+    -2.28,
+    0.9859375,
+    -1.75
+   ],
+   "holes": 3,
+   "smallest_hole": 0.126,
+   "fine_holes": [
+    [
+     0.3,
+     -1.82,
+     0.04
+    ],
+    [
+     -0.3,
+     -1.82,
+     0.04
+    ]
+   ]
+  },
+  "rosette": {
+   "bounds": [
+    -0.19,
+    -0.19,
+    0.19,
+    0.19
+   ],
+   "holes": 0,
+   "smallest_hole": 0.0,
+   "fine_holes": []
+  },
+  "post_cross": {
+   "bounds": [
+    -0.20400000000000001,
+    -0.20400000000000001,
+    0.20400000000000001,
+    0.20400000000000001
+   ],
+   "holes": 0,
+   "smallest_hole": 0.0,
+   "fine_holes": []
+  },
+  "console": {
+   "bounds": [
+    0.0,
+    6.2,
+    0.38,
+    6.95
+   ],
+   "holes": 0,
+   "smallest_hole": 0.0,
+   "fine_holes": []
+  },
+  "ear": {
+   "bounds": [
+    2.62,
+    7.0,
+    2.9392592592592592,
+    8.5
+   ],
+   "holes": 5,
+   "smallest_hole": 0.12,
+   "fine_holes": []
+  },
+  "ear_low": {
+   "bounds": [
+    2.75,
+    -0.95,
+    3.1660000000000004,
+    1.4
+   ],
+   "holes": 3,
+   "smallest_hole": 0.113,
+   "fine_holes": []
+  }
+ }
+}

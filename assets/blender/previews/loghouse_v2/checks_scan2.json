@@ -1,0 +1,17 @@
+{
+ "deltaE2000_wall": 21.14,
+ "deltaE_pass": false,
+ "lum_sd_ratio": 0.914,
+ "lum_sd_pass": true,
+ "edge_density_ratio": 1.12,
+ "edge_pass": true,
+ "outline_iou_surround": 0.724,
+ "iou_pass": false,
+ "sheets": [
+  "assets/blender/previews/loghouse_v2/sheet_C1.png",
+  "assets/blender/previews/loghouse_v2/sheet_C2.png",
+  "assets/blender/previews/loghouse_v2/sheet_C3.png",
+  "assets/blender/previews/loghouse_v2/sheet_C4.png",
+  "assets/blender/previews/loghouse_v2/sheet_C5.png"
+ ]
+}

@@ -1,0 +1,54 @@
+[
+ {
+  "name": "Beams",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Casing",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Downpipe",
+  "set": "LH_Metal"
+ },
+ {
+  "name": "Eave",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Glass",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Logs_Front",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_Side",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Plinth",
+  "set": "LH_Plinth"
+ },
+ {
+  "name": "RoofIron",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Surround",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "Tow",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "WindowFrames",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "WindowInside",
+  "set": "LH_Glass"
+ }
+]
