@@ -52,8 +52,35 @@ end
 -- sixth of the Suburbs' draw calls (docs/superpowers/plans/2026-12-17-suburbs-house-drawing.md).
 Build.INTERIORS = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
 
+-- What CLAUDE.md's performance budget asks of a house's dressing: its foliage (ivy, the yard's
+-- bushes and ivy hedge) at RenderFidelity Performance, its furniture casting no shadow. Layout,
+-- colliders and every other mesh are left as they are. Returns how many foliage and furniture
+-- meshes it set.
+function Build.lightenHouse(house: Model): (number, number)
+	local foliage, furniture = 0, 0
+	for _, child in house:GetChildren() do
+		if child:IsA("MeshPart") then
+			if HouseInteriors.FOLIAGE[child.Name] then
+				child.RenderFidelity = Enum.RenderFidelity.Performance
+				foliage += 1
+			elseif HouseInteriors.NAMES[child.Name] then
+				child.CastShadow = false
+				furniture += 1
+			end
+		elseif child:IsA("Model") and HouseInteriors.YARD_FOLIAGE[child.Name] then
+			for _, part in child:GetDescendants() do
+				if part:IsA("MeshPart") then
+					part.RenderFidelity = Enum.RenderFidelity.Performance
+					foliage += 1
+				end
+			end
+		end
+	end
+	return foliage, furniture
+end
+
 -- Tags every house under `root` (a Model named "House" with a Kind, as TownSection places them)
--- for InteriorController. Returns how many were tagged.
+-- for InteriorController, and lightens each one (Build.lightenHouse). Returns how many were tagged.
 function Build.tagHouses(root: Instance): number
 	local tagged = 0
 	for i, descendant in root:GetDescendants() do
@@ -63,6 +90,7 @@ function Build.tagHouses(root: Instance): number
 			and descendant:GetAttribute("Kind") ~= nil
 		then
 			descendant:AddTag(HouseInteriors.TAG)
+			Build.lightenHouse(descendant)
 			tagged += 1
 		end
 		if i % 100000 == 0 then

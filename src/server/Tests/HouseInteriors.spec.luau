@@ -90,6 +90,67 @@ return function(t: Spec.T)
 		map:Destroy()
 	end)
 
+	t.test("the bake draws a house's foliage at Performance and its furniture without shadows", function()
+		local map = Instance.new("Model")
+		local model = house(map, "TownRender")
+		local ivy = mesh(model, "IvyLeaf")
+		local furn = mesh(model, "Furn")
+		local walls = mesh(model, "Render")
+		local bush = Instance.new("Model")
+		bush.Name = "BushA"
+		bush.Parent = model
+		local leaf = mesh(bush, "Leaf")
+		local shed = Instance.new("Model")
+		shed.Name = "YardShed"
+		shed.Parent = model
+		local plank = mesh(shed, "Plank")
+		local loose = Instance.new("Model") -- a bush outside any house
+		loose.Name = "BushA"
+		loose.Parent = map
+		local wild = mesh(loose, "Leaf")
+		local foliage, furniture = Build.lightenHouse(model)
+		t.equal(foliage, 2, "the ivy and the bush leaf")
+		t.equal(furniture, 1, "the furniture")
+		local Performance, Automatic = Enum.RenderFidelity.Performance, Enum.RenderFidelity.Automatic
+		t.equal(ivy.RenderFidelity, Performance, "house ivy")
+		t.equal(leaf.RenderFidelity, Performance, "yard bush")
+		t.equal(furn.CastShadow, false, "furniture shadow")
+		t.equal(walls.RenderFidelity, Automatic, "walls keep their detail")
+		t.equal(walls.CastShadow, true, "walls keep their shadow")
+		t.equal(ivy.CastShadow, true, "ivy keeps its shadow")
+		t.equal(plank.RenderFidelity, Automatic, "the shed keeps its detail")
+		t.equal(furn.RenderFidelity, Automatic, "furniture keeps its detail")
+		t.equal(wild.RenderFidelity, Automatic, "a bush outside a house is not this step's")
+		local other = house(map, "TownTerrace")
+		local stem = mesh(other, "IvyStem")
+		local hedge = Instance.new("Model")
+		hedge.Name = "YardHedge"
+		hedge.Parent = other
+		local core = mesh(hedge, "HedgeCore")
+		core.CanCollide = true
+		Build.tagHouses(map)
+		t.equal(stem.RenderFidelity, Performance, "tagging a house lightens it")
+		t.equal(core.RenderFidelity, Performance, "the hedge too")
+		t.equal(core.CanCollide, true, "the hedge keeps its collider")
+		t.equal(wild.RenderFidelity, Automatic, "tagging the map leaves it alone too")
+		map:Destroy()
+	end)
+
+	t.test("foliage names are plants only", function()
+		for _, name in { "IvyLeaf", "IvyStem" } do
+			t.equal(Config.FOLIAGE[name], true, name)
+		end
+		for _, name in { "BushA", "BushB", "BushLow", "YardHedge" } do
+			t.equal(Config.YARD_FOLIAGE[name], true, name)
+		end
+		for _, name in { "Render", "Room", "Glass", "Door", "Furn" } do
+			t.equal(Config.FOLIAGE[name], nil, name)
+		end
+		for _, name in { "YardShed", "YardPool", "SnagA", "RockA" } do
+			t.equal(Config.YARD_FOLIAGE[name], nil, name)
+		end
+	end)
+
 	t.test("only the Suburbs tags its houses", function()
 		t.equal(Build.INTERIORS.Suburbs, true)
 		t.equal(Build.INTERIORS.North, nil)

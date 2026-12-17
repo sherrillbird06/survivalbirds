@@ -31,6 +31,22 @@ HouseInteriors.NAMES = table.freeze({
 	Clutter = true,
 } :: { [string]: true })
 
+-- Foliage the bake draws at RenderFidelity Performance (Build.lightenHouse; CLAUDE.md: Performance
+-- for clutter and foliage). Up close it looks the same; past 250 studs Roblox draws it with far
+-- fewer triangles: about 0.9M fewer at Driveways (docs/superpowers/plans/
+-- 2026-12-17-suburbs-triangles.md). The house's own ivy meshes:
+HouseInteriors.FOLIAGE = table.freeze({
+	IvyLeaf = true,
+	IvyStem = true,
+} :: { [string]: true })
+-- and the yard models inside the house that are plants (every mesh in them):
+HouseInteriors.YARD_FOLIAGE = table.freeze({
+	BushA = true,
+	BushB = true,
+	BushLow = true,
+	YardHedge = true, -- the ivy grown over the front fence; its collider is a separate box
+} :: { [string]: true })
+
 HouseInteriors.SHOW = 100 -- studs from the camera to the house: furniture comes back inside this
 HouseInteriors.HIDE = 120 -- and goes past this (the gap stops it flickering at the edge)
 HouseInteriors.CHECK = 0.25 -- seconds between checks
