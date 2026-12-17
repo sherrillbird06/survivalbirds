@@ -20,7 +20,7 @@ import random
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 
 from . import build as BD
 from . import geo
@@ -42,23 +42,25 @@ KIT_BASE = 200.0  # and well clear of the house, so its walls don't shade their 
 
 # what makes the two units different (SHEET: THE TERRACE UNITS; at least 6 of the list)
 UNITS = [
-    dict(moss=2, sag_course=None, tint=(1.0, 1.0, 1.0), pipe="whole", door=85.0, door_drop=0.0, canopy="whole",
+    dict(moss=2, sag_course=None, tint=(1.0, 1.0, 1.0), pipe="whole", door=85.0, door_drop=0.0, canopy=None,
          chimney="whole", roof_hole=True, lifted=True, aerial=False, vent=False, broken_bays=(6, 31), glass_bias=0,
          gable_gap=6),
-    dict(moss=3, sag_course=8, tint=(0.80, 0.87, 0.90), pipe="broken", door=72.0, door_drop=4.0, canopy="sagging",
+    dict(moss=3, sag_course=8, tint=(0.66, 0.77, 0.84), pipe="broken", door=72.0, door_drop=4.0, canopy=None,
          chimney="broken", roof_hole=False, lifted=False, aerial=True, vent=True, broken_bays=(3, 14, 15, 27), glass_bias=1,
          gable_gap=None),
 ]
 DIFFS = [
     ("roof", "unit 0: a rust hole over the front bedroom and the eave-corner sheet lifted by wind; unit 1: intact iron, a bent aerial on its ridge"),
-    ("surround paint", "unit 0: the photo's cream; unit 1: faded pale blue (SurfaceAppearance.Color 0.80 0.87 0.90)"),
+    ("surround paint", "unit 0: the photo's cream; unit 1: faded blue (SurfaceAppearance.Color 0.66 0.77 0.84)"),
+    ("windows out of true", "every window rolls 0.35-1.1 degrees in the wall and leans out at the top; unit 1's 1.4x more, over its sagging course"),
+    ("fallen trim", "unit 1: the lost apron and boards lie split in the soil under their window"),
     ("surround damage", "unit 0: one crest split and fallen; unit 1: one apron and pendant gone"),
     ("glass", "unit 1 has more boarded and missing panes (variant mix per window, listed in placements.json)"),
     ("moss", "unit 0: 2 wet mossy bottom courses; unit 1: 3"),
     ("sagging course", "unit 1: front course 8 sags 0.14 mid-length where the log under it has rotted"),
     ("downpipe", "unit 0: whole; unit 1: broken off at 5.5 studs, the lower length lying in the soil"),
     ("door", "unit 0: open 85 degrees; unit 1: hanging off its top hinge, open 72 degrees and dropped 4 degrees"),
-    ("porch canopy", "unit 0: on two posts; unit 1: its right post gone, the canopy sagging on that side"),
+    ("porch steps", "unit 0: three steps, worn; unit 1: the top step cracked through and its outer half sunk 4 degrees"),
     ("chimney", "unit 0: whole; unit 1: top courses fallen, one corner open"),
     ("valance", "unit 0: 2 bays broken; unit 1: 4 bays broken"),
     ("gable", "unit 0: one gable board missing; unit 1: a louvred attic vent"),
@@ -89,12 +91,20 @@ def openings(side, width):
     out = []
     w, h = L.WIN_W, L.WIN_H
     if side in ("S", "N"):
-        cols = [width * f for f in (0.18, 0.4, 0.6, 0.82)] if width > 26 else [width * f for f in (0.25, 0.5, 0.75)]
+        # outer bays 0.8 studs further out than build_town's quarters: the door's casing reaches 2.8
+        # from its centre and a carved surround 2.3 from its own, so at the quarters they overlapped
+        cols = [width * f for f in (0.18, 0.4, 0.6, 0.82)] if width > 26 else [width * 0.203, width * 0.5, width * 0.797]
     else:
         cols = [width * f for f in (0.3, 0.7)]
     for floor in range(STOREYS):
         base = G0 + STOREY * floor
         for k, cx in enumerate(cols):
+            # whole-house review: a carved surround is 4.6 studs wide and the bays 4.25 apart, so three
+            # windows ran together under one frame. As in the photo, every window keeps its own
+            # surround: the middle bay is the front door below and blank wall above it; at the back
+            # the door bay below, and only the outer bays carry windows
+            if len(cols) == 3 and k == 1 and not (side == "S" and floor == 0):
+                continue
             if side == "S" and floor == 0 and k == len(cols) // 2:
                 out.append((cx - 2.1, cx + 2.1, base, base + 8.0, "door"))
                 continue
@@ -183,6 +193,8 @@ def setup_layout(budget=False):
         BD.VALANCE_PTS = (4, 6, 4)
         BD.VALANCE_BEVEL = 0.0
         BD.CURTAIN_GRID = (18, 6)
+        BD.OPENWORK = {}
+        BD.TWIST_SEGS = 5
     BD.PLAIN_MIN = Q["plain_lite"]
     L.EAVE_SOFFIT_Z = SOFFIT
     L.EAVE_OVER = EAVE_FRONT
@@ -318,8 +330,11 @@ def build_tow(tables, seed=5):
                     for i in range(n + 1):
                         uu = a0 + (a1 - a0) * i / n
                         fill = 0.5 + 0.5 * math.sin(uu * 1.7 + k * 2.1) * math.sin(uu * 0.63 + k)
-                        h = 0.04 + 0.12 * max(0.0, fill) ** 1.5 + rng.uniform(0, 0.03)
-                        back = depth - 0.07 - 0.03 * fill
+                        # whole-house review: no tow could be seen; it sat 0.07 in front of the joint
+                        # line, hidden in the V between the logs. The sheet: set back 0.05-0.1 from the
+                        # wall face, so it bulges out between the courses, fuller in places
+                        h = 0.1 + 0.22 * max(0.0, fill) ** 1.5 + rng.uniform(0, 0.04)
+                        back = min(depth - 0.02, 0.1 - 0.05 * fill)
                         px = ox + ux * uu - nx * back
                         py = oy + uy * uu - ny * back
                         top = (px, py, zi + h / 2)
@@ -351,6 +366,23 @@ def build_tow(tables, seed=5):
 
 
 # ------------------------------------------------------------------ corners, pipes, plinth
+def build_debris(rng):
+    """What fell off unit 1's front: the apron and one drop of the upstairs window that lost them
+    (the no_apron surround), split boards in the weeds under it, half sunk in the soil."""
+    out = []
+    u = 0.203 * 2 * UW  # unit 1 runs x 0..17; its left bay (openings())
+    pieces = [("FallenApron", 3.9, 0.55, 0.08, (u - 0.6, -UD - 1.9, 0.06), (4.0, 1.5, 17.0)),
+              ("FallenApronEnd", 0.48, 0.58, 0.2, (u + 1.6, -UD - 1.2, 0.12), (68.0, -6.0, -32.0)),
+              ("FallenBoard", 2.3, 0.3, 0.07, (u - 2.1, -UD - 1.4, 0.05), (-3.0, 2.0, 61.0))]
+    for name, lx, ly, lz, loc, rot in pieces:
+        ob = BD.board(name, -lx / 2, lx / 2, -ly / 2, ly / 2, -lz / 2, lz / 2, rng, noise=0.03, bevel=0.012, segs=1)
+        geo.apply_transform(ob)
+        ob.matrix_world = Matrix.Translation(loc) @ Euler(tuple(math.radians(a) for a in rot), "XYZ").to_matrix().to_4x4()
+        geo.apply_transform(ob)
+        out.append(ob)
+    return out
+
+
 def build_casings(rng):
     """Boarded corners at the four outer corners (the test piece's casing, turned to each corner)
     and a flat pilaster where the units meet, front and back."""
@@ -515,12 +547,17 @@ def build_door(face, rng, front):
             z = G0 * (k + 1) / 3
             out_ = 1.0 + (2 - k) * 1.0
             st = BD.board(f"Step{k}", cx - 3.2 - (2 - k) * 0.2, cx + 3.2 + (2 - k) * 0.2, -out_, 0.0, z - G0 / 3 - (0.3 if k == 0 else 0.0), z, rng, noise=0.05, bevel=0.06, segs=2, lean=0.4)
+            if k == 2 and u["door_drop"] > 0:
+                # unit 1: frost heave cracked the top step; its outer half has sunk toward the yard
+                piv = Vector((cx, -out_ + 0.6, z - G0 / 3))
+                bake_xf(st, Matrix.Translation(piv) @ Matrix.Rotation(math.radians(-4.0), 4, "X") @ Matrix.Rotation(math.radians(1.5), 4, "Y") @ Matrix.Translation(-piv))
             stone.append(st)
         # canopy: two turned posts on the bottom step, a small gable roof with a sawn board
         # under the old canopy's 11.4 so the upstairs window above keeps its sill clear
         top = v1 + 0.9
         ridge = top + 1.0
-        posts = (-1, 1) if u["canopy"] == "whole" else (-1,)
+        # whole-house review: the canopy covered the ground windows' crests; the photo has none
+        posts = () if not u["canopy"] else ((-1, 1) if u["canopy"] == "whole" else (-1,))
         for s in posts:
             px = cx + s * 2.9
             prof = [(0.53, 0.16), (0.7, 0.16), (0.75, 0.12), (top - 0.6, 0.11), (top - 0.5, 0.15), (top - 0.35, 0.15), (top - 0.3, 0.12), (top, 0.12)]
@@ -530,8 +567,9 @@ def build_door(face, rng, front):
             for p in po.data.polygons:
                 p.use_smooth = True
             trim.append(po)
-        sag = 0.0 if u["canopy"] == "whole" else math.radians(6.0)
+        sag = 0.0 if u["canopy"] in (None, "whole") else math.radians(6.0)
         cb = []
+    if front and u["canopy"]:
         cb.append(BD.board("CanopyBeam", cx - 3.3, cx + 3.3, -2.65, -2.35, top - 0.3, top, rng, noise=0.03, bevel=0.02))
         cb.append(BD.board("CanopyWallPlate", cx - 3.3, cx + 3.3, -0.3, 0.0, top - 0.3, top, rng, noise=0.03, bevel=0.02))
         for s in (-1, 1):
@@ -1079,8 +1117,10 @@ def render_interior():
     nz = nt.nodes.new("ShaderNodeTexNoise")
     nz.inputs["Scale"].default_value = 1.5
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.018, 0.015, 0.012, 1)
-    ramp.color_ramp.elements[1].color = (0.06, 0.05, 0.04, 1)
+    # whole-house review: the doorways read as flat grey slabs (this box's back wall, lit through the
+    # door). An unlit hall: near-black walls with a little warmth, light only falling off the floor
+    ramp.color_ramp.elements[0].color = (0.006, 0.005, 0.004, 1)
+    ramp.color_ramp.elements[1].color = (0.022, 0.018, 0.014, 1)
     nt.links.new(nz.outputs["Fac"], ramp.inputs[0])
     nt.links.new(ramp.outputs[0], bs.inputs["Base Color"])
     bs.inputs["Roughness"].default_value = 0.9
@@ -1202,7 +1242,7 @@ def window_plan():
     # the damage variants, one per unit on the front, upper floor
     fronts = [p for p in plan if p["face"]["side"] == "S" and p["v0"] > 12]
     fronts[1]["surround"] = "broken_crown"
-    fronts[4]["surround"] = "no_apron"
+    fronts[2]["surround"] = "no_apron"
     # the C1 window (unit 0, ground floor, left of the door) keeps the test piece's glass
     c1 = next(p for p in plan if p["face"]["id"] == "U0S" and p["v0"] < 10 and p["uc"] < 6)
     c1["glass"] = 0
@@ -1219,10 +1259,20 @@ def place_kit(kit, plan):
         sur, kx = kit[f"Surround_{p['surround']}"]
         fr, fkx = kit[p["frames"]]
         gl, gkx, inside = kit[f"Glass_{p['glass']}"]
+        # out of true (review: every window plumb and identical): the wall has settled under each
+        # window, so the whole window rolls a little in the wall plane about its sill and leans out
+        # at the top; more on unit 1, whose front course sags
+        rr = random.Random(500 + i)
+        roll = rr.uniform(0.35, 1.1) * rr.choice((-1, 1)) * (1.4 if p["unit"] == 1 else 1.0)
+        lean = rr.uniform(0.1, 0.45)
+        fm = face_matrix(f)
+        rot = fm.to_3x3().to_4x4()
+        settle = rot @ Matrix.Rotation(math.radians(roll), 4, "Y") @ Matrix.Rotation(math.radians(lean), 4, "X") @ rot.inverted()
+        pv = fm @ Vector((p["uc"], 0.0, p["v0"]))
         for src, k, name in ((sur, kx, "Surround"), (fr, fkx, "Frames"), (gl, gkx, "Glass")) + tuple((o, gkx, f"Inside{j}") for j, o in enumerate(inside)):
             ob = bpy.data.objects.new(f"{tag}_{name}", src.data)
             geo.link(ob)
-            ob.matrix_world = kit_matrix(f, p["uc"], p["v0"], k)
+            ob.matrix_world = Matrix.Translation(pv) @ settle @ Matrix.Translation(-pv) @ kit_matrix(f, p["uc"], p["v0"], k)
             ob["lh_instance"] = src.name
             ob["lh_unit"] = p["unit"]
             if p["c1"] and name == "Surround":

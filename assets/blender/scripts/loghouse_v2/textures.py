@@ -227,6 +227,7 @@ def bake_masks(objs, size, mat_name, samples=16):
         nt.nodes.active = tn
         bpy.ops.object.select_all(action="DESELECT")
         for ob in objs:
+            ob.hide_render = False  # kit masters are hidden from renders in a saved file; bakes need them
             ob.select_set(True)
         bpy.context.view_layer.objects.active = objs[0]
         bpy.ops.object.bake(type="EMIT", margin=8, use_clear=True)

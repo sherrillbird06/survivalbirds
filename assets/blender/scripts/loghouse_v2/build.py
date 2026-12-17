@@ -279,6 +279,13 @@ def import_svg_piece(path, thickness, bevel=0.015):
         nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", sub)]
         loops.append(simplify([(nums[i] / 100.0, -nums[i + 1] / 100.0) for i in range(0, len(nums) - 1, 2)], CARVE_TOL))
     assert loops, f"no path in {path}"
+    piece = os.path.basename(path)[len("surround_"):-len(".svg")]
+    if OPENWORK.get(piece, 1.0) > 1.0:
+        # open the sawn fretwork up toward the photo's (whole-house review: read as stamped relief)
+        from . import openwork
+        before = openwork.open_fraction(loops)
+        loops = openwork.open_up(loops, OPENWORK[piece], OPENWORK_WEB)
+        print("OPENWORK", piece, "open %.0f%% -> %.0f%%" % (100 * before, 100 * openwork.open_fraction(loops)))
     if CARVE_MIN_AREA > 0 and len(loops) > 1:
         def area(lp):
             return abs(sum(lp[i][0] * lp[i - 1][1] - lp[i - 1][0] * lp[i][1] for i in range(len(lp)))) / 2
@@ -364,6 +371,9 @@ CARVE_BEVEL = None  # overrides the carving pieces' edge bevel when set (0: none
 VALANCE_BEVEL = 0.015  # the valance board's edge bevel
 CURTAIN_GRID = (28, 10)
 PLAIN_MIN = False  # the minimal plain surround (budget level)
+OPENWORK = {"frieze": 1.6, "crown": 1.7, "apron": 1.4}  # hole growth per carving piece (photo ~40% open)
+OPENWORK_WEB = 0.05  # thinnest wooden web left between holes, photo studs (about 1.3 cm)
+TWIST_SEGS = 10  # segments round the half column
 TWIST_RINGS = None  # rope-twist rings per stud when set
 BEAM_SEGS = 4  # bevel segments on the hewn bottom beams
 CARVE_MIN_AREA = 0.0  # holes smaller than this (photo studs^2) are left out when > 0
@@ -474,7 +484,8 @@ def build_surround(carve_dir, rng, variant="full", kx=0.0, name="Surround"):
             parts.append(board(f"PostBlock{s}", xc - 0.3, xc + 0.3, 2.6, 3.2, 0.08, 0.3, rng, noise=0.02, bevel=0.025, segs=1))
         # rope-twist below the block too, as in the photo (review round 2: balusters read wrong)
         if not plain:
-            bal = geo.twisted(f"TwistLow{s}", -0.4, 2.6, 0.2, starts=3, pitch=0.62, depth=0.32, segments=5, rings_per_stud=TWIST_RINGS or 4)
+            # 18 rings a stud: 4 under-sampled the 0.62 pitch and the rope read as lumps (review)
+            bal = geo.twisted(f"TwistLow{s}", -0.4, 2.6, 0.2, starts=3, pitch=0.62, depth=0.32, segments=TWIST_SEGS, rings_per_stud=TWIST_RINGS or 18)
             bal.location = (xc, 0, 0.1)
             parts.append(bal)
             # the pierced side ear outside the post
@@ -487,7 +498,7 @@ def build_surround(carve_dir, rng, variant="full", kx=0.0, name="Surround"):
         if not (plain and PLAIN_MIN):
             parts.append(board(f"PostFoot{s}", xc - 0.32, xc + 0.32, -0.95, -0.4, 0.06, 0.32, rng, noise=0.02, bevel=0.025, segs=1))
         if not plain:
-            tw = geo.twisted(f"Twist{s}", 3.25, 6.15, 0.2, starts=3, pitch=0.62, depth=0.32, segments=5, rings_per_stud=TWIST_RINGS or 4)
+            tw = geo.twisted(f"Twist{s}", 3.25, 6.15, 0.2, starts=3, pitch=0.62, depth=0.32, segments=TWIST_SEGS, rings_per_stud=TWIST_RINGS or 18)
             tw.location = (xc, 0, 0.1)
             parts.append(tw)
         for y in (3.2, 6.15) if not plain else ():

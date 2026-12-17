@@ -110,6 +110,7 @@ def build_geometry():
     beams = WH.build_beams(rng)
     tow = WH.build_tow(tables)
     casings = WH.build_casings(rng)
+    casings[1] += WH.build_debris(rng)  # fallen apron and boards: trim set, soil at the foot
     pipes = WH.build_pipes(rng)
     plinths = WH.build_plinth(rng)
     doors = {}
@@ -296,12 +297,18 @@ def setup_and_render(quick=False):
     best, rms = R.fit_c1()
     x, y, z, yaw, pitch, roll, f = best
     cx, cy = -2 * WH.UW, -WH.UD
+    # the C1 window now sits 0.8 studs nearer the corner than the test piece's (WH.openings): the
+    # photo-fitted camera moves with it, so the window lands where the photo's does
+    wx = 2 * WH.UW * 0.203
+    dwx = wx - L.WIN_X
     cams = {
-        "C1": R.camera("C1", (x + cx, y + cy, z), lens=f, rot=Euler((pitch, roll, yaw), "XYZ")),
+        "C1": R.camera("C1", (x + cx + dwx, y + cy, z), lens=f, rot=Euler((pitch, roll, yaw), "XYZ")),
         "C2": R.camera("C2", (0.0, cy - 30.0, 5.0), (0.0, cy, 16.0), lens=20.0),
         "C3": R.camera("C3", (cx - 10.6, cy - 10.6, 5.0), (cx + 2.5, cy + 1.0, 8.5), lens=28.0),
         "C4": R.camera("C4", (cx - 2.2, cy - 2.2, 5.0), (cx + 0.3, cy + 0.3, 4.3), lens=24.0),
-        "C5": R.camera("C5", (cx + L.WIN_X - 0.6, cy - 4.0, 6.6), (cx + L.WIN_X, cy, 7.0), lens=24.0),
+        # the C1 window's whole surround, crest to pendant, as the photo crop frames it (the test
+        # piece's C5 offset framed only the sash on the whole house)
+        "C5": R.camera("C5", (cx + wx - 2.6, cy - 19.0, 5.0), (cx + wx, cy, 7.4), lens=30.0),
         # whole-house three-quarters (both units, the gable and the roof) and the back
         "C6": R.camera("C6", (-40.0, -42.0, 7.0), (-3.0, -4.0, 15.0), lens=28.0),
         "C7": R.camera("C7", (30.0, 40.0, 7.0), (2.0, 3.0, 15.0), lens=26.0),

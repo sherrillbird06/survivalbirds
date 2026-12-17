@@ -53,11 +53,13 @@ def scan(src, name, kind, px_per_stud=PX):
     return _CACHE[key]
 
 
-def grade(c, mean_rgb, sat=1.0):
-    """Colour-grade a scan toward the reference: saturation, then mean."""
+def grade(c, mean_rgb, sat=1.0, mask=None):
+    """Colour-grade a scan toward the reference: saturation, then mean. On a baked unwrap pass the
+    used pixels as mask: the empty ones all sample one texel and skew the mean (the whole-house
+    trim went green that way)."""
     lum = T.luminance(c)[..., None]
     c = lerp(lum, c[..., :3], sat)
-    m = c.reshape(-1, 3).mean(0)
+    m = c[mask].reshape(-1, 3).mean(0) if mask is not None else c.reshape(-1, 3).mean(0)
     return c * (np.array(mean_rgb, np.float32) / 255.0 / np.maximum(m, 1e-4))
 
 
@@ -149,8 +151,10 @@ def _log_strip(s, kind, srcmaps, moss_src):
     nrm = nrm_tilt(nrm, 2.2, 2.2)
 
     # grade to the photo's logs: dark, grey-brown (albedo just above the B6 floor of 30)
-    target = {"clean": (47, 43, 40), "wet": (33, 31, 29), "sheltered": (56, 45, 37), "sill": (46, 42, 39), "rot": (40, 34, 30)}[kind]
-    sat = {"clean": 0.4, "wet": 0.45, "sheltered": 0.7, "sill": 0.4, "rot": 0.55}[kind]
+    # whole-house review: the logs read cold blue-grey under the overcast sky; the photo's are warm
+    # brown-black with grey tops. Warmer and a touch more saturated, same darkness
+    target = {"clean": (50, 42, 35), "wet": (35, 30, 26), "sheltered": (58, 44, 33), "sill": (48, 41, 35), "rot": (42, 33, 27)}[kind]
+    sat = {"clean": 0.6, "wet": 0.6, "sheltered": 0.8, "sill": 0.6, "rot": 0.65}[kind]
     col = grade(col, target, sat)
     # every log weathered on its own: tone and warmth vary log to log (review round 2: one even
     # charcoal)
@@ -164,7 +168,7 @@ def _log_strip(s, kind, srcmaps, moss_src):
     # sun and rain on the upper face: silver-grey (the scan's own grain, desaturated and lifted)
     silver_amt = {"clean": 0.85, "wet": 0.12, "sheltered": 0.05, "sill": 0.6, "rot": 0.15}[kind]
     fib = np.clip((lum - lum.mean()) / (lum.std() + 1e-4), -1, 3)   # the scan's pale worn fibres
-    grey = lum[..., None] * np.array([1.0, 0.99, 0.96], np.float32)
+    grey = lum[..., None] * np.array([1.0, 0.97, 0.92], np.float32)
     col = lerp(col, grey * (1.55 + 0.5 * np.clip(fib, 0, None))[..., None], (top * silver_amt)[..., None])
     # shade and dirt underneath
     col = col * (1 - 0.4 * bottom)[..., None]
@@ -204,7 +208,8 @@ def _tow_tile(src, i):
     fib = scan(src, "hessian_230", "diff", PX * 2)
     c = T.sample(fib, xs * 0.6 + off, ys * 2.2 + off * 0.3)[..., :3]
     h = T.sample(scan(src, "hessian_230", "disp", PX * 2), xs * 0.6 + off, ys * 2.2 + off * 0.3)[..., 0]
-    col = grade(c, (58, 52, 42), 0.5)
+    # weathered flax tow reads paler and browner than the logs round it (review: none visible)
+    col = grade(c, (92, 80, 62), 0.6)
     mg = T.sample(scan(src, "worn_mossy_plasterwall", "diff"), xs + off, ys + off)[..., :3]
     green = np.clip((mg[..., 1] - 0.5 * (mg[..., 0] + mg[..., 2])) * 8, 0, 1)
     col = lerp(col, C((58, 66, 40)), (green * 0.6)[..., None])
@@ -267,7 +272,13 @@ def _panel_tile(src, t, xs, ys):
     drip = np.exp(-sv / 0.5) if (eave or lifted) else 0.0
     base = 0.2 if lifted else (0.16 if eave else 0.09)
     seam_bd = T.sample(breakup(scan(src, "rusty_metal_02", "disp"))[..., None], ys * 0.4 + t * 137, xs * 0.4)[..., 0]
-    cause = base + 0.45 * seam * (0.3 + 1.4 * seam_bd) + 0.3 * lap + 0.6 * drip
+    # whole-house review: rust drew an even outline round every sheet. Water runs down the slope
+    # (toward sv = 0, the eave end): rust bleeds from the seams and the laps in streaks that grow
+    # toward the eave; the seam itself rusts only in patches
+    runoff = smoothstep(0.5, 0.78, T.fbm(ux * 7.0 + t * 3.1, sv * 0.35, octaves=4, seed=900 + t))
+    runoff = runoff * (0.35 + 0.65 * smoothstep(5.0, 0.3, sv))
+    seam_patch = seam * smoothstep(0.45, 0.7, seam_bd)
+    cause = base + 0.35 * seam_patch + 0.45 * runoff + 0.25 * lap * (0.4 + seam_bd) + 0.6 * drip
     if lifted:
         cause = cause + 0.8 * np.exp(-((ux * 1.6 + sv * 0.6 - 2.2) / 0.15) ** 2)
     rc, rn, rr, rm = _rust_layer(src, xs, ys, cause, rng.uniform(0, 457, 2))
@@ -354,10 +365,12 @@ def make_trim(src, tex, objs, size=2048):
     up = np.clip(N[..., 2], 0, 1)
     z = P[..., 2]
     apron = smoothstep(L.WIN_Z0 + 0.5, L.WIN_Z0 - 1.5, z) * (kind != 14)
-    paint = grade(tri(scan(src, "PaintedWood007C", "diff"), P, N)[..., :3], (184, 168, 140), 0.7)
+    # whole-house fix pass: the photo's trim is warm beige to ochre; with more of it flaked the
+    # old cream and grey bare wood went neutral and read mint under the overcast sky
+    paint = grade(tri(scan(src, "PaintedWood007C", "diff"), P, N)[..., :3], (194, 170, 128), 0.8, mask=valid)
     ph = tri(scan(src, "PaintedWood007C", "disp"), P, N)[..., 0]
     pr = tri(scan(src, "PaintedWood007C", "rough"), P, N)[..., 0]
-    bare = grade(tri(scan(src, "rough_wood", "diff"), P, N)[..., :3], (112, 106, 98), 0.35)
+    bare = grade(tri(scan(src, "rough_wood", "diff"), P, N)[..., :3], (118, 106, 90), 0.45, mask=valid)
     bh = tri(scan(src, "rough_wood", "disp"), P, N)[..., 0]
     br = tri(scan(src, "rough_wood", "rough"), P, N)[..., 0]
     bd = tri(breakup(scan(src, "rusty_metal_02", "disp"))[..., None], P * 1.7, N)[..., 0]
@@ -371,7 +384,9 @@ def make_trim(src, tex, objs, size=2048):
     # the casing foot: splash from the ground, soil and wet rot up to about 2.5 studs, uneven
     foot = smoothstep(2.6, 0.7, z + 0.9 * (n3(P, 1.3, 72) - 0.5)) * casing
     cause = 0.1 + 0.35 * up + 0.3 * edge + 0.25 * apron + 0.55 * foot + 0.12 * streak * under_cap
-    flake = smoothstep(0.5, 0.56, cause + 0.6 * (bd - 0.5))
+    # whole-house review: the trim read clean and kept up (8% flaked); 20 years unpainted leaves
+    # most tops, edges and aprons bare grey wood and patches on the flat boards too
+    flake = smoothstep(0.36, 0.44, cause + 0.6 * (bd - 0.5))
     # thin old paint: the board's grain shows through it everywhere, more where it has chalked
     grain = smoothstep(-0.05, 0.08, T.luminance(bare) - T.luminance(bare).mean())
     paint = lerp(paint, paint * 0.86, (grain * 0.5)[..., None])
@@ -386,8 +401,16 @@ def make_trim(src, tex, objs, size=2048):
     col = col * (1 - 0.35 * cav)[..., None]
     dust = up * smoothstep(0.45, 0.6, bd)
     col = lerp(col, col * C((170, 154, 126)) / C((184, 168, 140)), (dust * 0.6)[..., None])
+    # moss and lichen on flat tops that hold water and dirt (sill boards, cornice tops, steps of the
+    # mouldings), patchy, thickest in the bare wood where the paint has gone
+    # (first try tinted every board mint: only truly flat tops now, in patches)
+    mossy = smoothstep(0.88, 0.98, up) * smoothstep(0.55, 0.7, n3(P, 2.2, 74)) * (0.3 + 0.7 * flake)
+    mcol = grade(tri(scan(src, "worn_mossy_plasterwall", "diff"), P, N)[..., :3], (72, 72, 50), 0.7, mask=valid)
+    print("WEARMAP trim moss share %.3f, up>0.9 share %.3f" % (float(mossy[valid].mean()), float((up[valid] > 0.9).mean())))
+    col = lerp(col, mcol, (mossy * 0.75)[..., None])
     rough = lerp(pr, br, flake) + 0.08 * cav + 0.08 * foot
-    height = (1 - flake) * 0.8 + 0.6 * ph * (1 - flake) + 0.6 * bh * flake
+    rough = lerp(rough, 0.97, mossy)
+    height = (1 - flake) * 0.8 + 0.6 * ph * (1 - flake) + 0.6 * bh * flake + 0.4 * mossy
     col = np.where(valid[..., None], col, C((150, 140, 124)))
     print("WEARMAP trim flake share %.2f" % float(flake[valid].mean()))
     return save_set(tex, "LH_Trim", col, rough, height=height, strength=1.2, valid=valid)
