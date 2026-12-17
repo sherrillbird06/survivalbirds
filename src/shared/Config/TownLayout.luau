@@ -4722,7 +4722,12 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-15.400, 13.600, 8.090),
+		position = Vector3.new(-14.900, 12.950, -5.971),
+		size = Vector3.new(2.600, 1.900, 5.400),
+	},
+	{
+		asset = "TownTerrace",
+		position = Vector3.new(-15.400, 13.600, 8.111),
 		size = Vector3.new(1.600, 3.200, 3.600),
 	},
 	{
@@ -4739,11 +4744,6 @@ Layout.COLLIDERS = table.freeze({
 		asset = "TownTerrace",
 		position = Vector3.new(-12.750, 15.900, 10.600),
 		size = Vector3.new(3.800, 13.000, 0.800),
-	},
-	{
-		asset = "TownTerrace",
-		position = Vector3.new(-11.950, 12.950, -6.684),
-		size = Vector3.new(2.600, 1.900, 5.400),
 	},
 	{
 		asset = "TownTerrace",
@@ -4847,13 +4847,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-6.225, 17.100, -8.150),
-		size = Vector3.new(0.400, 10.200, 4.100),
+		position = Vector3.new(-6.225, 17.100, -10.000),
+		size = Vector3.new(0.400, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-6.225, 17.100, 1.100),
-		size = Vector3.new(0.400, 10.200, 6.400),
+		position = Vector3.new(-6.225, 17.100, -0.750),
+		size = Vector3.new(0.400, 10.200, 10.100),
 	},
 	{
 		asset = "TownTerrace",
@@ -4867,13 +4867,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-5.358, 6.625, 2.200),
-		size = Vector3.new(1.335, 10.050, 0.400),
+		position = Vector3.new(-5.521, 6.625, 2.200),
+		size = Vector3.new(1.008, 10.050, 0.400),
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-5.417, 17.100, 2.200),
-		size = Vector3.new(1.216, 10.200, 0.400),
+		position = Vector3.new(-5.677, 17.100, 2.200),
+		size = Vector3.new(0.695, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerrace",
@@ -4882,7 +4882,7 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-1.700, 3.600, -5.786),
+		position = Vector3.new(-1.700, 3.600, -5.398),
 		size = Vector3.new(1.800, 4.000, 4.200),
 	},
 	{
@@ -4892,23 +4892,28 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-1.600, 13.600, -5.190),
+		position = Vector3.new(-1.600, 13.600, -6.531),
 		size = Vector3.new(1.600, 3.200, 3.600),
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-1.450, 15.300, 7.731),
+		position = Vector3.new(-1.450, 15.300, 7.896),
 		size = Vector3.new(1.300, 6.600, 3.800),
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-1.554, 2.750, 9.200),
+		position = Vector3.new(-1.065, 17.100, 2.200),
+		size = Vector3.new(0.530, 10.200, 0.400),
+	},
+	{
+		asset = "TownTerrace",
+		position = Vector3.new(-1.128, 2.750, 9.200),
 		size = Vector3.new(0.225, 2.300, 2.000),
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(-0.804, 17.100, 2.200),
-		size = Vector3.new(0.009, 10.200, 0.400),
+		position = Vector3.new(-0.909, 6.625, 2.200),
+		size = Vector3.new(0.217, 10.050, 0.400),
 	},
 	{
 		asset = "TownTerrace",
@@ -4937,7 +4942,7 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(1.600, 13.600, 8.167),
+		position = Vector3.new(1.600, 13.600, 8.043),
 		size = Vector3.new(1.600, 3.200, 3.600),
 	},
 	{
@@ -5062,13 +5067,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(10.775, 17.100, -8.150),
-		size = Vector3.new(0.400, 10.200, 4.100),
+		position = Vector3.new(10.775, 17.100, -10.000),
+		size = Vector3.new(0.400, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerrace",
-		position = Vector3.new(10.775, 17.100, 1.100),
-		size = Vector3.new(0.400, 10.200, 6.400),
+		position = Vector3.new(10.775, 17.100, -0.750),
+		size = Vector3.new(0.400, 10.200, 10.100),
 	},
 	{
 		asset = "TownTerrace",
@@ -5132,6 +5137,11 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
+		position = Vector3.new(-15.400, 3.200, -8.231),
+		size = Vector3.new(1.600, 3.200, 3.600),
+	},
+	{
+		asset = "TownTerraceDamaged",
 		position = Vector3.new(-13.225, 11.825, 0),
 		size = Vector3.new(5.950, 0.350, 20.400),
 	},
@@ -5152,17 +5162,17 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
+		position = Vector3.new(-13.402, 12.950, -8.900),
+		size = Vector3.new(5.400, 1.900, 2.600),
+	},
+	{
+		asset = "TownTerraceDamaged",
 		position = Vector3.new(-12.750, 15.900, 10.600),
 		size = Vector3.new(3.800, 13.000, 0.800),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-11.950, 12.950, -6.586),
-		size = Vector3.new(2.600, 1.900, 5.400),
-	},
-	{
-		asset = "TownTerraceDamaged",
-		position = Vector3.new(-11.300, 4.900, -3.773),
+		position = Vector3.new(-11.300, 4.900, -3.547),
 		size = Vector3.new(1.300, 6.600, 3.800),
 	},
 	{
@@ -5267,13 +5277,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-6.225, 17.100, -8.150),
-		size = Vector3.new(0.400, 10.200, 4.100),
+		position = Vector3.new(-6.225, 17.100, -10.000),
+		size = Vector3.new(0.400, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-6.225, 17.100, 1.100),
-		size = Vector3.new(0.400, 10.200, 6.400),
+		position = Vector3.new(-6.225, 17.100, -0.750),
+		size = Vector3.new(0.400, 10.200, 10.100),
 	},
 	{
 		asset = "TownTerraceDamaged",
@@ -5287,13 +5297,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-5.835, 6.625, 2.200),
-		size = Vector3.new(0.381, 10.050, 0.400),
+		position = Vector3.new(-5.615, 17.100, 2.200),
+		size = Vector3.new(0.820, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-5.388, 17.100, 2.200),
-		size = Vector3.new(1.274, 10.200, 0.400),
+		position = Vector3.new(-5.959, 6.625, 2.200),
+		size = Vector3.new(0.132, 10.050, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
@@ -5302,7 +5312,7 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-1.700, 3.600, -5.188),
+		position = Vector3.new(-1.700, 3.600, -6.574),
 		size = Vector3.new(1.800, 4.000, 4.200),
 	},
 	{
@@ -5312,23 +5322,28 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-2.471, 2.750, 9.200),
-		size = Vector3.new(0.225, 2.300, 2.000),
-	},
-	{
-		asset = "TownTerraceDamaged",
-		position = Vector3.new(-1.600, 13.600, -8.006),
+		position = Vector3.new(-1.600, 13.600, -6.749),
 		size = Vector3.new(1.600, 3.200, 3.600),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-1.450, 15.300, 7.890),
+		position = Vector3.new(-1.450, 15.300, 7.732),
 		size = Vector3.new(1.300, 6.600, 3.800),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(-1.222, 6.625, 2.200),
-		size = Vector3.new(0.844, 10.050, 0.400),
+		position = Vector3.new(-1.347, 6.625, 2.200),
+		size = Vector3.new(1.093, 10.050, 0.400),
+	},
+	{
+		asset = "TownTerraceDamaged",
+		position = Vector3.new(-1.125, 2.750, 3.400),
+		size = Vector3.new(0.225, 2.300, 2.000),
+	},
+	{
+		asset = "TownTerraceDamaged",
+		position = Vector3.new(-1.002, 17.100, 2.200),
+		size = Vector3.new(0.405, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
@@ -5352,12 +5367,12 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(1.600, 3.200, -7.109),
+		position = Vector3.new(1.600, 3.200, -4.574),
 		size = Vector3.new(1.600, 3.200, 3.600),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(1.600, 13.600, 7.613),
+		position = Vector3.new(1.600, 13.600, 7.700),
 		size = Vector3.new(1.600, 3.200, 3.600),
 	},
 	{
@@ -5372,7 +5387,7 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(3.552, 12.950, -8.900),
+		position = Vector3.new(3.578, 12.950, -8.900),
 		size = Vector3.new(5.400, 1.900, 2.600),
 	},
 	{
@@ -5482,13 +5497,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(10.775, 17.100, -8.150),
-		size = Vector3.new(0.400, 10.200, 4.100),
+		position = Vector3.new(10.775, 17.100, -10.000),
+		size = Vector3.new(0.400, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(10.775, 17.100, 1.100),
-		size = Vector3.new(0.400, 10.200, 6.400),
+		position = Vector3.new(10.775, 17.100, -0.750),
+		size = Vector3.new(0.400, 10.200, 10.100),
 	},
 	{
 		asset = "TownTerraceDamaged",
@@ -5502,33 +5517,28 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(11.517, 17.100, 2.200),
-		size = Vector3.new(1.084, 10.200, 0.400),
+		position = Vector3.new(11.386, 6.625, 2.200),
+		size = Vector3.new(0.822, 10.050, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(11.308, 6.625, 2.200),
-		size = Vector3.new(0.665, 10.050, 0.400),
+		position = Vector3.new(11.177, 17.100, 2.200),
+		size = Vector3.new(0.403, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(14.875, 2.750, 9.200),
+		position = Vector3.new(15.018, 2.750, 9.200),
 		size = Vector3.new(0.225, 2.300, 2.000),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(15.550, 15.300, 8.146),
-		size = Vector3.new(1.300, 6.600, 3.800),
+		position = Vector3.new(15.789, 17.100, 2.200),
+		size = Vector3.new(0.822, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
-		position = Vector3.new(15.920, 6.625, 2.200),
-		size = Vector3.new(0.560, 10.050, 0.400),
-	},
-	{
-		asset = "TownTerraceDamaged",
-		position = Vector3.new(16.130, 17.100, 2.200),
-		size = Vector3.new(0.141, 10.200, 0.400),
+		position = Vector3.new(15.999, 6.625, 2.200),
+		size = Vector3.new(0.403, 10.050, 0.400),
 	},
 	{
 		asset = "TownTerraceDamaged",
@@ -5692,13 +5702,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(-6.225, 17.100, -8.150),
-		size = Vector3.new(0.400, 10.200, 4.100),
+		position = Vector3.new(-6.225, 17.100, -10.000),
+		size = Vector3.new(0.400, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(-6.225, 17.100, 1.100),
-		size = Vector3.new(0.400, 10.200, 6.400),
+		position = Vector3.new(-6.225, 17.100, -0.750),
+		size = Vector3.new(0.400, 10.200, 10.100),
 	},
 	{
 		asset = "TownTerraceRuin",
@@ -5797,13 +5807,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(4.250, 15.900, 10.600),
-		size = Vector3.new(3.800, 13.000, 0.800),
+		position = Vector3.new(3.563, 12.950, -8.900),
+		size = Vector3.new(5.400, 1.900, 2.600),
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(5.050, 12.950, -6.494),
-		size = Vector3.new(2.600, 1.900, 5.400),
+		position = Vector3.new(4.250, 15.900, 10.600),
+		size = Vector3.new(3.800, 13.000, 0.800),
 	},
 	{
 		asset = "TownTerraceRuin",
@@ -5912,13 +5922,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(10.775, 17.100, -8.150),
-		size = Vector3.new(0.400, 10.200, 4.100),
+		position = Vector3.new(10.775, 17.100, -10.000),
+		size = Vector3.new(0.400, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(10.775, 17.100, 1.100),
-		size = Vector3.new(0.400, 10.200, 6.400),
+		position = Vector3.new(10.775, 17.100, -0.750),
+		size = Vector3.new(0.400, 10.200, 10.100),
 	},
 	{
 		asset = "TownTerraceRuin",
@@ -5932,8 +5942,13 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(11.695, 17.100, 2.200),
-		size = Vector3.new(1.440, 10.200, 0.400),
+		position = Vector3.new(11.339, 6.625, 2.200),
+		size = Vector3.new(0.728, 10.050, 0.400),
+	},
+	{
+		asset = "TownTerraceRuin",
+		position = Vector3.new(11.274, 17.100, 2.200),
+		size = Vector3.new(0.598, 10.200, 0.400),
 	},
 	{
 		asset = "TownTerraceRuin",
@@ -5977,11 +5992,6 @@ Layout.COLLIDERS = table.freeze({
 	},
 	{
 		asset = "TownTerraceRuin",
-		position = Vector3.new(15.516, 6.625, 2.200),
-		size = Vector3.new(1.367, 10.050, 0.400),
-	},
-	{
-		asset = "TownTerraceRuin",
 		position = Vector3.new(15.550, 3.023, -8.218),
 		size = Vector3.new(1.300, 2.847, 3.800),
 	},
@@ -5994,6 +6004,16 @@ Layout.COLLIDERS = table.freeze({
 		asset = "TownTerraceRuin",
 		position = Vector3.new(15.539, 2.750, 9.200),
 		size = Vector3.new(0.225, 2.300, 2.000),
+	},
+	{
+		asset = "TownTerraceRuin",
+		position = Vector3.new(15.886, 12.616, 2.200),
+		size = Vector3.new(0.627, 1.232, 0.400),
+	},
+	{
+		asset = "TownTerraceRuin",
+		position = Vector3.new(15.951, 6.625, 2.200),
+		size = Vector3.new(0.497, 10.050, 0.400),
 	},
 	{
 		asset = "TownTerraceRuin",
@@ -6756,8 +6776,8 @@ Layout.LOOT =
 		{
 			asset = "TownTerrace",
 			kind = "cabinet_bath",
-			position = Vector3.new(2.650, 13.500, -5.392),
-			facing = Vector3.new(1.000, 0.000, 0.000),
+			position = Vector3.new(4.500, 13.500, -6.062),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
 			size = Vector2.new(2.00, 3.00),
 		},
 		{
@@ -6777,7 +6797,7 @@ Layout.LOOT =
 		{
 			asset = "TownTerrace",
 			kind = "drawers",
-			position = Vector3.new(2.750, 13.500, 8.167),
+			position = Vector3.new(2.750, 13.500, 8.043),
 			facing = Vector3.new(1.000, 0.000, 0.000),
 			size = Vector2.new(3.60, 3.00),
 		},
@@ -6791,79 +6811,93 @@ Layout.LOOT =
 		{
 			asset = "TownTerrace",
 			kind = "cabinet",
-			position = Vector3.new(-2.850, 2.550, -5.786),
+			position = Vector3.new(-2.850, 2.550, -5.398),
 			facing = Vector3.new(-1.000, 0.000, 0.000),
 			size = Vector2.new(4.20, 1.90),
 		},
 		{
 			asset = "TownTerrace",
 			kind = "cabinet_bath",
-			position = Vector3.new(-14.350, 13.500, -7.598),
-			facing = Vector3.new(1.000, 0.000, 0.000),
+			position = Vector3.new(-12.500, 13.500, -5.871),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
 			size = Vector2.new(2.00, 3.00),
 		},
 		{
 			asset = "TownTerrace",
 			kind = "cupboards",
-			position = Vector3.new(-1.554, 2.750, 7.950),
+			position = Vector3.new(-1.128, 2.750, 7.950),
 			facing = Vector3.new(0.000, 0.000, -1.000),
 			size = Vector2.new(0.22, 2.30),
 		},
 		{
 			asset = "TownTerrace",
 			kind = "drawers",
-			position = Vector3.new(-14.250, 13.500, 8.090),
+			position = Vector3.new(-14.250, 13.500, 8.111),
 			facing = Vector3.new(1.000, 0.000, 0.000),
 			size = Vector2.new(3.60, 3.00),
 		},
 		{
 			asset = "TownTerrace",
 			kind = "drawers",
-			position = Vector3.new(-2.750, 13.500, -5.190),
+			position = Vector3.new(-2.750, 13.500, -6.531),
 			facing = Vector3.new(-1.000, 0.000, 0.000),
 			size = Vector2.new(3.60, 3.00),
 		},
 		{
 			asset = "TownTerraceDamaged",
 			kind = "cabinet_bath",
-			position = Vector3.new(2.650, 13.500, -5.341),
+			position = Vector3.new(2.650, 13.500, -6.031),
 			facing = Vector3.new(1.000, 0.000, 0.000),
 			size = Vector2.new(2.00, 3.00),
 		},
 		{
 			asset = "TownTerraceDamaged",
 			kind = "cupboards",
-			position = Vector3.new(14.875, 2.750, 7.950),
+			position = Vector3.new(15.018, 2.750, 7.950),
 			facing = Vector3.new(0.000, 0.000, -1.000),
 			size = Vector2.new(0.22, 2.30),
 		},
 		{
 			asset = "TownTerraceDamaged",
 			kind = "drawers",
-			position = Vector3.new(2.750, 3.100, -7.109),
+			position = Vector3.new(2.750, 3.100, -4.574),
 			facing = Vector3.new(1.000, 0.000, 0.000),
 			size = Vector2.new(3.60, 3.00),
 		},
 		{
 			asset = "TownTerraceDamaged",
 			kind = "drawers",
-			position = Vector3.new(2.750, 13.500, 7.613),
+			position = Vector3.new(2.750, 13.500, 7.700),
 			facing = Vector3.new(1.000, 0.000, 0.000),
 			size = Vector2.new(3.60, 3.00),
 		},
 		{
 			asset = "TownTerraceDamaged",
 			kind = "cabinet",
-			position = Vector3.new(-2.850, 2.550, -5.188),
+			position = Vector3.new(-2.850, 2.550, -6.574),
 			facing = Vector3.new(-1.000, 0.000, 0.000),
 			size = Vector2.new(4.20, 1.90),
 		},
 		{
 			asset = "TownTerraceDamaged",
+			kind = "cabinet_bath",
+			position = Vector3.new(-12.500, 13.500, -5.199),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(2.00, 3.00),
+		},
+		{
+			asset = "TownTerraceDamaged",
 			kind = "cupboards",
-			position = Vector3.new(-2.471, 2.750, 7.950),
-			facing = Vector3.new(0.000, 0.000, -1.000),
+			position = Vector3.new(-1.125, 2.750, 4.650),
+			facing = Vector3.new(-0.000, 0.000, 1.000),
 			size = Vector2.new(0.22, 2.30),
+		},
+		{
+			asset = "TownTerraceDamaged",
+			kind = "drawers",
+			position = Vector3.new(-2.750, 13.500, -6.749),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
+			size = Vector2.new(3.60, 3.00),
 		},
 		{
 			asset = "TownTerraceDamaged",
@@ -6875,15 +6909,15 @@ Layout.LOOT =
 		{
 			asset = "TownTerraceDamaged",
 			kind = "drawers",
-			position = Vector3.new(-2.750, 13.500, -8.006),
-			facing = Vector3.new(-1.000, 0.000, 0.000),
+			position = Vector3.new(-14.250, 3.100, -8.231),
+			facing = Vector3.new(1.000, 0.000, 0.000),
 			size = Vector2.new(3.60, 3.00),
 		},
 		{
 			asset = "TownTerraceRuin",
 			kind = "cabinet_bath",
-			position = Vector3.new(2.650, 13.500, -8.189),
-			facing = Vector3.new(1.000, 0.000, 0.000),
+			position = Vector3.new(4.500, 13.500, -5.158),
+			facing = Vector3.new(-1.000, 0.000, 0.000),
 			size = Vector2.new(2.00, 3.00),
 		},
 		{

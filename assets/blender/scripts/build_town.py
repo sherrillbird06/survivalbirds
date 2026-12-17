@@ -421,8 +421,13 @@ def washer_or_shelves(p):
 class House:
     """A house, footprint x in [-w, w], y in [-d, d], front wall at y = -d."""
 
-    def __init__(self, asset, w, d, wall, neglect, storeys=2, chimney_side=1, roof_hole=False, ceiling_hole=None):
+    def __init__(self, asset, w, d, wall, neglect, storeys=2, chimney_side=1, roof_hole=False, ceiling_hole=None,
+                 narrow=False):
         self.a, self.w, self.d, self.wall, self.neglect = asset, w, d, wall, neglect
+        # a terrace's unit, too narrow to leave a way through by chance: upstairs the front room opens
+        # off the stair head (the hall is too narrow to pass the stairwell), and furniture keeps a
+        # body's width clear round the chimney breast
+        self.narrow = narrow
         self.g0 = 1.6
         self.storey = 10.4
         self.top = self.g0 + self.storey * storeys
@@ -532,6 +537,8 @@ class House:
         for k in range(self.storeys):
             self.keep[k].append((min(bx0, bx1) - (2.6 if self.side < 0 else 2.6), -2.6, max(bx0, bx1) + 2.6, 2.0, False)
                                 if k == 0 else (bx0 - 0.2, -2.0, bx1 + 0.2, 2.0, False))
+            if k > 0 and self.narrow:  # 2.2 clear in front of the breast and along its face
+                self.keep[k].append((min(bx0, bx1) - 2.4, -4.0, max(bx0, bx1) + 2.4, 2.0, False))
             # the hall stays a hall
             self.keep[k].append((self.xa + PT / 2, self.yi0, (self.sx0 if self.storeys > 1 else self.xb - PT / 2), self.yi1, False))
 
@@ -1026,6 +1033,8 @@ class House:
         for k in range(self.storeys):
             mat = "WallA" if k == 0 else "WallB"
             west_doors = [(self.yi0 + self.yc - h) / 2, (self.yc + h + self.yi1) / 2]
+            if k == 1 and self.narrow:
+                west_doors[0] = self.yi0 + DW / 2 + 0.4
             self.partition(k, "y", self.xa, self.yi0, self.yi1, west_doors, mat)
             self.partition(k, "y", self.xb, self.yi0, self.yi1, [self.yi1 - 2.6], mat)
             self.partition(k, "x", self.yc, self.xi0, self.xa - h, [(self.xi0 + self.xa - h) / 2 + rng.uniform(-1, 1)], mat)

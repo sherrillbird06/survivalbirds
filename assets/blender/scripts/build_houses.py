@@ -884,7 +884,16 @@ STATES = [
 ]
 
 
+# The fences draw from the same stream as the houses, right after the terraces. The terraces' landing
+# door (2026-12-16) changed how many numbers they draw, so on a full build the stream is put back
+# where the terraces used to leave it: 32-bit words they drew before that door. The fences come out
+# as they always have.
+TERRACE_DRAWS = 49085
+FENCE_PROBE = 12921807807283010948  # the stream's next 64 bits as the fences start, as they were before the door
+
+
 def build():
+    terrace_start = None
     for name, spec in TYPES.items():
         for suffix, neglect, cover, roof_down, burnt, collapse, debris in STATES:
             asset = name + suffix
@@ -894,11 +903,23 @@ def build():
             if roof_down:
                 kw.update(roof_hole=True, ceiling_hole=spec["hole"])
             if spec.get("pair"):
+                if terrace_start is None:
+                    terrace_start = T.rng.getstate()
                 terrace(asset, spec, neglect, cover, kw, burnt, collapse, debris)
                 continue
             house = House(asset, *spec["size"], spec["wall"], neglect, burnt=spec["burnt"] if burnt else None,
                           collapse=collapse, debris=debris, **kw)
             house.build(ivy=tuple(zip(spec["ivy"], cover)))
+    if not ONLY and terrace_start is not None:
+        T.rng.setstate(terrace_start)
+        for _ in range(TERRACE_DRAWS):
+            T.rng.getrandbits(32)
+        probe = random.Random()
+        probe.setstate(T.rng.getstate())
+        drawn = probe.getrandbits(64)
+        print(f"fence stream probe {drawn}")
+        if FENCE_PROBE is not None:
+            assert drawn == FENCE_PROBE, "the terraces' draws changed: re-measure TERRACE_DRAWS"
     if not ONLY or "Fences" in ONLY:
         fences()
 
@@ -1024,7 +1045,7 @@ def terrace(asset, spec, neglect, cover, kw, burnt, collapse, debris):
         unit = House(name, w, d, spec["wall"], neglect * (1.0 if k == 0 else 1.12),
                      burnt=spec["burnt"] if burnt and k == 1 else None,
                      collapse=collapse and k == 0, collapse_dir=-1 if k == 0 else 1, debris=debris // 2,
-                     blind=("E",) if side > 0 else ("W",), chimney_side=side, **kw)
+                     blind=("E",) if side > 0 else ("W",), chimney_side=side, narrow=True, **kw)
         unit.build(ivy=tuple(zip(spec["ivy"], cover)))
         RL.clip_group(B.meshes, name, lambda p, side=side: p[0] * side <= w + 0.02)
         move_group(name, asset, dx, SECOND if k == 1 else None)

@@ -4,6 +4,10 @@ AFTERGROWTH is a Roblox survival-extraction game, an original homage to Metro Ex
 Us. Colours, type, look and feel are in **docs/STYLE.md**; read it before any UI, look, sound or
 animation work. Further notes are in docs/PROJECT_NOTES.md.
 
+**This file wins.** It carries the owner's latest decisions. Where another doc in the repo disagrees
+with it, follow this file. Where two other docs disagree and this file says nothing, stop and ask the
+owner which is current. Never pick one yourself.
+
 ## Code
 
 - Luau strict, synced with Rojo:
@@ -39,6 +43,29 @@ animation work. Further notes are in docs/PROJECT_NOTES.md.
   default animator. Uploads go to the owner's inventory through Open Cloud.
 - **References:** watch videos with watch-video, and keep notes on them in memory.
 
+## Skills and plugins to use (owner's ask, 2026-12-16)
+
+Use every skill below at its step. If one isn't installed, say so in the report; never skip one
+silently. Marked "if installed": Superpowers and GameGene.
+
+- **Every job, start:** writing-plans (Superpowers) for a short plan before any change; in Studio,
+  `list_roblox_skills` and `get_best_practices`.
+- **Every job, all Luau:** luau-strict-typing; roblox-architecture for where new code lives.
+- **Every job, before every commit:** the roblox-dev review skill (roblox-reviewer agent), then
+  verification-before-completion (Superpowers). Fix what they find or say why not.
+- **Job 1, upstairs:** roblox-testing for the reach specs; systematic-debugging (Superpowers) for
+  why the upstairs is blocked.
+- **Job 2, frame time:** roblox-performance first, before any profiling; then the MicroProfiler steps
+  in the JOB 2 sheet.
+- **Job 3, the slice:** roblox-ui and the project's roblox-animation-vfx and game-feel skills for
+  VFX, HUD and feel; roblox-architecture and new-system for any loop system; roblox-security for
+  every remote in the loot and fight; roblox-datastores for anything saved (stash);
+  game-design-consult (GameGene, if installed) for loop pacing such as search time; watch-video for
+  any video reference.
+- **Bugs anywhere:** systematic-debugging; test-driven-development for new logic.
+- **Every STOP report:** a line "Skills used:" naming each skill and what it changed or found, and
+  "Skipped:" with the reason for any skill above that wasn't used.
+
 ## Standing rules
 
 - Never publish to the Marketplace or spend Robux without the owner's approval. Publishing to the
@@ -47,3 +74,378 @@ animation work. Further notes are in docs/PROJECT_NOTES.md.
 - No Creator Store models. Never copy another game's art, icons or exact UI.
 - Push or merge only with the owner's go-ahead.
 - Show the owner only finished, in-game-ready work, judged in game lighting.
+- Blocky R15 avatars, 5.1 studs tall. No 3D layered clothing: clothing is flat PBR on the body parts,
+  plus rigid gear.
+- **Every model is built in Blender, where Blender is the right tool** (owner's rule, 2026-12-16:
+  "everything model wise should be built in blender ... where it is applicable"). Catalog hair is
+  the only outside asset.
+  - Built in Blender: buildings and every part you can see on them (walls, roofs, windows, doors,
+    stairs, porches, fences, gates, pipes), props and furniture, weapons and attachments, foliage
+    (trees, shrubs, grass clumps, vines), creatures, characters and clothing, vehicles and wrecks,
+    and debris. If you can see it and it has a shape, it is a Blender model.
+  - Not Blender, still built in Studio: invisible colliders, trigger and hit boxes, layout and
+    TownLayout boxes, blockout used only to test a layout (grey, never shipped as art), terrain,
+    lighting and atmosphere, UI, particles and other effects, sounds. Job 1's stair, ramp and
+    collider fix is Studio work and is not blocked by this rule; any visible stair or ramp it needs
+    is then rebuilt in Blender in the slice.
+  - How: at the start of any job that makes or changes a model, run `blender --version` on this
+    computer. If Blender isn't there, stop and tell the owner; don't fall back to Studio parts.
+    Write the model as a bpy script in `assets/blender/scripts` and run it in background mode
+    (`blender -b -P <script>`), or build it through the Blender MCP. Save the .blend in
+    `assets/blender` and the exported mesh in `assets/export`, both committed.
+  - Import as MeshParts. Collision: Box for small props, Hull for larger ones, PreciseConvexDecomposition
+    only for walls, stairs and floors a player walks on or against, or use separate invisible Studio
+    colliders and set the MeshPart's CanCollide off. Triangle counts stay inside the frame-time
+    budget from job 2; say each model's triangle count in your report.
+  - Any visible Part, Union or Studio material standing in for a model in shipped art fails review.
+- Banned, because the owner has already rejected them: low-poly houses (brick is allowed only to the
+  brick bar below); flat alpha-card
+  plants on their own; green camo paint; decals that read as flat stickers; plants growing where
+  nothing could root; plants evenly spaced at one size; toy-bright saturated green; flat facades
+  with a printed window grid; clean bright interiors with block furniture; flat-slab ground; white
+  flower sprites; logs lying across roads; fences that don't meet; animals that look like Lego;
+  floating text in the world; grass decals on walls; American houses, cars or signs.
+- **Brick bar** (owner, 2026-12-16: the problem was brick that "looked like low poly garbage"; real
+  brick built in Blender is fine). A brick wall passes only if all of these hold, checked in a
+  close-up and a 30-stud screenshot:
+  - Bricks and mortar are real: bricks about 0.93 studs long and 0.27 high per course (250 x 65 mm
+    plus a 10 mm joint), with recessed mortar you can see at 3 studs.
+  - Depth at every corner and opening: corners alternate brick ends with no seam; window and door
+    reveals are at least 0.35 studs deep, with a lintel or brick arch over each.
+  - No flat tiled block look: colour varies brick to brick, no repeat visible at 30 studs, no
+    Roblox Brick material, no brick texture on a plain box. Bevelled geometry at corners and
+    openings; flat runs may use a baked normal map or SurfaceAppearance.
+  - It stays inside the frame-time budget from job 2.
+  If you can't meet every line, build that wall in wood and say so in your report.
+- Fix problems with real geometry, not props or decals that hide them, and never add quantity
+  without quality.
+- Be honest: if a test fails, say which and why. Don't claim something looks right without a capture.
+
+## How every build task runs (these stop the wasted rebuilds)
+
+1. **Reference first.** No build starts without a saved reference image in
+   `docs/references/<folder>/` named in the task. Name the one thing you copy from it (shape, depth,
+   wear, density, colour range or light) and copy only that. If no reference is saved, stop and ask.
+   If a written description and the owner's image disagree, the image wins. Never trace another
+   game's art or use its names, logos or characters.
+   **Spec sheet too.** If the reference pack has a spec sheet for the item (clothing and gear,
+   P9, K-91, Siltmaw, panel block, izba, VAZ-2101, faction loadouts, and this week's job 1 upstairs, job 2 frame time and slice sheets), its sizes, materials and
+   "Never" lines are the standard. Read the sheet's scale rules first. Put each of the sheet's
+   numbers, measured in Studio, in your report. A number marked "check the photo" is measured
+   from the saved reference before building.
+2. **One piece first.** Build ONE house, plant, prop, outfit, mask or creature. Show it as one sheet:
+   reference on the left, your in-game capture on the right, same angle. Nothing is copied across
+   the map, and no variants are made, until the owner says yes to that sheet.
+3. **One asset or one scene per session.** Never "fill an area" or "cover the map". A task graded on
+   coverage burns usage and gets rejected.
+4. **Never roll out in the same session that built the piece.** A rollout is its own task, after
+   the owner's yes. The suburb houses went on 1,977 lots four times without a single house being
+   approved; that must not happen again.
+5. **Freeze new systems** until one place is at the benchmark bar. Finish what players see first.
+6. **One approved benchmark per kind of thing** (house, forest patch, interior, outfit, creature),
+   kept as the bar for everything after it. The benchmark street in Flooded Downtown is the bar until
+   each one exists.
+7. **Vary everything repeated:** at least 3 size tiers, uneven spacing, rotation, tint
+   (SurfaceAppearance.Color) and wear on anything placed more than 10 times.
+
+### Self-review gate (before every report; do not skip)
+
+- Put every capture side by side with its saved reference and the benchmark street. Say in one line
+  what is worse than the reference and why.
+- **Guideline check:** copy every standing rule, every banned item and every reference rule into the
+  report and mark each PASS, FAIL or N/A with evidence (a capture name, a number or a file path).
+  PASS without evidence counts as FAIL.
+- **Setting check:** everything must belong in a post-Soviet city in Russia or Ukraine.
+- Run the repo checks that apply (check_roads, check_trees, audit_coverage, check_reach,
+  tools/check_tiles.py) and the task's pass test. Fix and capture again until it passes, or say
+  plainly what still fails.
+- Report: what you built; reference used and the one thing copied; captures; guideline check;
+  pass test results with numbers; what is still worse than the reference; performance numbers;
+  files changed; what is not done or unsure.
+
+### If the owner pastes STOP
+
+Stop the current step at once. Undo any rollout from that session, rebuild only the one piece
+against the reference named, rerun the full gate, show one sheet and wait for the owner's yes.
+
+## Setting and look
+
+- **Setting: a post-Soviet city in Russia or Ukraine** (owner's decision, 2026-12-13). Housing is
+  panel apartment blocks (Khrushchevkas and later panel blocks) with wooden izba-style houses at the
+  edges; cars are Ladas (VAZ-2101), Volgas (GAZ-24), UAZ vans, ZIL trucks and LAZ buses; signs are in
+  Cyrillic; gear and guns are Soviet. Nothing American: no clapboard houses, yellow cabs, pickups or
+  US brands.
+- The American houses, taxis, pickups and gas station already built are now off-setting. Replace
+  them one approved benchmark piece at a time (one panel block, one izba), then district by
+  district. Never as one map-wide rollout.
+- World look: bleak, overcast, overgrown, muted. Palette only from ART_DIRECTION (charcoal, faded
+  black, dirty grey, dark olive, forest green, faded navy, burgundy, weathered brown, dusty beige,
+  muted tan, rusted metal). One exception: gas pipes are real yellow, as on post-Soviet streets,
+  dirtied and peeling, with rust at brackets and joints. Plants grow where water, light and soil
+  would gather (cracks, kerbs, gutters, shade), in dense clusters beside bare patches.
+- Metro Exodus and The Last of Us Part II set the mood, Deepwoken sets the character finish. Copy
+  principles only, never their art.
+- **Every place tells three things** (owner's essay notes, 2026-12-16): what it was, what happened,
+  what is there now. Decay keeps the original building and room recognisable; every prop has a
+  reason; damage follows a cause (a leak, a fallen roof, the window the glass came from). Some
+  buildings stay empty. Enemies and creatures sit where their size and habits fit, with signs they
+  live there. Quiet and the existing ambience over music. Full rules and tests: the pack's
+  ENVIRONMENT STORY RULES sheet.
+- **Extra ways in only in enemy settlements** (owner, 2026-12-16). Broken windows you vault through,
+  holes in walls, roof routes and back-alley gaps exist only in enemy settlements. Ordinary houses,
+  including the job-1 house, keep their normal doors only: no second way in.
+- **Generator code** (build_town.py and any script that places damage, props or plants) follows the
+  same rules, and its output is checked by the same tests. This is a rule for the generators that
+  exist, not a reason to generate what should be hand-built. Generators that place things in Studio
+  place Blender-made MeshParts and invisible colliders only. build_town.py's own note "(no brick)"
+  predates the brick bar: brick is allowed where the bar is met.
+
+## The owner's decisions (2026-12-13)
+
+- **Cultists wear robes**, in the spirit of The Last of Us Part II's Seraphites: a plain, hooded,
+  ankle-length robe or coat of dark undyed salvaged cloth, belted with rope, worn the same way by
+  every member, with the bone masks they already have. Grounded and handmade, never fantasy or
+  medieval: no trims, embroidery, armour or capes. Never copy the Seraphites' scars, symbols or
+  colours. This replaces the "no robes" line in ART_DIRECTION for Cultists only.
+- **Clothing covers civilian, military and tactical gear** (owner's ask, 2026-12-13), built as slots
+  that mix freely: head, face, top, bottom, boots, vest or rig, pack. Players and Survivors start in
+  civilian clothes (tracksuits, quilted work jackets, sheepskin coats, ushankas, felt boots);
+  Ex-military wear Soviet issue (afghanka, Gorka suit, telnyashka, 6B3 vest, canvas chest rig,
+  SSh-68 helmet); modern plate vests are rare loot. No camo patterns and no real brand logos. The
+  pack's clothing references and wardrobe prompt have the details.
+- **P9 is a Makarov PM**, the Soviet and Russian service pistol. The current P9 (steel, checkered
+  bakelite grip, lanyard loop) already matches; check proportions against 161.5 mm overall and a
+  93.5 mm barrel. The MP-443 Grach is only for a later variant.
+- **K-91 is a Mosin-Nagant** bolt-action rifle.
+- **Siltmaw is a giant wels catfish** (owner's pick, 2026-12-13). Keep its size (44 studs), its
+  role as a river hazard that can't be killed, its patrol, its bite and every clip name. Build it
+  from the real fish: a long body that tapers and flattens toward the tail, with a long low fin
+  underneath and only a tiny fin on the back; a broad flat head with a very wide mouth lined with
+  rows of short teeth, not fangs; two long whip barbels on the upper jaw and four short ones under
+  the chin; small dull milky eyes set wide on top of the head; smooth scaleless skin, dark olive and
+  brown on the back fading to pale grey underneath, with a wet sheen, old scars and rusted hooks and
+  fishing line caught in its lip. The warning is its broad back rolling at the surface, a V-shaped
+  wake and the long barbels trailing on the water before it rises.
+- **Keep it clearly apart from Metro Exodus's Tsar Fish:** no leg-like fins (small rounded side
+  fins held close to the body), no slit reptile eyes, no armoured or crocodile skin, no fight to
+  kill it, no cult that worships it, and never the name "Tsar". Copy only the real wels catfish.
+
+## Known stale lines (don't follow them)
+
+- DESIGN_AGENT_PROMPT says the Shellback's Dazed clip is missing; the changelog says it was built.
+- WORLD_BUILD_PROMPT says the Undercroft is a script-built box; 0.19.0 rebuilt it as a station.
+- ART_DIRECTION's "no robes" line, for Cultists (see above).
+
+## Performance budget (every task)
+
+Measured on a baseline phone, not only in Studio: one 2-3 GB Android phone and one 2 GB iPhone, at
+Graphics Mode Manual, Quality 1 and Quality 10, for at least 20 minutes (phones slow up to 40% as
+they heat). Roblox says 2-4 GB devices are the core of its players. Never accept emulator memory.
+
+- 16.7 ms frame time (60 fps) at the heaviest spot; aim for the static world under 11 ms. On the
+  baseline phone: hub median 16.7 ms or less, raid worst sustained 25 ms or less; any MicroProfiler
+  spike over 50 ms is a bug.
+- Per view (Shift+F2, "Draw (scene)"): aim for 500 draw calls and 500,000 triangles, hard limit
+  1,000 and 1,000,000. The static map takes at most 60% of that; players, creatures, loot and VFX
+  the rest. UI draw calls 150 or less.
+- Client memory 1.3 GB or less after a 20-minute raid on the baseline phone; flag it at 1.1 GB.
+  Never drive quality settings from the Stats memory functions (they return 0 on most Android).
+- Network: client receive 50 KB/s or less in a full fight (aim 40), send 10 KB/s or less. Server
+  heartbeat 55/s or more with a full server and every creature active; server frame 16 ms or less.
+- Join to control in 10 s or less on the baseline phone on 4G.
+- Under 420,000 instances per area. Today the Suburbs is at 701,898 and the SouthEast at 857,280.
+  Test for leaks: instance count and Lua heap stay within 5% across 5 raids on one server.
+- 20,000 triangles max per mesh (the export script fails anything over 19,000); small props a few
+  hundred to 2k; RenderFidelity Automatic, Performance for clutter and foliage, Precise never
+  without a written reason.
+- Textures sized to the surface: 256 for 5x5 studs, 512 for 10x10, 1024 only for 20x20 or hero items.
+  One UV set inside 0-1, OpenGL normal maps, metalness 0 or 1, no lighting baked into albedo.
+- Copies share one MeshId and one SurfaceAppearance: import once, duplicate in Studio. Test: no two
+  MeshParts with the same name and different MeshIds.
+- CollisionFidelity Box for small props, Hull for larger ones, Default only where a player climbs or
+  vaults on the exact shape; PreciseConvexDecomposition only on the allowlist in the Blender rule.
+  Decoration: CanCollide, CanTouch and CanQuery off; walls that stop bullets keep CanQuery on.
+  CastShadow off on props under about 2 studs, interior clutter, foliage at the edges, moving debris.
+- Everything static is Anchored. Static world models: Model.LevelOfDetail = SLIM, no Humanoid
+  inside. At most 40 unanchored physics props moving at once; debris anchors once it settles.
+- Transparency only 0 or 1 on world parts, except glass and foliage cards; foliage cards overlap
+  at most 2-3 layers deep in a view. Trim transparent areas of cards (overdraw costs more than
+  triangles).
+- Lights: at most 4 shadow-casting lights visible at once, none on swaying plants; Range 60 or less
+  unless the report says why; lights in a building switch off when no player is in or near it.
+- StreamingEnabled on in hub and raid places: ModelStreamingBehavior Improved, StreamingIntegrityMode
+  PauseOutsideLoadedArea, StreamingMinRadius 128 (never under 96), target 512-768 in raids.
+  Persistent models 5 or fewer per place, each with a reason. Client code survives parts
+  streaming out (CollectionService tags with added and removed handlers, no WaitForChild chains on
+  world parts).
+- Report triangles, draw calls, texture sizes, instances, memory before and after, and frame ms
+  before and after with every change. If a number goes over budget, stop and say what you would cut.
+
+## Quality bar (research, 2026-12-16)
+
+The owner's bar: AFTERGROWTH matches the quality of Deepwoken, Rogue Lineage, After the Flash, The
+Last of Us Part II and Metro Exodus in look, sound, animation, combat feel and performance. These
+rules come from Roblox's docs and staff, named developers of those games and big Roblox games, and
+community measurements; the sources and the full findings are in the reference pack's "Quality bar
+research" sheets. The owner's own rules above win wherever these differ.
+
+Numbers already in src/shared/Config are the standard. Where a rule here gives a different number
+for something that already exists in Config, don't change Config: say so in the report and let the
+owner decide. Numbers marked "start" are starting values to tune in playtests.
+
+### Models and materials (with the Blender rule above)
+- Scale: 1 Blender unit = 1 stud; a 1x1x1 test cube imports as 1x1x1 studs before any batch. One
+  export recipe, written in assets/blender/scripts/README.md, never mixed.
+- Before export the script applies transforms, merges by distance, recalculates normals outward and
+  fails on negative scale. Faces never seen (undersides, backs against walls) are deleted. Walls and
+  floors have real thickness; kit pieces never share coplanar faces (offset 0.01 studs or more).
+- Triangle targets: small props 300-1,500; furniture 1,500-5,000; building pieces 1,000-8,000;
+  first-person weapon 8,000-15,000 split across its moving parts; third-person weapon 1,500-4,000.
+  Every asset logs its count. Moving parts (magazine, bolt, slide, doors) are separate MeshParts
+  sharing one origin.
+- Origins: kit pieces on one fixed, written point per kit; floor props at the bottom, wall props at
+  the back.
+- Every edge that catches light is bevelled (1 segment far or small, 2-4 for hero and first-person),
+  with smooth shading; no faceted or black-gradient shading in Studio.
+- Buildings: a tiling material plus a trim sheet per kit (brick-house, panel-block, garage, interior),
+  then a separate grime pass (leaks, stains, cracks, posters) with a cause. Every high-repeat piece
+  (window, door, balcony, panel) has 3 variants on the same footprint.
+- PBR: colour maps hold no baked light, non-metal colours stay within 30-240 sRGB; rust, dirt, paint,
+  concrete, brick and wood are metalness 0; roughness carries wear, wet streaks and grime near the
+  player. A script checks albedo range and that a flat normal-map area is near (128,128,255).
+- Texel density about 128 px per stud on the world (64 allowed on ground), 2-4x that on first-person
+  weapons and hands; variation within one asset under 25%.
+- Tints come from SurfaceAppearance.Color on a near-white map, not from new textures. Atlas only
+  things seen together, never one map-wide atlas.
+- Foliage: geometry trunks and branches with leaf cards cut tight to the leaf shape (the ban on
+  cards on their own still holds); wind runs on clients, bones in tree and bush rigs, off beyond
+  about 150 studs.
+- Gate: a Studio screenshot under the game's lighting at 5, 25 and 100 studs; reject anything that
+  reads flat (no bevel highlight, no roughness variation) or tiled (a repeat visible in one screen).
+
+### Audio
+- New sound uses the Audio API (AudioPlayer, AudioEmitter, AudioListener, Wire). No new Sound
+  instances in gameplay code; the existing beds stay until a job moves them.
+- Every emitter sets its own distance curve. Bus tree: gameplay-critical (shots, footsteps, creature
+  and enemy tells), ambience, music, UI; ambience and music duck under gameplay-critical.
+- Each gun has close, mid and far versions (heard to about 100, 500 and 1,000+ studs; the far one
+  low-passed to the boom), separate indoor and outdoor tails, and a delay of distance / 1,130 s
+  beyond 150 studs. Bullets passing close play a crack or a whizz.
+- Every repeated one-shot has at least 3 variants, pitch within 5%, volume within 10%, and never the
+  same variant twice in a row.
+- Footsteps fire from FootStep markers in the walk and run clips, pick a bank by FloorMaterial (every
+  floor in the map has one), and get louder from crouch to walk to sprint, so other players hear it.
+- No playable area is ever fully silent: a bed plus at least one distant sound. Loops in one zone
+  have different lengths so they never repeat together. No music during a run.
+- Every enemy and creature has its own idle, alerted and attacking sounds, and every attack windup
+  has a sound. Behind a wall, sound is low-passed (more for concrete and stone than wood).
+- Client budget: at most 24 gunshot voices at once (start), quietest culled. Audio preloads per
+  zone, never the whole library at join. Uploads 48 kHz or lower.
+
+### VFX and lighting
+- Bursts use Emit(n) with the emitter disabled: at most 30 particles per emitter and 4 emitters per
+  effect (start). No continuous emitter over Rate 100. At most 30 emitters active in view; emitters
+  off beyond 150 studs.
+- Impact and muzzle particles live 0.05-0.6 s, smoke up to 3 s, nothing over 5 s. VFX textures 512
+  or smaller (flipbooks up to 1024), shared between effects. Effects and their parts are pooled.
+- Muzzle flash light: one PointLight per gun, Range 16 or less, no shadows, on for 0.05 s or less.
+  No flash repeats more than 3 times a second over 20% or more of the screen.
+- Every visual effect (tracers, impacts, muzzle flashes, casings) is made on clients from a message;
+  the server never creates purely visual instances. Tracers are Beams; melee swings are Trails of
+  0.1-0.3 s. At most 30 Highlights at once, reused, never made and destroyed per frame.
+- Restraint, as in the references: effects say what happened (a hit, a parry, a posture break), are
+  muted to the palette, and never hide the enemy's next tell. Check every effect at the lowest and
+  highest quality level; a game setting "Effects: Low / High" halves emit counts.
+
+### Animation
+- Each animation loads once per Animator and is cached; never LoadAnimation in an input handler or
+  loop. Priorities are set when published, never at runtime: Core base poses, Idle idles, Movement
+  locomotion, Action upper-body holds and aim, Action2 fire and swings, Action3 reloads, inspects and
+  hit reactions, Action4 stuns and finishers. Same-priority weights add up to 1.
+- Fades 0.1-0.2 s; fade 0 only for a viewmodel idle on equip. Wait for Ended, not Stopped, before a
+  follow-up that needs a neutral pose.
+- Hit, parry, cancel and i-frame windows come from named markers in the clip (HitStart, HitEnd,
+  CancelOpen and the like), never from hard-coded waits. Footsteps the same.
+- Clips are made in Blender at 30 fps (60 for fast weapon actions). Third-person hands on weapons and
+  head look-at use IKControl. Procedural motion writes Motor6D.Transform, never C0 or C1, and skips
+  when Animator.EvaluationThrottled is true. Lunges and dodges move the body by code matched to the
+  clip, not by animating HumanoidRootPart.
+- Weight, as in Deepwoken and TLOU2: every action has anticipation, the action, and a settle; heavy
+  things move slower than light ones; nothing snaps.
+
+### Combat feel
+- Every attack is data: windup, active, recovery. The hit only lands in the active frames.
+- Enemy attacks: windup plus strike 340 ms or more, end pose 170 ms or more, and each one readable
+  with the sound off (from the pose) and with the screen off (from the sound). PvP attacks leave the
+  defender 200 ms or more from the visible start to the hit.
+- Melee hits never use .Touched: the attacking client casts from weapon attachments or a box, the
+  server checks distance, one hit per target per swing, and that the swing is still live.
+- Input buffer: one action, 150 ms (start), the newest input replaces the buffered one. Light attacks
+  cancel into a dodge after the hit; heavies only after the hit.
+- Parry beats block: a parry takes no damage and no posture; blocking takes chip and builds posture,
+  and the guard breaks at full posture. A missed parry starts a cooldown that a success resets.
+- Hit-stop on melee hits slows only the attacker's and victim's clips on clients (50-150 ms by
+  damage, start), never the server.
+- Every confirmed hit shows, on the attacker's client in the same frame: a hit sound (distinct for
+  head and kill) and a reaction on the target (flinch, stagger or impact). A PvP hit also shows a
+  hitmarker.
+- Camera shake uses a trauma value (shake = trauma squared, decays about 0.5 a second, roll 10
+  degrees or less) on the rendered camera only. Settings sliders for shake, head bob and weapon sway
+  (0-100%) and a field-of-view setting. Sway, bob and recoil are springs scaled by frame time, so
+  they match at 60 and 240 fps.
+- Under lag: parry and dodge resolve on the attacker's server timeline with a ping allowance. Every
+  "parried but took damage" case is logged as a bug. Test: in a 150 ms ping playtest a parry inside
+  the window never takes damage.
+
+### Enemies and creatures
+- At most 2 melee enemies attack one player at once (start); the rest hold and circle.
+- Awareness has 3 states (unaware, searching, aware), each with its own sound or voice; spotting
+  takes 1-2 s in the view cone out of combat; enemies go to the last known position, and give up the
+  hunt after a set time (15 s, start).
+- Creatures hear more than they see: the noise radius grows with movement speed and is blocked by
+  walls; each creature type has a "found you" sound, and silence can mean an ambush.
+- New creatures and NPCs: no Humanoid. The server keeps their state as data; clients draw them with
+  AnimationController and play their clips. One batched unreliable remote at 10-15 Hz carries their
+  moves (each packet under 900 bytes). Creatures exist only near players (on within 250 studs, pooled
+  beyond 300). At most 40 active per raid server until a profile says more fit. Paths are recomputed
+  only when the target changes or the path is blocked, never every frame. Don't convert existing
+  creatures outside a job that asks for it.
+
+### UI, input and code
+- Status shows on the body and gear before HUD bars where it can (breath and visor fog, blood on the
+  model, an ammo check animation), as in Metro.
+- Every action works on keyboard and mouse, touch and gamepad through the Input Action System; the
+  whole loop (hub, stash, raid, loot, extract) is playable with each one alone. No action needs hover
+  or right-click only. All UI uses Scale and respects safe areas; the HUD can be hidden.
+- Remotes: no remote fires every frame; input remotes 20 a second or less; 60 client-to-server calls
+  a second in total or less. Send ids and changes, not whole tables; RemoteFunctions only for menus.
+  Purely cosmetic messages go on UnreliableRemoteEvent; anything that changes state on RemoteEvent.
+- The server owns damage, ammo, loot and inventory; nothing the client says about them is trusted.
+  Bullets are raycast in segments with drop (FastCast-style).
+- No per-frame work except camera, viewmodel and smoothing; heavy jobs are split to 4 ms or less a
+  frame. Every connection belongs to a cleanup object and is disconnected. No print or warn in hot
+  paths. Every new system has debug.profilebegin labels.
+- Balance numbers (loot rates, raid timer, damage, time to kill, XP) live in Config, never in code.
+
+## Order of work
+
+Do these in order. Each step needs the owner's yes before the next starts.
+
+1. **Finish the sealed upstairs in the suburb house plan.** Run the reach specs in Studio;
+   check_reach misses must be 0.
+2. **Bring the Suburbs under the frame budget.** All 12 capture spots under 16.7 ms CPU and GPU, and
+   the area under 420,000 instances.
+3. **One finished vertical slice (owner's call, 2026-12-16).** The Suburbs street around the job-1
+   house, finished in look, animations and the full loop (search, one fight, loot, get out), in three
+   pieces with a stop after each, inside step 2's frame budget. Nothing copied elsewhere until approved.
+4. **Building fronts, then plants.** Fronts with real depth (recessed windows with sills and frames,
+   parapets, drainpipes, signs), starting from one approved panel block. Plants placed by cause,
+   three size tiers, greens pulled toward the palette. One approved piece of each first.
+5. **Weapons in the hand, then melee.** Reload, aim, draw, inspect and recoil clips with
+   anticipation and settle; every enemy attack with a clear opening pose, a wind-up of at least
+   340 ms and a recovery long enough to punish.
+
+Retention systems (onboarding, the Den hideout, squads, seasons) come after this list unless the
+owner says otherwise. When they come, start from the pack's "Quality bar research: replay and
+retention" sheet; its design proposals (how death costs, a secure pocket, raid length, parties)
+need the owner's yes before any are built.
