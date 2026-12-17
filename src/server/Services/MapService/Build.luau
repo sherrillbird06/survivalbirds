@@ -20,6 +20,7 @@ local Sites = require(script.Parent.Sites)
 local Fill = require(script.Parent.Fill)
 local Edges = require(script.Parent.Edges)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
+local HouseInteriors = require(ReplicatedStorage.Shared.Config.HouseInteriors)
 
 local Build = {}
 
@@ -44,6 +45,31 @@ function Build.streamWhole(root: Instance): number
 		end
 	end
 	return changed
+end
+
+-- Areas whose houses are tagged so clients draw their furniture only near the camera
+-- (InteriorController, Config/HouseInteriors): furniture nobody sees from the street was about a
+-- sixth of the Suburbs' draw calls (docs/superpowers/plans/2026-12-17-suburbs-house-drawing.md).
+Build.INTERIORS = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
+
+-- Tags every house under `root` (a Model named "House" with a Kind, as TownSection places them)
+-- for InteriorController. Returns how many were tagged.
+function Build.tagHouses(root: Instance): number
+	local tagged = 0
+	for i, descendant in root:GetDescendants() do
+		if
+			descendant:IsA("Model")
+			and descendant.Name == "House"
+			and descendant:GetAttribute("Kind") ~= nil
+		then
+			descendant:AddTag(HouseInteriors.TAG)
+			tagged += 1
+		end
+		if i % 100000 == 0 then
+			task.wait()
+		end
+	end
+	return tagged
 end
 
 -- Builds Workspace.Map and Workspace.MapZones for `area`. Returns a one-line timing report.
@@ -141,6 +167,11 @@ function Build.run(area: Areas.AreaId): string
 	if Build.WHOLE[area] then
 		timed("Whole", function()
 			Build.streamWhole(map)
+		end)
+	end
+	if Build.INTERIORS[area] then
+		timed("Interiors", function()
+			Build.tagHouses(map)
 		end)
 	end
 	map:SetAttribute("Area", area)
