@@ -1,0 +1,146 @@
+[
+ {
+  "name": "Eave_U0_a",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Eave_U0_b",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Eave_U1_a",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Eave_U1_b",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Kit_Frames",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "Kit_Glass_0",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Glass_1",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Glass_2",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Glass_3",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Inside_0",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Inside_1",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Inside_2",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Inside_3",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Kit_Surround_broken_crown",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "Kit_Surround_full",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "Kit_Surround_no_apron",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "Kit_Surround_plain",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "LogBeamsTow_U0",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "LogBeamsTow_U1",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U0N_far",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U0S_mid",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U0S_near",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U0W_far",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U1E_far",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U1N_far",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U1S_mid",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Logs_U1S_near",
+  "set": "LH_Logs"
+ },
+ {
+  "name": "Metal_U0",
+  "set": "LH_Metal"
+ },
+ {
+  "name": "Metal_U1",
+  "set": "LH_Metal"
+ },
+ {
+  "name": "Plinth_U0",
+  "set": "LH_Plinth"
+ },
+ {
+  "name": "Plinth_U1",
+  "set": "LH_Plinth"
+ },
+ {
+  "name": "Roof_N",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Roof_S",
+  "set": "LH_Roof"
+ },
+ {
+  "name": "Stains_U0",
+  "set": "LH_Glass"
+ },
+ {
+  "name": "Trim_U0",
+  "set": "LH_Trim"
+ },
+ {
+  "name": "Trim_U1",
+  "set": "LH_Trim"
+ }
+]

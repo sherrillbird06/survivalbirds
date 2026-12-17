@@ -149,7 +149,7 @@ def build_logs(seed=17):
 
 def hewn_beam(name, size, loc, rng, along_x=True):
     """The hewn bottom course (okladnoy venets): flat-faced by the adze, edges rounded, wavy."""
-    ob = geo.box_object(name, size, rng, noise=0.08, lean_deg=0.4, bevel=0.24, segments=4, subdiv=(6, 1, 1))
+    ob = geo.box_object(name, size, rng, noise=0.08, lean_deg=0.4, bevel=0.24, segments=BEAM_SEGS, subdiv=(6, 1, 1))
     ob.location = loc
     return ob
 
@@ -277,8 +277,13 @@ def import_svg_piece(path, thickness, bevel=0.015):
     loops = []
     for sub in re.findall(r"M([^MZ]+)Z", d):
         nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", sub)]
-        loops.append([(nums[i] / 100.0, -nums[i + 1] / 100.0) for i in range(0, len(nums) - 1, 2)])
+        loops.append(simplify([(nums[i] / 100.0, -nums[i + 1] / 100.0) for i in range(0, len(nums) - 1, 2)], CARVE_TOL))
     assert loops, f"no path in {path}"
+    if CARVE_MIN_AREA > 0 and len(loops) > 1:
+        def area(lp):
+            return abs(sum(lp[i][0] * lp[i - 1][1] - lp[i - 1][0] * lp[i][1] for i in range(len(lp)))) / 2
+        big = max(loops, key=area)
+        loops = [lp for lp in loops if lp is big or area(lp) >= CARVE_MIN_AREA]
     cu = bpy.data.curves.new(os.path.basename(path), "CURVE")
     cu.dimensions = "2D"
     cu.fill_mode = "BOTH"
@@ -343,7 +348,7 @@ def drop_back_faces(ob, eps=0.001):
 
 
 def svg_piece(name, carve_dir, meta, thickness, z_at, bevel=0.015, flip=False):
-    ob = import_svg_piece(os.path.join(carve_dir, f"surround_{name}.svg"), thickness, bevel)
+    ob = import_svg_piece(os.path.join(carve_dir, f"surround_{name}.svg"), thickness, bevel if CARVE_BEVEL is None else CARVE_BEVEL)
     normalise_svg(ob, meta["pieces"][name]["bounds"])
     ob.location = (0, 0, z_at)
     drop_back_faces(ob)
@@ -351,7 +356,51 @@ def svg_piece(name, carve_dir, meta, thickness, z_at, bevel=0.015, flip=False):
     return ob
 
 
+# level-of-detail knobs, left at the test piece's values; the whole house sets them (its budget)
+BOARD_SEGS = None  # bevel segments on every board when set
+CARVE_TOL = 0.0  # Douglas-Peucker tolerance (photo studs) on the carving outlines when > 0
+VALANCE_PTS = (8, 10, 6)  # points per bay edge, per hole, per dot
+CARVE_BEVEL = None  # overrides the carving pieces' edge bevel when set (0: none)
+VALANCE_BEVEL = 0.015  # the valance board's edge bevel
+CURTAIN_GRID = (28, 10)
+PLAIN_MIN = False  # the minimal plain surround (budget level)
+TWIST_RINGS = None  # rope-twist rings per stud when set
+BEAM_SEGS = 4  # bevel segments on the hewn bottom beams
+CARVE_MIN_AREA = 0.0  # holes smaller than this (photo studs^2) are left out when > 0
+
+
+def simplify(loop, tol):
+    """Douglas-Peucker on a closed outline (keeps at least 4 points)."""
+    if tol <= 0 or len(loop) < 8:
+        return loop
+
+    def dp(pts):
+        if len(pts) < 3:
+            return pts
+        (ax, ay), (bx, by) = pts[0], pts[-1]
+        dx, dy = bx - ax, by - ay
+        ln = math.hypot(dx, dy) or 1e-9
+        best, bi = -1.0, 0
+        for i in range(1, len(pts) - 1):
+            px, py = pts[i]
+            d = abs(dy * (px - ax) - dx * (py - ay)) / ln
+            if d > best:
+                best, bi = d, i
+        if best <= tol:
+            return [pts[0], pts[-1]]
+        return dp(pts[: bi + 1])[:-1] + dp(pts[bi:])
+
+    # split at the two points farthest apart so the closed loop keeps its extent
+    i0 = 0
+    far = max(range(len(loop)), key=lambda i: (loop[i][0] - loop[0][0]) ** 2 + (loop[i][1] - loop[0][1]) ** 2)
+    a = dp(loop[i0: far + 1])
+    b = dp(loop[far:] + [loop[0]])
+    out = a[:-1] + b[:-1]
+    return out if len(out) >= 4 else loop
+
+
 def board(name, x0, x1, y0, y1, z0, z1, rng, noise=0.04, bevel=0.025, segs=2, lean=0.5):
+    segs = segs if BOARD_SEGS is None else min(segs, BOARD_SEGS)
     sx, sy, sz = x1 - x0, y1 - y0, z1 - z0
     ob = geo.box_object(name, (sx, sy, sz), rng, noise=noise, lean_deg=lean, bevel=bevel, segments=segs,
                         subdiv=(max(1, int(max(sx, sy) / 0.6)), 1, 1) if max(sx, sy) > 1.2 else (1, 1, 1))
@@ -421,11 +470,11 @@ def build_surround(carve_dir, rng, variant="full", kx=0.0, name="Surround"):
         xa, xb = (2.0, 2.75) if s > 0 else (-2.75, -2.0)
         xc = s * 2.375
         parts.append(board(f"PostBoard{s}", xa, xb, -0.95, 7.0, 0.0, 0.1, rng, noise=0.03, bevel=0.02, segs=1))
-        blk = board(f"PostBlock{s}", xc - 0.3, xc + 0.3, 2.6, 3.2, 0.08, 0.3, rng, noise=0.02, bevel=0.025, segs=1)
-        parts.append(blk)
+        if not (plain and PLAIN_MIN):  # minimal plain surround: boards, cornice, sill and apron only
+            parts.append(board(f"PostBlock{s}", xc - 0.3, xc + 0.3, 2.6, 3.2, 0.08, 0.3, rng, noise=0.02, bevel=0.025, segs=1))
         # rope-twist below the block too, as in the photo (review round 2: balusters read wrong)
         if not plain:
-            bal = geo.twisted(f"TwistLow{s}", -0.4, 2.6, 0.2, starts=3, pitch=0.62, depth=0.32, segments=5, rings_per_stud=4)
+            bal = geo.twisted(f"TwistLow{s}", -0.4, 2.6, 0.2, starts=3, pitch=0.62, depth=0.32, segments=5, rings_per_stud=TWIST_RINGS or 4)
             bal.location = (xc, 0, 0.1)
             parts.append(bal)
             # the pierced side ear outside the post
@@ -435,20 +484,21 @@ def build_surround(carve_dir, rng, variant="full", kx=0.0, name="Surround"):
             parts.append(ear)
         else:
             parts.append(board(f"PostFace{s}", xc - 0.22, xc + 0.22, -0.4, 6.15, 0.08, 0.2, rng, noise=0.02, bevel=0.02, segs=1))
-        foot = board(f"PostFoot{s}", xc - 0.32, xc + 0.32, -0.95, -0.4, 0.06, 0.32, rng, noise=0.02, bevel=0.025, segs=1)
-        parts.append(foot)
+        if not (plain and PLAIN_MIN):
+            parts.append(board(f"PostFoot{s}", xc - 0.32, xc + 0.32, -0.95, -0.4, 0.06, 0.32, rng, noise=0.02, bevel=0.025, segs=1))
         if not plain:
-            tw = geo.twisted(f"Twist{s}", 3.25, 6.15, 0.2, starts=3, pitch=0.62, depth=0.32, segments=5, rings_per_stud=4)
+            tw = geo.twisted(f"Twist{s}", 3.25, 6.15, 0.2, starts=3, pitch=0.62, depth=0.32, segments=5, rings_per_stud=TWIST_RINGS or 4)
             tw.location = (xc, 0, 0.1)
             parts.append(tw)
         for y in (3.2, 6.15) if not plain else ():
             col = geo.lathe(f"Collar{s}{y}", [(y - 0.05, 0.25), (y + 0.05, 0.25)], 6, arc=math.pi, cap_top=False)
             col.location = (xc, 0, 0.1)
             parts.append(col)
-        cap = board(f"PostCap{s}", xc - 0.34, xc + 0.34, 6.15, 7.0, 0.06, 0.32, rng, noise=0.02, bevel=0.025, segs=1)
-        parts.append(cap)
-        if plain:
+        if plain and PLAIN_MIN:
             continue
+        parts.append(board(f"PostCap{s}", xc - 0.34, xc + 0.34, 6.15, 7.0, 0.06, 0.32, rng, noise=0.02, bevel=0.025, segs=1))
+        if plain:
+            continue  # no console or cross on a plain surround
         # the scroll console on the post's outer side
         con = svg_piece("console", carve_dir, meta, 0.16, 0.0)
         con.rotation_euler = (0.0, 0.0, 0.0)
@@ -468,6 +518,8 @@ def build_surround(carve_dir, rng, variant="full", kx=0.0, name="Surround"):
         parts.append(fr)
     for s in (-1, 1):
         xc = s * 2.375
+        if plain and PLAIN_MIN:
+            continue
         parts.append(board(f"FriezeEnd{s}", xc - 0.24, xc + 0.24, 7.0, 8.5, 0.04, 0.22, rng, noise=0.02, bevel=0.025, segs=1))
         for y in (7.4, 8.05) if not plain else ():
             ro = svg_piece("rosette", carve_dir, meta, 0.06, 0.22)
@@ -507,13 +559,15 @@ def build_surround(carve_dir, rng, variant="full", kx=0.0, name="Surround"):
         parts.append(board("ApronPlain", -2.15, 2.15, -1.6, -1.02, 0.0, 0.08, rng, noise=0.02, bevel=0.02, segs=1))
     for s in (-1, 1):
         xc = s * 2.375
+        if plain and PLAIN_MIN:
+            continue
         parts.append(board(f"ApronEnd{s}", xc - 0.24, xc + 0.24, -1.6, -1.02, 0.02, 0.22, rng, noise=0.02, bevel=0.02, segs=1))
         if not plain:
             ro = svg_piece("rosette", carve_dir, meta, 0.06, 0.22)
             ro.location = (xc, -1.31, 0.22)
             parts.append(ro)
-        if variant == "no_apron" and s > 0:
-            continue  # this drop was knocked off with the apron
+        if (variant == "no_apron" and s > 0) or (plain and PLAIN_MIN):
+            continue  # this drop was knocked off with the apron; plain surrounds have none
         dr = geo.lathe(f"Drop{s}", drop_profile(-1.75, 0.62, 0.14), 6, arc=2 * math.pi)
         dr.location = (xc, 0, 0.16)
         parts.append(dr)
@@ -551,7 +605,7 @@ PANES = [(n, a * L.SX, b * L.SX, c * L.SZ, d * L.SZ, st) for n, a, b, c, d, st i
 GLASS_VARIANTS = [(0.0, PANES)]
 
 
-def build_window(rng, panes=None, kx=0.0, tag_name=""):
+def build_window(rng, panes=None, kx=0.0, tag_name="", lite=False):
     """Double wooden frames in a jamb-lined opening: outer frame 0.3-0.5 behind the log face, inner
     frame 0.9-1.05, glazing bars, each pane its own state, a dark room with a curtain behind."""
     panes = PANES if panes is None else panes
@@ -565,7 +619,7 @@ def build_window(rng, panes=None, kx=0.0, tag_name=""):
     trim.append(board("JambHead", x0, x1, -0.05, 1.15, z1 - 0.1, z1 + 0.05, rng, noise=0.02, bevel=0.015))
     trim.append(board("JambSill", x0, x1, -0.05, 1.15, z0 - 0.05, z0 + 0.08, rng, noise=0.02, bevel=0.015))
     # the frames: (depth y0, y1)
-    for tag, ya, yb, out_open in (("Out", 0.3, 0.5, 1.5), ("In", 0.88, 1.03, -0.8)):
+    for tag, ya, yb, out_open in (("Out", 0.3, 0.5, 1.5),) + ((() if lite else (("In", 0.88, 1.03, -0.8),))):
         m = 0.2  # frame member width
         trim.append(board(f"Fr{tag}L", x0 + 0.08, x0 + 0.08 + m, ya, yb, z0 + 0.08, z1 - 0.1, rng, noise=0.015, bevel=0.02))
         trim.append(board(f"Fr{tag}R", x1 - 0.08 - m, x1 - 0.08, ya, yb, z0 + 0.08, z1 - 0.1, rng, noise=0.015, bevel=0.02))
@@ -574,7 +628,7 @@ def build_window(rng, panes=None, kx=0.0, tag_name=""):
         # transom, mullion, casement rails
         trim.append(board(f"Fr{tag}Transom", x0 + 0.2, x1 - 0.2, ya, yb, z0 + 3.8 * L.SZ, z0 + 3.98 * L.SZ, rng, noise=0.015, bevel=0.02))
         trim.append(board(f"Fr{tag}Mull", cx - 0.07, cx + 0.07, ya, yb, z0 + 0.2, z0 + 3.8 * L.SZ, rng, noise=0.015, bevel=0.015))
-        for s in (-1, 1):
+        for s in (() if lite else (-1, 1)):
             xa, xb = (cx + 0.07, x1 - 0.2) if s > 0 else (x0 + 0.2, cx - 0.07)
             trim.append(board(f"Fr{tag}Rail{s}", xa, xb, ya + 0.02, yb - 0.02, z0 + 2.9 * L.SZ, z0 + 3.0 * L.SZ, rng, noise=0.015, bevel=0.012))
     for o in trim:
@@ -594,6 +648,8 @@ def build_window(rng, panes=None, kx=0.0, tag_name=""):
                 geo.apply_transform(bo)
                 shards.append(bo)
         for tag, yg in (("O", 0.4), ("I", 0.955)):
+            if lite and tag == "I":
+                continue
             if state == "missing" and tag == "I":
                 continue  # both panes are gone: the room shows through
             if state == "missing" and tag == "O":
@@ -622,7 +678,7 @@ def build_window(rng, panes=None, kx=0.0, tag_name=""):
             gz0, gz1 = z0 + c, z0 + d
             # a touch of waviness: old glass
             verts, faces = [], []
-            nx_, nz_ = 4, 4
+            nx_, nz_ = (1, 1) if lite else (4, 4)
             for j in range(nz_ + 1):
                 for i in range(nx_ + 1):
                     x = gx0 + (gx1 - gx0) * i / nx_
@@ -658,7 +714,7 @@ def build_window(rng, panes=None, kx=0.0, tag_name=""):
 def build_curtain(xa, xb, y, za, zb, rng):
     """A faded curtain in folds, hanging a little crooked, on the room side of the inner frame."""
     me = bpy.data.meshes.new("Curtain")
-    nx_, nz_ = 28, 10
+    nx_, nz_ = CURTAIN_GRID
     verts, faces = [], []
     for j in range(nz_ + 1):
         for i in range(nx_ + 1):
@@ -687,22 +743,38 @@ def build_curtain(xa, xb, y, za, zb, rng):
 
 
 # ------------------------------------------------------------------ corner casing and downpipe
-def build_casing(rng):
+def build_casing(rng, loose_board=True):
     out, w = L.CASING_OUT, L.CASING_W
     zb, zt = L.PLINTH_TOP - 0.05, L.EAVE_SOFFIT_Z
     t = 0.12
     obs = []
     # front face: two boards; the second one's lower part has come loose
     obs.append(board("CasF1", -out, 0.52, -out, -out + t, zb, zt, rng, noise=0.03, bevel=0.03))
-    obs.append(board("CasF2up", 0.54, w, -out, -out + t, 4.4, zt, rng, noise=0.03, bevel=0.03))
-    loose = board("CasF2low", 0.54, w, -out, -out + t, zb, 4.38, rng, noise=0.04, bevel=0.03, lean=0.2)
+    if loose_board:
+        obs.append(board("CasF2up", 0.54, w, -out, -out + t, 4.4, zt, rng, noise=0.03, bevel=0.03))
+        loose = board("CasF2low", 0.54, w, -out, -out + t, zb, 4.38, rng, noise=0.04, bevel=0.03, lean=0.2)
+        _hang_loose(loose, out, t)
+        obs.append(loose)
+    else:
+        obs.append(board("CasF2", 0.54, w, -out, -out + t, zb, zt, rng, noise=0.03, bevel=0.03))
+    _casing_rest(obs, out, w, t, zb, zt, rng)
+    for o in obs:
+        if o.modifiers:
+            geo.finish(o)
+        geo.apply_transform(o)
+    return obs
+
+
+def _hang_loose(loose, out, t):
     geo.finish(loose)
     geo.apply_transform(loose)
     # hinge it out at the bottom round its top nail line (z 4.38): weather and frost pulled it
     pivot = Vector((0.0, -out + t, 4.38))
     loose.matrix_world = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(-5.5), 4, "X") @ Matrix.Rotation(math.radians(2.0), 4, "Y") @ Matrix.Translation(-pivot)
     geo.apply_transform(loose)
-    obs.append(loose)
+
+
+def _casing_rest(obs, out, w, t, zb, zt, rng):
     obs.append(board("CasFRet", w - t, w, -out, 0.05, zb, zt, rng, noise=0.03, bevel=0.025))
     # side face
     obs.append(board("CasS1", -out, -out + t, -out + t, 0.52, zb, zt, rng, noise=0.03, bevel=0.03))
@@ -730,13 +802,13 @@ def build_downpipe(rng):
     x, y = 0.55, -L.CASING_OUT - 0.45
     r = 0.27
     pieces = []
-    z_bot, z_top = 1.1, 12.0
+    z_bot, z_top = 1.1, L.EAVE_SOFFIT_Z - 3.0
     pipe = geo.lathe("PipeBody", [(z_bot + (z_top - z_bot) * i / 12, r * (1 + 0.015 * math.sin(i * 1.7))) for i in range(13)], 12, arc=2 * math.pi, cap_top=False)
     pipe.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(90), 4, "X")
     geo.apply_transform(pipe)
     # lathe makes the axis local Y; rotating by +90 about X maps it to world Z
     pieces.append(pipe)
-    for k, zc in enumerate((2.6, 5.6, 8.6, 11.4)):
+    for k, zc in enumerate([2.6 + 3.0 * i for i in range(int((z_top - 2.6) / 3.0) + 1)]):
         col = geo.lathe(f"PipeCollar{k}", [(zc - 0.08, r + 0.05), (zc - 0.04, r + 0.07), (zc + 0.04, r + 0.07), (zc + 0.08, r + 0.05)], 12, arc=2 * math.pi, cap_top=False)
         col.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(90), 4, "X")
         geo.apply_transform(col)
@@ -960,7 +1032,7 @@ def build_eave(rng):
     return out
 
 
-def build_valance(x0, x1, y, ztop, rng, h=0.78, step=0.8):
+def build_valance(x0, x1, y, ztop, rng, h=0.78, step=0.8, broken=(6,)):
     """Pierced cornice valance on the fascia: hand-sawn bays, each a pointed arch with a leaf or a
     round hole over a pair of dots, long and short drops in turn, the board sagging between its
     nails, and one bay broken off (review round 2: the even scallop-and-dot strip read as CG)."""
@@ -968,16 +1040,17 @@ def build_valance(x0, x1, y, ztop, rng, h=0.78, step=0.8):
     x = x0
     k = 0
     holes = []
-    broken = 6  # this bay has split off along the grain
+    broken = set(broken)  # these bays have split off along the grain
 
     def sag(xx):
         return 0.05 * math.sin(math.pi * (xx - x0) / (x1 - x0) * 3.0) ** 2
 
     while x < x1 - 1e-3:
         xe = min(x + step + rng.uniform(-0.05, 0.05), x1)
-        depth = h * (0.45 if k == broken else 1.0)
-        for i in range(1, 8):
-            t = i / 8
+        depth = h * (0.45 if k in broken else 1.0)
+        ne = VALANCE_PTS[0]
+        for i in range(1, ne):
+            t = i / ne
             xx = x + (xe - x) * t
             zz = ztop - depth + 0.2 * math.sin(math.pi * t) ** 0.7 + 0.04 * math.sin(math.pi * t * 2) - sag(xx)
             outline.append((xx, zz))
@@ -987,14 +1060,15 @@ def build_valance(x0, x1, y, ztop, rng, h=0.78, step=0.8):
         else:
             outline.append((xe, ztop - depth - sag(xe)))
         cx = (x + xe) / 2
-        if k != broken:
+        if k not in broken:
             hz = ztop - 0.36 - sag(cx)
+            nh, nd = VALANCE_PTS[1], VALANCE_PTS[2]
             if k % 2 == 0:
-                holes.append([(cx + 0.07 * math.sin(a) * (1 - 0.5 * math.cos(a)), hz + 0.17 * math.cos(a)) for a in [i * math.pi / 5 for i in range(10)]])
+                holes.append([(cx + 0.07 * math.sin(a) * (1 - 0.5 * math.cos(a)), hz + 0.17 * math.cos(a)) for a in [i * 2 * math.pi / nh for i in range(nh)]])
             else:
-                holes.append([(cx + 0.12 * math.cos(a), hz + 0.12 * math.sin(a)) for a in [i * math.pi / 5 for i in range(10)]])
+                holes.append([(cx + 0.12 * math.cos(a), hz + 0.12 * math.sin(a)) for a in [i * 2 * math.pi / nh for i in range(nh)]])
             for dx in (-0.2, 0.2):
-                holes.append([(cx + dx + 0.05 * math.cos(a), hz - 0.02 + 0.05 * math.sin(a)) for a in [i * math.pi / 3 for i in range(6)]])
+                holes.append([(cx + dx + 0.05 * math.cos(a), hz - 0.02 + 0.05 * math.sin(a)) for a in [i * 2 * math.pi / nd for i in range(nd)]])
         x = xe
         k += 1
     outline.append((x1, ztop))
@@ -1002,7 +1076,7 @@ def build_valance(x0, x1, y, ztop, rng, h=0.78, step=0.8):
     cu.dimensions = "2D"
     cu.fill_mode = "BOTH"
     cu.extrude = 0.05
-    cu.bevel_depth = 0.015
+    cu.bevel_depth = VALANCE_BEVEL
     cu.bevel_resolution = 0
     cu.resolution_u = 1
     for loop in [outline] + holes:

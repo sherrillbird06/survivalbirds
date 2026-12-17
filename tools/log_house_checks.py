@@ -1,6 +1,6 @@
 """Checks for the v2 log house test piece (SHEET: BLENDER BUILD QUALITY C3-C4).
 
-    python tools/log_house_checks.py [round_label]
+    python tools/log_house_checks.py [round_label] [whole]
 
 Reads assets/blender/previews/loghouse_v2/C1..C5.png and C1_mask_surround.png, and the Tomsk photo.
 Writes the comparison sheets (photo crop left, render right) and C1_overlay.png (photo and render
@@ -22,6 +22,9 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREV = os.path.join(ROOT, "assets", "blender", "previews", "loghouse_v2")
+# the whole house (Part 2): python tools/log_house_checks.py <label> whole
+if len(sys.argv) > 2 and sys.argv[2] == "whole":
+    PREV = os.path.join(ROOT, "assets", "blender", "previews", "loghouse_v2_whole")
 PHOTO = os.path.join(ROOT, "docs", "references", "suburbs", "4-two-storey-log-row-tomsk.jpg")
 
 # photo regions (pixels in the 1280 x 853 photo)
@@ -31,6 +34,10 @@ PHOTO = os.path.join(ROOT, "docs", "references", "suburbs", "4-two-storey-log-ro
 # the fitted C1 camera (render/c1_fit.txt).
 WALL = (712, 455, 770, 700)
 WALL_RENDER = (708, 462, 733, 630)
+if len(sys.argv) > 2 and sys.argv[2] == "whole":
+    # whole-house C1 frames the house wider; that box lands on the front door. Logs only, left of the
+    # ground-floor window, between the downpipe and the surround
+    WALL_RENDER = (486, 440, 512, 640)
 SURROUND_BOX = (492, 318, 708, 738)  # the ground-floor window's surround
 CROPS = {                            # the photo crop shown beside each render
     "C1": (0, 0, 1280, 853),

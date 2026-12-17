@@ -59,6 +59,10 @@ def link(ob, collection=None):
     return ob
 
 
+# ring spacing along a board (the whole house raises it to fit its triangle budget)
+RING_STEP = 1.2
+
+
 def box_object(name, size, rng, noise=0.05, lean_deg=1.0, bevel=0.03, segments=2, subdiv=(1, 1, 1), collection=None):
     """An irregular board or beam: a subdivided box with edge noise (A1: 4-8% of its smallest size,
     as a fraction of `noise`), a small lean/bow, bevelled edges. Origin at its centre."""
@@ -66,7 +70,7 @@ def box_object(name, size, rng, noise=0.05, lean_deg=1.0, bevel=0.03, segments=2
     la = max(range(3), key=lambda k: size[k])  # long axis
     ca, cb = [k for k in range(3) if k != la]
     length = size[la]
-    n = max(1, int(round(length / 1.2)))  # rings along the length only (no grid on the faces)
+    n = max(1, int(round(length / RING_STEP)))  # rings along the length only (no grid on the faces)
     bm = bmesh.new()
     ph = [rng.uniform(0, 6.283) for _ in range(8)]
     bow = rng.uniform(-0.004, 0.004) * length  # a slight bow along the length

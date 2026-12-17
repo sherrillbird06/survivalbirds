@@ -18,6 +18,7 @@ import bpy
 
 SET_SIZE = {"LH_Logs": 4096, "LH_Roof": 2048, "LH_Trim": 2048, "LH_Plinth": 1024, "LH_Glass": 1024, "LH_Metal": 512}
 TRI_LIMIT = 19000
+FBX_NAME = "LogHouseV2_Test.fbx"
 
 
 def model_objects():
@@ -109,7 +110,7 @@ def export_all(root, tex, export):
         ob.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.export_scene.fbx(
-        filepath=os.path.join(export, "LogHouseV2_Test.fbx"), use_selection=True, object_types={"MESH"},
+        filepath=os.path.join(export, FBX_NAME), use_selection=True, object_types={"MESH"},
         apply_unit_scale=True, global_scale=1.0, axis_forward="-Z", axis_up="Y", mesh_smooth_type="FACE",
         path_mode="STRIP", bake_space_transform=False,
     )

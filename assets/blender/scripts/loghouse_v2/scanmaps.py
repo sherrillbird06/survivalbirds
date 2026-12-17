@@ -255,13 +255,17 @@ def _panel_tile(src, t, xs, ys):
     eave = 1 <= t <= 7
     lifted = t == 0
     g = scan(src, "green_metal_rust", "diff")
-    paint = grade(sample(g, xs + off[0], ys + off[1])[..., :3], (62, 82, 58), 0.8)
+    # whole-house review: the roof read toy-bright mint under the open sky; 20 years unpainted, the
+    # green has chalked to a dull grey olive, darker and patchy (palette: dark olive, forest green)
+    paint = grade(sample(g, xs + off[0], ys + off[1])[..., :3], (50, 60, 48), 0.5)
+    fade = T.sample(breakup(scan(src, "rusty_metal_02", "disp"))[..., None], xs * 0.15 + t * 61, ys * 0.15)[..., 0]
+    paint = lerp(paint, paint * C((112, 112, 104)) / C((62, 70, 56)) * 0.62, np.clip(fade - 0.35, 0, 1)[..., None])
     pn = sample(scan(src, "green_metal_rust", "nor_gl"), xs + off[0], ys + off[1])[..., :3]
-    pr = 0.5 + 0.45 * sample(scan(src, "green_metal_rust", "rough"), xs + off[0], ys + off[1])[..., 0]  # chalked old paint
+    pr = 0.66 + 0.32 * sample(scan(src, "green_metal_rust", "rough"), xs + off[0], ys + off[1])[..., 0]  # chalked old paint
     seam = np.exp(-np.minimum(ux, 2.0 - ux) / 0.13)
     lap = np.exp(-(5.0 - sv) / 0.35) + np.exp(-sv / 0.3) * 0.6
     drip = np.exp(-sv / 0.5) if (eave or lifted) else 0.0
-    base = 0.15 if lifted else (0.1 if eave else 0.03)
+    base = 0.2 if lifted else (0.16 if eave else 0.09)
     seam_bd = T.sample(breakup(scan(src, "rusty_metal_02", "disp"))[..., None], ys * 0.4 + t * 137, xs * 0.4)[..., 0]
     cause = base + 0.45 * seam * (0.3 + 1.4 * seam_bd) + 0.3 * lap + 0.6 * drip
     if lifted:
@@ -412,7 +416,9 @@ def make_plinth(src, tex, objs, size=1024):
     lh = T.sample(scan(src, "forest_leaves_04", "disp"), P[..., 0] * PX, P[..., 1] * PX)[..., 0]
     lr = T.sample(scan(src, "forest_leaves_04", "rough"), P[..., 0] * PX, P[..., 1] * PX)[..., 0]
     sc = grade(lc, (70, 58, 44), 0.7)
-    near = smoothstep(1.2, 0.0, np.minimum(np.abs(P[..., 0] + 0.15), np.abs(P[..., 1] + 0.15)))
+    wall_dist = getattr(L, "wall_dist", None)
+    dw = wall_dist(P) if wall_dist else np.minimum(np.abs(P[..., 0] + 0.15), np.abs(P[..., 1] + 0.15))
+    near = smoothstep(1.2, 0.0, dw)
     sc = sc * (1 - 0.25 * near)[..., None]  # wetter against the wall, where the roof drips
     col = np.where(soil[..., None], sc, col)
     rough = np.where(soil, lr, rough)
@@ -430,10 +436,11 @@ def make_metal(src, tex, objs, size=512):
     gh = tri(scan(src, "green_metal_rust", "disp"), P, N)[..., 0]
     gr = 0.55 + 0.4 * tri(scan(src, "green_metal_rust", "rough"), P, N)[..., 0]  # chalked old paint
     joint = np.zeros_like(z)
-    for zc in (2.6, 5.6, 8.6, 11.4):
+    z_top = L.EAVE_SOFFIT_Z - 3.0
+    for zc in [2.6 + 3.0 * i for i in range(int((z_top - 2.6) / 3.0) + 1)]:
         joint = np.maximum(joint, np.exp(-((z - zc) / 0.25) ** 2))
     joint = np.maximum(joint, smoothstep(1.9, 1.0, z))
-    joint = np.maximum(joint, smoothstep(11.5, 12.1, z) * 0.7)
+    joint = np.maximum(joint, smoothstep(z_top - 0.5, z_top + 0.1, z) * 0.7)
     rc = tri(scan(src, "rusty_metal_02", "diff"), P, N)[..., :3]
     bd = tri(breakup(scan(src, "rusty_metal_02", "disp"))[..., None], P * 1.5, N)[..., 0]
     rm = smoothstep(0.5, 0.58, 0.7 * joint + 0.45 * (bd - 0.5) + 0.08)

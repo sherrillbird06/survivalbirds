@@ -370,6 +370,25 @@ def make_glass(tex, objs, size=1024):
     col = np.where(cur[..., None], cc, col)
     rough = np.where(cur, 0.96, rough)
     height = np.where(cur, 0.2 * fbm(x * 30, z * 30, octaves=2, seed=63), height)
+    # whole house: the water damage under the roof hole (15 ceiling, 16 floor), alpha-cut overlays
+    # on the interior's own ceiling and floor; a ring where the water spread, mould in its middle
+    r = np.hypot((x + 13.0) / 2.4, (y + 5.0) / 2.7)
+    wob = fbm(x * 1.5, y * 1.5, octaves=3, seed=65) - 0.5
+    blot = smoothstep(0.95, 0.35, r + 0.3 * wob)
+    ring = np.exp(-((r + 0.3 * wob - 0.82) / 0.06) ** 2)
+    mould = smoothstep(0.55, 0.7, fbm(x * 6, y * 6, octaves=3, seed=66)) * smoothstep(0.85, 0.2, r)
+    ceil_st = kind == 15
+    sc = lerp(C((96, 76, 50)), C((30, 28, 22)), mould[..., None])
+    sc = lerp(sc, C((70, 52, 34)), (ring * 0.7)[..., None])
+    col = np.where(ceil_st[..., None], sc, col)
+    alpha = np.where(ceil_st, np.clip(blot * 0.5 + ring * 0.6 + mould * 0.5, 0, 0.95), alpha)
+    rough = np.where(ceil_st, 0.9, rough)
+    floor_st = kind == 16
+    boards = 0.5 + 0.5 * np.sin(x * 2 * math.pi / 0.55)
+    fc = lerp(C((34, 28, 22)), C((26, 22, 18)), (boards * 0.5)[..., None])
+    col = np.where(floor_st[..., None], fc, col)
+    alpha = np.where(floor_st, np.clip(blot * 0.85, 0, 0.9), alpha)
+    rough = np.where(floor_st, 0.35 + 0.5 * (1 - blot), rough)
     return save_set(tex, "LH_Glass", col, rough, height=height, alpha=alpha, strength=1.0, valid=valid)
 
 
@@ -395,7 +414,15 @@ def build_material(mat_name, paths, alpha=False):
         return n
 
     c = img("color", False)
-    _link(nt, c.outputs["Color"], bs.inputs["Base Color"])
+    # SurfaceAppearance.Color in Studio: the object colour multiplies the map (white = none)
+    oi = nt.nodes.new("ShaderNodeObjectInfo")
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MULTIPLY"
+    mix.inputs["Factor"].default_value = 1.0
+    _link(nt, c.outputs["Color"], mix.inputs[6])
+    _link(nt, oi.outputs["Color"], mix.inputs[7])
+    _link(nt, mix.outputs[2], bs.inputs["Base Color"])
     if alpha:
         _link(nt, c.outputs["Alpha"], bs.inputs["Alpha"])
     r = img("rough", True)
@@ -411,7 +438,13 @@ def build_material(mat_name, paths, alpha=False):
 
 
 def objects_with(mat_name):
-    return [o for o in bpy.data.objects if o.type == "MESH" and o.data.materials and o.data.materials[0] and o.data.materials[0].name == mat_name]
+    """Objects to bake for a set: instances (whole house: linked copies of a kit master) are left out,
+    their master carries the unwrap."""
+    return [o for o in bpy.data.objects if o.type == "MESH" and o.data.materials and o.data.materials[0] and o.data.materials[0].name == mat_name
+            and "lh_instance" not in o and not o.name.startswith("RenderOnly_")]
+
+
+SIZES = {}  # set size per material set (the whole house raises the unique-unwrap sets)
 
 
 def make_all(root, src, tex, only=None):
@@ -425,10 +458,10 @@ def make_all(root, src, tex, only=None):
     jobs = {
         "LH_Logs": lambda: SM.make_logs(src, tex),
         "LH_Roof": lambda: SM.make_roof(src, tex),
-        "LH_Trim": lambda: SM.make_trim(src, tex, objects_with("LH_Trim")),
-        "LH_Plinth": lambda: SM.make_plinth(src, tex, objects_with("LH_Plinth")),
-        "LH_Glass": lambda: make_glass(tex, objects_with("LH_Glass")),
-        "LH_Metal": lambda: SM.make_metal(src, tex, objects_with("LH_Metal")),
+        "LH_Trim": lambda: SM.make_trim(src, tex, objects_with("LH_Trim"), size=SIZES.get("LH_Trim", 2048)),
+        "LH_Plinth": lambda: SM.make_plinth(src, tex, objects_with("LH_Plinth"), size=SIZES.get("LH_Plinth", 1024)),
+        "LH_Glass": lambda: make_glass(tex, objects_with("LH_Glass"), size=SIZES.get("LH_Glass", 1024)),
+        "LH_Metal": lambda: SM.make_metal(src, tex, objects_with("LH_Metal"), size=SIZES.get("LH_Metal", 512)),
     }
     for name, fn in jobs.items():
         if only and name not in only:

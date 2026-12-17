@@ -1,0 +1,355 @@
+{
+ "differences": [
+  [
+   "roof",
+   "unit 0: a rust hole over the front bedroom and the eave-corner sheet lifted by wind; unit 1: intact iron, a bent aerial on its ridge"
+  ],
+  [
+   "surround paint",
+   "unit 0: the photo's cream; unit 1: faded pale blue (SurfaceAppearance.Color 0.80 0.87 0.90)"
+  ],
+  [
+   "surround damage",
+   "unit 0: one crest split and fallen; unit 1: one apron and pendant gone"
+  ],
+  [
+   "glass",
+   "unit 1 has more boarded and missing panes (variant mix per window, listed in placements.json)"
+  ],
+  [
+   "moss",
+   "unit 0: 2 wet mossy bottom courses; unit 1: 3"
+  ],
+  [
+   "sagging course",
+   "unit 1: front course 8 sags 0.14 mid-length where the log under it has rotted"
+  ],
+  [
+   "downpipe",
+   "unit 0: whole; unit 1: broken off at 5.5 studs, the lower length lying in the soil"
+  ],
+  [
+   "door",
+   "unit 0: open 85 degrees; unit 1: hanging off its top hinge, open 72 degrees and dropped 4 degrees"
+  ],
+  [
+   "porch canopy",
+   "unit 0: on two posts; unit 1: its right post gone, the canopy sagging on that side"
+  ],
+  [
+   "chimney",
+   "unit 0: whole; unit 1: top courses fallen, one corner open"
+  ],
+  [
+   "valance",
+   "unit 0: 2 bays broken; unit 1: 4 bays broken"
+  ],
+  [
+   "gable",
+   "unit 0: one gable board missing; unit 1: a louvred attic vent"
+  ]
+ ],
+ "wear": [
+  [
+   "log walls, south (front) faces, upper courses",
+   "sun and rain faces",
+   "silver-grey (clean strips, silver 0.85)"
+  ],
+  [
+   "logs under the eaves, top 2 courses",
+   "sheltered by the deep eave",
+   "browner, less grey (sheltered strips)"
+  ],
+  [
+   "bottom 2-3 courses all round",
+   "splash zone to about 3 studs, more on unit 1 and the north side",
+   "dark, wet, moss in the joints (wet strips)"
+  ],
+  [
+   "lowest north course, unit 0's left half",
+   "north, never dries",
+   "rot strip"
+  ],
+  [
+   "course under each window",
+   "rain off the sill",
+   "a darker streak below the sill (sill strips at the window's u)"
+  ],
+  [
+   "tow in the joints",
+   "old caulking",
+   "dark, fuller in places, loose strands near the door"
+  ],
+  [
+   "casing boards",
+   "rain off the cap, splash at the foot",
+   "streaks down from the cap, soil and flaking at the foot, one board pulled loose by frost"
+  ],
+  [
+   "surround paint",
+   "weather side and horizontal tops",
+   "flaking to grey wood on tops, edges and the apron where rain sits"
+  ],
+  [
+   "roof iron",
+   "seams, laps, the eave edge, round the chimneys",
+   "rust worst at seams and the drip edge; the lifted sheet rusted through"
+  ],
+  [
+   "roof hole, unit 0 front slope",
+   "where the lifted sheet let water in for years",
+   "iron rusted through, deck boards rotted and broken"
+  ],
+  [
+   "bedroom ceiling under the hole, unit 0",
+   "water through the attic",
+   "brown ring stain and black mould on the ceiling, wet dark boards on the floor under it"
+  ],
+  [
+   "glass",
+   "stones, frost, a sagging sash",
+   "cracks from the lower corner, panes missing with shards in the putty, boards nailed over"
+  ],
+  [
+   "plinth",
+   "ground water and splash",
+   "plaster washed off the top, damp dark band low, soil banked against it"
+  ],
+  [
+   "downpipe, unit 1",
+   "ice in the pipe",
+   "split and broken off, the lower length lying in the soil"
+  ],
+  [
+   "chimney, unit 1",
+   "frost in the mortar",
+   "top courses fallen, render cracked off"
+  ]
+ ],
+ "windows": [
+  {
+   "face": "U0S",
+   "u": 4.25,
+   "v0": 4.2,
+   "surround": "full",
+   "glass": 0,
+   "unit": 0
+  },
+  {
+   "face": "U0S",
+   "u": 12.75,
+   "v0": 4.2,
+   "surround": "full",
+   "glass": 3,
+   "unit": 0
+  },
+  {
+   "face": "U0S",
+   "u": 4.25,
+   "v0": 14.6,
+   "surround": "full",
+   "glass": 1,
+   "unit": 0
+  },
+  {
+   "face": "U0S",
+   "u": 8.5,
+   "v0": 14.6,
+   "surround": "broken_crown",
+   "glass": 1,
+   "unit": 0
+  },
+  {
+   "face": "U0S",
+   "u": 12.75,
+   "v0": 14.6,
+   "surround": "full",
+   "glass": 1,
+   "unit": 0
+  },
+  {
+   "face": "U0N",
+   "u": 8.5,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 0,
+   "unit": 0
+  },
+  {
+   "face": "U0N",
+   "u": 12.75,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 3,
+   "unit": 0
+  },
+  {
+   "face": "U0N",
+   "u": 4.25,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 1,
+   "unit": 0
+  },
+  {
+   "face": "U0N",
+   "u": 8.5,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 3,
+   "unit": 0
+  },
+  {
+   "face": "U0N",
+   "u": 12.75,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 3,
+   "unit": 0
+  },
+  {
+   "face": "U0W",
+   "u": 6.6,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 0,
+   "unit": 0
+  },
+  {
+   "face": "U0W",
+   "u": 15.4,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 3,
+   "unit": 0
+  },
+  {
+   "face": "U0W",
+   "u": 6.6,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 0,
+   "unit": 0
+  },
+  {
+   "face": "U0W",
+   "u": 15.4,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 1,
+   "unit": 0
+  },
+  {
+   "face": "U1S",
+   "u": 4.25,
+   "v0": 4.2,
+   "surround": "full",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1S",
+   "u": 12.75,
+   "v0": 4.2,
+   "surround": "full",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1S",
+   "u": 4.25,
+   "v0": 14.6,
+   "surround": "full",
+   "glass": 0,
+   "unit": 1
+  },
+  {
+   "face": "U1S",
+   "u": 8.5,
+   "v0": 14.6,
+   "surround": "no_apron",
+   "glass": 1,
+   "unit": 1
+  },
+  {
+   "face": "U1S",
+   "u": 12.75,
+   "v0": 14.6,
+   "surround": "full",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1N",
+   "u": 8.5,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 0,
+   "unit": 1
+  },
+  {
+   "face": "U1N",
+   "u": 12.75,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 0,
+   "unit": 1
+  },
+  {
+   "face": "U1N",
+   "u": 4.25,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1N",
+   "u": 8.5,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1N",
+   "u": 12.75,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 0,
+   "unit": 1
+  },
+  {
+   "face": "U1E",
+   "u": 6.6,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 3,
+   "unit": 1
+  },
+  {
+   "face": "U1E",
+   "u": 15.4,
+   "v0": 4.2,
+   "surround": "plain",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1E",
+   "u": 6.6,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 2,
+   "unit": 1
+  },
+  {
+   "face": "U1E",
+   "u": 15.4,
+   "v0": 14.6,
+   "surround": "plain",
+   "glass": 2,
+   "unit": 1
+  }
+ ]
+}
