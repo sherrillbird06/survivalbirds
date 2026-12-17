@@ -97,7 +97,7 @@ function SkyController.start()
 	end
 	local forest, forestTarget = 0, 0
 	local nextTick, nextDistrict = 0, 0
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledSky(dt: number)
 		local now = os.clock()
 		if now >= nextDistrict then
 			nextDistrict = now + DISTRICT_CHECK
@@ -129,6 +129,11 @@ function SkyController.start()
 		if flash > 0 then
 			flash = math.max(0, flash - dt / FLASH_FADE)
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Sky")
+		profiledSky(dt)
+		debug.profileend()
 	end)
 end
 

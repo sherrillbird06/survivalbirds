@@ -383,7 +383,11 @@ end
 
 function VfxController.start()
 	folder.Parent = Workspace.CurrentCamera
-	RunService.RenderStepped:Connect(updateStreaks)
+	RunService.RenderStepped:Connect(function(dt: number)
+		debug.profilebegin("AG_Vfx")
+		updateStreaks(dt)
+		debug.profileend()
+	end)
 end
 
 return VfxController

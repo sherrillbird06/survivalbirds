@@ -398,12 +398,17 @@ function TradeController.start()
 		end
 	end)
 	local elapsed = 0
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledTrade(dt: number)
 		elapsed += dt
 		if elapsed >= 0.5 then
 			elapsed = 0
 			updatePrompts()
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Trade")
+		profiledTrade(dt)
+		debug.profileend()
 	end)
 end
 

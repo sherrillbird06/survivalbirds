@@ -166,7 +166,7 @@ function MeleeController.start()
 			SoundController.playAt("Draw", root.Position)
 		end
 	end)
-	RunService.RenderStepped:Connect(function(dt: number)
+	local function profiledMelee(dt: number)
 		for _, instance in CollectionService:GetTagged(tag) do
 			local tool = instance:FindFirstChildOfClass("Tool")
 			if tool == nil or blades[tool] then
@@ -194,6 +194,11 @@ function MeleeController.start()
 			blade.last = relative
 			blade.trail.Enabled = last ~= nil and dt > 0 and (relative - last).Magnitude / dt > TRAIL_SPEED
 		end
+	end
+	RunService.RenderStepped:Connect(function(dt: number)
+		debug.profilebegin("AG_Melee")
+		profiledMelee(dt)
+		debug.profileend()
 	end)
 end
 

@@ -1009,7 +1009,7 @@ function CreatureService.start()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function()
+	local function profiledCreature()
 		local now = os.clock()
 		local players = playerCharacters()
 		local combatants = Hostility.living() -- think() keeps the humans
@@ -1023,6 +1023,11 @@ function CreatureService.start()
 			end
 			step(pack, now)
 		end
+	end
+	RunService.Heartbeat:Connect(function()
+		debug.profilebegin("AG_Creature")
+		profiledCreature()
+		debug.profileend()
 	end)
 end
 

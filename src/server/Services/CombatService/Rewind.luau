@@ -62,7 +62,7 @@ end
 
 function Rewind.start()
 	local acc = 0
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledRewind(dt: number)
 		acc += dt
 		if acc < STEP then
 			return
@@ -85,6 +85,11 @@ function Rewind.start()
 				end
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Rewind")
+		profiledRewind(dt)
+		debug.profileend()
 	end)
 end
 

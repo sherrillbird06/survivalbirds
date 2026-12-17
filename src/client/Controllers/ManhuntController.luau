@@ -771,11 +771,16 @@ function ManhuntController.start()
 		Enum.KeyCode.M
 	)
 	local nextUpdate = 0
-	RunService.RenderStepped:Connect(function()
+	local function profiledManhunt()
 		if isOpen and os.clock() >= nextUpdate then
 			nextUpdate = os.clock() + 0.25
 			updateYou()
 		end
+	end
+	RunService.RenderStepped:Connect(function()
+		debug.profilebegin("AG_Manhunt")
+		profiledManhunt()
+		debug.profileend()
 	end)
 end
 

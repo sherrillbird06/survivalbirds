@@ -289,7 +289,7 @@ function AiService.start()
 		end
 	end)
 
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledAi(dt: number)
 		local now = os.clock()
 		local players = playerCharacters()
 		local combatants = Hostility.living() -- Perception keeps only the ones hostile to each agent
@@ -304,6 +304,11 @@ function AiService.start()
 				Agent.step(agent, dt, now)
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Ai")
+		profiledAi(dt)
+		debug.profileend()
 	end)
 end
 

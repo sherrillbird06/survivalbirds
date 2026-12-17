@@ -388,11 +388,16 @@ function ClipController.start()
 			play(beat, Clips.FIRE_FADE, Clips.TIMES[beat], "Block")
 		end
 	end)
-	RunService.RenderStepped:Connect(function()
+	local function profiledClip()
 		stepGuard()
 		stepWatch()
 		stepMask()
 		stepHolster()
+	end
+	RunService.RenderStepped:Connect(function()
+		debug.profilebegin("AG_Clip")
+		profiledClip()
+		debug.profileend()
 	end)
 	local function spawned(character: Model)
 		maskSeen = character:GetAttribute("MaskSwapAt") -- a respawn's issued mask just appears

@@ -165,7 +165,7 @@ function HudController.start()
 	end
 
 	local faded = -1
-	RunService.RenderStepped:Connect(function(dt: number)
+	local function profiledHud(dt: number)
 		local now = os.clock()
 		local armed = WeaponController.getEquipped() ~= nil
 		local activity = math.max(WeaponController.getLastActivity(), hurtAt, changedAt)
@@ -184,6 +184,11 @@ function HudController.start()
 		for _, update in updates do
 			update(dt)
 		end
+	end
+	RunService.RenderStepped:Connect(function(dt: number)
+		debug.profilebegin("AG_Hud")
+		profiledHud(dt)
+		debug.profileend()
 	end)
 end
 

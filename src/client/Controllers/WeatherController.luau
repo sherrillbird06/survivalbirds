@@ -435,7 +435,7 @@ function WeatherController.start()
 		end
 	end
 
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledWeather(dt: number)
 		local cam = Workspace.CurrentCamera
 		if cam == nil then
 			return
@@ -466,6 +466,11 @@ function WeatherController.start()
 		local level = inside * (1 - under)
 		fade(rain, amounts.rain * level, dt)
 		fade(wind, amounts.wind * level, dt)
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Weather")
+		profiledWeather(dt)
+		debug.profileend()
 	end)
 end
 

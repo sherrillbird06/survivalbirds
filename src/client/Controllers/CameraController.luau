@@ -426,7 +426,11 @@ function CameraController.start()
 	if player.Character then
 		task.spawn(onCharacterAdded, player.Character)
 	end
-	RunService:BindToRenderStep("AG_Camera", Enum.RenderPriority.Camera.Value + 1, update)
+	RunService:BindToRenderStep("AG_Camera", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+		debug.profilebegin("AG_Camera")
+		update(dt)
+		debug.profileend()
+	end)
 end
 
 return CameraController

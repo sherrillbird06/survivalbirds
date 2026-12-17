@@ -520,7 +520,11 @@ function WeaponController.start()
 	if player.Character then
 		task.spawn(onCharacterAdded, player.Character)
 	end
-	RunService:BindToRenderStep("AG_Weapon", Enum.RenderPriority.Camera.Value + 2, step)
+	RunService:BindToRenderStep("AG_Weapon", Enum.RenderPriority.Camera.Value + 2, function(dt: number)
+		debug.profilebegin("AG_Weapon")
+		step(dt)
+		debug.profileend()
+	end)
 end
 
 return WeaponController

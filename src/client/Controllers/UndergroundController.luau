@@ -38,7 +38,7 @@ function UndergroundController.start()
 	if world and world:IsA("SoundGroup") then
 		rumble.SoundGroup = world
 	end
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledUnderground(dt: number)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local down = root ~= nil and root:IsA("BasePart") and root.Position.Y < BELOW
@@ -58,6 +58,11 @@ function UndergroundController.start()
 		if math.abs(blend - target) < 0.01 then
 			blend = target
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Underground")
+		profiledUnderground(dt)
+		debug.profileend()
 	end)
 end
 

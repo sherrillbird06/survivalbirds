@@ -168,7 +168,7 @@ function FoliageController.start()
 	-- rays see the world, not the plants or the player
 	rays.FilterDescendantsInstances = { folder }
 	local radius = Foliage.RADIUS
-	RunService.Heartbeat:Connect(function()
+	local function profiledFoliage()
 		local camera = Workspace.CurrentCamera
 		if camera == nil then
 			return
@@ -198,6 +198,11 @@ function FoliageController.start()
 				end
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function()
+		debug.profilebegin("AG_Foliage")
+		profiledFoliage()
+		debug.profileend()
 	end)
 end
 

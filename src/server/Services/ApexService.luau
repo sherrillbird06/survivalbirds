@@ -433,7 +433,7 @@ function ApexService.start()
 
 	task.delay(Map.APEX_FIRST_SPAWN, spawnBoss)
 	local thinkAt = 0
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledApex(dt: number)
 		local current = boss
 		if current == nil or current.humanoid.Health <= 0 then
 			return
@@ -444,6 +444,11 @@ function ApexService.start()
 			think(current, now)
 		end
 		Flight.step(current.flyer, current.goal, speedFor(current), dt)
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Apex")
+		profiledApex(dt)
+		debug.profileend()
 	end)
 end
 

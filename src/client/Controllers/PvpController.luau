@@ -434,7 +434,7 @@ function PvpController.start()
 	markerFolder = guis
 
 	local nextMarkers = 0
-	RunService.RenderStepped:Connect(function()
+	local function profiledPvp()
 		local t = now()
 		for _, id in landingOrder do
 			stage(landings[id], t)
@@ -445,6 +445,11 @@ function PvpController.start()
 			updateLandingMarkers()
 			updateAttachPrompt()
 		end
+	end
+	RunService.RenderStepped:Connect(function()
+		debug.profilebegin("AG_Pvp")
+		profiledPvp()
+		debug.profileend()
 	end)
 	player.CharacterAdded:Connect(mountAttachPrompt)
 	if player.Character then

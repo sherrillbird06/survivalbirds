@@ -95,7 +95,7 @@ end
 function BreathController.start()
 	local nextScan = 0
 	local near: { Model } = {}
-	RunService.Heartbeat:Connect(function()
+	local function profiledBreath()
 		local camera = Workspace.CurrentCamera
 		if camera == nil then
 			return
@@ -156,6 +156,11 @@ function BreathController.start()
 				b.emitter:Emit(if masked then 2 else 3)
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function()
+		debug.profilebegin("AG_Breath")
+		profiledBreath()
+		debug.profileend()
 	end)
 end
 

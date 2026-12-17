@@ -23,6 +23,29 @@ local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 
 local Build = {}
 
+-- Areas whose map models stream whole (Atomic). A Default-mode model reaches every client as an
+-- empty shell wherever its parts are, and the render thread walks every shell each frame: the
+-- Suburbs held 82,426 of them, the biggest cost in its frame (job 2,
+-- docs/superpowers/plans/2026-12-16-suburbs-frame-time.md). Road pieces already stream whole
+-- everywhere (RoadDressing); the North and SouthEast follow here once the owner says so.
+Build.WHOLE = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
+
+-- Sets every Default-mode model under `root` (not `root` itself) to stream whole. Models already
+-- given a mode (Persistent zones, Atomic road pieces) keep it. Returns how many changed.
+function Build.streamWhole(root: Instance): number
+	local changed = 0
+	for i, descendant in root:GetDescendants() do
+		if descendant:IsA("Model") and descendant.ModelStreamingMode == Enum.ModelStreamingMode.Default then
+			descendant.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			changed += 1
+		end
+		if i % 100000 == 0 then
+			task.wait() -- a live build hands the server back, as its stages do
+		end
+	end
+	return changed
+end
+
 -- Builds Workspace.Map and Workspace.MapZones for `area`. Returns a one-line timing report.
 function Build.run(area: Areas.AreaId): string
 	assert(Areas.LIST[area] and Areas.LIST[area].rect, `[MapService] {area} has no surface to build`)
@@ -115,6 +138,11 @@ function Build.run(area: Areas.AreaId): string
 		Edges.close(area, edges, Random.new(Map.SEED + 1))
 		edges.Parent = map
 	end)
+	if Build.WHOLE[area] then
+		timed("Whole", function()
+			Build.streamWhole(map)
+		end)
+	end
 	map:SetAttribute("Area", area)
 	local parts = 0
 	for _, descendant in map:GetDescendants() do

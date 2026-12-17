@@ -545,7 +545,7 @@ function SoundController.start()
 		track(instance)
 	end
 	local last, lastSpace = 0, 0
-	RunService.Heartbeat:Connect(function()
+	local function profiledSound()
 		stepReload()
 		stepMask()
 		local now = os.clock()
@@ -557,6 +557,11 @@ function SoundController.start()
 			lastSpace = now
 			stepSpace()
 		end
+	end
+	RunService.Heartbeat:Connect(function()
+		debug.profilebegin("AG_Sound")
+		profiledSound()
+		debug.profileend()
 	end)
 end
 

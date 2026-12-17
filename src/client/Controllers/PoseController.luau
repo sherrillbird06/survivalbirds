@@ -256,14 +256,19 @@ function PoseController.start()
 	end)
 
 	-- Take last frame's offsets out before the Animator writes this frame's pose...
-	RunService.PreAnimation:Connect(function()
+	local function profiledPosePreAnimation()
 		for _, poser in posers do
 			poser:remove()
 		end
+	end
+	RunService.PreAnimation:Connect(function()
+		debug.profilebegin("AG_Pose_PreAnimation")
+		profiledPosePreAnimation()
+		debug.profileend()
 	end)
 
 	-- ...and layer this frame's offsets on top of it afterwards.
-	RunService.PreSimulation:Connect(function(dt: number)
+	local function profiledPosePreSimulation(dt: number)
 		local camera = Workspace.CurrentCamera
 		local origin = if camera then camera.CFrame.Position else Vector3.zero
 		for model, poser in posers do
@@ -277,6 +282,11 @@ function PoseController.start()
 			end
 		end
 		sendAim()
+	end
+	RunService.PreSimulation:Connect(function(dt: number)
+		debug.profilebegin("AG_Pose_PreSimulation")
+		profiledPosePreSimulation(dt)
+		debug.profileend()
 	end)
 end
 

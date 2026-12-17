@@ -132,7 +132,7 @@ local function status(): string
 end
 
 local connection: RBXScriptConnection
-connection = RunService.RenderStepped:Connect(function(dt: number)
+local function profiledLoader(dt: number)
 	local elapsed = os.clock() - started
 	local goal = target()
 	-- ease toward the goal, never back
@@ -147,4 +147,9 @@ connection = RunService.RenderStepped:Connect(function(dt: number)
 			LoadingScreen.dismiss(screen, FADE_SECONDS)
 		end)
 	end
+end
+connection = RunService.RenderStepped:Connect(function(dt: number)
+	debug.profilebegin("AG_Loader")
+	profiledLoader(dt)
+	debug.profileend()
 end)

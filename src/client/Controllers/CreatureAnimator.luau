@@ -290,7 +290,7 @@ function CreatureAnimator.start()
 		track(instance)
 	end
 
-	RunService.PreSimulation:Connect(function(dt: number)
+	local function profiledCreatureAnimator(dt: number)
 		local camera = Workspace.CurrentCamera
 		local origin = if camera then camera.CFrame.Position else Vector3.zero
 		for model, rig in rigs do
@@ -300,6 +300,11 @@ function CreatureAnimator.start()
 				step(rig, dt)
 			end
 		end
+	end
+	RunService.PreSimulation:Connect(function(dt: number)
+		debug.profilebegin("AG_CreatureAnimator")
+		profiledCreatureAnimator(dt)
+		debug.profileend()
 	end)
 end
 

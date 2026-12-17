@@ -200,7 +200,7 @@ function TravelController.start()
 			setTeleportScreen(state.label)
 		end
 	end)
-	RunService.Heartbeat:Connect(function()
+	local function profiledTravel()
 		local text = banner
 		if text == nil then
 			return
@@ -215,6 +215,11 @@ function TravelController.start()
 		text.Text = if left > 0
 			then `TO {state.label} · LEAVING IN {left} · {state.riders} ABOARD`
 			else `TO {state.label} · LEAVING`
+	end
+	RunService.Heartbeat:Connect(function()
+		debug.profilebegin("AG_Travel")
+		profiledTravel()
+		debug.profileend()
 	end)
 end
 

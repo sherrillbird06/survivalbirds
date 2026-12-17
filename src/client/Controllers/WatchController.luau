@@ -411,7 +411,7 @@ function WatchController.start()
 	end
 	CameraController.setInspect(readingView)
 
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledWatch(dt: number)
 		local now = os.clock()
 		local camera = Workspace.CurrentCamera
 		local eye = if camera then camera.CFrame.Position else Vector3.zero
@@ -431,6 +431,11 @@ function WatchController.start()
 			end
 			lastFilter = seconds
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Watch")
+		profiledWatch(dt)
+		debug.profileend()
 	end)
 	player.CharacterAdded:Connect(function()
 		lastFilter = -1

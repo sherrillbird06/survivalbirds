@@ -112,7 +112,11 @@ local function step()
 end
 
 function GaitController.start()
-	RunService.RenderStepped:Connect(step)
+	RunService.RenderStepped:Connect(function()
+		debug.profilebegin("AG_Gait")
+		step()
+		debug.profileend()
+	end)
 	player.CharacterAdded:Connect(function()
 		table.clear(tracks) -- the old Animator went with the old character
 		loadedFor = nil

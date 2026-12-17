@@ -173,7 +173,11 @@ function ViewmodelController.init()
 end
 
 function ViewmodelController.start()
-	RunService:BindToRenderStep("AG_Viewmodel", Enum.RenderPriority.Camera.Value + 3, render)
+	RunService:BindToRenderStep("AG_Viewmodel", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
+		debug.profilebegin("AG_Viewmodel")
+		render(dt)
+		debug.profileend()
+	end)
 end
 
 return ViewmodelController

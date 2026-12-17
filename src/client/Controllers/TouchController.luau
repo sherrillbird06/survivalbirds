@@ -326,7 +326,11 @@ local function build()
 		hideDefaultJump(descendant)
 	end
 	playerGui.DescendantAdded:Connect(hideDefaultJump)
-	RunService.RenderStepped:Connect(update)
+	RunService.RenderStepped:Connect(function()
+		debug.profilebegin("AG_Touch")
+		update()
+		debug.profileend()
+	end)
 end
 
 function TouchController.start()

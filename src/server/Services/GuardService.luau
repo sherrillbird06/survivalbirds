@@ -248,7 +248,7 @@ end
 
 function GuardService.start()
 	-- posture comes back once the guard has been left alone; a gun drawn drops the guard
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledGuard(dt: number)
 		local now = os.clock()
 		for model, state in states do
 			if model.Parent == nil then
@@ -273,6 +273,11 @@ function GuardService.start()
 				publish(model, state)
 			end
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Guard")
+		profiledGuard(dt)
+		debug.profileend()
 	end)
 end
 

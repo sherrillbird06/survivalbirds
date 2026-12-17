@@ -39,7 +39,7 @@ function InjuryController.start()
 		lastHealth = -1
 		shock = 0
 	end)
-	RunService.RenderStepped:Connect(function(dt: number)
+	local function profiledInjury(dt: number)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local share = if humanoid and humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 1
@@ -72,6 +72,11 @@ function InjuryController.start()
 		grade.Brightness = -0.08 * severity * (0.7 + 0.3 * beat)
 		grade.TintColor = Color3.new(1, 1, 1)
 			:Lerp(Color3.fromRGB(255, 190, 180), math.max(0, severity - 0.6) * 1.5)
+	end
+	RunService.RenderStepped:Connect(function(dt: number)
+		debug.profilebegin("AG_Injury")
+		profiledInjury(dt)
+		debug.profileend()
 	end)
 end
 

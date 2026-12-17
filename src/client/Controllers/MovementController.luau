@@ -147,13 +147,18 @@ local function beginAction(
 	setState(action)
 	local startedAt = os.clock()
 	local connection: RBXScriptConnection
-	connection = RunService.Heartbeat:Connect(function()
+	local function profiledMovementHeartbeat()
 		local alpha = math.min((os.clock() - startedAt) / duration, 1)
 		step(alpha)
 		if alpha >= 1 then
 			endAction()
 			setState(after)
 		end
+	end
+	connection = RunService.Heartbeat:Connect(function()
+		debug.profilebegin("AG_Movement_Heartbeat")
+		profiledMovementHeartbeat()
+		debug.profileend()
 	end)
 	endCurrentAction = function()
 		connection:Disconnect()
@@ -583,7 +588,11 @@ function MovementController.start()
 	if player.Character then
 		task.spawn(onCharacterAdded, player.Character)
 	end
-	RunService.Heartbeat:Connect(update)
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Movement_Heartbeat2")
+		update(dt)
+		debug.profileend()
+	end)
 end
 
 return MovementController

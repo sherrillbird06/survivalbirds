@@ -226,7 +226,7 @@ function LootController.start()
 	container.Parent = Workspace
 	folder = container
 
-	RunService.RenderStepped:Connect(function()
+	local function profiledLoot()
 		local angle = os.clock() * SPIN_SPEED
 		local bob = math.sin(os.clock() * 2) * 0.12
 		for _, marker in markers do
@@ -236,6 +236,11 @@ function LootController.start()
 					* CFrame.Angles(0, angle, math.rad(45))
 			end
 		end
+	end
+	RunService.RenderStepped:Connect(function()
+		debug.profilebegin("AG_Loot")
+		profiledLoot()
+		debug.profileend()
 	end)
 	-- Drops outlive the owner's death, so markers are not cleared on respawn.
 end

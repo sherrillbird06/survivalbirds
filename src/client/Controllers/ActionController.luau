@@ -120,7 +120,7 @@ function ActionController.start()
 		lastFilter = -1
 		lastHealth = -1
 	end)
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledAction(dt: number)
 		local character, humanoid = alive()
 		if character == nil or humanoid == nil then
 			return
@@ -148,6 +148,11 @@ function ActionController.start()
 		if sinceWipe >= WIPE_CLEARS_AT and sinceWipe < WIPE_CLEARS_AT + 0.4 then
 			grime = math.max(0, grime - dt * 4)
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Action")
+		profiledAction(dt)
+		debug.profileend()
 	end)
 end
 

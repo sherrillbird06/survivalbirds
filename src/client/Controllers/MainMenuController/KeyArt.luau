@@ -280,11 +280,14 @@ function KeyArt.build(): Scene
 
 	local connections = {
 		RunService.PreAnimation:Connect(function()
+			debug.profilebegin("AG_KeyArt_PreAnimation")
 			for _, entry in posers do
 				entry.poser:remove()
 			end
+			debug.profileend()
 		end),
 		RunService.PreSimulation:Connect(function(dt: number)
+			debug.profilebegin("AG_KeyArt_PreSimulation")
 			for _, entry in posers do
 				entry.poser:apply(dt, {
 					stance = if entry.crouch then "Crouch" else "Stand",
@@ -293,8 +296,10 @@ function KeyArt.build(): Scene
 					armed = true,
 				})
 			end
+			debug.profileend()
 		end),
 		RunService.RenderStepped:Connect(function()
+			debug.profilebegin("AG_KeyArt_RenderStepped")
 			local t = os.clock() - started
 			local eye = ORIGIN
 				+ Vector3.new(
@@ -309,6 +314,7 @@ function KeyArt.build(): Scene
 				end
 				nextFlicker = os.clock() + rng:NextNumber(0.04, 0.6)
 			end
+			debug.profileend()
 		end),
 	}
 

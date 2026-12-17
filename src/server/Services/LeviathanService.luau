@@ -187,7 +187,7 @@ function LeviathanService.start()
 		end
 	end
 	local thinkAt = 0
-	RunService.Heartbeat:Connect(function(dt: number)
+	local function profiledLeviathan(dt: number)
 		local now = os.clock()
 		local thinking = now >= thinkAt
 		if thinking then
@@ -212,6 +212,11 @@ function LeviathanService.start()
 				face
 			)
 		end
+	end
+	RunService.Heartbeat:Connect(function(dt: number)
+		debug.profilebegin("AG_Leviathan")
+		profiledLeviathan(dt)
+		debug.profileend()
 	end)
 end
 
