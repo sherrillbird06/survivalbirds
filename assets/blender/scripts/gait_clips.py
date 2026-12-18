@@ -90,30 +90,33 @@ STAND_HIP_Y = A.pos(REST_FRAMES["LowerTorso"] @ A.c0("RightHip")).y
 SPEC = {
     "Walk": {
         "speed": 12, "frames": 38, "contact": 0.23, "centre": 0.1, "land_tilt": 12, "land_ease": 2.2, "push_tilt": 30, "push_ease": 1.5,
-        "flat": (0.2, 0.45), "reach": 0.985, "g": 19, "force": (2, 3), "width": 0.9,
+        "flat": (0.2, 0.45), "reach": 0.988, "g": 19, "force": (2, 3), "width": 0.9,
         "blend": (0.12, 0.1), "carry": (0.12, 0.08), "rise": 40, "swing_knee": (100, 0.4, 1.0),
         "swing_thigh": (54, 0.72, 1.0), "lift": (0.15, 0.8), "toe": (-14, 0.62),
-        "lean": 7, "pelvis_pitch": 1.6, "side": 0.034, "yaw": 6, "roll": 4.5, "surge": 0.02,
-        "chest_yaw": 6.8, "chest_phase": 154, "head_nod": 3,
-        "arm_lags": (0.03, 0.17, 0.25), "arm_fwd": 35, "arm_back": 31, "arm_out": 9, "arm_cross": 6, "elbow": (86, 6), "wrist": (-6, 8),
+        "lean": 12, "pelvis_pitch": 1.6, "side": 0.034, "yaw": 6, "roll": 4.5, "surge": 0.02,
+        "chest_yaw": 7.0, "chest_phase": 154, "head_nod": 3,
+        "arm_lags": (0.03, 0.22, 0.29), "arm_fwd": 24, "arm_back": 34, "arm_out": 8, "arm_in": -40, "arm_cross": 6,
+        "elbow": (87, 6.5), "wrist": (-6, 8),
     },
     "Run": {
         "speed": 21, "frames": 28, "contact": 0.19, "centre": 0.08, "land_tilt": 12, "land_ease": 2.0, "push_tilt": 32, "push_ease": 1.5,
-        "flat": (0.28, 0.42), "reach": 0.99, "g": 24, "force": (2, 3), "width": 0.92,
-        "blend": (0.12, 0.1), "carry": (0.12, 0.08), "rise": 40, "swing_knee": (120, 0.38, 1.0),
-        "swing_thigh": (53, 0.72, 1.0), "lift": (0.15, 0.8), "toe": (-16, 0.64),
-        "lean": 11, "pelvis_pitch": 2.0, "side": 0.028, "yaw": 7.0, "roll": 3.5, "surge": 0.025,
-        "chest_yaw": 7.6, "chest_phase": 165, "chest_lag": 0.16, "head_nod": 3,
-        "arm_lags": (0.0, 0.16, 0.28), "arm_fwd": 54, "arm_back": 38, "arm_out": 8, "arm_cross": 9, "elbow": (84, 12), "wrist": (-8, 10),
+        "flat": (0.28, 0.42), "reach": 0.995, "g": 25.6, "force": (2, 3), "width": 0.92,
+        "blend": (0.12, 0.1), "carry": (0.12, 0.08), "rise": 40, "swing_knee": (125, 0.38, 1.0),
+        "swing_thigh": (60, 0.72, 1.0), "lift": (0.15, 0.8), "toe": (-16, 0.64),
+        "lean": 17, "pelvis_pitch": 2.0, "side": 0.028, "yaw": 7.0, "roll": 3.5, "surge": 0.025,
+        "chest_yaw": 9.1, "chest_phase": 165, "chest_lag": 0.16, "head_nod": 3,
+        "arm_lags": (0.0, 0.22, 0.34), "arm_fwd": 46, "arm_back": 43, "arm_out": 9, "arm_in": -38, "arm_cross": 8,
+        "elbow": (84, 12), "wrist": (-8, 10),
     },
     "CrouchWalk": {
         "speed": 7, "frames": 42, "contact": 0.53, "centre": 0.0, "land_tilt": 8, "land_ease": 1.0, "push_tilt": 12, "push_ease": 1.5,
-        "flat": (0.25, 0.62), "drop": 0.39, "g": 6, "force": (2, 2), "width": 1.0,
-        "blend": (0.15, 0.08), "carry": (0.1, 0.08), "rise": 20, "clear": 0.12, "swing_knee": (100, 0.4, 1.0),
+        "flat": (0.25, 0.62), "drop": 0.48, "g": 6, "force": (2, 2), "width": 0.96,
+        "blend": (0.15, 0.08), "carry": (0.1, 0.08), "rise": 20, "clear": 0.12, "swing_knee": (115, 0.35, 1.0),
         "swing_thigh": (42, 0.6, 1.0), "lift": (0.08, 0.75), "toe": (-10, 0.55),
-        "lean": 20, "pelvis_pitch": 1.0, "side": 0.04, "yaw": 3, "roll": 2.5, "surge": 0.01,
+        "lean": 38, "pelvis_pitch": 1.0, "side": 0.04, "yaw": 3, "roll": 2.5, "surge": 0.01,
         "chest_yaw": 0.6, "chest_phase": 60, "head_nod": 2.5,
-        "arm_lags": (0.03, 0.1, 0.15), "arm_fwd": 13, "arm_back": 11, "arm_out": 12, "arm_cross": 3, "elbow": (50, 8), "wrist": (-4, 5),
+        "arm_lags": (0.03, 0.12, 0.26), "arm_fwd": 34, "arm_back": -4, "arm_out": 4, "arm_in": -35, "arm_cross": 6,
+        "elbow": (80, 8), "wrist": (-4, 5),
     },
 }
 ANKLE_FLAT = GROUND + 0.252  # the ankle's height with the foot flat on the ground
@@ -464,7 +467,10 @@ class Gait:
         fwd, back = p["arm_fwd"] * amp, p["arm_back"] * amp
         shoulder = (fwd + back) / 2 * swing + (fwd - back) / 2
         out = p["arm_out"] + 2.0 * wave(theta * 2 + 0.4)
-        cross = p["arm_cross"] * wave(theta + 0.3)
+        # the forearm turns in across the chest as the arm comes forward of the body, and swings back
+        # along the side (references: Breakpoint, Deepwoken)
+        forward = 0.5 + 0.5 * swing  # follows the swing itself, so it adds no corner to the shoulder curve
+        cross = p.get("arm_in", 0.0) * forward + p["arm_cross"] * wave(theta + 0.3)
         e_mean, e_amp = p["elbow"]
         elbow = e_mean + e_amp * amp * wave(tau * (phi - extreme - forearm), 0.1, 0.4)
         w_mean, w_amp = p["wrist"]

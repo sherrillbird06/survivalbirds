@@ -104,10 +104,8 @@ owner asks. Newest piece first. Each line says what is wrong and, where known, t
 - Jog (Body_Walk): peak jerk / RMS 4.12 against the sheet's 4.0 (D4). The spike is at the foot's
   landing and moves with where the landing falls between frames (4.1-4.8 over sub-frame shifts);
   every other line of the D table passes.
-- Crouch (Body_CrouchWalk): knee at contact 49 degrees against the sheet's 60-90. At 7 studs/s, 2.8
-  steps/s and always one foot down, the planted foot sweeps about 2.5 studs; with the hips only
-  0.3-0.4 L lower, the leg can't bend further at the ends of the stance. Meeting it needs a shorter
-  step (a higher cadence or a slower crouch) or a deeper crouch; bob's call.
+- Crouch (Body_CrouchWalk): knee at contact was 49 degrees against the sheet's 60-90. Fixed in the
+  video pass below (deeper crouch, 62.8).
 - Land ahead 0.39-0.44 L against the sheet's 0.15-0.3: what keeping the cadence with planted feet
   costs (the owner's call, 2026-12-18). Reported as info in the D tables.
 - Sheet A5 (play a loop within 20% of its speed, else switch clips) is not met: gaitSpeed still
@@ -122,11 +120,26 @@ owner asks. Newest piece first. Each line says what is wrong and, where known, t
   scripts/studio/sync.luau and build_clips.luau can't fetch or post. The .rbxm clips are now built
   offline with tools/clips_to_rbxm.py (checked identical to the Studio-built Body_Roll), and specs
   ran in a place built with rojo and opened in Studio.
-- E4: there is no docs/references/animation/ folder, so the renders weren't set beside
-  reference-game frames.
+- E4: there was no docs/references/animation/ folder, so the renders weren't set beside
+  reference-game frames. The video pass below saved frames in docs/references/slice/animation-frames/;
+  the before/after renders still sit beside the old loop, not beside those frames.
 - The new GAIT_ENTRY phases and the kept loop Neck assume the re-baked loops are uploaded: until
   bob uploads the six new .rbxm and their ids go into Clips.BODY, the old Run and CrouchWalk
   uploads play with the new entry phases (a roll or slide may pick up on the wrong foot) and their
   own keyed Neck now shows. The Walk ids are still empty, so the jog runs on the pose layer.
 - The Neck yield also lets a roll, slide, vault or mantle key its own head on the move (they own
   the gait); they key the Neck, but nobody has looked at it in game yet.
+
+## From the gait pass toward the video references, 2026-12-18
+
+Notes, links and frames: docs/references/slice/animation-video-notes.md.
+
+- Pelvis roll and side sway were left at the Fluid sheet's values. Phantom Forces (rear view, blocky
+  R15) shows more; that is the next lever if the hips still read stiff.
+- Jog hip jerk 4.14 against the sheet's 4.00 (4.12 before), as above.
+- At the end of the backswing the sprint's forearm corner brushes the chest by up to 0.10 studs (the
+  old sprint had 0.05); the jog's hand passes the hip at 0.06.
+- The crouch slide's hand-over: the new crouch's planted foot sits 0.045 studs off the slide's at
+  GAIT_ENTRY 0.417 (the phase itself is unchanged).
+- Lean, sprint knee lift, crouch depth and crouch arms now sit outside the Fluid sheet's D7/B ranges
+  on purpose (the video wins); gait_checks.py VIDEO lists each one with its source.

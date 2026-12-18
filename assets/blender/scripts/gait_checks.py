@@ -130,9 +130,27 @@ def phase_between(a, b):
     return min(d, 360 - d)
 
 
+# Where the video references (docs/references/slice/animation-video-notes.md) show a different range
+# from the sheet, the video wins (CLAUDE.md: the image wins over a written description). Ranges read
+# by eye off the saved frames; the sheet's range is kept in the line so both show.
+VIDEO = {
+    ("Walk", "forward lean (deg)"): (10.0, 15.0, "Breakpoint jog side-on"),
+    ("Run", "forward lean (deg)"): (15.0, 25.0, "Deepwoken sprint"),
+    ("Run", "front thigh at peak (deg)"): (60.0, 80.0, "Deepwoken sprint, knee lift"),
+    ("CrouchWalk", "forward lean (deg)"): (30.0, 45.0, "Breakpoint crouch run, TLOU2 crouch"),
+    ("CrouchWalk", "hips under standing (L)"): (0.42, 0.52, "Breakpoint crouch run"),
+    ("CrouchWalk", "knee in swing (deg)"): (110.0, 135.0, "Breakpoint crouch run"),
+    ("CrouchWalk", "shoulder forward (deg)"): (25.0, 45.0, "Breakpoint, TLOU2: hands held in front"),
+    ("CrouchWalk", "shoulder back (deg)"): (-15.0, 5.0, "Breakpoint, TLOU2: the arm never swings behind"),
+    ("CrouchWalk", "elbow least (deg)"): (65.0, 95.0, "Breakpoint, TLOU2: elbows bent, hands forward"),
+    ("CrouchWalk", "elbow most (deg)"): (65.0, 95.0, "Breakpoint, TLOU2: elbows bent, hands forward"),
+}
+
+
 class Line:
     def __init__(self, sec, name, value, lo=None, hi=None, info=False, fmt="{:.3f}"):
         self.sec, self.name, self.value, self.lo, self.hi, self.info, self.fmt = sec, name, value, lo, hi, info, fmt
+        self.video = None
 
     @property
     def ok(self):
@@ -143,6 +161,9 @@ class Line:
     def text(self):
         want = "" if self.lo is None else f"{self.fmt.format(self.lo)} to {self.fmt.format(self.hi)}"
         verdict = "INFO" if self.info else ("PASS" if self.ok else "FAIL")
+        if self.video:
+            lo, hi, sheet_lo, sheet_hi, source = self.video
+            want = f"{self.fmt.format(lo)} to {self.fmt.format(hi)} (video: {source}; sheet {self.fmt.format(sheet_lo)} to {self.fmt.format(sheet_hi)})"
         return f"| {self.sec} | {self.name} | {self.fmt.format(self.value)} | {want} | {verdict} |"
 
 
@@ -414,6 +435,15 @@ def measure(g):
         found = re.search(r"\b" + kind + r" = table\.freeze\(\{ speed = ([\d.]+), cycle = (\d+) / 60 \}\)", f.read())
     off = 1.0 if found is None else abs(float(found.group(1)) - speed) + abs(int(found.group(2)) - n)
     lines.append(Line("A", "Config/Clips GAIT off this loop (speed, frames)", off, 0.0, 0.0, fmt="{:.1f}"))
+    used = set()
+    for line in lines:
+        if (kind, line.name) in VIDEO:
+            lo, hi, source = VIDEO[(kind, line.name)]
+            line.video = (lo, hi, line.lo, line.hi, source)
+            line.lo, line.hi = lo, hi
+            used.add(line.name)
+    unused = [name for k, name in VIDEO if k == kind and name not in used]
+    assert not unused, f"VIDEO ranges that match no {kind} check (a renamed line?): {unused}"
     return lines
 
 
