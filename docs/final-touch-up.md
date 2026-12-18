@@ -142,4 +142,5 @@ Notes, links and frames: docs/references/slice/animation-video-notes.md.
 - The crouch slide's hand-over: the new crouch's planted foot sits 0.045 studs off the slide's at
   GAIT_ENTRY 0.417 (the phase itself is unchanged).
 - Lean, sprint knee lift, crouch depth and crouch arms now sit outside the Fluid sheet's D7/B ranges
-  on purpose (the video wins); gait_checks.py VIDEO lists each one with its source.
+  on purpose (the video wins); gait_checks.py VIDEO lists each one with its source. bob made the
+  video ranges the standard (2026-12-18), so these are settled, not leftovers.

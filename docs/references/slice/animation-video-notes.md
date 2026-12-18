@@ -93,7 +93,8 @@ it swing back along the side. It follows the arm's own swing, so it adds no corn
 Speeds, cycle lengths and cadence are unchanged, so Config/Clips GAIT and GAIT_ENTRY are unchanged.
 
 Ranges where the video wins over the Fluid sheet are listed in `gait_checks.py` (`VIDEO`) and show
-in `docs/previews/gait/checks.md` with both ranges.
+in `docs/previews/gait/checks.md` with both ranges. bob made them the standard for the jog, sprint
+and crouch run (2026-12-18: "Use the video ranges").
 
 ## Not done, or unsure
 

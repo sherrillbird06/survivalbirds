@@ -4,7 +4,7 @@ Made by `blender -b --factory-startup --python assets/blender/scripts/gait_clips
 INFO lines have no pass range: they report against the sheet where the owner's contact call changed it.
 Lines marked "video" use the range read off the saved game footage in
 docs/references/slice/animation-video-notes.md, which wins over the sheet (CLAUDE.md: the image wins);
-the sheet's own range is kept in the same cell.
+the sheet's own range is kept in the same cell. bob made the video ranges the standard (2026-12-18).
 
 ## Walk: 38 frames, 0.6333 s a cycle
 | | check | value | pass | |

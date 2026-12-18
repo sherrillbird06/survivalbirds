@@ -3044,6 +3044,11 @@ Never: drive every joint from one phase with zero offsets; smoothstep between ev
 Stop report, besides what the first message listed: the section D table per loop, and old vs new steps/s, step length and airborne share.
 ```
 
+Owner's decision (bob, 2026-12-18, "Use the video ranges"): for the jog, sprint and crouch run, the
+ranges read off the game footage in docs/references/slice/animation-video-notes.md replace this sheet's
+D7 and B ranges where they differ (forward lean; sprint front thigh; crouch hips, swing knee, shoulder
+forward and back, elbow). They are listed in assets/blender/scripts/gait_checks.py (VIDEO).
+
 
 ## Sources
 

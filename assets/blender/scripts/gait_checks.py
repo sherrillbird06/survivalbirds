@@ -132,7 +132,8 @@ def phase_between(a, b):
 
 # Where the video references (docs/references/slice/animation-video-notes.md) show a different range
 # from the sheet, the video wins (CLAUDE.md: the image wins over a written description). Ranges read
-# by eye off the saved frames; the sheet's range is kept in the line so both show.
+# by eye off the saved frames; the sheet's range is kept in the line so both show. The owner made
+# these the standard for the jog, sprint and crouch run (bob, 2026-12-18: "Use the video ranges").
 VIDEO = {
     ("Walk", "forward lean (deg)"): (10.0, 15.0, "Breakpoint jog side-on"),
     ("Run", "forward lean (deg)"): (15.0, 25.0, "Deepwoken sprint"),
