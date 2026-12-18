@@ -335,4 +335,10 @@ export type ShotReplication = {
 	hitCharacter: boolean,
 }
 
+-- client -> server: open (true) or shut (false) a gate the player's hand just reached (GateService)
+export type GateSwing = {
+	gate: Model,
+	open: boolean,
+}
+
 return nil

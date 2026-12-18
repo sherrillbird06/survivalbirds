@@ -36,6 +36,8 @@
 --   "equip", id                -> puts a carried item on (holster, back, face): its instance id,
 --                                 the short id "profile" prints, or an item id
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
+--   "npc", faction, role, position -> spawns one AI agent there (e.g. "Cultists", "Zealot": the
+--                                 melee charger, for timing its attacks)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
 --   "guard", raised?           -> raises (true, default) or lowers the nearest enemy's guard, as a
 --                                 player's would go up (GuardService): for testing parries
@@ -77,6 +79,7 @@ local SeasonService = require(script.Parent.SeasonService)
 local WorldClockService = require(script.Parent.WorldClockService)
 local ApexService = require(script.Parent.ApexService)
 local CreatureService = require(script.Parent.CreatureService)
+local AiService = require(script.Parent.AiService)
 local BunkerService = require(script.Parent.BunkerService)
 local TravelService = require(script.Parent.TravelService)
 local ExpeditionService = require(script.Parent.ExpeditionService)
@@ -438,6 +441,13 @@ local function invoke(command: string, ...: any): any
 		end
 		local pack = CreatureService.spawnPack({ creature = args[1], origin = position, size = 1 })
 		return if pack then `spawned {args[1]}` else "unknown creature"
+	elseif command == "npc" then
+		local position = args[3]
+		if type(args[1]) ~= "string" or type(args[2]) ~= "string" or typeof(position) ~= "Vector3" then
+			return "need a faction, a role and a position"
+		end
+		local agent = AiService.spawn({ faction = args[1], role = args[2] :: any, position = position })
+		return if agent then `spawned {agent.model.Name}` else "could not spawn"
 	elseif command == "shoot" then
 		local target = nearestEnemy(player)
 		if target == nil or player.Character == nil then

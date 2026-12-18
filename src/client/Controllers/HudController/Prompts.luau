@@ -202,9 +202,21 @@ local function build(
 end
 
 function Prompts.mount(_gui: ScreenGui): ((dt: number) -> ())?
-	local folder = Instance.new("Folder")
-	folder.Name = "AG_Prompts"
-	folder.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	-- PlayerGui drops a plain Folder on every respawn (a deploy respawns you), taking every drawn
+	-- prompt with it, so the holder is made again whenever it has gone.
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local folder: Folder? = nil
+	local function holder(): Folder
+		local current = folder
+		if current and current.Parent == playerGui then
+			return current
+		end
+		local made = Instance.new("Folder")
+		made.Name = "AG_Prompts"
+		made.Parent = playerGui
+		folder = made
+		return made
+	end
 
 	local shown: { [ProximityPrompt]: Entry } = {}
 
@@ -225,7 +237,7 @@ function Prompts.mount(_gui: ScreenGui): ((dt: number) -> ())?
 				return
 			end
 			hide(prompt)
-			local entry = build(prompt, inputType, folder)
+			local entry = build(prompt, inputType, holder())
 			if entry then
 				shown[prompt] = entry
 			end

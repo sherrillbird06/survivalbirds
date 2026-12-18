@@ -54,6 +54,8 @@ def parry(wid):
     snap = dict(BLOCK, root=((0.0, -0.12, -0.1), (-4, 8, 0)), waist=(-6, 22, -2),
                 arm=(8, 10, 1.66, 90, 18, UP), lfoot=((-0.06, 0, -0.2), (0, 4, 0)))
     beats = stance_ends([
+        # the lead foot steps in off the ground (a flat slide forward reads as the foot dragging)
+        (0.05 / 0.35, "smooth", dict(lfoot=((-0.03, 0.14, -0.1), (-6, 2, 0)))),
         (0.1 / 0.35, "out", snap),
         (0.22 / 0.35, "smooth", dict(snap, arm=(9, 11, 1.64, 88, 19, UP))),
         (1.0, "smooth", dict(BLOCK)),
@@ -69,9 +71,10 @@ def deflect(wid):
                 lfoot=((-0.08, 0.0, -0.3), (0, 4, 0)))
     beats = [
         (0.0, "smooth", dict(BLOCK)),
-        (0.2, "smooth", dict(lfoot=((-0.07, 0.09, -0.24), (-6, 4, 0)))),
+        (0.2, "smooth", dict(lfoot=((-0.07, 0.15, -0.24), (-6, 4, 0)))),
         (0.38, "out", beat),
         (0.55, "smooth", dict(beat, arm=(-12, 30, 1.66, 34, 50, UP))),
+        (0.78, "smooth", dict(lfoot=((-0.07, 0.12, -0.23), (-4, 4, 0)))),  # back to the guard, lifted
         (1.0, "smooth", dict(BLOCK)),
     ]
     clip = move(f"{wid}_Deflect", wid, TIMES["Deflect"], beats, [])

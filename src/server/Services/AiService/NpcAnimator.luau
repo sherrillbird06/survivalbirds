@@ -3,6 +3,13 @@
 -- idle/walk/run and the "tool held" arm pose (the player Animate script only
 -- runs on player characters). Tracks played on the server replicate to every
 -- client. Faction-specific animations replace these ids in the M9 content pass.
+--
+-- The hand-to-hand attacks are authored clips (Config/Clips NPC; AG_Clip_Npc_<clip>), loaded once per
+-- rig and played from the tell (Agent.tryStrike); every client's pose layer knows them by id and
+-- lets go of the arms and trunk while they play. An id left "" keeps the stock slash.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Clips = require(ReplicatedStorage.Shared.Config.Clips)
 
 local ANIMATIONS: { [string]: string } = {
 	idle = "rbxassetid://507766666",
@@ -15,6 +22,7 @@ local WALK_REFERENCE_SPEED = 10 -- speed the walk clip is authored for
 local RUN_THRESHOLD = 13
 
 local slashes: { [Humanoid]: AnimationTrack } = setmetatable({}, { __mode = "k" }) :: any
+local attacks: { [Humanoid]: { [string]: AnimationTrack } } = setmetatable({}, { __mode = "k" }) :: any
 
 local NpcAnimator = {}
 
@@ -24,6 +32,29 @@ function NpcAnimator.swing(humanoid: Humanoid)
 	if track then
 		track:Play(0.05)
 	end
+end
+
+-- An authored attack (Config/Clips NPC) played from its start at `speed`, or nil when its clip
+-- isn't uploaded (the caller falls back to the slash and a timed hit).
+function NpcAnimator.attack(humanoid: Humanoid, clip: string, speed: number): AnimationTrack?
+	local set = attacks[humanoid]
+	if set == nil then
+		return nil
+	end
+	local track: AnimationTrack? = set[clip]
+	if track == nil then
+		return nil
+	end
+	for _, other in set do
+		if other ~= track and other.IsPlaying then
+			other:Stop(Clips.FIRE_FADE)
+		end
+	end
+	if track.IsPlaying then
+		track:Stop(0) -- from the top, so its HitStart comes on the tell's time
+	end
+	track:Play(Clips.FIRE_FADE, 1, speed)
+	return track
 end
 
 function NpcAnimator.attach(humanoid: Humanoid)
@@ -51,6 +82,20 @@ function NpcAnimator.attach(humanoid: Humanoid)
 	slash.Priority = Enum.AnimationPriority.Action2
 	slash.Looped = false
 	slashes[humanoid] = slash
+
+	local set: { [string]: AnimationTrack } = {}
+	for clip, id in Clips.NPC do
+		if id ~= "" then
+			local animation = Instance.new("Animation")
+			animation.Name = `{Clips.PREFIX}_Npc_{clip}`
+			animation.AnimationId = id
+			local track = animator:LoadAnimation(animation)
+			track.Priority = Clips.PRIORITY
+			track.Looped = false
+			set[clip] = track
+		end
+	end
+	attacks[humanoid] = set
 
 	local current: AnimationTrack? = nil
 	local function play(name: string, speed: number)

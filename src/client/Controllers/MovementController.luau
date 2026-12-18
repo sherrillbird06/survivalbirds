@@ -47,8 +47,8 @@ local lastSpendAt = 0
 local lastRollAt = -math.huge
 local sprintBlockedUntil = 0
 local aimFacingUntil = 0
+local faceYaw, faceUntil = 0, 0
 local endCurrentAction: (() -> ())? = nil
-local tracks: { [string]: AnimationTrack } = {}
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -98,25 +98,12 @@ local function spend(amount: number): boolean
 	return true
 end
 
-local function playAnimation(name: string)
-	for key, track in tracks do
-		if key ~= name and track.IsPlaying then
-			track:Stop(0.15)
-		end
-	end
-	local track = tracks[name]
-	if track and not track.IsPlaying then
-		track:Play(0.15)
-	end
-end
-
 local function setState(nextState: State)
 	if nextState == state then
 		return
 	end
 	state = nextState
 	CameraController.setSprinting(nextState == "Sprint")
-	playAnimation(nextState)
 
 	local nextStance: Types.Stance = stanceOf(nextState)
 	if nextStance ~= stance then
@@ -215,6 +202,7 @@ local function trySlide(r: Rig): boolean
 	end
 	local Slide = MovementConfig.Slide
 	burst(r, "Slide", direction, Slide.SPEED, Slide.END_SPEED, Slide.DURATION, "Crouch")
+	MovementController.ActionStarted:Fire("Slide", Slide.DURATION) -- its clip (ClipController)
 	return true
 end
 
@@ -245,6 +233,7 @@ local function tryRoll(r: Rig): boolean
 		Roll.DURATION,
 		if stance == "Crouch" then "Crouch" else "Walk"
 	)
+	MovementController.ActionStarted:Fire("Roll", Roll.DURATION) -- its clip (ClipController)
 	return true
 end
 
@@ -293,6 +282,8 @@ local function tryVault(r: Rig): boolean
 	if wall == nil or math.abs(wall.Normal.Y) > 0.5 then
 		return false
 	end
+	-- the climb squares up to the face it meets (its clip plants the hands across it)
+	forward = flat(-wall.Normal) or forward
 
 	-- 2. Its top, probed just past the face. A probe that starts inside a taller
 	-- wall misses it and hits the floor, which fails the height check below.
@@ -350,7 +341,11 @@ local function tryVault(r: Rig): boolean
 			landing + Vector3.yAxis * rootHeight,
 		}
 	else
-		path = { start, Vector3.new(start.X, overTop, start.Z), landing + Vector3.yAxis * rootHeight }
+		-- the rise starts MANTLE_AHEAD from the face, wherever the press was (the clip's hands meet the
+		-- top only there): from farther off it closes in, from closer it eases back a little
+		local gap = (wall.Position - start):Dot(forward)
+		local rise = start + forward * (gap - Vault.MANTLE_AHEAD)
+		path = { start, Vector3.new(rise.X, overTop, rise.Z), landing + Vector3.yAxis * rootHeight }
 	end
 
 	local align = Instance.new("AlignPosition")
@@ -363,20 +358,24 @@ local function tryVault(r: Rig): boolean
 	r.humanoid.AutoRotate = false
 	r.facing.CFrame = CFrame.lookAlong(Vector3.zero, forward)
 	r.facing.Enabled = true
+	-- held upright outright: the limbs brushing the edge on the climb tipped the body 70 degrees
+	-- against the soft turn
+	r.facing.RigidityEnabled = true
 	r.humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 
 	local humanoid = r.humanoid
+	local facing = r.facing
 	local seconds = if vaulting then Vault.VAULT_TIME else Vault.MANTLE_TIME
 	beginAction("Vault", seconds, function(alpha: number)
 		local eased = 1 - (1 - alpha) ^ 2
 		align.Position = alongPath(path, eased)
 	end, function()
 		align:Destroy()
+		facing.RigidityEnabled = false
 		if humanoid.Health > 0 then
 			humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
 		end
 	end, "Walk")
-	playAnimation(if vaulting then "Vault" else "Mantle")
 	MovementController.ActionStarted:Fire(if vaulting then "Vault" else "Mantle", seconds)
 	return true
 end
@@ -439,29 +438,13 @@ local function update(dt: number)
 		or guarding
 		or CameraController.isLeaning()
 		or now < aimFacingUntil
-	humanoid.AutoRotate = not strafe
-	r.facing.Enabled = strafe
-	if strafe then
+	local held = now < faceUntil
+	humanoid.AutoRotate = not strafe and not held
+	r.facing.Enabled = strafe or held
+	if held then
+		r.facing.CFrame = CFrame.Angles(0, faceYaw, 0) -- an interaction turns to what it handles
+	elseif strafe then
 		r.facing.CFrame = CFrame.Angles(0, CameraController.getYaw(), 0)
-	end
-end
-
-local function loadAnimations(humanoid: Humanoid)
-	table.clear(tracks)
-	local animator = humanoid:WaitForChild("Animator", 5) :: Animator?
-	if animator == nil then
-		return
-	end
-	for name, id in MovementConfig.ANIMATIONS do
-		if id ~= "" then
-			local animation = Instance.new("Animation")
-			animation.AnimationId = id
-			local track = animator:LoadAnimation(animation)
-			track.Priority = if name == "Crouch" or name == "Prone"
-				then Enum.AnimationPriority.Movement
-				else Enum.AnimationPriority.Action
-			tracks[name] = track
-		end
 	end
 end
 
@@ -481,8 +464,6 @@ local function onCharacterAdded(character: Model)
 	facing.MaxTorque = math.huge
 	facing.Enabled = false
 	facing.Parent = root
-
-	loadAnimations(humanoid)
 
 	state = "Walk"
 	stance = "Stand"
@@ -516,6 +497,17 @@ end
 -- Faces the character along the camera for `seconds`, so hip fire turns the body toward the shot.
 function MovementController.holdAimFacing(seconds: number)
 	aimFacingUntil = math.max(aimFacingUntil, os.clock() + seconds)
+end
+
+-- Turns the character to face along `direction` (flattened) for `seconds`: an interaction faces
+-- the door, drawer or item it handles (InteractController). Zero seconds lets go.
+function MovementController.holdFacing(direction: Vector3, seconds: number)
+	local flatDirection = Vector3.new(direction.X, 0, direction.Z)
+	if flatDirection.Magnitude < 1e-3 then
+		return
+	end
+	faceYaw = math.atan2(-flatDirection.X, -flatDirection.Z)
+	faceUntil = os.clock() + seconds
 end
 
 function MovementController.init()

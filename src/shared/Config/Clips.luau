@@ -55,6 +55,7 @@ Clips.PREFIX = "AG_Clip" -- Animation instances named this way own the regions C
 Clips.FADE_IN = 0.12
 Clips.FADE_OUT = 0.18
 Clips.FIRE_FADE = 0.04
+Clips.HIT_FADE = 0.06 -- a hit reaction and the guard's beats: in at once, so the blow reads on its frame
 Clips.PRIORITY = Enum.AnimationPriority.Action2
 
 local ARMS: { Region } = { "leftArm", "rightArm" }
@@ -62,8 +63,13 @@ local BODY_MOVE: { Region } = { "leftArm", "rightArm", "waist", "stance" }
 local LEFT: { Region } = { "leftArm" }
 local LOOP_ALL: { Region } = { "leftArm", "rightArm", "waist", "gait" }
 local LOOP_LEGS: { Region } = { "waist", "gait" }
-local CLIMB: { Region } = { "leftArm", "waist", "stance", "gait" }
-local CLIMB_BOTH: { Region } = { "leftArm", "rightArm", "waist", "stance", "gait" }
+-- the whole body, made standing still (searching, picking up)
+local STILL_BOTH: { Region } = { "leftArm", "rightArm", "waist", "stance", "gait" }
+local TRUNK: { Region } = { "waist", "stance" }
+-- a move the body makes at speed (the roll, the slide, the vault, the mantle) has the legs as a gait
+-- loop has them: a stance clip gives them back to the layer's stride on the move (Util/Pose)
+local MOVE_BOTH: { Region } = { "leftArm", "rightArm", "waist", "gait" }
+local MOVE: { Region } = { "leftArm", "waist", "gait" }
 
 -- Which regions each clip owns, by its name (the part after the set in AG_Clip_<set>_<clip>), so
 -- every client reads it off any rig's playing tracks.
@@ -93,13 +99,37 @@ Clips.OWNS = table.freeze({
 	MaskOffOneHand = LEFT,
 	Run = LOOP_ALL,
 	CrouchWalk = LOOP_ALL,
+	Walk = LOOP_ALL,
 	RunLegs = LOOP_LEGS,
 	CrouchWalkLegs = LOOP_LEGS,
+	WalkLegs = LOOP_LEGS,
 	-- the vault and the mantle take the body and the left hand; a weapon in the right hand keeps
 	-- its hold (the mantle with nothing in hand puts both hands on the top)
-	Vault = CLIMB,
-	MantleOneHand = CLIMB,
-	Mantle = CLIMB_BOTH,
+	Vault = MOVE,
+	MantleOneHand = MOVE,
+	Mantle = MOVE_BOTH,
+	-- the dive roll tumbles the whole body (a weapon in hand goes over with it); the slide keeps a
+	-- weapon's hold in the right hand
+	Roll = MOVE_BOTH,
+	Slide = MOVE,
+	-- a blow landing: the trunk and the legs reel, the arms keep what they were doing (the pose
+	-- layer's flinch kicks the whole body on top)
+	HitLight = TRUNK,
+	HitHeavy = TRUNK,
+	-- the hold-F interactions (InteractController) take the whole body while the hold lasts
+	SearchMid = STILL_BOTH,
+	SearchLow = STILL_BOTH,
+	SearchPull = STILL_BOTH,
+	Pickup = STILL_BOTH,
+	OpenPack = STILL_BOTH,
+	DoorOpen = STILL_BOTH,
+	DoorClose = STILL_BOTH,
+	-- the NPCs' hand-to-hand attacks (AG_Clip_Npc_<clip>, played on the server): arms and trunk,
+	-- the legs stay with the chase
+	Cut = BODY_MOVE,
+	Heavy = BODY_MOVE,
+	Claw = BODY_MOVE,
+	ClawHeavy = BODY_MOVE,
 } :: { [string]: { Region } })
 
 -- Each clip's priority over the Animator's own (Clips.PRIORITY for any left out): the loops sit
@@ -110,6 +140,8 @@ Clips.PRIORITY_OF = table.freeze({
 	RunLegs = Enum.AnimationPriority.Movement,
 	CrouchWalk = Enum.AnimationPriority.Movement,
 	CrouchWalkLegs = Enum.AnimationPriority.Movement,
+	Walk = Enum.AnimationPriority.Movement,
+	WalkLegs = Enum.AnimationPriority.Movement,
 	WatchRaise = Enum.AnimationPriority.Action,
 	WatchHold = Enum.AnimationPriority.Action,
 	WatchLower = Enum.AnimationPriority.Action,
@@ -117,6 +149,9 @@ Clips.PRIORITY_OF = table.freeze({
 	MaskOff = Enum.AnimationPriority.Action,
 	MaskOnOneHand = Enum.AnimationPriority.Action,
 	MaskOffOneHand = Enum.AnimationPriority.Action,
+	-- a reload or a jam cleared plays over the fire and the swings (Action3, the quality bar's map)
+	Reload = Enum.AnimationPriority.Action3,
+	Clear = Enum.AnimationPriority.Action3,
 	Parry = Enum.AnimationPriority.Action3,
 	Deflect = Enum.AnimationPriority.Action3,
 	Blocked = Enum.AnimationPriority.Action3,
@@ -124,6 +159,17 @@ Clips.PRIORITY_OF = table.freeze({
 	Vault = Enum.AnimationPriority.Action4,
 	Mantle = Enum.AnimationPriority.Action4,
 	MantleOneHand = Enum.AnimationPriority.Action4,
+	Roll = Enum.AnimationPriority.Action4,
+	Slide = Enum.AnimationPriority.Action4,
+	HitLight = Enum.AnimationPriority.Action3,
+	HitHeavy = Enum.AnimationPriority.Action3,
+	SearchMid = Enum.AnimationPriority.Action,
+	SearchLow = Enum.AnimationPriority.Action,
+	SearchPull = Enum.AnimationPriority.Action,
+	Pickup = Enum.AnimationPriority.Action,
+	OpenPack = Enum.AnimationPriority.Action,
+	DoorOpen = Enum.AnimationPriority.Action,
+	DoorClose = Enum.AnimationPriority.Action,
 } :: { [string]: Enum.AnimationPriority })
 
 -- The clips that loop until stopped.
@@ -134,6 +180,8 @@ Clips.LOOPED = table.freeze({
 	RunLegs = true,
 	CrouchWalk = true,
 	CrouchWalkLegs = true,
+	Walk = true,
+	WalkLegs = true,
 } :: { [string]: boolean })
 
 -- How long each guard clip is authored (assets/blender/scripts/guard_clips.py): the parry, the deflect
@@ -242,11 +290,71 @@ Clips.BODY = table.freeze({
 	RunLegs = "rbxassetid://138855928066422",
 	CrouchWalk = "rbxassetid://87315734896879",
 	CrouchWalkLegs = "rbxassetid://97813933336139",
+	-- the planted walk (slice piece 2): Util/Pose draws the walk until it is uploaded
+	Walk = "",
+	WalkLegs = "",
 	-- assets/blender/scripts/vault_clips.py
 	Vault = "rbxassetid://113335254692483",
 	Mantle = "rbxassetid://126394493599949",
 	MantleOneHand = "rbxassetid://78003825185689",
+	-- assets/blender/scripts/piece2_clips.py (slice piece 2; "" until uploaded: the move plays
+	-- without a clip, as before)
+	Roll = "",
+	Slide = "",
+	HitLight = "",
+	HitHeavy = "",
+	SearchMid = "",
+	SearchLow = "",
+	SearchPull = "",
+	Pickup = "",
+	OpenPack = "",
+	DoorOpen = "",
+	DoorClose = "",
 } :: { [string]: string })
+
+-- The NPCs' hand-to-hand attacks (AG_Clip_Npc_<clip>; piece2_clips.py): the cut and the heavy
+-- blow for armed fighters, the claw and its heavy for the bare-handed (AiRoles melee.blade false).
+-- Each carries WindupStart, HitStart, HitEnd and RecoverEnd markers: the server takes the hit once,
+-- at HitStart (Util/EnemyAttack); HitEnd and RecoverEnd mark the live frames' end and the end pose
+-- the clip holds (checked in EnemyAttack.spec). "" until uploaded: the stock slash and the timed
+-- hit stand in.
+Clips.NPC = table.freeze({
+	Cut = "",
+	Heavy = "",
+	Claw = "",
+	ClawHeavy = "",
+} :: { [string]: string })
+
+-- How hard a blow (CombatService's HitPower, 0.12-1) has to be to reel the body (HitHeavy)
+-- rather than jolt it (HitLight).
+Clips.HIT_HEAVY_POWER = 0.5
+
+-- The clip each hold-F interaction plays (InteractController), by what the prompt is: a loot
+-- pickup, a death pack, a gate opened or shut. A search picks its clip by the searched thing's
+-- shape instead (Clips.searchClip).
+Clips.INTERACT = table.freeze({
+	pickup = "Pickup",
+	pack = "OpenPack",
+	-- a hinged leaf (a gate) by which way its handle goes: away from the body (pushed, stepping in)
+	-- or toward it (pulled to, stepping back), whether it is opening or shutting
+	push = "DoorOpen",
+	pull = "DoorClose",
+} :: { [string]: string })
+
+-- The search clip for a searched thing whose middle sits `centre` studs above the feet and which
+-- stands `height` studs tall: a tall door (fridge, wardrobe) is pulled open by its handle, anything
+-- low (boxes, base units, a crate) is crouched to, the rest (shelves, drawers, wall cupboards)
+-- is reached into at chest height.
+Clips.SEARCH_TALL = 4.5
+Clips.SEARCH_LOW = 1.8
+function Clips.searchClip(centre: number, height: number): string
+	if height >= Clips.SEARCH_TALL then
+		return "SearchPull"
+	elseif centre < Clips.SEARCH_LOW then
+		return "SearchLow"
+	end
+	return "SearchMid"
+end
 
 -- The Body clip a movement move plays (MovementController.ActionStarted): the vault one-handed
 -- always (the left hand plants), the mantle with both hands unless a weapon is in the right.
@@ -255,31 +363,39 @@ function Clips.forMove(move: string, armed: boolean): string?
 		return "Vault"
 	elseif move == "Mantle" then
 		return if armed then "MantleOneHand" else "Mantle"
+	elseif move == "Roll" or move == "Slide" then
+		return move
 	end
 	return nil
 end
 
 -- The gait loops' authored pace: one cycle (two steps) covers the ground the body moves at
 -- `speed` studs/s (Config/Movement: a sprint's 7 stud steps at 21; a crouch's 4.4 x 0.6 stud
--- steps at 7), so a loop played at gaitSpeed keeps the feet planted at any pace.
+-- steps at 7; a walk's 4.4 stud steps at 12), so a loop played at gaitSpeed keeps the feet
+-- planted at any pace.
 Clips.GAIT = table.freeze({
 	Run = table.freeze({ speed = 21, cycle = 2 * 7 / 21 }),
 	CrouchWalk = table.freeze({ speed = 7, cycle = 2 * 4.4 * 0.6 / 7 }),
+	Walk = table.freeze({ speed = 12, cycle = 2 * 4.4 / 12 }),
 } :: { [string]: { speed: number, cycle: number } })
 Clips.GAIT_MIN = 0.08 -- below the slowest a loop holds on at (GAIT_HOLD), so it never outpaces the feet
 Clips.GAIT_MAX = 1.6
 
 -- When the gait loops take the legs (GaitController): the run while sprinting ahead, the crouch-walk
--- while crouched and going ahead; a loop already playing holds on a little slower and a little
--- wider, so slowing to a stop never flickers it on and off. Sideways, backing up, walking, sliding
--- and the rest are the pose layer's. Speeds in studs/s over the ground; `forward` is the part of
--- it the body faces.
-Clips.GAIT_START = table.freeze({ Run = 8, CrouchWalk = 1.5 })
-Clips.GAIT_HOLD = table.freeze({ Run = 5, CrouchWalk = 0.6 })
+-- while crouched and going ahead, the walk while walking ahead; a loop already playing holds on a
+-- little slower and a little wider, so slowing to a stop never flickers it on and off. Sideways,
+-- backing up, sliding and the rest are the pose layer's (and anything whose loop isn't uploaded).
+-- Speeds in studs/s over the ground; `forward` is the part of it the body faces.
+Clips.GAIT_START = table.freeze({ Run = 8, CrouchWalk = 1.5, Walk = 2.5 })
+Clips.GAIT_HOLD = table.freeze({ Run = 5, CrouchWalk = 0.6, Walk = 1.5 })
 Clips.GAIT_AHEAD = table.freeze({ start = math.cos(math.rad(60)), hold = math.cos(math.rad(75)) })
 
 function Clips.chooseGait(state: string, speed: number, forward: number, playing: string?): string?
-	local clip = if state == "Sprint" then "Run" elseif state == "Crouch" then "CrouchWalk" else nil
+	local clip = if state == "Sprint"
+		then "Run"
+		elseif state == "Crouch" then "CrouchWalk"
+		elseif state == "Walk" then "Walk"
+		else nil
 	if clip == nil then
 		return nil
 	end
@@ -298,15 +414,60 @@ function Clips.isGaitLoop(clip: string): boolean
 	return Clips.GAIT[(string.gsub(clip, "Legs$", ""))] ~= nil
 end
 
+-- Where in its cycle (0..1) a gait loop picks up when a move hands the legs back to it, so the loop's
+-- feet start where the move's last frame left them and neither slides: the roll (piece2_clips.py)
+-- ends with the left foot planted 0.47 studs behind the hips and the right swinging forward, which
+-- is the walk's left foot 0.16 of the way through its contact and the run's 0.105 (gait_clips.py
+-- PLANT: contact 0.216 and 0.135 of a cycle, each foot half a cycle behind the right). The slide
+-- rises with the right foot planted 0.92 behind the hips and the left swinging through: the
+-- crouch-walk's right foot 0.45 into its cycle (contact 0.55). The vault lands with the left foot
+-- planted 0.5 ahead and the right 0.5 behind (vault_clips.py): the walk's left foot just down, 0.555.
+Clips.GAIT_ENTRY = table.freeze({
+	Roll = table.freeze({ Walk = 0.664, Run = 0.605 }),
+	Slide = table.freeze({ CrouchWalk = 0.45 }),
+	Vault = table.freeze({ Walk = 0.555 }),
+} :: { [string]: { [string]: number } })
+-- A move's own clip (the roll, the slide, the vault) fades out this fast over the gait loop, which comes in at
+-- its entry at full weight beneath it (GaitController).
+Clips.MOVE_OUT_FADE = 0.1
+-- Seconds of clip after such a move's own end (its Out marker): the feet go on standing where they
+-- are while it fades out (a clip that has ended holds its last pose, which would drag a planted
+-- foot along with the body). Longer than MOVE_OUT_FADE; the move's time is fitted to the rest.
+-- A kneeling search or pack (SearchLow, OpenPack) has one too: it stands back up, the stepped foot
+-- lifted home, after the part fitted to the hold (ending on the kneel, its fade-out dragged that
+-- foot 0.6 studs along the floor).
+Clips.MOVE_TAIL = table.freeze({
+	Roll = 0.12,
+	Slide = 0.12,
+	Vault = 0.12,
+	SearchLow = 0.35,
+	OpenPack = 0.35,
+} :: { [string]: number })
+
+function Clips.gaitEntry(from: string?, clip: string): number?
+	local entries = if from then Clips.GAIT_ENTRY[from] else nil
+	if entries == nil then
+		return nil
+	end
+	return entries[(string.gsub(clip, "Legs$", ""))]
+end
+
+-- The leg (thigh plus shin, studs) of the body the gait loops were made on: the players' blocky R15
+-- body (assets/blender/scripts/anim_lib.py PLAYER_JOINTS). Their planted feet sweep as far back as
+-- that leg reaches; a body's own legs (its avatar's proportions) sweep in proportion to their length.
+Clips.GAIT_LEG = 0.822 + 0.926
+
 -- The playback speed of a gait loop (Run or CrouchWalk, or their Legs variants) for the body
--- moving over the ground at groundSpeed studs/s.
-function Clips.gaitSpeed(clip: string, groundSpeed: number): number
+-- moving over the ground at groundSpeed studs/s, on legs `leg` studs long (thigh plus shin; the
+-- clip rig's if not given): shorter legs step faster, so the planted feet keep up with the ground.
+function Clips.gaitSpeed(clip: string, groundSpeed: number, leg: number?): number
 	local base = string.gsub(clip, "Legs$", "")
 	local gait = Clips.GAIT[base]
 	if gait == nil then
 		return 1
 	end
-	return math.clamp(groundSpeed / gait.speed, Clips.GAIT_MIN, Clips.GAIT_MAX)
+	local reach = if leg and leg > 0 then Clips.GAIT_LEG / leg else 1
+	return math.clamp(groundSpeed / gait.speed * reach, Clips.GAIT_MIN, Clips.GAIT_MAX)
 end
 
 -- How long each gun's holster clip takes to put it back where it rides (the rifles onto the back,
@@ -371,6 +532,7 @@ for weaponId, set in WEAPONS do
 	addNames(set :: { [string]: string }, weaponId)
 end
 addNames(Clips.BODY, "Body")
+addNames(Clips.NPC, "Npc")
 
 -- The name a playing animation goes by here: a track played on this client keeps the name it was
 -- given, but one replicated from another player's client arrives renamed "Animation" with only its

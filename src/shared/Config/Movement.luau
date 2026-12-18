@@ -51,6 +51,9 @@ return table.freeze({
 		MAX_THICKNESS = 3.5, -- obstacles thinner than this are vaulted over
 		VAULT_TIME = 0.42,
 		MANTLE_TIME = 0.6,
+		-- the mantle rises this far back from the face (its clip plants the hands for it): a press from
+		-- farther off closes in as it rises, from closer eases back (start, slice piece 2)
+		MANTLE_AHEAD = 1.0,
 		CLEARANCE = Vector3.new(1.8, 4.4, 1.8), -- free space needed where the character lands
 	}),
 
@@ -87,14 +90,17 @@ return table.freeze({
 		}),
 	}),
 
-	-- Animation asset ids per movement state; empty until the M3 animation pass.
-	-- MovementController plays these when set, otherwise the state only changes speed/camera.
+	-- What draws each movement state's body. A name is the Config/Clips BODY clip ClipController
+	-- plays over the move (MovementController.ActionStarted), fitted to its length; its id lives
+	-- in Clips.BODY. "" is on purpose: the crouch and prone stances are drawn by Util/Pose (the
+	-- stance held still, aimed and leaning with the camera), and moving while crouched plays the
+	-- CrouchWalk gait loop (GaitController). Prone has no authored crawl yet.
 	ANIMATIONS = table.freeze({
 		Crouch = "",
 		Prone = "",
-		Slide = "",
-		Roll = "",
-		Vault = "",
-		Mantle = "",
+		Slide = "Slide",
+		Roll = "Roll",
+		Vault = "Vault",
+		Mantle = "Mantle",
 	} :: { [string]: string }),
 })

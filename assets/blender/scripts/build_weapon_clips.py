@@ -16,6 +16,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# a clip is solved on the body it plays on (anim_lib.BODIES): Npc_ clips on the NPCs', the rest on
+# the players'. One run is one body, so the Npc_ clips export in a run of their own (`export Npc_`).
+_ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+os.environ.setdefault("AG_BODY", "npc" if len(_ARGS) > 2 and _ARGS[2].startswith("Npc_") else "player")
 from mathutils import Matrix, Vector  # noqa: E402
 
 import anim_lib as A  # noqa: E402
@@ -289,9 +293,9 @@ import melee_clips  # noqa: E402
 
 import body_lib  # noqa: E402
 
-# the full-body modules (combat_clips, guard_clips, action_clips, gait_clips, vault_clips) add their clips here
+# the full-body modules (combat_clips, guard_clips, action_clips, gait_clips, vault_clips, piece2_clips) add their clips here
 BODY_MODULES = []
-for _module in ("combat_clips", "guard_clips", "action_clips", "gait_clips", "vault_clips"):
+for _module in ("combat_clips", "guard_clips", "action_clips", "gait_clips", "vault_clips", "piece2_clips"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), _module + ".py")):
         BODY_MODULES.append(__import__(_module))
 _bodied = {make().name for m in BODY_MODULES for make in m.CLIPS}
@@ -329,6 +333,8 @@ def main():
     clips = [make() for make in (TEST_CLIPS if MODE == "rest" else CLIPS)]
     if ONLY:
         clips = [c for c in clips if ONLY in c.name]
+    # the other body's clips wait for a run on that body
+    clips = [c for c in clips if c.name.startswith("Npc_") == (A.BODY == "npc")]
     if MODE == "export":
         for clip in clips:
             path = A.write_clip(os.path.join(ROOT, "assets", "animations", f"{clip.name}.json"), clip.name,

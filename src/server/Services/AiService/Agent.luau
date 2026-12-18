@@ -27,6 +27,8 @@ local Cover = require(script.Parent.Cover)
 local Navigator = require(script.Parent.Navigator)
 local Perception = require(script.Parent.Perception)
 local NpcAnimator = require(script.Parent.NpcAnimator)
+local EnemyAttack = require(ReplicatedStorage.Shared.Util.EnemyAttack)
+local Clips = require(ReplicatedStorage.Shared.Config.Clips)
 local Throwables = require(script.Parent.Throwables)
 
 type Agent = AgentTypes.Agent
@@ -657,17 +659,29 @@ local function tryStrike(agent: Agent, now: number, target: Model)
 	agent.model:SetAttribute("TellKind", if heavy then "Dodge" else "Parry")
 	agent.model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
 	local allowed = canDamage(agent)
-	task.delay(math.max(0, windup - STRIKE_DELAY), function()
-		if agent.humanoid.Health > 0 and os.clock() >= agent.staggerUntil then
-			NpcAnimator.swing(agent.humanoid)
+	-- the attack's clip from the tell (Config/Clips NPC, Util/EnemyAttack): its HitStart lands on the
+	-- wind-up's end, and the blow is taken once, at HitStart, only if the target is still in reach and
+	-- in front; a clip that never sends the marker is resolved on time instead
+	local clip = EnemyAttack.clipFor(melee.blade ~= false, heavy)
+	local track = NpcAnimator.attack(agent.humanoid, clip, EnemyAttack.speedFor(clip, windup))
+	local landed = false
+	local function land()
+		if landed then
+			return
 		end
-	end)
-	task.delay(windup, function()
-		local inReach = (targetRoot.Position - agent.root.Position).Magnitude <= melee.reach + 1.5
+		landed = true
 		if os.clock() < agent.staggerUntil then
-			return -- knocked off balance during the windup
+			if track then
+				track:Stop(Clips.HIT_FADE) -- knocked off balance during the wind-up
+			end
+			return
 		end
-		if agent.humanoid.Health > 0 and target.Parent and inReach and allowed(target) then
+		if
+			agent.humanoid.Health > 0
+			and target.Parent
+			and EnemyAttack.canHit(agent.root.CFrame, targetRoot.Position, melee.reach)
+			and allowed(target)
+		then
 			agent.model:SetAttribute("Unblockable", if heavy then true else nil)
 			CombatService.damage(
 				target,
@@ -678,7 +692,21 @@ local function tryStrike(agent: Agent, now: number, target: Model)
 			)
 			agent.model:SetAttribute("Unblockable", nil)
 		end
-	end)
+	end
+	if track then
+		local marker = track:GetMarkerReachedSignal("HitStart"):Connect(land)
+		task.delay(windup + EnemyAttack.MARKER_GRACE, function()
+			marker:Disconnect()
+			land()
+		end)
+	else
+		task.delay(math.max(0, windup - STRIKE_DELAY), function()
+			if agent.humanoid.Health > 0 and os.clock() >= agent.staggerUntil then
+				NpcAnimator.swing(agent.humanoid)
+			end
+		end)
+		task.delay(windup, land)
+	end
 end
 
 -- Per-frame motor while a player is nearby: aim, fire, peek timing, reloads.

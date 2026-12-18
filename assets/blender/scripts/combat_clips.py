@@ -75,6 +75,9 @@ class AimPath(Path):
 
 
 BRACE = Vector((0, -0.05, 0.16))  # behind the weapon, toward the body
+# how high a stepping foot comes off the ground at the step's middle: high enough that it leaves
+# the ground before it travels (a lower lift reads as the foot dragging, 0.1-0.17 studs in game)
+LIFT, LIFT_BACK = 0.3, 0.22
 
 
 def move(name, wid, duration, beats, markers, loop=False, priority="Action2"):
@@ -178,7 +181,7 @@ def forehand(wid, name):
                         arm=(-105 * a, 12, 1.45 * r, -150 * a, 22), left=(18, 4, 1.45),
                         lfoot=((0, 0, 0.02), (0, 0, 0)))),
         (w + (STRIKE - w) * 0.45, "in", dict(arm=(-62 * a, 6, 1.8 * r, -100 * a, 4),
-                                             lfoot=((-0.02, 0.16, -step * 0.55), (-8, 0, 0)))),
+                                             lfoot=((-0.02, LIFT, -step * 0.55), (-8, 0, 0)))),
         (STRIKE, "linear", dict(root=((-0.04, -drop * 0.7, -step * 0.45), (-lean * 0.6, 0, 0)),
                                 waist=(-4, 6, 0), arm=(24, -4, 1.88 * r, 12, -6),
                                 lfoot=((-0.04, 0, -step), (0, 6, 0)), rfoot=((0, 0, 0), (0, 10, 0)),
@@ -187,7 +190,7 @@ def forehand(wid, name):
         (f, "out", dict(root=((-0.08, -drop, -step * 0.6), (-lean, 12, -3)), waist=(-8, coil + 12, -5),
                         arm=(105 * a, -32, 1.72 * r, 132 * a, -22), left=(140, -22, 1.6),
                         lfoot=((-0.04, 0, -step), (0, 8, 0)), rfoot=((0, 0, 0), (0, 16, 0)))),
-        (f + (1 - f) * 0.5, "smooth", dict(lfoot=((-0.02, 0.08, -step * 0.45), (-4, 4, 0)))),
+        (f + (1 - f) * 0.5, "smooth", dict(lfoot=((-0.02, LIFT_BACK, -step * 0.45), (-4, 4, 0)))),
         last,
     ]
     clip = move(name, wid, dur, beats, [["Strike", STRIKE * dur]])
@@ -207,7 +210,7 @@ def backhand(wid, name):
                         arm=(98 * a, -34, 1.4 * r, 140 * a, -40), left=(-20, 0, 1.2),
                         rfoot=((0, 0, 0.02), (0, 0, 0)))),
         (w + (STRIKE - w) * 0.45, "in", dict(arm=(62 * a, -24, 1.75 * r, 85 * a, -28),
-                                             rfoot=((0.03, 0.14, -step * 0.4), (-8, 0, 0)))),
+                                             rfoot=((0.03, LIFT, -step * 0.4), (-8, 0, 0)))),
         (STRIKE, "linear", dict(root=((0.02, -drop * 0.5, -step * 0.35), (-lean * 0.5, 0, 0)),
                                 waist=(-2, -6, 0), arm=(12, 2, 1.88 * r, 32, -6),
                                 rfoot=((0.04, 0, -step * 0.75), (0, -8, 0)), lfoot=((0, 0, 0), (0, -8, 0)),
@@ -217,7 +220,7 @@ def backhand(wid, name):
                         waist=(4, -coil - 10, 6), arm=(-82 * a, 38, 1.76 * r, -100 * a, 48),
                         left=(120, -18, 1.55), rfoot=((0.04, 0, -step * 0.75), (0, -10, 0)),
                         lfoot=((0, 0, 0), (0, -12, 0)))),
-        (f + (1 - f) * 0.5, "smooth", dict(rfoot=((0.02, 0.07, -step * 0.35), (-4, -4, 0)))),
+        (f + (1 - f) * 0.5, "smooth", dict(rfoot=((0.02, LIFT_BACK, -step * 0.35), (-4, -4, 0)))),
         last,
     ]
     clip = move(name, wid, dur, beats, [["Strike", STRIKE * dur]])
@@ -237,7 +240,7 @@ def chop(wid, name):
                         arm=(-42 * a, 62, 1.35 * r, -150, 48), left=(14, 10, 1.45),
                         lfoot=((0, 0, 0.02), (0, 0, 0)))),
         (w + (STRIKE - w) * 0.45, "in", dict(arm=(-18 * a, 46, 1.72 * r, -40, 30),
-                                             lfoot=((-0.02, 0.16, -step * 0.55), (-8, 0, 0)))),
+                                             lfoot=((-0.02, LIFT, -step * 0.55), (-8, 0, 0)))),
         (STRIKE, "linear", dict(root=((-0.03, -drop * 0.8, -step * 0.45), (-lean * 0.8, 2, 0)),
                                 waist=(-8, 6, -3), arm=(20, 4, 1.88 * r, 8, -24),
                                 lfoot=((-0.03, 0, -step), (0, 6, 0)), rfoot=((0, 0, 0), (0, 8, 0)),
@@ -247,7 +250,7 @@ def chop(wid, name):
                         waist=(-14, coil, -8), arm=(76 * a, -52, 1.72 * r, 86 * a, -60),
                         left=(150, -26, 1.6), lfoot=((-0.03, 0, -step), (0, 8, 0)),
                         rfoot=((0, 0, 0), (0, 14, 0)))),
-        (f + (1 - f) * 0.5, "smooth", dict(lfoot=((-0.02, 0.08, -step * 0.45), (-4, 4, 0)))),
+        (f + (1 - f) * 0.5, "smooth", dict(lfoot=((-0.02, LIFT_BACK, -step * 0.45), (-4, 4, 0)))),
         last,
     ]
     clip = move(name, wid, dur, beats, [["Strike", STRIKE * dur]])
@@ -267,13 +270,13 @@ def thrust(wid, name):
                         arm=(-62, -22, 1.0 * r, -6, -2), left=(6, 6, 1.55),
                         lfoot=((0, 0, 0.03), (0, 0, 0)))),
         (w + (STRIKE - w) * 0.5, "in", dict(arm=(-25, -10, 1.45 * r, -3, -1),
-                                            lfoot=((-0.02, 0.16, -step * 0.55), (-8, 0, 0)))),
+                                            lfoot=((-0.02, LIFT, -step * 0.55), (-8, 0, 0)))),
         (STRIKE, "linear", dict(root=((-0.04, -drop, -step * 0.7), (-lean, 6, 0)), waist=(-4, 18, 0),
                                 arm=(6, -3, 1.96 * r, 2, -3), lfoot=((-0.04, 0, -step), (0, 4, 0)),
                                 rfoot=((0, 0, 0), (0, 12, 0)), left=(150, -10, 1.6))),
         (0.58, "out", dict(root=((-0.04, -drop, -step * 0.72), (-lean, 6, 0)), waist=(-4, 20, 0),
                            arm=(7, -4, 1.96 * r, 3, -4), left=(152, -12, 1.6))),
-        (0.76, "smooth", dict(arm=(-10, -10, 1.5 * r, -3, -4), lfoot=((-0.02, 0.08, -step * 0.5), (-4, 2, 0)))),
+        (0.76, "smooth", dict(arm=(-10, -10, 1.5 * r, -3, -4), lfoot=((-0.02, LIFT_BACK, -step * 0.5), (-4, 2, 0)))),
         last,
     ]
     clip = move(name, wid, dur, beats, [["Strike", STRIKE * dur]])
@@ -293,14 +296,22 @@ def critical(wid, name):
     lunge = {"Knife": 0.9, "ScrapMachete": 1.0, "PipeClub": 1.1}[wid]
     coil = 40
     first, last = start_end()
+    settle = strike + 0.18
+    back = (settle + 1) / 2
     coiled = dict(root=((0.12, -0.3, 0.2), (4, -10, 0)), waist=(4, -coil, 4),
                   arm=(-82 * a, 50, 1.3 * r, -168, 34), left=(8, 6, 1.55),
                   lfoot=((0.0, 0, -0.18), (0, 0, 0)), rfoot=((0.04, 0, 0.16), (0, -10, 0)))
     held = dict(coiled, waist=(5, -coil - 5, 5), arm=(-86 * a, 54, 1.28 * r, -172, 38),
                 root=((0.13, -0.32, 0.22), (5, -11, 0)))
+    coil_at = tell - 0.14
     beats = [
         first,
-        (tell - 0.14, "out", coiled),
+        # into the coil: the lead foot steps forward, then the back foot back, each off the ground
+        (coil_at * 0.3, "smooth", dict(lfoot=((0.0, 0.12, -0.09), (0, 0, 0)))),
+        (coil_at * 0.45, "smooth", dict(rfoot=((0, 0, 0), (0, 0, 0)))),
+        (coil_at * 0.6, "smooth", dict(lfoot=((0.0, 0, -0.18), (0, 0, 0)))),
+        (coil_at * 0.72, "smooth", dict(rfoot=((0.02, 0.14, 0.08), (0, -5, 0)))),
+        (coil_at, "out", coiled),
         (tell + 0.06, "smooth", held),
         (strike - 0.12, "in", dict(arm=(-70 * a, 30, 1.6 * r, -120 * a, 14),
                                    lfoot=((-0.02, 0.2, -lunge * 0.5), (-10, 0, 0)),
@@ -313,7 +324,11 @@ def critical(wid, name):
                                    left=(150, -22, 1.6), lfoot=((-0.05, 0, -lunge), (0, 8, 0)),
                                    rfoot=((0.04, 0, 0.16), (0, 18, 0)))),
         (strike + 0.18, "smooth", dict(waist=(-12, 40, -8), arm=(96 * a, -42, 1.72 * r, 134 * a, -36))),
-        ((strike + 0.18 + 1) / 2, "smooth", dict(lfoot=((-0.03, 0.12, -lunge * 0.45), (-5, 4, 0)))),
+        # back to the stance: the lead foot steps back, then the back foot forward, each lifted
+        (settle, "smooth", dict(lfoot=((-0.05, 0, -lunge), (0, 8, 0)), rfoot=((0.04, 0, 0.16), (0, 18, 0)))),
+        ((settle + back) / 2, "smooth", dict(lfoot=((-0.03, LIFT_BACK, -lunge * 0.5), (-5, 4, 0)))),
+        (back, "smooth", dict(lfoot=((0, 0, 0), (0, 0, 0)), rfoot=((0.04, 0, 0.16), (0, 18, 0)))),
+        ((back + 1) / 2, "smooth", dict(rfoot=((0.02, 0.14, 0.08), (0, 9, 0)))),
         last,
     ]
     clip = move(name, wid, dur, beats, [["Tell", tell * dur], ["Strike", strike * dur]])

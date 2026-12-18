@@ -42,6 +42,10 @@ local reloading = false
 local reloadAnnounced = false
 local reloadStartedAt = 0
 local reloadDuration = 1 -- server-sent, includes gear reload speed
+-- each gun's reload time as the server last gave it (gear reload speed in): a press starts the clip
+-- on it at once, and the server's answer only confirms it (or turns it down: ReloadStopped)
+local reloadTimes: { [string]: number } = {}
+local reloadPending = false -- a press sent, the server's answer not yet in
 -- the melee move under way (Config/Melee): 1-4 the M1 combo, 5 the critical attack
 local swingKind: number? = nil
 local swingStartedAt = 0
@@ -79,9 +83,11 @@ local WeaponController = {
 	DryFired = Signal.new(),
 	Checked = Signal.new(), -- the magazine was checked by feel (hold R); ActionController shows it
 	-- animation hooks: Jammed(def) the moment a pull jams; ReloadStarted(def, clearing, seconds)
-	-- when R starts a reload (clearing = working a jam out instead)
+	-- when R starts a reload (clearing = working a jam out instead); ReloadStopped(def) when the
+	-- server turns a started reload down
 	Jammed = Signal.new(),
 	ReloadStarted = Signal.new(),
+	ReloadStopped = Signal.new(),
 	-- Fires (def?) when the held weapon changes.
 	EquippedChanged = Signal.new(),
 	-- Fires (def, kind) when a melee move starts: 1-4 the M1 combo, 5 the critical attack.
@@ -172,6 +178,7 @@ local function setEquipped(weaponId: string?)
 	end
 	equipped = def
 	reloading = false
+	reloadPending = false
 	bloom = 0
 	if def then
 		reloadDuration = def.reloadTime
@@ -198,6 +205,12 @@ local function reload()
 	reloadStartedAt = os.clock()
 	lastActivityAt = reloadStartedAt
 	Net.Reload:fireServer(def.id)
+	-- the hands move on the press, not a round trip later
+	local clearing = current.jammed == true
+	reloadDuration = if clearing then Upkeep.CLEAR_TIME else reloadTimes[def.id] or def.reloadTime
+	reloadAnnounced = true
+	reloadPending = true
+	WeaponController.ReloadStarted:Fire(def, clearing, reloadDuration)
 end
 
 local function canFire(def: WeaponDef): boolean
@@ -486,6 +499,9 @@ function WeaponController.init()
 		local before = ammo[state.weaponId]
 		ammo[state.weaponId] =
 			{ mag = state.mag, reserve = state.reserve, jammed = state.jammed, condition = state.condition }
+		if not state.jammed then
+			reloadTimes[state.weaponId] = state.reloadTime
+		end
 		-- it just jammed on this pull
 		if state.jammed and not (before and before.jammed) then
 			local def = Weapons.get(state.weaponId)
@@ -508,8 +524,12 @@ function WeaponController.init()
 				reloadAnnounced = true
 				WeaponController.ReloadStarted:Fire(def, state.jammed == true, state.reloadTime)
 			elseif not state.reloading then
+				if reloadPending then
+					WeaponController.ReloadStopped:Fire(def) -- the press was turned down
+				end
 				reloadAnnounced = false
 			end
+			reloadPending = false
 			reloading = state.reloading
 		end
 	end)
