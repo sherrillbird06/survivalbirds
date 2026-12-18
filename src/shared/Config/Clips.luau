@@ -369,14 +369,17 @@ function Clips.forMove(move: string, armed: boolean): string?
 	return nil
 end
 
--- The gait loops' authored pace: one cycle (two steps) covers the ground the body moves at
--- `speed` studs/s (Config/Movement: a sprint's 7 stud steps at 21; a crouch's 4.4 x 0.6 stud
--- steps at 7; a walk's 4.4 stud steps at 12), so a loop played at gaitSpeed keeps the feet
--- planted at any pace.
+-- The gait loops' authored pace (assets/blender/scripts/gait_clips.py, reference pack "Fluid
+-- animation"): one cycle (two steps) is a whole number of 60 fps frames at the sheet's cadence, and
+-- covers the ground the body moves at `speed` studs/s: the jog 38 frames (3.16 steps/s, 3.8 stud
+-- steps at 12), the sprint 28 (4.29 steps/s, 4.9 stud steps at 21), the crouched run 42 (2.86
+-- steps/s, 2.45 stud steps at 7). A loop played at gaitSpeed keeps the feet planted at any pace.
+-- Playback goes by `speed` (gaitSpeed) and the uploaded clip's own length; `cycle` records the clip's
+-- length, which gait_checks.py checks against gait_clips.py.
 Clips.GAIT = table.freeze({
-	Run = table.freeze({ speed = 21, cycle = 2 * 7 / 21 }),
-	CrouchWalk = table.freeze({ speed = 7, cycle = 2 * 4.4 * 0.6 / 7 }),
-	Walk = table.freeze({ speed = 12, cycle = 2 * 4.4 / 12 }),
+	Run = table.freeze({ speed = 21, cycle = 28 / 60 }),
+	CrouchWalk = table.freeze({ speed = 7, cycle = 42 / 60 }),
+	Walk = table.freeze({ speed = 12, cycle = 38 / 60 }),
 } :: { [string]: { speed: number, cycle: number } })
 Clips.GAIT_MIN = 0.08 -- below the slowest a loop holds on at (GAIT_HOLD), so it never outpaces the feet
 Clips.GAIT_MAX = 1.6
@@ -408,24 +411,25 @@ function Clips.chooseGait(state: string, speed: number, forward: number, playing
 	return nil
 end
 
--- Whether a Body clip is one of the gait loops GaitController plays (the run and the crouch-walk, with
--- or without the arms); the vault and the mantle own the gait too, but ClipController plays them.
+-- Whether a Body clip is one of the gait loops GaitController plays (the jog, the run and the
+-- crouch-walk, with or without the arms); the vault and the mantle own the gait too, but ClipController plays them.
 function Clips.isGaitLoop(clip: string): boolean
 	return Clips.GAIT[(string.gsub(clip, "Legs$", ""))] ~= nil
 end
 
 -- Where in its cycle (0..1) a gait loop picks up when a move hands the legs back to it, so the loop's
--- feet start where the move's last frame left them and neither slides: the roll (piece2_clips.py)
--- ends with the left foot planted 0.47 studs behind the hips and the right swinging forward, which
--- is the walk's left foot 0.16 of the way through its contact and the run's 0.105 (gait_clips.py
--- PLANT: contact 0.216 and 0.135 of a cycle, each foot half a cycle behind the right). The slide
--- rises with the right foot planted 0.92 behind the hips and the left swinging through: the
--- crouch-walk's right foot 0.45 into its cycle (contact 0.55). The vault lands with the left foot
--- planted 0.5 ahead and the right 0.5 behind (vault_clips.py): the walk's left foot just down, 0.555.
+-- feet start where the move's last frame (its Out marker) left them and neither slides: the roll
+-- (piece2_clips.py) ends with the left foot planted 0.43 studs behind the hips and the right swinging
+-- forward, which is where the jog's planted left foot is at 0.645 of its cycle and the sprint's at
+-- 0.625 (gait_clips.py; the right foot lands at 0, the left half a cycle and 0.7 frames later). The
+-- slide rises with the right foot planted 0.89 behind the hips and the left swinging through: the
+-- crouched run's right foot at 0.417. The vault lands with the left foot planted 0.5 ahead and the
+-- right 0.5 behind (vault_clips.py): the jog's left foot just down, 0.518 (it lands 0.61 ahead, so
+-- 0.11 studs short of the vault's).
 Clips.GAIT_ENTRY = table.freeze({
-	Roll = table.freeze({ Walk = 0.664, Run = 0.605 }),
-	Slide = table.freeze({ CrouchWalk = 0.45 }),
-	Vault = table.freeze({ Walk = 0.555 }),
+	Roll = table.freeze({ Walk = 0.645, Run = 0.625 }),
+	Slide = table.freeze({ CrouchWalk = 0.417 }),
+	Vault = table.freeze({ Walk = 0.518 }),
 } :: { [string]: { [string]: number } })
 -- A move's own clip (the roll, the slide, the vault) fades out this fast over the gait loop, which comes in at
 -- its entry at full weight beneath it (GaitController).

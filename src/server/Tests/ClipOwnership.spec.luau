@@ -462,6 +462,59 @@ return function(t: Spec.T)
 		end)
 	end)
 
+	t.test("each gait loop steps at the cadence it was made at", function()
+		-- gait_clips.py: 38, 28 and 42 frames at 60 fps, two steps a cycle (reference pack, Fluid
+		-- animation A1: jog 3.2, sprint 4.2, crouch 2.8 steps/s)
+		local made: { [string]: { frames: number, steps: number } } = {
+			Walk = { frames = 38, steps = 3.2 },
+			Run = { frames = 28, steps = 4.2 },
+			CrouchWalk = { frames = 42, steps = 2.8 },
+		}
+		for clip, expected in made do
+			local gait = (Clips.GAIT :: { [string]: { speed: number, cycle: number }? })[clip]
+			t.truthy(gait ~= nil, `{clip} is a gait loop`)
+			if gait then
+				t.near(gait.cycle, expected.frames / 60, 1e-6, `{clip}'s cycle is its frames`)
+				local steps = 2 / gait.cycle
+				t.truthy(math.abs(steps - expected.steps) <= 0.1 * expected.steps, `{clip} steps {steps}/s`)
+			end
+		end
+	end)
+
+	t.test("a gait loop's own head motion is kept on the move", function()
+		-- the loops key the Neck (the head's nod after each contact, steadied against the lean and the
+		-- chest's turn); the layer's own head steadying is for its own gait, not a loop's
+		withRig(nil, function(model)
+			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+			root.AssemblyLinearVelocity = Vector3.new(0, 0, -12)
+			local neck = joint(model, "Neck")
+			local keyed = CFrame.Angles(math.rad(-4), math.rad(2), 0)
+			local poser = Pose.new(model) :: Pose.Poser
+			local clip = owned({ gait = 1, waist = 1 })
+			for _ = 1, 120 do
+				poser:remove()
+				neck.Transform = keyed
+				poser:apply(1 / 60, { stance = "Stand", pitch = 0, lean = 0, armed = false, clip = clip })
+			end
+			local kept = angleBetween(neck.Transform, keyed)
+			-- with nothing owning the gait, or a swing over the loop, the layer still levels the head
+			local function leveled(by: Clips.Owned): number
+				for _ = 1, 120 do
+					poser:remove()
+					neck.Transform = keyed
+					poser:apply(1 / 60, { stance = "Stand", pitch = 0, lean = 0, armed = false, clip = by })
+				end
+				return angleBetween(neck.Transform, keyed)
+			end
+			local alone = leveled(Clips.NONE)
+			local swung = leveled(owned({ gait = 1, waist = 1, stance = 1 }))
+			poser:remove()
+			t.truthy(kept < math.rad(0.5), `the head is the loop's ({math.deg(kept)} deg off)`)
+			t.truthy(alone > math.rad(2), `the layer's own gait levels it ({math.deg(alone)} deg)`)
+			t.truthy(swung > math.rad(2), `and so does a swing over the loop ({math.deg(swung)} deg)`)
+		end)
+	end)
+
 	t.test("a gait loop picks up after a roll where the roll's feet are", function()
 		local walk = Clips.gaitEntry("Roll", "Walk")
 		t.truthy(walk ~= nil and walk >= 0 and walk < 1, `a walk after the roll starts part-way ({walk})`)
