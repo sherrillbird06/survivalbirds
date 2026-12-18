@@ -391,7 +391,7 @@ local function stepGuard()
 	guardShown = raised
 end
 
--- Plays a hold-F interaction's Body clip (Config/Clips INTERACT, searchClip) over `seconds`, or at
+-- Plays a hold-F interaction's Body clip (Config/Clips INTERACT, searchClip, doorClip) over `seconds`, or at
 -- its own speed, and returns its track (for its markers), or nil with no clip uploaded.
 function ClipController.playInteract(name: string, seconds: number?): AnimationTrack?
 	if not loadBody() then

@@ -3,6 +3,43 @@
 Things noticed and not fixed, to clear in the slice's final pass (after piece 3), or sooner if the
 owner asks. Newest piece first. Each line says what is wrong and, where known, the fix.
 
+## From finishing piece 2 (doors, garage leaves, body loot), 2026-12-18
+
+Notes, links and frames: docs/references/slice/animation-video-notes.md ("Doors, garage leaves and
+bodies"). Renders: docs/previews/piece2.
+
+- None of the five new clips is on a prompt yet. HouseDoorPush/Pull wait for the front doors to be
+  split out of the Town_Kit as hinged leaves; GaragePush/Pull wait for a garage in the street
+  (Soviet steel double leaves); LootBody waits for NPCs that leave a body to search. Wiring each is
+  `Clips.doorClip(kind, pushes)` or `Clips.INTERACT.body` in InteractController, as the gate's is.
+- When a front door or garage leaf is wired, check its MARKS `to` against the leaf's real swing,
+  as the gate's was (riding the gate to its Release left the hand 4 studs off). The house `to` is
+  the Release (0.62 s), the garage's 0.99 s (push) and 1.2 s (pull).
+- When wiring (code review, 2026-12-18): the hand IK draws only the right arm to one handle point.
+  LootBody's right hand pats down and digs (six keys, 0.38-0.85 s) and would be pinned to that
+  point from 0.25: start its window at about 0.38 with a handle() that follows the pocket, or skip
+  the IK. The left hand on the collar and both palms on a garage leaf get no IK: add a left-arm
+  IKControl or rely on the stand placement, and say which. House doors and garages also need
+  Interact.STAND entries and a handSide like GATE's.
+- InteractController's no-marker fallback fires at act * MAX_SPEEDUP + 0.2 s of wall time; a door or
+  garage clip slowed to fit a longer hold could have it fire before its real marker (GaragePull:
+  1.0 s fallback against a later Give). Check when wiring.
+- No clip lifts a garage's drop bolt or bar hasp: the leaf is taken as unbolted. Add a bolt beat
+  (bend, lift, then the heave) when the garage model has one.
+- GaragePull's arms are straight and fall 0.44-0.64 studs short of the leaf's edge at the heave;
+  fine with no leaf drawn, recheck against the real leaf.
+- Kneeling clips (Pickup, OpenPack, SearchLow, LootBody) dip about 0.2 studs at the start of the
+  stand-up before rising (_then_rise); it reads as the weight shifting onto the front foot.
+- Fixed here: Pickup's and OpenPack's hips hovered over the kneel for the whole hold (0.5 and 1.45
+  studs too high: the floor lift ran away on the front shin), then dropped as they stood. Their front
+  foot now lands 0.55 ahead (was 0.75 and 0.8); the hips hold at the kneel. Body_Pickup.rbxm and
+  Body_OpenPack.rbxm changed.
+- OpenPack's hands still fall about 0.7 studs short of the pack (keyed 2.0 ahead and 0.44 over the
+  floor); it was 1.2 short before the fix. Lean the trunk further (as Pickup's -40) or key the hands
+  nearer the pack's real place (Interact.STAND.pack 1.4).
+- SearchLow (a squat on both feet) also holds its hips about 1.45 over what its keys ask; it may be
+  the same runaway or the squat's real limit. Not changed: check it before the slice's final pass.
+
 ## From piece 2 (animations), 2026-12-18
 
 - Log house one-file FBX (26382eb) imports at the size of the whole map and empty inside: fix the export scale, and say whether the inside is meant to come from the job-1 house underneath.

@@ -106,3 +106,56 @@ and crouch run (2026-12-18: "Use the video ranges").
 - At the end of the backswing the sprint's forearm corner brushes the chest by up to 0.10 studs (the
   old loop had 0.05). Blocky arms swinging close to the ribs touch at that corner; it is under a
   tenth of a stud.
+
+# Doors, garage leaves and bodies (finishing piece 2, 2026-12-18)
+
+The press-E clips piece 2's prompt still lacked: a house's front door, a garage's steel leaf and going
+through a body. Principles only; nothing traced.
+
+## Links and time windows
+
+| Video | What it shows | Windows used |
+|---|---|---|
+| [Vox, "Why video game doors are so hard to get right"](https://www.youtube.com/watch?v=AYEWsLdLmcc) | The Last of Us Part II's door clips | 4:15-4:18 hand to the lever, push through; 6:18-6:24 a heavy door: shoulder in, both hands, legs set |
+| [RDR2, "Looting Bodies"](https://www.youtube.com/watch?v=uGhl_HphXwE) | Going through bodies in third person | 0:57-0:60 and 1:11-1:14: down beside the body, a hand rolls its shoulder, the other goes over it |
+| [Steel garage doors](https://www.youtube.com/watch?v=fdZsGwAGOPc) | Post-Soviet steel double garage doors (real) | 4:26-4:33 the leaves, their frame and weight |
+| [Засов на распашные ворота](https://www.youtube.com/watch?v=EPDC-Mqxt-s) | Real steel swing gates with a drop bolt and a bar hasp | 0:50, 1:40-2:37 a hand lifting the bolt |
+| [TLOU2 player systems reel](https://www.youtube.com/watch?v=QiY5VZGcDEw) | Pickups and box searches | 6:24-6:54, 7:00-8:42 (no doors or bodies in it) |
+
+Key frames, cropped and small, in `animation-frames/`: `tlou2_door_handle.jpg`,
+`tlou2_door_heavy.jpg`, `rdr2_loot_kneel.jpg`, `garage_leaves.jpg`, `gate_drop_bolt.jpg`.
+
+## What reads well, and what the clips copy
+
+- **A door gives only after the hand works it.** In TLOU2 the hand meets the handle, a beat passes,
+  then the leaf moves and the body follows it through. The house door clips take the lever (Contact,
+  0.18 s), press it down (Unlatch, 0.3 s: the leaf moves only from here), then push away with a step
+  in and the other palm on the panel, or pull it toward the body with both feet stepping back and
+  to the right, out of the leaf's arc.
+- **Heavy things are met with the legs first.** TLOU2's heavy door: both hands on, the stance widens
+  and the shoulders go in before anything moves. Real steel garage leaves are heavy and drag on the
+  ground. The garage clips set both hands, lean in (push) or sit back (pull) until the leaf gives
+  (Give, 0.4 s in), then walk it two steps, so the effort shows before the movement.
+- **A body is gone through low and close.** RDR2 gets down right beside the body, one hand at the
+  collar or shoulder turning it, the other going over the chest and into the pockets. The loot clip
+  kneels on the right knee beside the chest (the pickup's stance), the left hand rolls the shoulder
+  (Contact), the right pats down and digs into the hip pocket, takes (Grab), then stands.
+- **Not copied:** RDR2's corpse-dragging and TLOU2's door-specific hand poses per door type. The
+  bolt and hasp videos set the garage's hardware for when it is built in Blender (a drop bolt at the
+  foot of one leaf, a bar hasp across both); no clip lifts a bolt yet, as no garage in the street has
+  one (docs/final-touch-up.md).
+
+## Measured (piece2_clips.py, check and the hand-reach check)
+
+| Clip | Length (s) | Sinks into floor | Hand tip from its target, worst while held | Feet home at end |
+|---|---|---|---|---|
+| HouseDoorPush | 1.0 | 0.004 | L 0.31, R 0.18 | yes |
+| HouseDoorPull | 1.0 | 0.004 | L 0.09, R 0.26 | yes |
+| GaragePush | 1.3 | 0.005 | 0.27 each | yes |
+| GaragePull | 1.5 | 0.005 | L 0.64, R 0.44 (arms straight at the heave) | yes |
+| LootBody | 1.0 + 0.35 rise | 0.010 | 0.30 each | yes |
+
+For scale, the approved DoorOpen's worst is 0.51 and SearchLow's 1.33.
+
+Two existing kneeling clips were fixed on the way: Pickup's and OpenPack's hips floated 0.5 and 1.45
+studs over the kneel through their hold (docs/final-touch-up.md).

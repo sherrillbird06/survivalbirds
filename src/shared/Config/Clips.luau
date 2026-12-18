@@ -124,6 +124,11 @@ Clips.OWNS = table.freeze({
 	OpenPack = STILL_BOTH,
 	DoorOpen = STILL_BOTH,
 	DoorClose = STILL_BOTH,
+	HouseDoorPush = STILL_BOTH,
+	HouseDoorPull = STILL_BOTH,
+	GaragePush = STILL_BOTH,
+	GaragePull = STILL_BOTH,
+	LootBody = STILL_BOTH,
 	-- the NPCs' hand-to-hand attacks (AG_Clip_Npc_<clip>, played on the server): arms and trunk,
 	-- the legs stay with the chase
 	Cut = BODY_MOVE,
@@ -170,6 +175,11 @@ Clips.PRIORITY_OF = table.freeze({
 	OpenPack = Enum.AnimationPriority.Action,
 	DoorOpen = Enum.AnimationPriority.Action,
 	DoorClose = Enum.AnimationPriority.Action,
+	HouseDoorPush = Enum.AnimationPriority.Action,
+	HouseDoorPull = Enum.AnimationPriority.Action,
+	GaragePush = Enum.AnimationPriority.Action,
+	GaragePull = Enum.AnimationPriority.Action,
+	LootBody = Enum.AnimationPriority.Action,
 } :: { [string]: Enum.AnimationPriority })
 
 -- The clips that loop until stopped.
@@ -310,6 +320,11 @@ Clips.BODY = table.freeze({
 	OpenPack = "",
 	DoorOpen = "",
 	DoorClose = "",
+	HouseDoorPush = "",
+	HouseDoorPull = "",
+	GaragePush = "",
+	GaragePull = "",
+	LootBody = "",
 } :: { [string]: string })
 
 -- The NPCs' hand-to-hand attacks (AG_Clip_Npc_<clip>; piece2_clips.py): the cut and the heavy
@@ -330,16 +345,30 @@ Clips.NPC = table.freeze({
 Clips.HIT_HEAVY_POWER = 0.5
 
 -- The clip each hold-F interaction plays (InteractController), by what the prompt is: a loot
--- pickup, a death pack, a gate opened or shut. A search picks its clip by the searched thing's
--- shape instead (Clips.searchClip).
+-- pickup, a death pack, a body gone through. A search picks its clip by the searched thing's shape
+-- instead (Clips.searchClip), a hinged leaf by its kind and its handle (Clips.doorClip).
 Clips.INTERACT = table.freeze({
 	pickup = "Pickup",
 	pack = "OpenPack",
-	-- a hinged leaf (a gate) by which way its handle goes: away from the body (pushed, stepping in)
-	-- or toward it (pulled to, stepping back), whether it is opening or shutting
-	push = "DoorOpen",
-	pull = "DoorClose",
+	body = "LootBody",
 } :: { [string]: string })
+
+-- A hinged leaf's clips by its kind, pushed (its handle goes away from the body: stepping in) or
+-- pulled (toward it: stepping back), whether it is opening or shutting. A gate swings at a touch;
+-- a house's front door is unlatched by its lever first; a garage's steel leaf is driven or heaved
+-- with both hands (piece2_clips.py house_door, garage_push, garage_pull).
+export type DoorKind = "gate" | "house" | "garage"
+type DoorPair = { push: string, pull: string }
+Clips.DOORS = table.freeze({
+	gate = table.freeze({ push = "DoorOpen", pull = "DoorClose" }),
+	house = table.freeze({ push = "HouseDoorPush", pull = "HouseDoorPull" }),
+	garage = table.freeze({ push = "GaragePush", pull = "GaragePull" }),
+} :: { gate: DoorPair, house: DoorPair, garage: DoorPair })
+
+function Clips.doorClip(kind: DoorKind, pushes: boolean): string
+	local clips = Clips.DOORS[kind]
+	return if pushes then clips.push else clips.pull
+end
 
 -- The search clip for a searched thing whose middle sits `centre` studs above the feet and which
 -- stands `height` studs tall: a tall door (fridge, wardrobe) is pulled open by its handle, anything
@@ -446,6 +475,7 @@ Clips.MOVE_TAIL = table.freeze({
 	Vault = 0.12,
 	SearchLow = 0.35,
 	OpenPack = 0.35,
+	LootBody = 0.35,
 } :: { [string]: number })
 
 function Clips.gaitEntry(from: string?, clip: string): number?

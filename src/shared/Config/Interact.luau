@@ -87,6 +87,16 @@ Interact.MARKS = table.freeze({
 	-- reach, about half way through the swing (riding it to the Release left the hand 4 studs off)
 	DoorOpen = table.freeze({ length = 0.7, from = 0.175, to = 0.36, act = 0.175, marker = "Contact" }),
 	DoorClose = table.freeze({ length = 0.7, from = 0.175, to = 0.36, act = 0.175, marker = "Contact" }),
+	-- a front door gives at the lever's press (Unlatch), not the touch; the hand leaves at the Release.
+	-- A garage leaf gives once the legs are set (Give). Not on a prompt yet (docs/final-touch-up.md):
+	-- check each `to` against the leaf's swing when one is wired, as the gate's was.
+	HouseDoorPush = table.freeze({ length = 1.0, from = 0.18, to = 0.62, act = 0.3, marker = "Unlatch" }),
+	HouseDoorPull = table.freeze({ length = 1.0, from = 0.18, to = 0.62, act = 0.3, marker = "Unlatch" }),
+	GaragePush = table.freeze({ length = 1.3, from = 0.325, to = 0.988, act = 0.52, marker = "Give" }),
+	GaragePull = table.freeze({ length = 1.5, from = 0.3, to = 1.2, act = 0.57, marker = "Give" }),
+	-- a body: the hands on it from the collar (Contact) to the take (Grab), which is when the loot goes;
+	-- the rise follows (MOVE_TAIL)
+	LootBody = table.freeze({ length = 1.0, from = 0.25, to = 0.85, act = 0.85, marker = "Grab" }),
 } :: { [string]: Marks })
 
 return table.freeze(Interact)

@@ -520,14 +520,15 @@ def pickup():
         "root": [(0.0, (0, 0, 0), (0, 0, 0)), (0.55, (0, -1.65, 0.3), (-40, 0, 0)), (1.0, (0, -1.6, 0.3), (-36, 0, 0))],
         "waist": [(0.0, (0, 0, 0)), (0.55, (-35, -6, 0)), (1.0, (-29, 0, 0))],
         "neck": [(0.0, (0, 0, 0)), (0.5, (-25, 0, 0)), (1.0, (-20, 0, 0))],
-        # the front foot is down just before the hip bottoms out (as in the pack)
-        "feet": {"Left": [(0.0, tuple(ll)), (0.18, tuple(ll + Vector((0, 0.3, -0.35)))), (0.45, tuple(ll + Vector((0, 0, -0.75)))),
-                          (1.0, tuple(ll + Vector((0, 0, -0.75))))],
+        # the front foot is down just before the hip bottoms out (as in the pack), 0.55 ahead: further, the
+        # floor lift ran away on the front shin and held the hips 0.5 over the kneel
+        "feet": {"Left": [(0.0, tuple(ll)), (0.18, tuple(ll + Vector((0, 0.3, -0.35)))), (0.45, tuple(ll + Vector((0, 0, -0.55)))),
+                          (1.0, tuple(ll + Vector((0, 0, -0.55))))],
                  "Right": [(0.0, tuple(rr)), (0.55, tuple(rr + Vector((0, 0.35, 0.9)))), (1.0, tuple(rr + Vector((0, 0.35, 0.9))))]},
         "knees": {"Left": [(0.0, (0, 0, -1)), (1.0, (0, 0, -1))], "Right": [(0.0, (0, 0, -1)), (0.55, (0, -1, -0.4)), (1.0, (0, -1, -0.4))]},
         "hands": {"Right": [(0.0, (1.3, -0.9, -0.3)), (grab, (0.15, -2.6, -1.45)), (0.85, (0.2, -2.45, -1.4)),
                             (1.0, (0.45, -2.0, -1.1))],
-                  "Left": [(0.0, (-1.3, -0.9, -0.3)), (0.55, (-0.85, -1.85, -1.3)), (1.0, (-0.85, -1.85, -1.3))]},
+                  "Left": [(0.0, (-1.3, -0.9, -0.3)), (0.55, (-0.85, -2.15, -1.3)), (1.0, (-0.85, -2.15, -1.3))]},
         "elbows": {"Right": [(0.0, (1, -1, 0.3)), (1.0, (1, -1, 0.3))], "Left": [(0.0, (-1, -1, 0.3)), (1.0, (-1, -1, 0.3))]},
         "arm_weight": {"Right": [(0.0, 0.0), (0.12, 1.0), (1.0, 1.0)], "Left": [(0.0, 0.0), (0.3, 1.0), (1.0, 1.0)]},
     }
@@ -545,8 +546,10 @@ def open_pack():
         "neck": [(0.0, (0, 0, 0)), (0.3, (-25, 0, 0)), (1.0, (-25, 0, 0))],
         # the front foot is down (0.25) just before the hip bottoms out (0.3): landing both at once
         # pushed the left shin through the floor for half a frame
-        "feet": {"Left": [(0.0, tuple(ll)), (0.12, tuple(ll + Vector((0, 0.3, -0.4)))), (0.25, tuple(ll + Vector((0, 0, -0.8)))),
-                          (1.0, tuple(ll + Vector((0, 0, -0.8))))],
+        # 0.55 ahead, not further: with the foot 0.8 ahead the floor lift ran away on the front shin and
+        # held the hips 1.45 over the kneel
+        "feet": {"Left": [(0.0, tuple(ll)), (0.12, tuple(ll + Vector((0, 0.3, -0.3)))), (0.25, tuple(ll + Vector((0, 0, -0.55)))),
+                          (1.0, tuple(ll + Vector((0, 0, -0.55))))],
                  "Right": [(0.0, tuple(rr)), (0.3, tuple(rr + Vector((0, 0.35, 0.9)))), (1.0, tuple(rr + Vector((0, 0.35, 0.9))))]},
         "knees": {"Left": [(0.0, (0, 0, -1)), (1.0, (0, 0, -1))], "Right": [(0.0, (0, 0, -1)), (0.3, (0, -1, -0.4)), (1.0, (0, -1, -0.4))]},
         "hands": {"Left": [(0.0, (-1.3, -0.9, -0.3)), (0.35, (-0.45, -2.75, -2.0)), (1.0, (-0.45, -2.75, -2.0))],
@@ -584,6 +587,178 @@ def door(opening):
     }
     name = "Body_DoorOpen" if opening else "Body_DoorClose"
     return Move2(name, 0.7, keys, markers=[("Contact", 0.7 * 0.25), ("Release", 0.7 * 0.78)], priority="Action")
+
+
+# ------------------------------------------------------------------------------------------------
+# a house's front door, a steel garage leaf, a body (docs/references/slice/animation-video-notes.md,
+# "Doors, garage leaves and bodies"). The body stands 2 studs out from the leaf, faced square to it, as
+# at a gate. A front door has a lever at 1 m (2.83 studs over the floor): the hand takes it, presses it
+# down (the leaf gives only then), and the weight goes into the push or back out of the pull, the other
+# hand on the panel (TLOU2). A garage leaf is steel and drags: both hands, the legs set before it gives,
+# then walked (TLOU2's heavy door; the post-Soviet garages in the notes). A body is gone through from a
+# deep lunge beside it, one hand rolling its shoulder, the other patting down and into a pocket (RDR2).
+
+LEVER = (0.6, -0.36, -1.8)  # the lever, 0.6 right of the middle (as a gate's handle), 2.83 over the floor
+
+
+def _walk_home(feet, a, b, lift=0.3):
+    """Each stepped foot (its last key off its standing spot) lifted back home between u = a and b, the
+    one further back first."""
+    stepped = [(Vector(track[-1][1]), side) for side, track in feet.items()
+               if (Vector(track[-1][1]) - _standing(side)).length > 0.01]
+    stepped.sort(key=lambda s: -s[0].z)
+    span = (b - a) / max(1, len(stepped))
+    for k, (last, side) in enumerate(stepped):
+        home, s, e = _standing(side), a + span * k, a + span * (k + 1)
+        over = (last + home) / 2 + Vector((0, lift, 0))
+        feet[side] = feet[side] + [(s, tuple(last)), ((s + e) / 2, tuple(over)), (e, tuple(home)), (1.0, tuple(home))]
+    return feet
+
+
+def house_door(pushing):
+    """A front door by its lever: take it (Contact), press it down (Unlatch: the leaf gives), then push it
+    away with a step in and the left palm on the panel, or pull it out of the way with a step back and to
+    the right, the left hand sending it on. The hand lets go as the leaf swings out of reach."""
+    rr, ll = _standing("Right"), _standing("Left")
+    pressed = (LEVER[0], LEVER[1] - 0.14, LEVER[2] - 0.02)
+    if pushing:
+        step, ride = Vector((0.05, 0, -0.75)), (0.45, -0.45, -2.55)
+        body, turn = (0, -0.15, -0.45), (-11, 8, 0)
+        left = [(0.0, (-1.3, -0.9, -0.3)), (0.4, (-0.9, -0.5, -1.2)), (0.5, (-0.2, 0.05, -2.15)),
+                (0.66, (-0.05, 0.0, -2.4)), (0.8, (-0.9, -0.6, -1.0)), (1.0, (-1.3, -0.9, -0.3))]
+        left_w = [(0.0, 0.0), (0.38, 0.0), (0.5, 1.0), (0.68, 1.0), (0.86, 0.0), (1.0, 0.0)]
+    else:
+        # out of the leaf's way: it swings toward the body round a hinge 3.2 to the lever's left, so
+        # both feet go back and to the right of its arc
+        step, ride = Vector((0.85, 0, 0.6)), (0.2, -0.42, -1.25)
+        body, turn = (0.45, -0.12, 0.4), (5, 12, 0)
+        left = [(0.0, (-1.3, -0.9, -0.3)), (0.5, (-0.9, -0.6, -1.0)), (0.62, (-0.45, -0.2, -0.95)),
+                (0.74, (-0.85, -0.2, -1.2)), (0.86, (-1.0, -0.7, -0.8)), (1.0, (-1.3, -0.9, -0.3))]
+        left_w = [(0.0, 0.0), (0.5, 0.0), (0.62, 1.0), (0.76, 1.0), (0.9, 0.0), (1.0, 0.0)]
+    keys = {
+        "root": [(0.0, (0, 0, 0), (0, 0, 0)), (0.18, (0, -0.05, -0.05), (-4, -5, 0)),
+                 (0.3, (0, -0.12, -0.08), (-6, -6, 0)), (0.56, body, turn, "out"),
+                 (0.7, tuple(v * 0.7 for v in body), tuple(v * 0.5 for v in turn)), (0.95, (0, 0, 0), (0, 0, 0)),
+                 (1.0, (0, 0, 0), (0, 0, 0))],
+        "waist": [(0.0, (0, 0, 0)), (0.18, (-3, -9, 0)), (0.3, (-6, -7, 0)), (0.56, (-8 if pushing else 2, 12, 0)),
+                  (0.8, (-2, 4, 0)), (1.0, (0, 0, 0))],
+        "neck": [(0.0, (0, 0, 0)), (0.14, (-10, -8, 0)), (0.32, (-8, -6, 0)), (0.6, (-2, 6, 0)), (1.0, (0, 0, 0))],
+        "feet": _walk_home({"Left": _planted("Left") if pushing else
+                            [(0.0, tuple(ll)), (0.48, tuple(ll)), (0.56, tuple(ll + Vector((0.25, 0.35, 0.35)))),
+                             (0.64, tuple(ll + Vector((0.5, 0, 0.7))))],
+                            "Right": [(0.0, tuple(rr)), (0.34, tuple(rr)),
+                                      (0.45, tuple(rr + step * 0.5 + Vector((0, 0.35, 0)))), (0.56, tuple(rr + step))]},
+                           0.72, 0.94),
+        "knees": _knees(),
+        "hands": {"Right": [(0.0, (1.3, -0.9, -0.3)), (0.18, LEVER), (0.3, pressed), (0.58, ride), (0.62, ride),
+                            (0.8, (1.2, -0.7, -0.6)), (1.0, (1.3, -0.9, -0.3))],
+                  "Left": left},
+        "elbows": {"Right": [(0.0, (1, -1, 0.3)), (1.0, (1, -1, 0.3))], "Left": [(0.0, (-1, -1, 0.3)), (1.0, (-1, -1, 0.3))]},
+        "arm_weight": {"Right": [(0.0, 0.0), (0.1, 1.0), (0.7, 1.0), (0.92, 0.0), (1.0, 0.0)], "Left": left_w},
+    }
+    name = "Body_HouseDoorPush" if pushing else "Body_HouseDoorPull"
+    markers = [("Contact", 0.18), ("Unlatch", 0.3), ("FootR", 0.56), ("Release", 0.62)]
+    return Move2(name, 1.0, keys, markers=markers + ([] if pushing else [("FootL", 0.64)]),
+                 priority="Action")
+
+
+GARAGE_PUSH, GARAGE_PULL = 1.3, 1.5
+
+
+def garage_push():
+    """A steel garage leaf driven away: both palms flat on it at chest height, the legs set and the
+    shoulders lean in until it gives (Give), two steps behind it, a last shove with the arms out
+    (Release), then up and back."""
+    d, rr, ll = GARAGE_PUSH, _standing("Right"), _standing("Left")
+    lf, rf = ll + Vector((0.05, 0, -0.55)), rr + Vector((0, 0, -0.7))
+    keys = {
+        "root": [(0.0, (0, 0, 0), (0, 0, 0)), (0.14, (0, -0.15, 0.05), (-4, 0, 0)), (0.25, (0, -0.25, -0.1), (-10, 0, 0)),
+                 (0.4, (0, -0.3, -0.25), (-20, 0, 0), "in"), (0.56, (0, -0.25, -0.5), (-18, -3, 0)),
+                 (0.7, (0, -0.22, -0.75), (-16, 3, 0)), (0.76, (0, -0.15, -0.8), (-10, 0, 0), "out"),
+                 (0.9, (0, -0.05, -0.35), (-3, 0, 0)), (1.0, (0, 0, 0), (0, 0, 0))],
+        "waist": [(0.0, (0, 0, 0)), (0.25, (-6, 0, 0)), (0.4, (-10, 0, 0)), (0.56, (-8, 6, 0)), (0.7, (-8, -6, 0)),
+                  (0.76, (-4, 0, 0)), (1.0, (0, 0, 0))],
+        "neck": [(0.0, (0, 0, 0)), (0.2, (-6, 0, 0)), (0.4, (8, 0, 0)), (0.76, (4, 0, 0)), (1.0, (0, 0, 0))],
+        "feet": _walk_home({"Left": [(0.0, tuple(ll)), (0.42, tuple(ll)), (0.48, tuple((ll + lf) / 2 + Vector((0, 0.3, 0)))),
+                                     (0.54, tuple(lf))],
+                            "Right": [(0.0, tuple(rr)), (0.56, tuple(rr)), (0.62, tuple((rr + rf) / 2 + Vector((0, 0.3, 0)))),
+                                      (0.68, tuple(rf))]},
+                           0.8, 0.98),
+        "knees": _knees(),
+        "hands": {"Right": [(0.0, (1.3, -0.9, -0.3)), (0.25, (0.45, 0.0, -1.85)), (0.4, (0.45, 0.0, -2.05)),
+                            (0.7, (0.45, 0.0, -2.6)), (0.76, (0.45, 0.05, -2.95)), (0.88, (1.0, -0.6, -1.0)),
+                            (1.0, (1.3, -0.9, -0.3))],
+                  "Left": [(0.0, (-1.3, -0.9, -0.3)), (0.25, (-0.45, 0.05, -1.85)), (0.4, (-0.45, 0.05, -2.05)),
+                           (0.7, (-0.45, 0.05, -2.6)), (0.76, (-0.45, 0.1, -2.95)), (0.88, (-1.0, -0.6, -1.0)),
+                           (1.0, (-1.3, -0.9, -0.3))]},
+        "elbows": {"Right": [(0.0, (1, -1, 0.2)), (1.0, (1, -1, 0.2))], "Left": [(0.0, (-1, -1, 0.2)), (1.0, (-1, -1, 0.2))]},
+        "arm_weight": {s: [(0.0, 0.0), (0.12, 1.0), (0.8, 1.0), (0.96, 0.0), (1.0, 0.0)] for s in LEGS},
+    }
+    return Move2("Body_GaragePush", d, keys, markers=[("Contact", d * 0.25), ("Give", d * 0.4), ("FootL", d * 0.54),
+                                                     ("FootR", d * 0.68), ("Release", d * 0.76)], priority="Action")
+
+
+def garage_pull():
+    """A steel garage leaf heaved open toward the body: both hands round its free edge (to the body's
+    left, its hinge off to the right), the legs set and the weight back until it gives (Give), then
+    walked back and to the left as the edge comes round, the left hand letting go as it swings past and
+    the right carrying it on until it lets go (Release)."""
+    d, rr, ll = GARAGE_PULL, _standing("Right"), _standing("Left")
+    back = Vector((-0.35, 0, 0.8))
+    keys = {
+        "root": [(0.0, (0, 0, 0), (0, 0, 0)), (0.2, (0, -0.1, -0.1), (-8, 4, 0)), (0.38, (0, -0.3, -0.05), (6, 6, 0), "in"),
+                 (0.55, (-0.15, -0.28, 0.3), (8, 8, 0)), (0.75, (-0.35, -0.25, 0.8), (8, 10, 0)),
+                 (0.82, (-0.35, -0.15, 0.8), (0, 4, 0), "out"), (1.0, (0, 0, 0), (0, 0, 0))],
+        "waist": [(0.0, (0, 0, 0)), (0.2, (-6, -10, 0)), (0.38, (4, -8, 0)), (0.75, (6, 4, 0)), (0.85, (-2, -6, 0)),
+                  (1.0, (0, 0, 0))],
+        "neck": [(0.0, (0, 0, 0)), (0.18, (-8, -10, 0)), (0.4, (-4, -6, 0)), (0.8, (-2, -10, 0)), (1.0, (0, 0, 0))],
+        "feet": _walk_home({"Left": [(0.0, tuple(ll)), (0.4, tuple(ll)), (0.47, tuple(ll + back * 0.5 + Vector((0, 0.3, 0)))),
+                                     (0.54, tuple(ll + back))],
+                            "Right": [(0.0, tuple(rr)), (0.58, tuple(rr)), (0.65, tuple(rr + back * 0.5 + Vector((0, 0.3, 0)))),
+                                      (0.72, tuple(rr + back))]},
+                           0.84, 0.99),
+        "knees": _knees(),
+        "hands": {"Right": [(0.0, (1.3, -0.9, -0.3)), (0.2, (0.0, -0.25, -1.8)), (0.38, (0.02, -0.28, -1.75)),
+                            (0.55, (0.07, -0.28, -1.28)), (0.78, (0.36, -0.25, -0.65)), (0.86, (1.0, -0.6, -0.3)),
+                            (1.0, (1.3, -0.9, -0.3))],
+                  "Left": [(0.0, (-1.3, -0.9, -0.3)), (0.22, (-0.05, -0.75, -1.8)), (0.38, (-0.02, -0.78, -1.75)),
+                           (0.45, (0.0, -0.78, -1.6)), (0.62, (-0.8, -0.8, -0.6)), (1.0, (-1.3, -0.9, -0.3))]},
+        "elbows": {"Right": [(0.0, (1, -1, 0.2)), (1.0, (1, -1, 0.2))], "Left": [(0.0, (-1, -1, 0.2)), (1.0, (-1, -1, 0.2))]},
+        "arm_weight": {"Right": [(0.0, 0.0), (0.12, 1.0), (0.82, 1.0), (0.95, 0.0), (1.0, 0.0)],
+                       "Left": [(0.0, 0.0), (0.14, 1.0), (0.42, 1.0), (0.6, 0.0), (1.0, 0.0)]},
+    }
+    return Move2("Body_GaragePull", d, keys, markers=[("Contact", d * 0.2), ("Give", d * 0.38), ("FootL", d * 0.54),
+                                                     ("FootR", d * 0.72), ("Release", d * 0.8)], priority="Action")
+
+
+def loot_body():
+    """A body lying across in front (its chest 0.7 over the floor, 1.5 ahead): down on the right knee (the
+    pickup's stance), the left foot forward by its shoulder; the left hand takes the collar and rolls the
+    shoulder up (Contact), the right pats down the chest and digs into the hip pocket, and takes (Grab).
+    Then up (RISE). Hold 1 s, as a search."""
+    rr, ll = _standing("Right"), _standing("Left")
+    keys = {
+        "root": [(0.0, (0, 0, 0), (0, 0, 0)), (0.25, (0, -1.65, 0.3), (-40, 0, 0)), (0.45, (0, -1.65, 0.3), (-42, 0, 0)),
+                 (0.7, (0, -1.65, 0.3), (-40, 0, 0)), (1.0, (0, -1.6, 0.3), (-36, 0, 0))],
+        # the twist from the collar to the pocket is the trunk's: a pelvis turned over the kneeling legs
+        # drives the front shin into the floor
+        "waist": [(0.0, (0, 0, 0)), (0.25, (-30, -8, 0)), (0.45, (-32, -12, 0)), (0.7, (-30, 16, 0)), (1.0, (-26, 8, 0))],
+        "neck": [(0.0, (0, 0, 0)), (0.25, (-22, 0, 0)), (0.5, (-24, -6, 0)), (0.75, (-24, 8, 0)), (1.0, (-20, 0, 0))],
+        "feet": {"Left": [(0.0, tuple(ll)), (0.1, tuple(ll + Vector((0, 0.3, -0.3)))), (0.22, tuple(ll + Vector((0, 0, -0.55)))),
+                          (1.0, tuple(ll + Vector((0, 0, -0.55))))],
+                 "Right": [(0.0, tuple(rr)), (0.25, tuple(rr + Vector((0, 0.35, 0.9)))), (1.0, tuple(rr + Vector((0, 0.35, 0.9))))]},
+        "knees": {"Left": [(0.0, (0, 0, -1)), (1.0, (0, 0, -1))], "Right": [(0.0, (0, 0, -1)), (0.25, (0, -1, -0.4)),
+                                                                            (1.0, (0, -1, -0.4))]},
+        "hands": {"Left": [(0.0, (-1.3, -0.9, -0.3)), (0.25, (-0.5, -2.5, -1.5)), (0.4, (-0.45, -2.2, -1.38)),
+                           (0.75, (-0.45, -2.25, -1.4)), (0.85, (-0.5, -2.5, -1.5)), (1.0, (-0.75, -2.2, -1.4))],
+                  "Right": [(0.0, (1.3, -0.9, -0.3)), (0.38, (0.1, -2.5, -1.6)), (0.46, (0.1, -2.36, -1.6)),
+                            (0.52, (0.15, -2.52, -1.55)), (0.62, (0.45, -2.58, -1.25)), (0.7, (0.4, -2.66, -1.3)),
+                            (0.78, (0.5, -2.62, -1.2)), (0.85, (0.48, -2.6, -1.22)), (1.0, (0.75, -2.1, -1.05))]},
+        "elbows": {"Right": [(0.0, (1, -0.6, 0.4)), (1.0, (1, -0.6, 0.4))], "Left": [(0.0, (-1, -0.6, 0.4)), (1.0, (-1, -0.6, 0.4))]},
+        "arm_weight": {"Left": [(0.0, 0.0), (0.15, 1.0), (1.0, 1.0)], "Right": [(0.0, 0.0), (0.2, 1.0), (1.0, 1.0)]},
+    }
+    return Move2("Body_LootBody", 1.0 + RISE, _then_rise(keys, 1.0), markers=[("Contact", 0.25), ("Grab", 0.85)],
+                 priority="Action")
 
 
 # ------------------------------------------------------------------------------------------------
@@ -694,7 +869,8 @@ def npc_claw(heavy):
 
 
 CLIPS = [roll, slide, hit_light, hit_heavy, search_mid, search_low, search_pull, pickup, open_pack,
-         lambda: door(True), lambda: door(False), npc_cut, npc_heavy, lambda: npc_claw(False), lambda: npc_claw(True)]
+         lambda: door(True), lambda: door(False), npc_cut, npc_heavy, lambda: npc_claw(False), lambda: npc_claw(True),
+         lambda: house_door(True), lambda: house_door(False), garage_push, garage_pull, loot_body]
 
 
 def check():

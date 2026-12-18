@@ -1,6 +1,6 @@
 --!strict
 -- The body at work on a hold-F prompt: walk up to where the hands reach, turn to it, and play the
--- interaction's clip (Config/Clips INTERACT and searchClip; ClipController.playInteract) with the
+-- interaction's clip (Config/Clips INTERACT, searchClip and doorClip; ClipController.playInteract) with the
 -- right hand drawn onto the handle, the drawer or the item (IKControl) while the clip has it there
 -- (Config/Interact MARKS). A search or a pack plays into its hold and stops if the hold is let go;
 -- a pickup and a gate act on the clip's own marker (Grab, Contact), so the item leaves the ground
@@ -335,7 +335,7 @@ local function gate(prompt: ProximityPrompt, model: Model)
 	local pushes = after ~= nil and Mover.pushes(stand, at, after)
 	run(
 		prompt,
-		Clips.INTERACT[if pushes then "push" else "pull"],
+		Clips.doorClip("gate", pushes),
 		stand,
 		function()
 			return MoverController.gateHandle(model)

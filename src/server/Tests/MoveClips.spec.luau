@@ -41,6 +41,22 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("a hinged leaf picks its clip by what it is and which way its handle goes", function()
+		t.equal(Clips.doorClip("gate", true), "DoorOpen", "a picket gate pushed")
+		t.equal(Clips.doorClip("gate", false), "DoorClose", "a picket gate pulled to")
+		t.equal(Clips.doorClip("house", true), "HouseDoorPush", "a front door: lever down, pushed")
+		t.equal(Clips.doorClip("house", false), "HouseDoorPull", "a front door: lever down, pulled")
+		t.equal(Clips.doorClip("garage", true), "GaragePush", "a steel garage leaf driven with both hands")
+		t.equal(Clips.doorClip("garage", false), "GaragePull", "a steel garage leaf heaved open walking back")
+		for _, kind in { "gate", "house", "garage" } do
+			for _, pushes in { true, false } do
+				local clip = Clips.doorClip(kind :: Clips.DoorKind, pushes)
+				t.truthy(Interact.MARKS[clip] ~= nil, `{kind}: {clip} has marks`)
+			end
+		end
+		t.equal(Clips.INTERACT.body, "LootBody", "a body is gone through on one knee")
+	end)
+
 	t.test("a search clip by shape: tall doors pulled, low things crouched to, the rest reached", function()
 		t.equal(Clips.searchClip(2.8, 5.6), "SearchPull", "a fridge")
 		t.equal(Clips.searchClip(3.3, 6.6), "SearchPull", "a wardrobe")

@@ -310,7 +310,7 @@ return function(t: Spec.T)
 	end)
 
 	t.test("a kneeling search or pack stands back up after its hold, not as it fades out", function()
-		for _, clip in { "SearchLow", "OpenPack" } do
+		for _, clip in { "SearchLow", "OpenPack", "LootBody" } do
 			local rise = Clips.MOVE_TAIL[clip]
 			t.truthy(rise ~= nil and rise >= 0.25 and rise <= 0.5, `{clip} rises after its hold ({rise})`)
 		end
