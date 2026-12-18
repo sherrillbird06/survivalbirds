@@ -91,6 +91,9 @@ owner asks. Newest piece first. Each line says what is wrong and, where known, t
 
 ### Process
 
+- A Studio playtest with Map.AREA "SouthEast" (the repo value) never spawned the player: the
+  server script timed out in Shared.Loader building the area. Playtests in this piece ran with
+  "Hub" set in the place only.
 - The worktree was rebased from a stale main (a97b121) onto world/overgrowth (5804d14) before this
   piece; check the merge base before merging.
 - Studio client captures taken while the window is unfocused come out stale (the last rendered
