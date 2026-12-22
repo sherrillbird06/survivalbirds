@@ -1,6 +1,6 @@
 --!strict
 -- An M1's timing. The swing clips are authored at 60 / rpm seconds with the hit at
--- Config/Melee.STRIKE_AT, which for the knife left 0.18 s to see it coming: nobody could parry
+-- Config/Melee.STRIKE_AT, which for the knife left 0.18 s to see it coming: nobody could react to
 -- it. So the swing is played over a longer wind-up (WINDUP, start to hit) as four segments of
 -- the clip: the draw back to the chamber (CHAMBER, where the clip's wind-up peaks; at most half
 -- speed), a hold there (the tell), the cut through to the strike at the clip's own speed, and

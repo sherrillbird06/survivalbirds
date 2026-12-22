@@ -120,6 +120,9 @@ function HitFeedback.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())
 	end
 
 	Net.HitConfirm:onClient(function(hit: Types.HitConfirm)
+		if not hit.landed then
+			return -- it passed through
+		end
 		markerAt = os.clock()
 		stroke.Color = if hit.killed then Theme.DANGER else HudStyle.WHITE
 		scale.Scale = if hit.headshot then HEADSHOT_SCALE else 1

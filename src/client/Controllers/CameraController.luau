@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local CameraConfig = require(Shared.Config.Camera)
 local GlassConfig = require(Shared.Config.Glass)
+local MeleeFeel = require(Shared.Util.MeleeFeel)
 local Spring = require(Shared.Util.Spring)
 local InputController = require(script.Parent.InputController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -31,6 +32,8 @@ local leanRight = false
 local rightShoulder = ProfileController.settings().rightShoulder
 local defaultShoulder = rightShoulder
 local trauma = 0
+local nudged = Vector2.zero -- a melee hit's jolt, degrees (x right, y up), and when it came
+local nudgedAt = -math.huge
 local gamepadLook = Vector2.zero
 local pendingLook = Vector2.zero -- touch swipes, radians
 local characterHidden = false
@@ -161,6 +164,12 @@ function CameraController.shake(amount: number)
 	trauma = math.clamp(trauma + amount, 0, 1)
 end
 
+-- A melee hit's jolt along the swing (MeleeFeel.nudge), on the picture only: the aim doesn't move.
+function CameraController.nudge(degrees: Vector2)
+	nudged = degrees
+	nudgedAt = os.clock()
+end
+
 -- Look input from somewhere other than the mouse or a stick (a touch swipe), in
 -- radians at sensitivity 1; applied on the next frame.
 function CameraController.addLook(radians: Vector2)
@@ -260,6 +269,11 @@ local function readLookInput(dt: number, settings: Types.Settings)
 	pitch = math.clamp(pitch, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
 end
 
+local function nudgeRotation(): CFrame
+	local left = nudged * MeleeFeel.nudgeLeft(os.clock() - nudgedAt)
+	return CFrame.Angles(math.rad(left.Y), math.rad(-left.X), 0)
+end
+
 local function shakeRotation(dt: number): CFrame
 	if trauma <= 0 then
 		return CFrame.identity
@@ -338,6 +352,7 @@ local function update(dt: number)
 	camera.CFrame = CFrame.new(position)
 		* rotation
 		* CFrame.Angles(0, 0, -lean.position * CameraConfig.LEAN_ROLL)
+		* nudgeRotation()
 		* shakeRotation(dt)
 	camera.Focus = CFrame.new(eye)
 	camera.FieldOfView = fov.position

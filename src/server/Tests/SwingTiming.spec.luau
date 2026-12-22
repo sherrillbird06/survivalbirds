@@ -1,5 +1,5 @@
 --!strict
--- SwingTiming: an M1's wind-up is long enough to see and parry, held at the chamber, and the cut
+-- SwingTiming: an M1's wind-up is long enough to see and step back from, held at the chamber, and the cut
 -- itself keeps the clip's speed; the server takes the hit only once the wind-up is through.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

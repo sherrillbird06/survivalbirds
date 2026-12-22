@@ -22,7 +22,8 @@ local Clips = require(Shared.Config.Clips)
 local CameraController = require(script.Parent.CameraController)
 local MovementController = require(script.Parent.MovementController)
 local WeaponController = require(script.Parent.WeaponController)
-local GuardController = require(script.Parent.GuardController)
+local BlockController = require(script.Parent.BlockController)
+local HitStopController = require(script.Parent.HitStopController)
 local WatchController = require(script.Parent.WatchController)
 local ActionController = require(script.Parent.ActionController)
 
@@ -65,6 +66,20 @@ local function reloadPhaseOf(model: Model): number?
 	return math.min(1, (os.clock() - started) / def.reloadTime)
 end
 
+-- Seconds a rig has been held still by hit-stops since the move it started at `at`.
+type Held = { [Model]: { at: number, lost: number } }
+local critHeld: Held = setmetatable({}, { __mode = "k" }) :: any
+local swingHeld: Held = setmetatable({}, { __mode = "k" }) :: any
+local function heldSince(moveHeld: Held, model: Model, at: number): number
+	local lost = HitStopController.lost(model)
+	local entry = moveHeld[model]
+	if entry == nil or entry.at ~= at then
+		entry = { at = at, lost = lost }
+		moveHeld[model] = entry
+	end
+	return lost - entry.lost
+end
+
 -- Another rig's melee move, from the attributes the server sets as it starts: SwingAt/SwingKind
 -- for an M1 (drawn over its wind-up, Util/SwingTiming), CritAt for a critical attack.
 local function remoteSwing(model: Model): (number?, number?)
@@ -72,9 +87,12 @@ local function remoteSwing(model: Model): (number?, number?)
 	local weapon = model:GetAttribute("Weapon")
 	local set = MeleeConfig.setFor(if type(weapon) == "string" then weapon else nil)
 	if type(critAt) == "number" then
-		local phase = (Workspace:GetServerTimeNow() - critAt) / set.crit.duration
-		if phase >= 0 and phase < 1 then
-			return 5, phase
+		local elapsed = Workspace:GetServerTimeNow() - critAt
+		if elapsed >= 0 and elapsed < set.crit.duration * 2 then
+			local phase = (elapsed - heldSince(critHeld, model, critAt)) / set.crit.duration
+			if phase < 1 then
+				return 5, phase
+			end
 		end
 	end
 	local at = model:GetAttribute("SwingAt")
@@ -87,26 +105,20 @@ local function remoteSwing(model: Model): (number?, number?)
 	if def == nil or not def.melee then
 		return nil, nil
 	end
-	local phase = SwingTiming.phase(def.id, 60 / def.rpm, Workspace:GetServerTimeNow() - at)
+	local elapsed = Workspace:GetServerTimeNow() - at - heldSince(swingHeld, model, at)
+	local phase = SwingTiming.phase(def.id, 60 / def.rpm, elapsed)
 	if phase == nil then
 		return nil, nil
 	end
 	return kind, phase
 end
 
--- How long another rig's guard has been up, from when this client saw it go up.
-local guardSince: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
-local function guardAgeOf(model: Model): number?
-	if model:GetAttribute("Blocking") ~= true then
-		guardSince[model] = nil
-		return nil
+-- The melee move a rig is in the middle of (1.. the combo, 5 the critical attack), or nil.
+function PoseController.swingOf(model: Model): number?
+	if model == player.Character then
+		return (WeaponController.getSwing())
 	end
-	local since = guardSince[model]
-	if since == nil then
-		since = os.clock()
-		guardSince[model] = since
-	end
-	return os.clock() - since
+	return (remoteSwing(model))
 end
 
 -- Another rig's hand-keyed action, from when the server says it started.
@@ -136,8 +148,7 @@ local function inputFor(model: Model): Pose.Input
 			aiming = CameraController.isAiming(),
 			sprinting = MovementController.getState() == "Sprint",
 			reload = WeaponController.getReloadProgress(),
-			guard = GuardController.isRaised(),
-			guardAge = GuardController.raisedFor(),
+			block = BlockController.isRaised(),
 			swingKind = swingKind,
 			swingPhase = swingPhase,
 			watch = WatchController.isRaised(),
@@ -156,8 +167,7 @@ local function inputFor(model: Model): Pose.Input
 		aiming = model:GetAttribute("Aiming") == true,
 		sprinting = isSprinting(model),
 		reload = reloadPhaseOf(model),
-		guard = model:GetAttribute("Blocking") == true,
-		guardAge = guardAgeOf(model),
+		block = model:GetAttribute("Blocking") == true,
 		swingKind = swingKind,
 		swingPhase = swingPhase,
 		watch = model:GetAttribute("CheckingWatch") == true,
@@ -277,7 +287,8 @@ function PoseController.start()
 			else
 				local pivot = model.PrimaryPart
 				if pivot and (pivot.Position - origin).Magnitude <= POSE_DISTANCE then
-					poser:apply(dt, inputFor(model))
+					local held = HitStopController.frozen(model)
+					poser:apply(if held then dt * HitStopController.HOLD_SPEED else dt, inputFor(model))
 				end
 			end
 		end

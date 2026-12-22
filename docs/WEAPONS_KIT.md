@@ -171,5 +171,5 @@ The survival knife has Swing1–4 (the M1 combo) and Critical (R) clips, built b
 - the free arm counter-swinging and settling back into the loose fist Util/Pose holds it in.
 
 The body's twist and lean stay with Util/Pose. `ClipController` plays a swing on
-`WeaponController.Swung`, fitted to `60 / rpm`, and the critical to `CRIT.duration`. Block,
-parry and the dodge roll stay procedural.
+`WeaponController.Swung`, fitted to `60 / rpm`, and the critical to `CRIT.duration`. The
+dodge roll stays procedural; the block is one held, looped clip.

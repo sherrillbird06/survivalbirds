@@ -107,6 +107,54 @@ Audio.SOUNDS = {
 	Step_Soft = store({ 128887017112229, 71610680142742, 75687267679546, 109995312794051 }, 1.1, 0.06, 50),
 } :: { [string]: Sound }
 
+-- Melee (docs/references/melee-swings, SoundController/Blows): each weapon's own whoosh, and its own
+-- sound on a body, a head, wood, concrete and metal. SYNTH, from assets/audio/build_melee_audio.py:
+-- `files` name the recordings and `ids` fill in as each one is imported (add it to UPLOADED under
+-- its file name). Until then the stand-in plays, one of the sounds above pitched to the weapon.
+export type MeleeSound = {
+	files: { string },
+	ids: { string },
+	volume: number,
+	rollOff: number, -- studs to silence
+	standIn: { name: string, speed: number },
+}
+Audio.MELEE_VARIANTS = 3
+local MELEE_KINDS: { [string]: { standIn: string, volume: number, rollOff: number } } = {
+	Swing = { standIn = "Swing", volume = 0.55, rollOff = 35 },
+	Flesh = { standIn = "Hit_Flesh", volume = 0.75, rollOff = 60 },
+	Head = { standIn = "Hit_Head", volume = 0.9, rollOff = 80 },
+	Wood = { standIn = "Hit_Wood", volume = 0.6, rollOff = 90 },
+	Hard = { standIn = "Hit_Concrete", volume = 0.6, rollOff = 90 },
+	Metal = { standIn = "Hit_Metal", volume = 0.6, rollOff = 120 },
+}
+local function melee(weaponId: string, speed: number): { [string]: MeleeSound }
+	local sounds: { [string]: MeleeSound } = {}
+	for kind, base in MELEE_KINDS do
+		local files, ids = {}, {}
+		for index = 1, Audio.MELEE_VARIANTS do
+			local file = `{weaponId}_{kind}{index}`
+			table.insert(files, file)
+			local id: number? = UPLOADED[file]
+			if id then
+				table.insert(ids, `rbxassetid://{id}`)
+			end
+		end
+		sounds[kind] = {
+			files = files,
+			ids = ids,
+			volume = base.volume,
+			rollOff = base.rollOff,
+			standIn = { name = base.standIn, speed = speed },
+		}
+	end
+	return sounds
+end
+Audio.MELEE = {
+	Knife = melee("Knife", 1.3),
+	ScrapMachete = melee("ScrapMachete", 1),
+	PipeClub = melee("PipeClub", 0.72),
+} :: { [string]: { [string]: MeleeSound } }
+
 -- Looping under everything, quiet. "Storm Drain Presence 1 (SFX)", wind-like.
 Audio.AMBIENCE = table.freeze({ id = "rbxassetid://9119643864", volume = 0.12, source = "PSE" })
 

@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local CombatConfig = require(Shared.Config.Combat)
 local Creatures = require(Shared.Config.Creatures)
+local HitStopController = require(script.Parent.HitStopController)
 
 type Clip = { fps: number, frames: number, looped: boolean, data: { number } }
 type ClipSet = { bones: { string }, rest: { [string]: Vector3 }, clips: { [string]: Clip } }
@@ -297,7 +298,7 @@ function CreatureAnimator.start()
 			if model.Parent == nil then
 				rigs[model] = nil
 			elseif (rig.root.Position - origin).Magnitude <= ANIMATE_DISTANCE then
-				step(rig, dt)
+				step(rig, if HitStopController.frozen(model) then dt * HitStopController.HOLD_SPEED else dt)
 			end
 		end
 	end

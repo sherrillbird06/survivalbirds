@@ -8,7 +8,6 @@ local Spec = require(script.Parent.Spec)
 local Clips = require(ReplicatedStorage.Shared.Config.Clips)
 local Pose = require(ReplicatedStorage.Shared.Util.Pose)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
-local Guard = require(ReplicatedStorage.Shared.Config.Guard)
 
 local REGIONS = { "leftArm", "rightArm", "waist", "stance", "gait" }
 local WRITTEN = CFrame.Angles(0.5, 0, 0) -- what "the Animator" put on the hip this frame
@@ -312,20 +311,6 @@ return function(t: Spec.T)
 		check(Clips.BODY :: any, "Body")
 	end)
 
-	t.test("every melee weapon has its guard clips", function()
-		for _, id in { "Knife", "ScrapMachete", "PipeClub" } do
-			local set = Clips.get(id)
-			t.truthy(set ~= nil, `{id} has clips`)
-			for _, move in { "Block", "Parry", "Deflect", "Blocked", "Recoil" } do
-				local clip = (set :: any)[move]
-				t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `{id} {move}`)
-			end
-		end
-		t.truthy(Clips.LOOPED.Block == true, "the block loops")
-		t.truthy(not Clips.LOOPED.Parry, "the parry plays once")
-		t.equal(Clips.TIMES.Recoil, Guard.PARRY_STUN, "the recoil is authored for the parry stun")
-	end)
-
 	t.test("every blade draws with its own clip", function()
 		for _, id in { "Knife", "ScrapMachete", "PipeClub" } do
 			local set = Clips.get(id)
@@ -433,24 +418,21 @@ return function(t: Spec.T)
 		end)
 	end)
 
-	t.test(
-		"a swing or the guard outranks a gait loop: on the move the layer's gait keeps the legs",
-		function()
-			withRig("Knife", function(model)
-				local both = owned({ gait = 1, stance = 1, waist = 1, leftArm = 1, rightArm = 1 })
-				local pose = drive(model, {
-					clip = both,
-					stance = "Crouch",
-					velocity = Vector3.new(0, 0, -7),
-					written = { LeftHip = WRITTEN },
-				})
-				local off = angleBetween(pose.LeftHip, WRITTEN)
-				t.truthy(off > 0.05, `the crouch-walk's gait has the hip, not the swing's stance ({off})`)
-			end)
-		end
-	)
+	t.test("a swing outranks a gait loop: on the move the layer's gait keeps the legs", function()
+		withRig("Knife", function(model)
+			local both = owned({ gait = 1, stance = 1, waist = 1, leftArm = 1, rightArm = 1 })
+			local pose = drive(model, {
+				clip = both,
+				stance = "Crouch",
+				velocity = Vector3.new(0, 0, -7),
+				written = { LeftHip = WRITTEN },
+			})
+			local off = angleBetween(pose.LeftHip, WRITTEN)
+			t.truthy(off > 0.05, `the crouch-walk's gait has the hip, not the swing's stance ({off})`)
+		end)
+	end)
 
-	t.test("a swing or the guard while crouched keeps the crouch", function()
+	t.test("a swing while crouched keeps the crouch", function()
 		local crouched: { [string]: CFrame }, swinging: { [string]: CFrame }
 		withRig("Knife", function(model)
 			crouched = drive(model, { clip = Clips.NONE, stance = "Crouch" })

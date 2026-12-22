@@ -1,9 +1,9 @@
 --!strict
 -- Hand-to-hand moves, after Deepwoken: M1 strings four swings into a combo (forehand slash,
 -- backhand slash, overhead chop, lunging thrust finisher) that resets if you stop swinging,
--- and R winds up a critical attack: a heavy blow that can't be parried, only blocked, and that
--- tears through a guard's posture. CombatService validates and applies them; Util/Pose draws
--- the swings from the keys here; MeleeController drives the client side.
+-- and R winds up a critical attack, one heavy blow. CombatService validates and applies them;
+-- Util/Pose draws the swings from the keys here; MeleeController and Util/MeleeFeel give each
+-- hit its weight.
 
 export type Key = {
 	t: number, -- 0..1 through the swing
@@ -12,8 +12,14 @@ export type Key = {
 	waist: number, -- the upper body's twist in degrees (+ turns toward its left)
 	lean: number, -- the whole body's lean in degrees (+ forward)
 }
-export type Move = { keys: { Key }, damage: number, recovery: number }
-export type Crit = {
+-- What a move does to the two bodies and the camera when it lands on someone.
+export type Landing = {
+	hitStop: number, -- seconds attacker and victim hold still (HitStopController)
+	trauma: number, -- the attacker's camera shake
+	trail: boolean?, -- heavy enough to leave a faint streak behind the weapon
+}
+export type Move = Landing & { keys: { Key }, damage: number, recovery: number }
+export type Crit = Landing & {
 	key: string,
 	windup: number, -- the telegraph: the blade raised and flashing before it falls
 	duration: number, -- the whole move
@@ -21,7 +27,6 @@ export type Crit = {
 	damage: number, -- times the weapon's damage
 	reach: number, -- studs from the attacker
 	cone: number, -- dot of facing and the way to the target
-	posture: number, -- times the posture a blocked hit costs
 	keys: { Key },
 }
 -- Where a weapon rides on the body when it isn't in hand (CombatService), and the holster it
@@ -51,6 +56,8 @@ local COMBO: { Move } = {
 		},
 		damage = 1,
 		recovery = 0,
+		hitStop = 0.033,
+		trauma = 0.1,
 	},
 	-- 2: backhand slash, back across from the left to the right
 	{
@@ -62,6 +69,8 @@ local COMBO: { Move } = {
 		},
 		damage = 1,
 		recovery = 0,
+		hitStop = 0.033,
+		trauma = 0.1,
 	},
 	-- 3: overhead chop
 	{
@@ -73,6 +82,8 @@ local COMBO: { Move } = {
 		},
 		damage = 1.15,
 		recovery = 0,
+		hitStop = 0.033,
+		trauma = 0.1,
 	},
 	-- 4: the finisher, drawn back to the hip and driven forward in a lunge
 	{
@@ -84,6 +95,8 @@ local COMBO: { Move } = {
 		},
 		damage = 1.5,
 		recovery = 0.55, -- a beat before the combo can start again
+		hitStop = 0.083,
+		trauma = 0.25,
 	},
 }
 
@@ -95,7 +108,9 @@ local CRIT: Crit = table.freeze({
 	damage = 2.2, -- times the weapon's damage
 	reach = 9, -- studs from the attacker
 	cone = 0.45, -- dot of facing and the way to the target
-	posture = 2.5, -- times the posture a blocked hit costs
+	hitStop = 0.1,
+	trauma = 0.3,
+	trail = true,
 	keys = {
 		rest(0),
 		key(0.38, Vector3.new(1.6, 2.3, 0.9), Vector3.new(105, -25, 20), -36, -10),
@@ -118,6 +133,8 @@ local MACHETE_COMBO: { Move } = {
 		},
 		damage = 1,
 		recovery = 0,
+		hitStop = 0.05,
+		trauma = 0.15,
 	},
 	{
 		keys = {
@@ -128,6 +145,8 @@ local MACHETE_COMBO: { Move } = {
 		},
 		damage = 1,
 		recovery = 0,
+		hitStop = 0.05,
+		trauma = 0.15,
 	},
 	{
 		keys = {
@@ -138,6 +157,8 @@ local MACHETE_COMBO: { Move } = {
 		},
 		damage = 1.2,
 		recovery = 0,
+		hitStop = 0.05,
+		trauma = 0.15,
 	},
 	{
 		keys = {
@@ -148,6 +169,8 @@ local MACHETE_COMBO: { Move } = {
 		},
 		damage = 1.6,
 		recovery = 0.65,
+		hitStop = 0.083,
+		trauma = 0.25,
 	},
 }
 local MACHETE_CRIT: Crit = table.freeze({
@@ -158,7 +181,9 @@ local MACHETE_CRIT: Crit = table.freeze({
 	damage = 2.4,
 	reach = 9.5,
 	cone = 0.45,
-	posture = 2.8,
+	hitStop = 0.1,
+	trauma = 0.3,
+	trail = true,
 	keys = {
 		rest(0),
 		key(0.4, Vector3.new(1.5, 2.5, 1.0), Vector3.new(115, -20, 20), -38, -12),
@@ -181,6 +206,8 @@ local CLUB_COMBO: { Move } = {
 		},
 		damage = 1,
 		recovery = 0,
+		hitStop = 0.067,
+		trauma = 0.2,
 	},
 	{
 		keys = {
@@ -191,6 +218,8 @@ local CLUB_COMBO: { Move } = {
 		},
 		damage = 1.05,
 		recovery = 0,
+		hitStop = 0.067,
+		trauma = 0.2,
 	},
 	{
 		keys = {
@@ -201,6 +230,9 @@ local CLUB_COMBO: { Move } = {
 		},
 		damage = 1.5,
 		recovery = 0.75,
+		hitStop = 0.1,
+		trauma = 0.3,
+		trail = true,
 	},
 }
 local CLUB_CRIT: Crit = table.freeze({
@@ -211,7 +243,9 @@ local CLUB_CRIT: Crit = table.freeze({
 	damage = 2.6,
 	reach = 10,
 	cone = 0.5,
-	posture = 3.2,
+	hitStop = 0.1,
+	trauma = 0.3,
+	trail = true,
 	keys = {
 		rest(0),
 		key(0.42, Vector3.new(1.0, 2.4, 1.1), Vector3.new(85, -10, 10), -30, -14),
@@ -274,15 +308,14 @@ return table.freeze({
 	SETS = table.freeze(SETS),
 	setFor = setFor,
 
-	-- Enemy tells, Deepwoken's colour code: before an NPC or creature strikes, a flash at its
-	-- weapon. Green: it can be parried or blocked. Red: a heavy blow that goes through any
-	-- guard, so get out of the way (the roll's i-frames take it). MeleeController draws them.
+	-- Enemy tells: before an NPC or creature strikes, a flash at its weapon. Pale: an ordinary cut.
+	-- Red: a heavy blow, worth getting out of the way of. MeleeController draws them.
 	TELLS = table.freeze({
-		windup = 0.45, -- seconds from the green flash to the blade landing
+		windup = 0.45, -- seconds from the pale flash to the blade landing
 		heavyWindup = 0.7, -- and from the red one
 		heavyChance = 0.25, -- of a human NPC's swings
 		heavyDamage = 1.8, -- times its usual cut
-		parryColor = Color3.fromRGB(110, 255, 140),
-		dodgeColor = Color3.fromRGB(255, 70, 60),
+		cutColor = Color3.fromRGB(226, 218, 196),
+		heavyColor = Color3.fromRGB(255, 70, 60),
 	}),
 })

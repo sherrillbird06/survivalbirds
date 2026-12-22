@@ -244,6 +244,9 @@ export type HitConfirm = {
 	killed: boolean,
 	targetName: string,
 	targetIsPlayer: boolean,
+	victim: Model?, -- the body it struck
+	landed: boolean, -- false when it passed through: mid-roll, or just spawned
+	critical: boolean, -- a melee critical attack (Config/Melee)
 }
 
 -- The season manhunt as this player sees it (brief §4.2; Config/Season).
@@ -317,13 +320,6 @@ export type TraderAction = {
 	count: number?, -- how many of a stack sold
 }
 
--- A hit met a guard: "Parried", "Blocked" or "Broken", at the defender's guard.
-export type GuardEvent = {
-	model: Model,
-	kind: string,
-	position: Vector3,
-}
-
 -- Another combatant's shot (player or NPC), for tracers and impacts.
 export type ShotReplication = {
 	shooter: Model,
@@ -331,6 +327,7 @@ export type ShotReplication = {
 	origin: Vector3,
 	endPoint: Vector3,
 	hitCharacter: boolean,
+	victim: Model?, -- the body a blow really landed on (melee)
 }
 
 return nil

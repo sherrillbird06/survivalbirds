@@ -3,7 +3,7 @@
 -- (Config/Input GAMEPAD):
 --   R1               draws the next filled hotbar slot (unarmed, primary, sidearm, melee, round)
 --   hold B           goes prone (a tap still crouches)
---   L1, gun drawn    leans toward the shoulder the camera is on; R3 swaps it. The guard has L1
+--   L1, gun drawn    leans toward the shoulder the camera is on; R3 swaps it. The block has L1
 --                    with a knife or bare hands.
 --   D-pad right      a tap turns the flashlight on or off; holding it opens the quest log
 
@@ -110,7 +110,7 @@ function GamepadController.init()
 		if pressed then
 			local def = WeaponController.getEquipped()
 			if def == nil or def.melee then
-				return nil -- the guard's
+				return nil -- the block's
 			end
 			local side: InputConfig.Action = if CameraController.isRightShoulder()
 				then "LeanRight"

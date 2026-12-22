@@ -22,6 +22,7 @@ local Upkeep = require(Shared.Config.Upkeep)
 local Ballistics = require(Shared.Util.Ballistics)
 local SwingTiming = require(Shared.Util.SwingTiming)
 local CameraController = require(script.Parent.CameraController)
+local HitStopController = require(script.Parent.HitStopController)
 local InputController = require(script.Parent.InputController)
 local MovementController = require(script.Parent.MovementController)
 local Notices = require(script.Parent.HudController.Notices)
@@ -45,6 +46,7 @@ local reloadDuration = 1 -- server-sent, includes gear reload speed
 -- the melee move under way (Config/Melee): 1-4 the M1 combo, 5 the critical attack
 local swingKind: number? = nil
 local swingStartedAt = 0
+local swingHeld = 0 -- HitStopController.lost as it started: time held still isn't time swung
 local swingDuration = 1
 local swingWeapon = "" -- an M1's blade and its clip's length, for its phase (Util/SwingTiming)
 local swingClip = 1
@@ -145,7 +147,7 @@ function WeaponController.getSwing(): (number?, number?)
 	if kind == nil then
 		return nil, nil
 	end
-	local elapsed = os.clock() - swingStartedAt
+	local elapsed = os.clock() - swingStartedAt - (HitStopController.lost(player.Character) - swingHeld)
 	local phase: number?
 	if kind == 5 then
 		phase = if elapsed < swingDuration then elapsed / swingDuration else nil
@@ -205,13 +207,8 @@ local function canFire(def: WeaponDef): boolean
 	local state = MovementController.getState()
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	-- reeling from a parry or a broken guard: nothing; behind a raised guard: no swings
-	local stunnedUntil = if character then character:GetAttribute("StunnedUntil") else nil
-	if type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil then
-		return false
-	end
 	if def.melee and character and character:GetAttribute("Blocking") == true then
-		return false
+		return false -- no swinging from behind a block
 	end
 	if character and character:GetAttribute("Holstering") ~= nil then
 		return false -- being put away (CombatService keeps it in hand for its holster clip)
@@ -318,11 +315,13 @@ local function fire(def: WeaponDef)
 	local climb = math.min(r.climbMax or 1, 1 + (r.climb or 0) * (chain - 1))
 	local first = if chain == 1 then (r.firstShot or 1) else 1
 	local recoilScale = (1 + (r.adsMultiplier - 1) * CameraController.getAimAlpha()) * climb * first
-	CameraController.recoil(
-		math.rad(r.pitch) * recoilScale,
-		math.rad(rng:NextNumber(-1, 1) * r.yaw + (r.drift or 0) * driftSide) * recoilScale,
-		r.keep
-	)
+	if not def.melee then -- a blade moves the camera only when it lands (MeleeController)
+		CameraController.recoil(
+			math.rad(r.pitch) * recoilScale,
+			math.rad(rng:NextNumber(-1, 1) * r.yaw + (r.drift or 0) * driftSide) * recoilScale,
+			r.keep
+		)
+	end
 	MovementController.holdAimFacing(FIRE_FACING_SECONDS)
 	lastActivityAt = os.clock()
 
@@ -351,6 +350,7 @@ local function swing(def: WeaponDef, now: number)
 	local move = moves[combo]
 	swingKind = combo
 	swingStartedAt = now
+	swingHeld = HitStopController.lost(player.Character)
 	swingWeapon = def.id
 	swingClip = clip
 	swingDuration = SwingTiming.duration(def.id, clip)
@@ -378,6 +378,7 @@ local function crit()
 	critReadyAt = now + move.cooldown
 	swingKind = 5
 	swingStartedAt = now
+	swingHeld = HitStopController.lost(player.Character)
 	swingDuration = move.duration
 	nextShotAt = now + move.duration
 	combo = 0

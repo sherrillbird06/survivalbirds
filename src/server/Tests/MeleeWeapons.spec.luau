@@ -10,7 +10,7 @@ local Melee = require(ReplicatedStorage.Shared.Config.Melee)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Crafting = require(ReplicatedStorage.Shared.Config.Crafting)
-local Guard = require(ReplicatedStorage.Shared.Config.Guard)
+local Dodge = require(ReplicatedStorage.Shared.Config.Dodge)
 local Clips = require(ReplicatedStorage.Shared.Config.Clips)
 
 local BLADES = { "Knife", "ScrapMachete", "PipeClub" }
@@ -131,10 +131,10 @@ return function(t: Spec.T)
 		end
 	end)
 
-	t.test("every hand-to-hand weapon counts as melee for the guard", function()
+	t.test("every hand-to-hand weapon can be rolled through", function()
 		for _, def in Weapons.all() do
 			if def.melee then
-				t.truthy(Guard.MELEE_IDS[def.id] == true, def.id)
+				t.truthy(Dodge.MELEE_IDS[def.id] == true, def.id)
 			end
 		end
 	end)

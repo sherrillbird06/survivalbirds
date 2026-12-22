@@ -35,7 +35,8 @@ local rng = Random.new()
 local Rewind = require(script.Rewind)
 local CollisionGroups = require(script.Parent.Parent.Util.CollisionGroups)
 local GlassService = require(script.Parent.GlassService)
-local GuardService = require(script.Parent.GuardService)
+local BlockService = require(script.Parent.BlockService)
+local DodgeService = require(script.Parent.DodgeService)
 local InventoryService = require(script.Parent.InventoryService)
 
 type WeaponDef = Weapons.WeaponDef
@@ -294,6 +295,19 @@ function CombatService.hitScale(part: Instance, victim: Model): number
 	return (if type(zone) == "number" then zone else 1) * (if type(body) == "number" then body else 1)
 end
 
+-- Whether a player is in the middle of a swing or a critical: no blocking until it's through.
+local function midMove(model: Model): boolean
+	local owner = Players:GetPlayerFromCharacter(model)
+	local state = if owner then states[owner] else nil
+	if state == nil then
+		return false
+	end
+	local now = os.clock()
+	local def, swing = state.equipped, state.swing
+	return now < state.critUntil
+		or (def ~= nil and swing ~= nil and now - swing.at < SwingTiming.duration(def.id, 60 / def.rpm))
+end
+
 -- Applies damage from any source. Returns whether this hit killed the victim.
 function CombatService.damage(
 	victim: Model,
@@ -308,11 +322,10 @@ function CombatService.damage(
 	if humanoid == nil or humanoid.Health <= 0 or victim:FindFirstChildOfClass("ForceField") then
 		return false -- dead, or spawn-protected (TakeDamage would ignore it, so armor must too)
 	end
-	-- a raised guard turns hand-to-hand hits aside (parry), cuts them down, or breaks
-	local outcome
-	amount, outcome = GuardService.resolve(victim, attacker, amount, weaponId)
-	if outcome == "Parried" then
-		return false
+	if DodgeService.passes(victim, weaponId) then
+		amount = 0 -- mid-roll: the cut passes through
+	elseif not midMove(victim) then
+		amount = BlockService.through(victim, attacker, amount, weaponId)
 	end
 	-- gear armor (players) soaks damage before health
 	local armor = victim:GetAttribute("Armor")
@@ -412,6 +425,12 @@ local function refillOnKill(player: Player, state: CombatState, def: WeaponDef)
 	end
 end
 
+-- Whether a hit reaches the body at all: not mid-roll, not just spawned.
+local function lands(victim: Model, weaponId: string): boolean
+	return victim:FindFirstChildOfClass("ForceField") == nil and not DodgeService.passes(victim, weaponId)
+end
+
+-- Returns whether it landed.
 local function applyHit(
 	player: Player,
 	state: CombatState,
@@ -419,17 +438,17 @@ local function applyHit(
 	shot: Types.ShotPayload,
 	victim: Model,
 	part: BasePart
-)
+): boolean
 	local humanoid = victim:FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.Health <= 0 then
-		return
+		return false
 	end
 	local victimPlayer = Players:GetPlayerFromCharacter(victim)
 	local victimIsPlayer = victimPlayer ~= nil
 	if victimPlayer then
 		local rule = playerDamageRule
 		if not (CombatConfig.PVP_ENABLED and rule and rule(player, victimPlayer)) then
-			return
+			return false
 		end
 	end
 
@@ -449,6 +468,7 @@ local function applyHit(
 	if def.melee then
 		damage *= state.meleeScale -- the combo's later swings hit harder
 	end
+	local landed = lands(victim, def.id)
 	local killed =
 		CombatService.damage(victim, damage, player.Character, def.id, headshot, part, shot.direction)
 	if killed then
@@ -463,7 +483,11 @@ local function applyHit(
 		killed = killed,
 		targetName = if humanoid.DisplayName ~= "" then humanoid.DisplayName else victim.Name,
 		targetIsPlayer = victimIsPlayer,
+		victim = victim,
+		landed = landed,
+		critical = false,
 	})
+	return landed
 end
 
 -- Tracers for nearby players (never the shooting player, who drew their own) and hearing for AI.
@@ -472,7 +496,8 @@ local function replicateShot(
 	weaponId: string,
 	origin: Vector3,
 	endPoint: Vector3,
-	hitCharacter: boolean
+	hitCharacter: boolean,
+	victim: Model?
 )
 	local payload: Types.ShotReplication = {
 		shooter = shooter,
@@ -480,6 +505,7 @@ local function replicateShot(
 		origin = origin,
 		endPoint = endPoint,
 		hitCharacter = hitCharacter,
+		victim = victim,
 	}
 	local shooterPlayer = Players:GetPlayerFromCharacter(shooter)
 	for _, other in Players:GetPlayers() do
@@ -570,8 +596,8 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	if state.holstering then
 		return -- being put away
 	end
-	if GuardService.isStunned(character) or (def.melee and GuardService.isBlocking(character)) then
-		return -- reeling from a parry or a broken guard, or swinging behind a raised guard
+	if def.melee and BlockService.isBlocking(character) then
+		return -- no swinging from behind a block
 	end
 	local mag = item.loaded or 0
 	if not def.melee and (state.reloading or mag <= 0) then
@@ -632,6 +658,7 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 	end
 
 	local hitCharacter = false
+	local struck: Model? = nil
 	local part = shot.hitPart
 	local victim = if part then HitValidation.findCombatant(part) else nil
 	-- a blade only reaches so far, and only in front of you: measured from where the server has
@@ -655,14 +682,14 @@ local function onFire(player: Player, shot: Types.ShotPayload)
 		local hitError = HitValidation.checkHit(shot, part, seenAt)
 		if hitError then
 			reject(player, hitError)
-		else
-			applyHit(player, state, def, shot, victim, part)
+		elseif applyHit(player, state, def, shot, victim, part) then
+			struck = victim
 		end
 	end
 	if not def.melee then
 		GlassService.shot(shot.origin, shot.endPoint)
 	end
-	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter)
+	replicateShot(character, def.id, shot.origin, shot.endPoint, hitCharacter, struck)
 end
 
 -- An M1 starting (Net.Swing): the combo is counted here rather than taken from the client (a
@@ -677,7 +704,7 @@ local function onSwing(player: Player)
 		return
 	end
 	local now = os.clock()
-	if now < state.critUntil or GuardService.isStunned(character) or GuardService.isBlocking(character) then
+	if now < state.critUntil or BlockService.isBlocking(character) then
 		return
 	end
 	local clip = 60 / def.rpm
@@ -699,8 +726,7 @@ local function onSwing(player: Player)
 end
 
 -- The critical attack (Config/Melee): wound up for a moment where everyone can see it, then
--- brought down on whoever is closest in front within reach. It can't be parried, only blocked,
--- and a blocked one costs far more posture (GuardService).
+-- brought down on whoever is closest in front within reach.
 local function onCrit(player: Player)
 	local state = states[player]
 	local character, humanoid = aliveCharacter(player)
@@ -716,7 +742,7 @@ local function onCrit(player: Player)
 	then
 		return
 	end
-	if now < state.critReadyAt or GuardService.isStunned(character) or GuardService.isBlocking(character) then
+	if now < state.critReadyAt or BlockService.isBlocking(character) then
 		return
 	end
 	local move = MeleeConfig.setFor(def.id).crit
@@ -730,7 +756,7 @@ local function onCrit(player: Player)
 			root == nil
 			or humanoid.Health <= 0
 			or state.equipped ~= def
-			or GuardService.isStunned(character)
+			or BlockService.isBlocking(character)
 		then
 			return
 		end
@@ -774,9 +800,8 @@ local function onCrit(player: Player)
 		local targetRoot = target:FindFirstChild("HumanoidRootPart") :: BasePart
 		local targetHumanoid = target:FindFirstChildOfClass("Humanoid") :: Humanoid
 		local damage = def.damage * move.damage
-		character:SetAttribute("CritHit", true)
+		local landed = lands(target, def.id)
 		local killed = CombatService.damage(target, damage, character, def.id, false, targetRoot, facing)
-		character:SetAttribute("CritHit", nil)
 		Net.HitConfirm:fireClient(player, {
 			position = targetRoot.Position,
 			damage = damage,
@@ -784,8 +809,18 @@ local function onCrit(player: Player)
 			killed = killed,
 			targetName = if targetHumanoid.DisplayName ~= "" then targetHumanoid.DisplayName else target.Name,
 			targetIsPlayer = Players:GetPlayerFromCharacter(target) ~= nil,
+			victim = target,
+			landed = landed,
+			critical = true,
 		})
-		replicateShot(character, def.id, root.Position + Vector3.yAxis, targetRoot.Position, true)
+		replicateShot(
+			character,
+			def.id,
+			root.Position + Vector3.yAxis,
+			targetRoot.Position,
+			true,
+			if landed then target else nil
+		)
 	end)
 end
 
