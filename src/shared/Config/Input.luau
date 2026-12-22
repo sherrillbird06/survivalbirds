@@ -44,7 +44,7 @@ local BINDINGS: { [Action]: Binding } = {
 	SwapShoulder = { keys = keys(Enum.KeyCode.X, Enum.KeyCode.ButtonR3) },
 	Fire = { keys = keys(Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2) },
 	Reload = { keys = keys(Enum.KeyCode.R, Enum.KeyCode.ButtonY) },
-	-- tap to parry, hold to block (GuardController); F falls through to a pickup prompt in reach
+	-- hold to block (BlockController); F falls through to a pickup prompt in reach
 	Block = { keys = keys(Enum.KeyCode.F, Enum.KeyCode.ButtonL1), passThrough = true },
 	-- hold to raise your wrist and read the watch: filter time, the air (WatchController)
 	Watch = { keys = keys(Enum.KeyCode.T, Enum.KeyCode.DPadLeft) },
@@ -85,7 +85,7 @@ local HOTBAR_SLOTS: { [Enum.KeyCode]: number } = {
 -- What the keyboard has keys for and a controller has no button left for (GamepadController).
 local GAMEPAD = {
 	PRONE_HOLD = 0.45, -- holding B (crouch) this long goes prone
-	-- L1 is the guard, which only works with a knife or bare hands: with a gun drawn it leans
+	-- L1 is the block, which only works with a knife or bare hands: with a gun drawn it leans
 	-- toward the shoulder the camera is on (R3 swaps it)
 	LEAN = Enum.KeyCode.ButtonL1,
 	-- a tap turns the flashlight on or off, holding it this long opens the quest log

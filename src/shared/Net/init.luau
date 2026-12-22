@@ -128,7 +128,7 @@ return table.freeze({
 	Craft = define("Craft", { rate = 4, burst = 6 }) :: Remote<string>,
 	-- client -> server: buy or sell at a trader's counter
 	TraderAction = define("TraderAction", { rate = 6, burst = 10 }) :: Remote<Types.TraderAction>,
-	-- client -> server: a roll started; hand-to-hand hits pass through for a moment (GuardService)
+	-- client -> server: a roll started; hand-to-hand hits pass through for a moment (DodgeService)
 	Dodge = define("Dodge", { rate = 3, burst = 4 }) :: Remote<boolean>,
 	-- a hand-keyed action started (Config/Actions), so everyone sees it
 	Act = define("Act", { rate = 4, burst = 6 }) :: Remote<string>,
@@ -137,10 +137,8 @@ return table.freeze({
 	-- client -> server: an M1 swing started (its hit follows once the wind-up is through), so
 	-- everyone sees it wind up and the server counts the combo (Util/SwingTiming)
 	Swing = define("Swing", { rate = 4, burst = 6 }) :: Remote<boolean>,
-	-- client -> server: guard raised (true) or lowered (false); the first moments parry
-	Guard = define("Guard", { rate = 8, burst = 12 }) :: Remote<boolean>,
-	-- server -> everyone: a hit was parried, blocked or broke a guard, for sparks and sound
-	GuardEvent = define("GuardEvent", {}) :: Remote<Types.GuardEvent>,
+	-- client -> server: the block raised (true) or lowered (false) (BlockService)
+	Block = define("Block", { rate = 8, burst = 12 }) :: Remote<boolean>,
 	-- server -> nearby players: someone else's shot, for tracers
 	ShotFired = define("ShotFired", { unreliable = true }) :: Remote<Types.ShotReplication>,
 

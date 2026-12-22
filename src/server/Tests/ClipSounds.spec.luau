@@ -15,20 +15,20 @@ return function(t: Spec.T)
 		end
 	end)
 
-	t.test("markers voice the swing, the draw and the bolt", function()
-		t.equal(ClipSounds.soundFor("Strike"), "Swing")
+	t.test("markers voice the draw and the bolt", function()
 		t.equal(ClipSounds.soundFor("Grab"), "Draw")
 		t.equal(ClipSounds.soundFor("BoltCycle"), "Bolt_Cycle")
 	end)
 
-	t.test("the shot, the mask and the tell sound on their own events", function()
+	t.test("the cut, the shot, the mask and the tell sound on their own events", function()
+		t.equal(ClipSounds.soundFor("Strike"), nil)
 		t.equal(ClipSounds.soundFor("Fire"), nil)
 		t.equal(ClipSounds.soundFor("Swap"), nil)
 		t.equal(ClipSounds.soundFor("Tell"), nil)
 	end)
 
 	t.test("only a weapon whose clips carry the markers stands its event sound down", function()
-		t.equal(ClipSounds.voiced("Knife", "Swing"), true)
+		t.equal(ClipSounds.voiced("Knife", "Swing"), false)
 		t.equal(ClipSounds.voiced("Nope", "Swing"), false)
 		-- the guns' uploaded clips carry Grab and Seat (the draw), the K91's its bolt and reload
 		for _, gun in { "R4Carbine", "P9Sidearm", "K91Rifle" } do

@@ -163,9 +163,8 @@ All seven models exist in `assets/roblox/Creatures/` with Blender sources and `.
 **Must hold for every creature:**
 - **Telegraphs:**
   - every attack has a wind-up you can read from 30 studs, about 0.3–0.6 s;
-  - bites and lunges can be parried;
-  - the Shellback's slam can't be blocked.
-  - The code shows parry and dodge tells, and the body must agree with them.
+  - The code flashes a pale tell for a cut or a bite and a red one for a heavy blow (the
+    Shellback's slam), and the body must agree with them.
 - **Weak points are visible:**
   - the Shellback's back sacs glow, at about (0, 0.9, 2.1) from the root and 2.4 × 1.4 × 1.6;
   - its front carapace is a heavy plate, at about (0, 0.65, −2.2) and 5.4 × 2.8 × 1.4.

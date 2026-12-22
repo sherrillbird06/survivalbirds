@@ -37,8 +37,6 @@
 --                                 the short id "profile" prints, or an item id
 --   "creature", id, position   -> spawns one creature of that kind there (a pack of one)
 --   "shoot", amount, weaponId? -> damages the nearest enemy as the player (body hit)
---   "guard", raised?           -> raises (true, default) or lowers the nearest enemy's guard, as a
---                                 player's would go up (GuardService): for testing parries
 --   "swipe" / "enter"          -> Vault 7: swipe a card at the reader / go in through the open door
 --   "board", area, gate?       -> boards the platform's train as the board would (stand by it first)
 --   "climb"                    -> takes the Undercroft's stairwell up
@@ -65,7 +63,6 @@ local ItemRoll = require(Shared.Util.ItemRoll)
 local DataService = require(script.Parent.DataService)
 local Spec = require(script.Parent.Parent.Tests.Spec)
 local CombatService = require(script.Parent.CombatService)
-local GuardService = require(script.Parent.GuardService)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
 local QuestService = require(script.Parent.QuestService)
@@ -285,7 +282,7 @@ local function invoke(command: string, ...: any): any
 		return `armor={character:GetAttribute("Armor")} health={humanoid and humanoid.Health}`
 	elseif command == "strike" then
 		-- a hit from a stand-in attacker `args[3]` studs in front of (or behind, if negative) the
-		-- player, with weapon id args[2]: for testing the guard (GuardService)
+		-- player, with weapon id args[2]: for testing the roll (DodgeService)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if character == nil or root == nil then
@@ -311,11 +308,8 @@ local function invoke(command: string, ...: any): any
 			false
 		)
 		local after = humanoid and humanoid.Health or 0
-		local reeling = attacker:GetAttribute("StunnedUntil") ~= nil
 		attacker:Destroy()
-		return `took={before - after} posture={character:GetAttribute("Posture")} blocking={character:GetAttribute(
-			"Blocking"
-		)} attackerReels={reeling} meReels={character:GetAttribute("StunnedUntil") ~= nil}`
+		return `took={before - after}`
 	elseif command == "teleport" then
 		local character = player.Character
 		if character and typeof(args[1]) == "Vector3" then
@@ -445,13 +439,6 @@ local function invoke(command: string, ...: any): any
 		end
 		CombatService.damage(target, tonumber(args[1]) or 20, player.Character, args[2] or "R4Carbine", false)
 		return `shot {target.Name}`
-	elseif command == "guard" then
-		local target = nearestEnemy(player)
-		if target == nil then
-			return "no target"
-		end
-		GuardService.setGuard(target, args[1] ~= false)
-		return `{target.Name} blocking={target:GetAttribute("Blocking")}`
 	elseif command == "swipe" then
 		BunkerService.swipe(player)
 		return "swiped"

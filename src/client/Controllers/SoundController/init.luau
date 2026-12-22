@@ -1,7 +1,7 @@
 --!strict
 -- Plays Config/Audio on game events, so nothing is timed by guesswork: shots when a shot
 -- happens (and the bolt worked after a bolt-action one), a weapon's reload laid over its reload
--- time, a swing with a blade, a step per stride walked on what's underfoot, a growl when a
+-- time, a melee weapon's own whoosh and blows (Blows, from MeleeController), a step per stride walked on what's underfoot, a growl when a
 -- creature winds up. Being hit makes no sound of its own, and nor does dying (owner, 2026-12-10).
 -- World sounds come from a pool of positioned emitters, your own from the camera.
 -- Wearing the mask outside, you hear yourself breathe in it and the world comes through muffled
@@ -30,6 +30,7 @@ local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
 local ShotTail = require(Shared.Util.ShotTail)
+local Blows = require(script.Blows)
 local Tail = require(script.Tail)
 
 type Emitter = { attachment: Attachment, sound: Sound }
@@ -149,6 +150,11 @@ function SoundController.playAt(name: string, position: Vector3): (string?, numb
 	sound.TimePosition = 0
 	sound:Play()
 	return id, speed
+end
+
+-- A melee weapon's own sound (Config/Audio MELEE): your own with no position.
+function SoundController.blow(weaponId: string, kind: string, position: Vector3?)
+	Blows.play(weaponId, kind, position)
 end
 
 function SoundController.impact(position: Vector3, surface: string)
@@ -359,6 +365,7 @@ local function stepMask()
 	if character == nil or humanoid == nil then
 		muffle.Enabled = false
 		Tail.setMuffled(false)
+		Blows.setMuffled(false)
 		breath:Stop()
 		return
 	end
@@ -367,6 +374,7 @@ local function stepMask()
 		and character:GetAttribute("SafeAir") ~= true
 	muffle.Enabled = inUse
 	Tail.setMuffled(inUse)
+	Blows.setMuffled(inUse)
 	if not inUse then
 		if breath.IsPlaying then
 			breath:Stop()
@@ -401,6 +409,7 @@ function SoundController.init()
 	muffle.Enabled = false
 	muffle.Parent = worldGroup
 	Tail.init(Audio.MASK_MUFFLE)
+	Blows.init(Audio.MASK_MUFFLE)
 	local maskGroup = Instance.new("SoundGroup")
 	maskGroup.Name = "Mask"
 	maskGroup.Parent = SoundService
@@ -435,12 +444,7 @@ function SoundController.init()
 
 	WeaponController.Fired:Connect(function(def: Weapons.WeaponDef)
 		if def.melee then
-			-- the blade cuts the air (from the clip's Strike marker, if it has one); what it hits
-			-- makes the rest
-			if not ClipSounds.voiced(def.id, "Swing") then
-				SoundController.play("Swing")
-			end
-			return
+			return -- MeleeController sounds the whoosh and the blow
 		end
 		shotSounds(def, nil)
 		local mag = WeaponController.getAmmo()
@@ -466,12 +470,16 @@ function SoundController.init()
 		end
 	end)
 	-- Your hits, heard: a thud on a body, a crunch and a jolt on a head, the body dropping on a kill.
+	-- A melee blow has already sounded as it landed (MeleeController).
 	Net.HitConfirm:onClient(function(hit: Types.HitConfirm)
-		if hit.headshot then
-			SoundController.play("Hit_Head")
-			CameraController.shake(0.06)
-		else
-			SoundController.play("Hit_Flesh")
+		local held = WeaponController.getEquipped()
+		if not (held and held.melee) then
+			if hit.headshot then
+				SoundController.play("Hit_Head")
+				CameraController.shake(0.06)
+			else
+				SoundController.play("Hit_Flesh")
+			end
 		end
 		if hit.killed then
 			task.delay(0.25, SoundController.playAt, "Kill_Fall", hit.position)
@@ -528,6 +536,7 @@ function SoundController.start()
 	end)
 	if holder then
 		holder.Parent = Workspace.CurrentCamera
+		Blows.start(Workspace.CurrentCamera)
 	end
 	local ambience = Instance.new("Sound")
 	ambience.Name = "Ambience"

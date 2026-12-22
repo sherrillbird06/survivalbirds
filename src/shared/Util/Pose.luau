@@ -30,8 +30,7 @@ export type Input = {
 	aiming: boolean?,
 	sprinting: boolean?,
 	reload: number?, -- 0..1 through a reload, nil when not reloading
-	guard: boolean?, -- the guard up (GuardService): the blade across the chest, or fists up bare-handed
-	guardAge: number?, -- seconds since it went up: the first moments are the parry, blade upright
+	block: boolean?, -- blocking: the blade across the chest, or forearms up bare-handed
 	swingKind: number?, -- a melee move under way: 1-4 the M1 combo, 5 the critical attack
 	swingPhase: number?, -- 0..1 through it
 	watch: boolean?, -- the left wrist raised to read the watch on it (WatchController)
@@ -243,8 +242,8 @@ function Pose.new(rig: Model): Poser?
 	local aimed = Spring.new(0, 16, 1)
 	local sprinted = Spring.new(0, 9, 1)
 	local reloading = Spring.new(0, 12, 1)
-	local guarded = Spring.new(0, 22, 1)
-	local guardedNow = 0
+	local blocked = Spring.new(0, 22, 1)
+	local blockedNow = 0
 	local supportHand = Spring.new(1, 12, 1)
 	local recoil = Spring.new(0, 26, 0.6)
 	-- x: bent back (+) or forward (-) by the hit, y: twisted, z: leaning sideways
@@ -491,18 +490,12 @@ function Pose.new(rig: Model): Poser?
 			set("Root", pitchX(-leanInto * envelope * (1 - legYield)))
 		end
 
-		-- the guard with a blade, as Deepwoken holds one: flat across the chest at the collarbone,
-		-- the point to the left, the other hand braced on the spine; for the parry window it snaps
-		-- upright in front of the face first
-		local g = guardedNow
+		-- the block with a blade: flat across the chest at the collarbone, the point to the left, the
+		-- other hand braced on the spine
+		local g = blockedNow
 		if melee and g > 0.01 then
-			local age = input.guardAge or 1
-			local parry = math.clamp(1 - (age - 0.12) / 0.16, 0, 1)
-			local block = CFrame.new(0.1, 0.5, -1.65) * weapon.Rotation * CFrame.Angles(0, rad(88), rad(-8))
-			local upright = CFrame.new(0.45, 0.8, -1.55)
-				* weapon.Rotation
-				* CFrame.Angles(rad(80), rad(10), 0)
-			weapon = weapon:Lerp(block:Lerp(upright, parry), g)
+			local across = CFrame.new(0.1, 0.5, -1.65) * weapon.Rotation * CFrame.Angles(0, rad(88), rad(-8))
+			weapon = weapon:Lerp(across, g)
 		end
 
 		-- right hand: holds the Handle, by way of the Tool's grip
@@ -515,8 +508,8 @@ function Pose.new(rig: Model): Poser?
 			poseArm("Right", upper, lower, rightHand.Rotation, a * ownRight)
 		end
 
-		-- every melee weapon is held in one hand: the other comes up as a loose fist, ready to guard, or braces
-		-- the blade's spine while blocking
+		-- every melee weapon is held in one hand: the other comes up as a loose fist, or
+		-- braces the blade's spine while blocking
 		if melee then
 			if g > 0.01 then
 				local brace = weapon:PointToWorldSpace(Vector3.new(0, 0.12, -0.75))
@@ -615,8 +608,8 @@ function Pose.new(rig: Model): Poser?
 		local owned = input.clip or Clips.NONE
 		local ownRight, ownLeft = 1 - owned.rightArm, 1 - owned.leftArm
 		reloading.target = if input.reload and ownRight > 0.5 then 1 else 0
-		guarded.target = if input.guard then 1 else 0
-		guardedNow = math.clamp(guarded:step(dt), 0, 1)
+		blocked.target = if input.block then 1 else 0
+		blockedNow = math.clamp(blocked:step(dt), 0, 1)
 		watchPhase = if input.watch
 			then math.min(WATCH_HOLD, watchPhase + dt)
 			else math.max(0, watchPhase - dt * WATCH_LOWER_RATE)
@@ -652,7 +645,7 @@ function Pose.new(rig: Model): Poser?
 		local grounded = humanoid == nil or humanoid.FloorMaterial ~= Enum.Material.Air
 		gait.target = if grounded and p < 0.5 then math.clamp((speed - 0.8) / 3, 0, 1) else 0
 		local g = gait:step(dt)
-		-- The pelvis and legs are a gait loop's unless a stance clip (a swing, the guard) outranks it:
+		-- The pelvis and legs are a gait loop's unless a stance clip (a swing) outranks it:
 		-- then on the move the layer's own gait keeps them, as on a walk. A stance clip has them only
 		-- standing still and upright: crouched or prone, the layer's crouch and prone stay, and what
 		-- the clip keyed there (the standing stance it was authored from) is let go of.
@@ -827,10 +820,9 @@ function Pose.new(rig: Model): Poser?
 			set("RightShoulder", pitchX(150 * p * ownRight))
 		end
 
-		-- The guard: both forearms up in front of the face, crossed in a little, over whatever
-		-- the arms were doing.
-		-- (with a blade, holdWeapon puts it across the chest instead)
-		local w = if def and def.melee and hold then 0 else guardedNow
+		-- Blocking bare-handed: both forearms up in front of the face, over whatever the arms were
+		-- doing (with a blade, holdWeapon puts it across the chest instead).
+		local w = if def and def.melee and hold then 0 else blockedNow
 		if w > 0.01 then
 			for _, side in { "Left", "Right" } do
 				local inward = if side == "Right" then 1 else -1

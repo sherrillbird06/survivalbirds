@@ -16,6 +16,7 @@ local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Effects = require(Shared.Config.Effects)
 local Weapons = require(Shared.Config.Weapons)
+local MeleeFeel = require(Shared.Util.MeleeFeel)
 local CameraController = require(script.Parent.CameraController)
 local SoundController = require(script.Parent.SoundController)
 local ViewmodelController = require(script.Parent.ViewmodelController)
@@ -231,16 +232,60 @@ local function impact(
 	SoundController.impact(position, surface)
 end
 
+-- A melee blow landing: off a body, a few dark drops thrown along the swing; off anything else,
+-- its dust and chips, and off metal sparks, more of either the heavier the hit (MeleeFeel). It
+-- leaves no mark: those are bullet holes. MeleeController calls it and sounds it.
+function VfxController.blow(
+	position: Vector3,
+	normal: Vector3,
+	sweep: Vector3, -- the way the blow travels
+	material: Enum.Material?,
+	hitBody: boolean,
+	hitStop: number
+)
+	if hitBody then
+		local along = sweep + normal * 0.5
+		aimAt(position, if along.Magnitude > 0.1 then along.Unit else normal)
+		emit("Dust", 1, Effects.BLOOD_MIST)
+		emit("Chips", MeleeFeel.drops(hitStop), Effects.BLOOD_MIST)
+		bloodSpatter(position, sweep)
+		return
+	end
+	aimAt(position, normal)
+	local look = Effects.SURFACES[Effects.surfaceOf(material)]
+	if look.dust > 0 then
+		emit("Dust", look.dust, look.color)
+	end
+	if look.chips > 0 then
+		emit("Chips", look.chips, look.chipColor)
+	end
+	if look.sparks > 0 then
+		emit("Sparks", MeleeFeel.sparks(hitStop))
+	end
+end
+
+-- The server only relays where a shot ended: what it struck there, from a short cast on this client.
+function VfxController.probe(shot: Types.ShotReplication): RaycastResult?
+	local offset = shot.endPoint - shot.origin
+	if offset.Magnitude < 0.1 then
+		return nil
+	end
+	local direction = offset.Unit
+	normalParams.FilterDescendantsInstances = { folder, Workspace.CurrentCamera :: Instance }
+	return Workspace:Raycast(shot.endPoint - direction * 0.5, direction, normalParams)
+end
+
 local function onLocalShot(def: Weapons.WeaponDef, endPoint: Vector3, result: RaycastResult?)
+	if def.melee then
+		return -- MeleeController's
+	end
 	local muzzle = ViewmodelController.getMuzzlePosition()
 		or toolMuzzle(player.Character)
 		or CameraController.getEyePosition()
 	local offset = endPoint - muzzle
 	local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.zAxis
-	if not def.melee then
-		muzzleFlash(muzzle, direction, if def.class == "Pistol" then 0.75 else 1)
-		tracer(muzzle, endPoint)
-	end
+	muzzleFlash(muzzle, direction, if def.class == "Pistol" then 0.75 else 1)
+	tracer(muzzle, endPoint)
 	if result then
 		impact(
 			result.Position,
@@ -254,21 +299,20 @@ local function onLocalShot(def: Weapons.WeaponDef, endPoint: Vector3, result: Ra
 end
 
 local function onRemoteShot(shot: Types.ShotReplication)
+	local def = Weapons.get(shot.weaponId)
+	if def and def.melee then
+		return -- MeleeController's
+	end
 	local muzzle = toolMuzzle(shot.shooter) or shot.origin
 	local offset = shot.endPoint - shot.origin
 	if offset.Magnitude < 0.1 then
 		return
 	end
 	local direction = offset.Unit
-	local def = Weapons.get(shot.weaponId)
-	if def == nil or not def.melee then
-		muzzleFlash(muzzle, direction, if def and def.class == "Pistol" then 0.75 else 1)
-		tracer(muzzle, shot.endPoint)
-	end
+	muzzleFlash(muzzle, direction, if def and def.class == "Pistol" then 0.75 else 1)
+	tracer(muzzle, shot.endPoint)
 
-	-- The server only relays the end point; probe it locally for the surface.
-	normalParams.FilterDescendantsInstances = { folder, Workspace.CurrentCamera :: Instance }
-	local probe = Workspace:Raycast(shot.endPoint - direction * 0.5, direction, normalParams)
+	local probe = VfxController.probe(shot)
 	if probe then
 		impact(probe.Position, probe.Normal, direction, probe.Material, probe.Instance, shot.hitCharacter)
 	elseif shot.hitCharacter then

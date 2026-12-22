@@ -27,16 +27,11 @@ export type Set = {
 	Swing3: string?,
 	Swing4: string?,
 	Critical: string?,
-	-- melee: taken out of its holster (fitted to its Config/Actions draw), the guard held (looped),
-	-- the guard going up (the parry), a parry landing, a hit landing on the guard, and being parried
+	-- taken out of its holster (fitted to its Config/Actions draw)
 	Draw: string?,
+	Block: string?, -- the block held (looped)
 	-- a gun put back where it rides (Clips.HOLSTER_TIME)
 	Holster: string?,
-	Block: string?,
-	Parry: string?,
-	Deflect: string?,
-	Blocked: string?,
-	Recoil: string?,
 }
 
 -- The parts of the body a clip takes from the pose layer while it plays (Util/Pose lets go of
@@ -46,8 +41,6 @@ export type Set = {
 -- run and crouch-walk loops).
 export type Region = "leftArm" | "rightArm" | "waist" | "stance" | "gait"
 export type Owned = { leftArm: number, rightArm: number, waist: number, stance: number, gait: number }
-
-local Guard = require(script.Parent.Guard)
 
 local Clips = {}
 
@@ -80,10 +73,6 @@ Clips.OWNS = table.freeze({
 	Swing4 = BODY_MOVE,
 	Critical = BODY_MOVE,
 	Block = BODY_MOVE,
-	Parry = BODY_MOVE,
-	Deflect = BODY_MOVE,
-	Blocked = BODY_MOVE,
-	Recoil = BODY_MOVE,
 	WatchRaise = LEFT,
 	WatchHold = LEFT,
 	WatchLower = LEFT,
@@ -103,8 +92,7 @@ Clips.OWNS = table.freeze({
 } :: { [string]: { Region } })
 
 -- Each clip's priority over the Animator's own (Clips.PRIORITY for any left out): the loops sit
--- over the default walk, the watch and the mask over the loops, the combat over those, and the
--- hits that interrupt a swing over the swing; the guard's beats play over the held block.
+-- over the default walk, the watch and the mask over the loops, the combat over those.
 Clips.PRIORITY_OF = table.freeze({
 	Run = Enum.AnimationPriority.Movement,
 	RunLegs = Enum.AnimationPriority.Movement,
@@ -117,10 +105,6 @@ Clips.PRIORITY_OF = table.freeze({
 	MaskOff = Enum.AnimationPriority.Action,
 	MaskOnOneHand = Enum.AnimationPriority.Action,
 	MaskOffOneHand = Enum.AnimationPriority.Action,
-	Parry = Enum.AnimationPriority.Action3,
-	Deflect = Enum.AnimationPriority.Action3,
-	Blocked = Enum.AnimationPriority.Action3,
-	Recoil = Enum.AnimationPriority.Action3,
 	Vault = Enum.AnimationPriority.Action4,
 	Mantle = Enum.AnimationPriority.Action4,
 	MantleOneHand = Enum.AnimationPriority.Action4,
@@ -135,15 +119,6 @@ Clips.LOOPED = table.freeze({
 	CrouchWalk = true,
 	CrouchWalkLegs = true,
 } :: { [string]: boolean })
-
--- How long each guard clip is authored (assets/blender/scripts/guard_clips.py): the parry, the deflect
--- and the blocked play at their own length; the recoil is fitted to the stun left.
-Clips.TIMES = table.freeze({
-	Parry = 0.35,
-	Deflect = 0.3,
-	Blocked = 0.3,
-	Recoil = Guard.PARRY_STUN,
-} :: { [string]: number })
 
 Clips.NONE = table.freeze({ leftArm = 0, rightArm = 0, waist = 0, stance = 0, gait = 0 }) :: Owned
 
@@ -180,9 +155,6 @@ local WEAPONS: { [string]: Set } = {
 	-- wind-up coiled on the back foot, the cut swept at full reach with the shoulders unwinding,
 	-- the lead foot stepping in and the body dropping into it, the free arm flung back, a low
 	-- wide follow-through); the critical coils through the tell and lunges into a low sweep.
-	-- guard_clips.py: the guard raised across the face with the free forearm behind the flat, the
-	-- parry snapping out across the line, the deflect's outward beat, the blocked shove, the recoil
-	-- throwing the weapon arm up and back
 	Knife = {
 		Swing1 = "rbxassetid://118698041285058",
 		Swing2 = "rbxassetid://123449108408027",
@@ -190,10 +162,6 @@ local WEAPONS: { [string]: Set } = {
 		Swing4 = "rbxassetid://117184845783025",
 		Critical = "rbxassetid://89253781893136",
 		Block = "rbxassetid://130325543851637",
-		Parry = "rbxassetid://140281275857991",
-		Deflect = "rbxassetid://108053417863020",
-		Blocked = "rbxassetid://106548117762976",
-		Recoil = "rbxassetid://135266107295699",
 		Draw = "rbxassetid://139362378816005",
 	},
 	ScrapMachete = {
@@ -203,10 +171,6 @@ local WEAPONS: { [string]: Set } = {
 		Swing4 = "rbxassetid://74649207328989",
 		Critical = "rbxassetid://95815443178001",
 		Block = "rbxassetid://121017824174134",
-		Parry = "rbxassetid://113068592961971",
-		Deflect = "rbxassetid://96159524963106",
-		Blocked = "rbxassetid://88487215361078",
-		Recoil = "rbxassetid://91078709332652",
 		Draw = "rbxassetid://140196503254268",
 	},
 	PipeClub = {
@@ -215,10 +179,6 @@ local WEAPONS: { [string]: Set } = {
 		Swing3 = "rbxassetid://139221168669670",
 		Critical = "rbxassetid://77847113074877",
 		Block = "rbxassetid://73830751840464",
-		Parry = "rbxassetid://92417252247215",
-		Deflect = "rbxassetid://134842883474710",
-		Blocked = "rbxassetid://103111635167366",
-		Recoil = "rbxassetid://140161423301940",
 		Draw = "rbxassetid://108851480142440",
 	},
 }
@@ -318,13 +278,13 @@ Clips.HOLSTER_TIME = table.freeze({
 	K91Rifle = 0.55,
 } :: { [string]: number })
 
--- The sound each clip marker plays (Config/Audio), so a clip's sounds sit on its own timeline: the
--- whoosh at the cut, the draw as the hand closes on the grip, the bolt as it's worked. Markers not
--- here are silent: the shot (Fire), the mask swap (Swap) and the crit's tell (Tell) sound on their
+-- The sound each clip marker plays (Config/Audio), so a clip's sounds sit on its own timeline:
+-- the draw as the hand closes on the grip, the bolt as it's worked. Markers not
+-- here are silent: the cut (Strike; MeleeController starts each weapon's own whoosh ahead of it),
+-- the shot (Fire), the mask swap (Swap) and the crit's tell (Tell) sound on their
 -- own events, and the reloads' MagOut, MagIn and Slap are carried by the whole recorded reload
 -- (SoundController RELOADS) laid over the clip.
 Clips.MARKER_SOUNDS = table.freeze({
-	Strike = "Swing",
 	Grab = "Draw",
 	Seat = "Draw",
 	BoltOpen = "Bolt_Open",
@@ -333,13 +293,9 @@ Clips.MARKER_SOUNDS = table.freeze({
 	BoltCycle = "Bolt_Cycle",
 } :: { [string]: string })
 
--- Which of a weapon's event sounds its uploaded clips voice from their markers instead (Swing: the
--- whoosh; Draw; Holster; Bolt: a bolt-action's bolt after the shot; Reload: the reload's steps). Only clips that carry the
+-- Which of a weapon's event sounds its uploaded clips voice from their markers instead (Draw; Holster; Bolt: a bolt-action's bolt after the shot; Reload: the reload's steps). Only clips that carry the
 -- markers belong here, or the sound would go missing.
 Clips.VOICED = table.freeze({
-	Knife = table.freeze({ Swing = true }),
-	ScrapMachete = table.freeze({ Swing = true }),
-	PipeClub = table.freeze({ Swing = true }),
 	R4Carbine = table.freeze({ Draw = true, Holster = true }),
 	P9Sidearm = table.freeze({ Draw = true, Holster = true }),
 	K91Rifle = table.freeze({ Draw = true, Holster = true, Bolt = true, Reload = true }),

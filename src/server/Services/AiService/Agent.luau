@@ -648,13 +648,12 @@ local function tryStrike(agent: Agent, now: number, target: Model)
 	if (targetRoot.Position - agent.root.Position).Magnitude > melee.reach then
 		return
 	end
-	-- the tell first (Config/Melee TELLS): green, a cut you can parry; now and then red, a heavy
-	-- blow that goes through a guard and has to be dodged
+	-- the tell first (Config/Melee TELLS): pale, a cut; now and then red, a heavy blow
 	local tells = MeleeConfig.TELLS
 	local heavy = agent.rng:NextNumber() < tells.heavyChance
 	local windup = if heavy then tells.heavyWindup else tells.windup
 	agent.meleeReadyAt = now + melee.cooldown + windup
-	agent.model:SetAttribute("TellKind", if heavy then "Dodge" else "Parry")
+	agent.model:SetAttribute("TellKind", if heavy then "Heavy" else "Cut")
 	agent.model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
 	local allowed = canDamage(agent)
 	task.delay(math.max(0, windup - STRIKE_DELAY), function()
@@ -668,7 +667,6 @@ local function tryStrike(agent: Agent, now: number, target: Model)
 			return -- knocked off balance during the windup
 		end
 		if agent.humanoid.Health > 0 and target.Parent and inReach and allowed(target) then
-			agent.model:SetAttribute("Unblockable", if heavy then true else nil)
 			CombatService.damage(
 				target,
 				melee.damage * (if heavy then tells.heavyDamage else 1),
@@ -676,7 +674,6 @@ local function tryStrike(agent: Agent, now: number, target: Model)
 				"Machete",
 				false
 			)
-			agent.model:SetAttribute("Unblockable", nil)
 		end
 	end)
 end

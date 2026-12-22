@@ -61,7 +61,7 @@ The combat HUD uses near-white (236,236,230) on dark see-through backing, with 1
 - **Weapons:** drawn by hand from back, holster or sheath (1, 2, 3; V puts away). Nothing
   auto-equips.
 - **Animation:** made in Blender, full-body and committed (see the combat animation reference: coil,
-  lunge, diagonal block, parry recoil). No stiff default-animator poses.
+  lunge). Melee is simple swings and a plain held block: no parry. No stiff default-animator poses.
 
 ## Sound
 

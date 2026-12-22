@@ -17,7 +17,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local MovementConfig = require(Shared.Config.Movement)
-local GuardConfig = require(Shared.Config.Guard)
+local BlockConfig = require(Shared.Config.Block)
 local CameraConfig = require(Shared.Config.Camera)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
@@ -391,18 +391,22 @@ local function update(dt: number)
 	local aiming = CameraController.isAiming()
 	local now = os.clock()
 
+	local body = humanoid.Parent
+	local blocking = body ~= nil and body:GetAttribute("Blocking") == true
 	if
 		state == "Walk"
 		and InputController.isHeld("Sprint")
 		and moving
 		and not aiming
+		and not blocking
 		and now >= sprintBlockedUntil
 	then
 		if stamina >= Stamina.MIN_TO_SPRINT then
 			setState("Sprint")
 		end
 	elseif
-		state == "Sprint" and (not InputController.isHeld("Sprint") or not moving or aiming or stamina <= 0)
+		state == "Sprint"
+		and (not InputController.isHeld("Sprint") or not moving or aiming or blocking or stamina <= 0)
 	then
 		setState("Walk")
 	end
@@ -420,23 +424,16 @@ local function update(dt: number)
 
 	local speed = MovementConfig.SPEED[state]
 	speed = if aiming then speed * MovementConfig.AIM_SPEED_MULTIPLIER else speed
-	-- a raised guard walks; a parried or broken guard staggers (GuardService)
-	local body = humanoid.Parent
-	local guarding = body ~= nil and body:GetAttribute("Blocking") == true
-	local stunnedUntil = if body then body:GetAttribute("StunnedUntil") else nil
-	if guarding then
-		speed = math.min(speed, GuardConfig.BLOCK_SPEED)
-	end
-	if type(stunnedUntil) == "number" and Workspace:GetServerTimeNow() < stunnedUntil then
-		speed = math.min(speed, GuardConfig.STUN_SPEED)
+	if blocking then
+		speed = math.min(speed, BlockConfig.SPEED)
 	end
 	humanoid.WalkSpeed = speed
 
-	-- Strafe (face the camera) while aiming, leaning, guarding or just after firing; otherwise
+	-- Strafe (face the camera) while aiming, leaning, blocking or just after firing; otherwise
 	-- turn toward movement.
 	local strafe = CameraConfig.FIRST_PERSON
 		or aiming
-		or guarding
+		or blocking
 		or CameraController.isLeaning()
 		or now < aimFacingUntil
 	humanoid.AutoRotate = not strafe
