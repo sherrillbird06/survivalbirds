@@ -17,7 +17,7 @@ public drops come only from deaths. So this adds one remote (`DropItem`), one pu
 - An allowlist: kind `Material` AND an input of some recipe in Config/Crafting. A new kind of item
   (schematics don't exist yet) is refused until somebody allows it.
 - Death, combat-log and rogue drops don't go through the rule: unchanged.
-- Trading in the Undercroft is unchanged (outside W3).
+- Trades between players follow the same allowlist (Task 3). NPC traders and scrip are unchanged.
 - Tips, fonts and touch files belong to other sessions: not touched.
 
 ## Review Focus
@@ -48,3 +48,17 @@ public drops come only from deaths. So this adds one remote (`DropItem`), one pu
 - [x] Handler: alive, owned, `refusal`, remove from the pack, `dropPublic` at the feet
 - [x] check.sh, all specs, then a playtest firing the real remotes for each class
 - [x] roblox-reviewer, commit
+
+### Task 3: trades between players (owner, 2026-12-22: "we should only be able to trade materials", between players)
+
+**Files:** Modify `src/shared/Util/DropRules.luau`, `src/server/Services/TradeService.luau`,
+`src/client/Controllers/TradeController.luau`; Test `src/server/Tests/DropRules.spec.luau`
+
+**Interfaces:** Produces `DropRules.tradeRefusal(item: { itemId: string, issued: boolean? }, worn: boolean): string?`
+
+- [x] Spec: a trade takes exactly what a drop takes, watched failing
+- [x] `Offer` refuses anything else with a reason, and the swap checks every line again
+- [x] The trade window lists only what can be offered
+- [x] check.sh, all specs, a two-player test, roblox-reviewer, commit
+
+NPC traders and scrip on the table are unchanged.

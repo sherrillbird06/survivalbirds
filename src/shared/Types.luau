@@ -20,7 +20,7 @@ export type ItemInstance = {
 	talent: string?,
 	count: number?,
 	contaminated: boolean?, -- found in the Contested Zone; unusable until extracted (Config/Pvp)
-	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, dropped and traded with it
+	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, and left with it on death
 	condition: number?, -- wear on a gun or a mask, 0..1 (nil: new) (Config/Upkeep)
 	jammed: boolean?, -- a gun that jammed and hasn't been cleared
 	issued: boolean?, -- the respawn kit: can't be looted, sold, traded or stashed; gone on death

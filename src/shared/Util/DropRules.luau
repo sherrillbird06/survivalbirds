@@ -1,7 +1,7 @@
 --!strict
--- What a player may put on the ground for others (pure). Owner, 2026-12-22: only crafting
--- materials. It's an allowlist: a Material some recipe is made from (Config/Crafting), so a new
--- kind of item is refused until it's allowed here. What a dead player leaves doesn't ask this.
+-- What a player may put on the ground for others, or trade to them (pure). Owner, 2026-12-22: only
+-- crafting materials. It's an allowlist: a Material some recipe is made from (Config/Crafting), so
+-- a new kind of item is refused until it's allowed here. What a dead player leaves doesn't ask this.
 
 local Items = require(script.Parent.Parent.Config.Items)
 local Crafting = require(script.Parent.Parent.Config.Crafting)
@@ -30,6 +30,18 @@ function DropRules.refusal(item: { itemId: string, issued: boolean? }, worn: boo
 		return "UNEQUIP IT FIRST"
 	elseif not DropRules.isDroppable(Items.get(item.itemId)) then
 		return "YOU CAN ONLY DROP CRAFTING MATERIALS"
+	end
+	return nil
+end
+
+-- Why this item can't go on the table in a trade between players; nil when it can.
+function DropRules.tradeRefusal(item: { itemId: string, issued: boolean? }, worn: boolean): string?
+	if item.issued then
+		return "ISSUED KIT CAN'T BE TRADED"
+	elseif worn then
+		return "TAKE IT OFF FIRST"
+	elseif not DropRules.isDroppable(Items.get(item.itemId)) then
+		return "YOU CAN ONLY TRADE CRAFTING MATERIALS"
 	end
 	return nil
 end

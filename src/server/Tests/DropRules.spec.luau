@@ -1,12 +1,15 @@
 --!strict
--- DropRules: what a player may put on the ground for others. Only crafting materials (owner,
--- 2026-12-22); every other class of item is refused, and so is any class added later.
+-- DropRules: what a player may put on the ground for others, or trade to them. Only crafting
+-- materials (owner, 2026-12-22); every other class of item is refused, and so is any class added
+-- later.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Crafting = require(ReplicatedStorage.Shared.Config.Crafting)
 local DropRules = require(ReplicatedStorage.Shared.Util.DropRules)
+
+local KINDS: { Items.Kind } = { "Weapon", "Gear", "Clothing", "Ammo", "Material", "Consumable", "Quest" }
 
 local function refused(t: Spec.T, itemId: string, kind: string)
 	local template = Items.get(itemId)
@@ -90,6 +93,27 @@ return function(t: Spec.T)
 	t.test("issued kit and worn items are refused whatever they are", function()
 		t.truthy(DropRules.refusal({ itemId = "Scrap", issued = true }, false), "issued")
 		t.truthy(DropRules.refusal({ itemId = "Scrap" }, true), "worn")
+	end)
+
+	t.test("a trade between players takes exactly what a drop takes", function()
+		for _, kind in KINDS do
+			for _, template in Items.ofKind(kind :: Items.Kind) do
+				local refusal = DropRules.tradeRefusal({ itemId = template.id }, false)
+				t.equal(refusal == nil, DropRules.isDroppable(template), template.id)
+			end
+		end
+		for _, itemId in { "Scrap", "Cloth", "Chemicals", "Electronics" } do
+			t.equal(DropRules.tradeRefusal({ itemId = itemId }, false), nil, itemId)
+		end
+		-- made at the bench or one of a kind, so not in Items.ofKind
+		for _, itemId in { "ScrapPistol", "ScrapCarbine", "PipeClub", "Ashbreaker", "NoSuchItem" } do
+			t.truthy(DropRules.tradeRefusal({ itemId = itemId }, false), itemId)
+		end
+	end)
+
+	t.test("issued kit and worn items can't be traded whatever they are", function()
+		t.truthy(DropRules.tradeRefusal({ itemId = "Scrap", issued = true }, false), "issued")
+		t.truthy(DropRules.tradeRefusal({ itemId = "Scrap" }, true), "worn")
 	end)
 
 	t.test("a drop request is one item id and nothing else", function()

@@ -5,6 +5,9 @@
 -- ready the server checks everything is still there, not worn, and fits, then swaps it all at
 -- once. Leaving the Undercroft, dying or leaving the game calls it off. State goes to both sides
 -- as Net.TradeEvent.
+--
+-- Only crafting materials change hands (owner, 2026-12-22), by the rule drops use (Util/DropRules):
+-- checked when a thing is offered and again at the swap.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local Guard = require(Shared.Util.Guard)
+local DropRules = require(Shared.Util.DropRules)
 local Items = require(Shared.Config.Items)
 
 local DataService = require(script.Parent.DataService)
@@ -108,6 +112,9 @@ local function valid(from: Side, to: Side): string?
 		end
 		if roll.contaminated then
 			return "contaminated gear can't change hands"
+		end
+		if DropRules.tradeRefusal(roll, false) then
+			return "only crafting materials can be traded"
 		end
 		weight += template.weight * (roll.count or 1)
 	end
@@ -223,12 +230,9 @@ local function onAction(player: Player, request: Types.TradeAction)
 		if roll == nil or count >= MAX_LINES then
 			return
 		end
-		if roll.issued then
-			InventoryService.notify(player, "ISSUED KIT CAN'T BE TRADED", "Warning")
-			return
-		end
-		if InventoryService.isWorn(player, request.itemId) then
-			InventoryService.notify(player, "TAKE IT OFF FIRST", "Warning")
+		local refusal = DropRules.tradeRefusal(roll, InventoryService.isWorn(player, request.itemId))
+		if refusal then
+			InventoryService.notify(player, refusal, "Warning")
 			return
 		end
 		mine.items[request.itemId] = roll.count or 1

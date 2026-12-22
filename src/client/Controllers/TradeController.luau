@@ -1,9 +1,10 @@
 --!strict
 -- Trading with other players in the Undercroft (TradeService). While you're down there, every
 -- other player has a "Trade" prompt; asking sends them a request they can take or turn down. The
--- trade window: your pack on the left (click to put a thing on the table), the two tables in the
--- middle (click yours to take a thing back), scrip on each side, and READY. Both ready and the
--- server swaps everything at once; any change takes the readies down.
+-- trade window: the crafting materials in your pack on the left (Util/DropRules; click to put a
+-- stack on the table), the two tables in the middle (click yours to take a thing back), scrip on
+-- each side, and READY. Both ready and the server swaps everything at once; any change takes the
+-- readies down.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local Theme = require(Shared.Config.Theme)
 local Items = require(Shared.Config.Items)
+local DropRules = require(Shared.Util.DropRules)
 local MenuController = require(script.Parent.MenuController)
 local InventoryController = require(script.Parent.InventoryController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -154,7 +156,8 @@ local function render()
 		end
 		for _, item in snapshot.inventory do
 			local template = Items.get(item.itemId)
-			if template and not worn[item.id] and not onTable[item.id] and not item.contaminated then
+			local offerable = DropRules.tradeRefusal(item, worn[item.id] == true) == nil
+			if template and offerable and not onTable[item.id] and not item.contaminated then
 				local count = item.count or 1
 				line(
 					pack,
@@ -269,7 +272,7 @@ local function build()
 	local title = text(panel, "", 20, true)
 	title.Position = UDim2.fromOffset(20, 18)
 	titleLabel = title
-	packList = column(panel, "YOUR PACK", 20, 250)
+	packList = column(panel, "YOUR MATERIALS", 20, 250)
 	mineList = column(panel, "YOU GIVE", 290, 250)
 	theirsList = column(panel, "YOU GET", 560, 240)
 
