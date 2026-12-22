@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config.ZoneKit)
 local ZoneKit = require(ReplicatedStorage.Shared.Util.ZoneKit)
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
+local NightLights = require(ReplicatedStorage.Shared.Config.NightLights)
 local Spec = require(script.Parent.Spec)
 require(script.Parent.Parent.Util.CollisionGroups) -- registers the groups the rays below use
 
@@ -240,6 +241,7 @@ return function(t: Spec.T)
 		ZoneKit.dress(bulb, Content.none)
 		local spot = bulb:FindFirstChildOfClass("SpotLight")
 		t.truthy(spot ~= nil and spot.Range <= 60)
+		t.truthy(spot ~= nil and spot:HasTag(NightLights.TAG)) -- so the client switches it at dusk
 		t.truthy(bulb:FindFirstChild("Glow") ~= nil)
 		t.equal(bulb.CastShadow, false)
 		bulb:Destroy()
