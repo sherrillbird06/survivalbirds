@@ -11,11 +11,16 @@
 --          tail and tone, since the Metro homage wants heavy guns with long echo tails, loud close
 --          foley and the breath inside the mask (references: Metro Exodus Volga walkthrough, the
 --          PRZ gas-mask audio mod).
+--   GUNS   the layered gun sounds, built by assets/audio/build_gun_audio.py. The K-91's shots and
+--          bolt are cut from a real Mosin Nagant: "Gunshot Sounds" by Tabasco,
+--          https://opengameart.org/content/gunshot-sounds. The page says CC0; the text file in its
+--          zip says "Copyright (c) 2009 Vincent Sevedge", CC BY 3.0, so credit him to be safe.
+--          Its snap, sub and casings are SYNTH.
 
 export type Sound = {
 	ids: { string },
-	source: "SYNTH" | "PSE" | "STORE",
-	files: { string }?, -- the SYNTH files behind `ids`
+	source: "SYNTH" | "PSE" | "STORE" | "GUNS",
+	files: { string }?, -- the SYNTH or GUNS files behind `ids`
 	volume: number,
 	pitch: number?, -- random spread either side of 1
 	rollOff: number?, -- studs to full fade out, for sounds in the world
@@ -64,6 +69,38 @@ local function store(ids: { number }, volume: number, pitch: number?, rollOff: n
 	return { ids = list, source = "STORE", volume = volume, pitch = pitch, rollOff = rollOff }
 end
 
+-- `<name>1` to `<name><count>`, and their ids once every one is imported (in UPLOADED). Until then
+-- `ids` is empty, so half a set never plays.
+export type Bank = { files: { string }, ids: { string } }
+local function bank(name: string, count: number): Bank
+	local files, ids = {}, {}
+	for index = 1, count do
+		local file = `{name}{index}`
+		table.insert(files, file)
+		local id: number? = UPLOADED[file]
+		if id then
+			table.insert(ids, `rbxassetid://{id}`)
+		end
+	end
+	return { files = files, ids = if #ids == count then ids else {} }
+end
+
+-- A gun's own handling sound (three variants), or `standIn` until it's imported.
+local function handling(name: string, volume: number, rollOff: number, standIn: Sound): Sound
+	local own = bank(name, 3)
+	if #own.ids == 0 then
+		return standIn
+	end
+	return {
+		ids = own.ids,
+		source = "GUNS",
+		files = own.files,
+		volume = volume,
+		pitch = 0.03,
+		rollOff = rollOff,
+	}
+end
+
 local Audio = {}
 
 Audio.SOUNDS = {
@@ -71,10 +108,10 @@ Audio.SOUNDS = {
 	Rifle_Fire = store({ 123769276894569 }, 0.85, 0.04, 900),
 	Pistol_Fire = store({ 125056142721072 }, 0.8, 0.05, 500),
 	Longrifle_Fire = store({ 9065317905 }, 1, 0.03, 1100),
-	Bolt_Cycle = store({ 9065320673 }, 0.7, 0.03, 45),
-	Bolt_Open = store({ 9065322213 }, 0.7, 0.03, 40),
-	Bolt_Insert = store({ 9065323671 }, 0.7, 0.03, 40),
-	Bolt_Close = store({ 9065325416 }, 0.7, 0.03, 40),
+	Bolt_Cycle = handling("K91_BoltCycle", 0.9, 45, store({ 9065320673 }, 0.7, 0.03, 45)),
+	Bolt_Open = handling("K91_BoltOpen", 0.9, 40, store({ 9065322213 }, 0.7, 0.03, 40)),
+	Bolt_Insert = handling("K91_Insert", 0.9, 40, store({ 9065323671 }, 0.7, 0.03, 40)),
+	Bolt_Close = handling("K91_BoltClose", 0.9, 40, store({ 9065325416 }, 0.7, 0.03, 40)),
 	-- whole reloads, started part way in and sped so their clicks land on the reload's beats
 	Rifle_Reload = store({ 5652257395 }, 0.7, 0, 45),
 	Pistol_Reload = store({ 138248399002834 }, 0.7, 0, 40),
@@ -91,6 +128,7 @@ Audio.SOUNDS = {
 	Mag_In = synth({ "Mag_In" }, 0.6, 0.03, 40),
 	Bolt_Rack = synth({ "Bolt_Rack" }, 0.6, 0.03, 40),
 	Dry_Click = synth({ "Dry_Click" }, 0.6, 0.02),
+	Bolt_Dry = handling("K91_Dry", 0.7, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
 	Draw = synth({ "Draw" }, 0.4, 0.05, 30),
 	Hitmarker = synth({ "Hitmarker" }, 0.28, 0.02),
 
@@ -106,6 +144,81 @@ Audio.SOUNDS = {
 	Step_Hard = store({ 81623756670923, 78754179999047, 79418255155423, 112240321395589 }, 1.2, 0.06, 60),
 	Step_Soft = store({ 128887017112229, 71610680142742, 75687267679546, 109995312794051 }, 1.1, 0.06, 50),
 } :: { [string]: Sound }
+
+-- Layered gunshots (docs/references/G2-gunsound, SoundController/Guns, Util/GunSound). A shot of
+-- your own is Mech (the action), Snap, Body (the report), Sub and, out of doors, Tail (the open
+-- air), all started on the same sample: their offsets and levels are in the files. Someone else's
+-- is Snap and Body up close, then Mid, then Far. A gun not here, or not imported yet, plays its one
+-- recording from SOUNDS. `bolt`: its case is thrown as the bolt is worked, not by the shot.
+export type Gun = { layers: { [string]: Bank }, bolt: boolean }
+local function gun(prefix: string, bolt: boolean): Gun
+	local layers: { [string]: Bank } = {}
+	for _, layer in { "Mech", "Snap", "Sub", "Tail", "Mid", "Far" } do
+		layers[layer] = bank(`{prefix}_{layer}`, 3)
+	end
+	layers.Body = bank(`{prefix}_Body`, 4)
+	return { layers = layers, bolt = bolt }
+end
+Audio.GUNS = {
+	K91Rifle = gun("K91", true),
+} :: { [string]: Gun }
+
+-- A rifle case landing, by what's underfoot (Config/Effects surfaceOf).
+Audio.CASINGS = {
+	Concrete = bank("RifleCase_Concrete", 3),
+	Metal = bank("RifleCase_Metal", 3),
+	Wood = bank("RifleCase_Wood", 3),
+	Dirt = bank("RifleCase_Dirt", 3),
+} :: { [string]: Bank }
+
+Audio.GUN = table.freeze({
+	mid = 100, -- studs: the close version hands over to the mid one here
+	far = 500, -- and the mid one to the far
+	crossfade = 0.2, -- each handover's reach either side, as a share of its distance
+	-- how loud by distance: a shot carries across the map, as in Hunt: Showdown
+	loudness = {
+		{ at = 0, volume = 1 },
+		{ at = 12, volume = 1 },
+		{ at = 50, volume = 0.6 },
+		{ at = 100, volume = 0.4 },
+		{ at = 250, volume = 0.22 },
+		{ at = 500, volume = 0.12 },
+		{ at = 1000, volume = 0.05 },
+		{ at = 1200, volume = 0 },
+	},
+	soundSpeed = 1130, -- studs a second
+	delayFrom = 150, -- closer than this, a shot is heard as it's seen
+	pitch = 0.03, -- random spread either side, the same for all of a shot's layers
+	volume = 0.1, -- and how much quieter than full it may play (never louder)
+	ring = 0.8, -- how much of the report goes to the space's reverb (TAIL)
+	tail = table.freeze({ Enclosed = 0, Street = 0.6, Open = 1 }) :: { [string]: number },
+	-- one echo off the nearest wall this many studs from you
+	slap = table.freeze({ near = 10, reach = 35, volume = 0.22, voices = 2, high = -14, mid = -4 }), -- gains, dB
+	own = 10, -- voices for your own shots (slap.voices of them for slaps); with `world` and
+	world = 6, -- TAIL.pool, the 24 the game allows
+	-- seconds ahead every sound is scheduled: a little over the mixer's 1,024-sample block, so no
+	-- layer of a shot can miss the block the others start in
+	lead = 0.023,
+	-- seconds a voice is kept for each layer: a little over its longest file
+	hold = table.freeze({
+		Mech = 0.2,
+		Snap = 0.1,
+		Body = 0.7,
+		Sub = 0.2,
+		Tail = 1.9,
+		Mid = 1.9,
+		Far = 2.6,
+		Casing = 0.8,
+	}) :: { [string]: number },
+	casing = table.freeze({
+		thrown = table.freeze({ BoltCycle = 0.22, BoltOpen = 0.18 }) :: { [string]: number },
+		fall = 0.42, -- seconds from thrown to landed, give or take `spread`
+		spread = 0.07,
+		volume = 0.45,
+		near = 6, -- full volume to here
+		reach = 45, -- studs to silence
+	}),
+})
 
 -- Melee (docs/references/melee-swings, SoundController/Blows): each weapon's own whoosh, and its own
 -- sound on a body, a head, wood, concrete and metal. SYNTH, from assets/audio/build_melee_audio.py:

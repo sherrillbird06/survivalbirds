@@ -1,6 +1,6 @@
 --!strict
 -- Plays Config/Audio on game events, so nothing is timed by guesswork: shots when a shot
--- happens (and the bolt worked after a bolt-action one), a weapon's reload laid over its reload
+-- happens (in layers, for the guns that have them: Guns), the case landing after it's thrown, a weapon's reload laid over its reload
 -- time, a melee weapon's own whoosh and blows (Blows, from MeleeController), a step per stride walked on what's underfoot, a growl when a
 -- creature winds up. Being hit makes no sound of its own, and nor does dying (owner, 2026-12-10).
 -- World sounds come from a pool of positioned emitters, your own from the camera.
@@ -25,12 +25,16 @@ local Audio = require(Shared.Config.Audio)
 local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
 local Clips = require(Shared.Config.Clips)
+local Effects = require(Shared.Config.Effects)
 local ClipSounds = require(Shared.Util.ClipSounds)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
 local CameraController = require(script.Parent.CameraController)
+local GunSound = require(Shared.Util.GunSound)
+local MeleeFeel = require(Shared.Util.MeleeFeel)
 local ShotTail = require(Shared.Util.ShotTail)
 local Blows = require(script.Blows)
+local Guns = require(script.Guns)
 local Tail = require(script.Tail)
 
 type Emitter = { attachment: Attachment, sound: Sound }
@@ -79,6 +83,9 @@ local nextEmitter = 1
 local localSounds: { [string]: Sound } = {}
 local walkers: { [Model]: Walker } = setmetatable({}, { __mode = "k" }) :: any
 local tracked: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- bodies whose bolt gun still holds the case of the round it fired
+local spent: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local lastPick: { [Audio.Sound]: number } = {}
 local reloadStep = 1
 local reloadClip: string? = nil
 local worldGroup: SoundGroup
@@ -91,7 +98,9 @@ local function pickId(def: Audio.Sound): string?
 	if #def.ids == 0 then
 		return nil
 	end
-	return def.ids[rng:NextInteger(1, #def.ids)]
+	local index = MeleeFeel.variant(#def.ids, lastPick[def], rng:NextNumber()) -- never the same twice running
+	lastPick[def] = index
+	return def.ids[index]
 end
 
 local function pitchOf(def: Audio.Sound): number
@@ -134,8 +143,15 @@ end
 -- A sound out in the world. Returns the recording and speed it played.
 function SoundController.playAt(name: string, position: Vector3): (string?, number)
 	local def = Audio.SOUNDS[name]
-	local id = def and pickId(def)
-	if id == nil or #emitters == 0 then
+	local camera = Workspace.CurrentCamera
+	if def == nil or #emitters == 0 then
+		return nil, 1
+	end
+	if camera and (camera.CFrame.Position - position).Magnitude > (def.rollOff or 120) then
+		return nil, 1 -- out of earshot: don't take an emitter from something you can hear
+	end
+	local id = pickId(def)
+	if id == nil then
 		return nil, 1
 	end
 	local emitter = emitters[nextEmitter]
@@ -168,9 +184,77 @@ local function fireSound(def: Weapons.WeaponDef): string
 	return if def.class == "Pistol" then "Pistol_Fire" else "Rifle_Fire"
 end
 
+-- What the shot's slap comes back off: how far the nearest wall is each way, level with the camera.
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Exclude
+wallParams.RespectCanCollide = true
+local function wallsAround(origin: Vector3): { number }
+	wallParams.FilterDescendantsInstances = CollectionService:GetTagged(CombatConfig.COMBATANT_TAG)
+	local walls: { number } = {}
+	for _, way in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local hit = Workspace:Raycast(origin, way * Audio.GUN.slap.reach, wallParams)
+		if hit then
+			table.insert(walls, hit.Distance)
+		end
+	end
+	return walls
+end
+
+-- A layered gun's shot (Guns), with its report also rung through the space you're in (Tail).
+local function layeredShot(weaponId: string, at: Vector3?)
+	local camera = Workspace.CurrentCamera
+	local ear = if camera then camera.CFrame.Position else Vector3.zero
+	local report: string?, speed: number
+	local heard = Audio.GUN.ring
+	if at then
+		local distance = (ear - at).Magnitude
+		report, speed = Guns.remote(weaponId, at, distance)
+		heard *= GunSound.loudness(distance) * GunSound.versions(distance)
+	else
+		report, speed = Guns.own(weaponId, Tail.getSpace() or "Open", wallsAround(ear))
+	end
+	if report then
+		Tail.play(report, heard, speed)
+	end
+end
+
+-- The bolt throws the last shot's case (a clip's BoltCycle or BoltOpen marker): it lands beside
+-- the body a moment later, by what's underfoot.
+local function throwCase(model: Model, marker: string)
+	local casing = Audio.GUN.casing
+	local thrown = casing.thrown[marker]
+	if thrown == nil or not spent[model] then
+		return
+	end
+	spent[model] = nil
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local camera = Workspace.CurrentCamera
+	if root == nil or not root:IsA("BasePart") or camera == nil then
+		return
+	end
+	if (root.Position - camera.CFrame.Position).Magnitude > casing.reach then
+		return
+	end
+	local from = root.Position + root.CFrame.RightVector * 2
+	wallParams.FilterDescendantsInstances = CollectionService:GetTagged(CombatConfig.COMBATANT_TAG)
+	local floor = Workspace:Raycast(from, -Vector3.yAxis * 12, wallParams)
+	if floor then
+		local fall = casing.fall + rng:NextNumber(-casing.spread, casing.spread)
+		Guns.casing(Effects.surfaceOf(floor.Material), floor.Position, thrown + fall)
+	end
+end
+
 -- A shot, with its tail in the space you're in (Tail), and for a bolt-action, the bolt worked a
 -- moment after.
-local function shotSounds(def: Weapons.WeaponDef, at: Vector3?)
+local function shotSounds(def: Weapons.WeaponDef, at: Vector3?, shooter: Model?)
+	local gun = Audio.GUNS[def.id]
+	if gun and gun.bolt and shooter then
+		spent[shooter] = true
+	end
+	if Guns.has(def.id) then
+		layeredShot(def.id, at)
+		return
+	end
 	local function play(name: string): (string?, number)
 		if at then
 			return SoundController.playAt(name, at)
@@ -209,6 +293,7 @@ local function voice(model: Model, animationTrack: AnimationTrack)
 			connections,
 			animationTrack:GetMarkerReachedSignal(marker):Connect(function()
 				local sound = ClipSounds.soundFor(marker)
+				throwCase(model, marker)
 				if sound == nil then
 					return
 				elseif model == player.Character then
@@ -366,6 +451,7 @@ local function stepMask()
 		muffle.Enabled = false
 		Tail.setMuffled(false)
 		Blows.setMuffled(false)
+		Guns.setMuffled(false)
 		breath:Stop()
 		return
 	end
@@ -375,6 +461,7 @@ local function stepMask()
 	muffle.Enabled = inUse
 	Tail.setMuffled(inUse)
 	Blows.setMuffled(inUse)
+	Guns.setMuffled(inUse)
 	if not inUse then
 		if breath.IsPlaying then
 			breath:Stop()
@@ -410,6 +497,7 @@ function SoundController.init()
 	muffle.Parent = worldGroup
 	Tail.init(Audio.MASK_MUFFLE)
 	Blows.init(Audio.MASK_MUFFLE)
+	Guns.init(Audio.MASK_MUFFLE)
 	local maskGroup = Instance.new("SoundGroup")
 	maskGroup.Name = "Mask"
 	maskGroup.Parent = SoundService
@@ -446,14 +534,17 @@ function SoundController.init()
 		if def.melee then
 			return -- MeleeController sounds the whoosh and the blow
 		end
-		shotSounds(def, nil)
+		shotSounds(def, nil, player.Character)
 		local mag = WeaponController.getAmmo()
-		if mag == 0 then
+		local gun = Audio.GUNS[def.id]
+		if mag == 0 and not (gun and gun.bolt) then
 			SoundController.play("Last_Round") -- the slide locks back: that was the last one
 		end
 	end)
 	WeaponController.DryFired:Connect(function()
-		SoundController.play("Dry_Click")
+		local def = WeaponController.getEquipped()
+		local gun = def and Audio.GUNS[def.id]
+		SoundController.play(if gun and gun.bolt then "Bolt_Dry" else "Dry_Click")
 	end)
 	WeaponController.EquippedChanged:Connect(function(def: Weapons.WeaponDef?)
 		if def and not ClipSounds.voiced(def.id, "Draw") then
@@ -463,7 +554,7 @@ function SoundController.init()
 	Net.ShotFired:onClient(function(shot: Types.ShotReplication)
 		local def = Weapons.get(shot.weaponId)
 		if def and not def.melee then
-			shotSounds(def, shot.origin)
+			shotSounds(def, shot.origin, shot.shooter)
 			if shot.hitCharacter then
 				SoundController.playAt("Hit_Flesh", shot.endPoint) -- someone near you took a round
 			end
@@ -537,6 +628,7 @@ function SoundController.start()
 	if holder then
 		holder.Parent = Workspace.CurrentCamera
 		Blows.start(Workspace.CurrentCamera)
+		Guns.start(Workspace.CurrentCamera)
 	end
 	local ambience = Instance.new("Sound")
 	ambience.Name = "Ambience"

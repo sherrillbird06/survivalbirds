@@ -323,8 +323,9 @@ export type TraderAction = {
 }
 
 -- Another combatant's shot (player or NPC), for tracers and impacts.
+-- Past Combat.SHOT_SIGHT_RANGE it's only heard: no shooter, no end point, and a rough origin.
 export type ShotReplication = {
-	shooter: Model,
+	shooter: Model?,
 	weaponId: string,
 	origin: Vector3,
 	endPoint: Vector3,

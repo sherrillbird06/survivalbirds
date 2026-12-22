@@ -490,7 +490,8 @@ local function applyHit(
 	return landed
 end
 
--- Tracers for nearby players (never the shooting player, who drew their own) and hearing for AI.
+-- Tracers for nearby players, only the sound of it (no shooter, no exact place) for farther ones,
+-- never the shooting player, who drew and heard their own; and hearing for AI.
 local function replicateShot(
 	shooter: Model,
 	weaponId: string,
@@ -508,15 +509,23 @@ local function replicateShot(
 		victim = victim,
 	}
 	local shooterPlayer = Players:GetPlayerFromCharacter(shooter)
+	local def = Weapons.get(weaponId)
+	local heard: Types.ShotReplication? = nil
+	if not (def and def.melee) then
+		local grid = CombatConfig.SHOT_HEARD_GRID
+		local rough = (origin / grid + Vector3.one * 0.5):Floor() * grid
+		heard = { weaponId = weaponId, origin = rough, endPoint = rough, hitCharacter = false }
+	end
 	for _, other in Players:GetPlayers() do
 		local character = other.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if
-			other ~= shooterPlayer
-			and root
-			and (root.Position - origin).Magnitude <= CombatConfig.SHOT_REPLICATION_RANGE
-		then
-			Net.ShotFired:fireClient(other, payload)
+		if other ~= shooterPlayer and root then
+			local distance = (root.Position - origin).Magnitude
+			if distance <= CombatConfig.SHOT_SIGHT_RANGE then
+				Net.ShotFired:fireClient(other, payload)
+			elseif heard and distance <= CombatConfig.SHOT_REPLICATION_RANGE then
+				Net.ShotFired:fireClient(other, heard)
+			end
 		end
 	end
 	CombatService.ShotHeard:Fire(shooter, origin, endPoint)

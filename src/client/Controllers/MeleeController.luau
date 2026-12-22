@@ -308,8 +308,8 @@ end
 -- Anyone else's blow.
 local function onRemoteBlow(shot: Types.ShotReplication)
 	local def = Weapons.get(shot.weaponId)
-	-- (the shooter is nil when they're streamed out here)
-	if def == nil or not def.melee or (shot.shooter :: Model?) == nil then
+	local shooter = shot.shooter -- nil when they're streamed out here
+	if def == nil or not def.melee or shooter == nil then
 		return
 	end
 	if shot.hitCharacter and shot.victim == nil then
@@ -323,7 +323,7 @@ local function onRemoteBlow(shot: Types.ShotReplication)
 		return -- the server turned that hit down
 	end
 	local toward = shot.origin - shot.endPoint
-	contact(shot.shooter, def, PoseController.swingOf(shot.shooter) or 1, {
+	contact(shooter, def, PoseController.swingOf(shooter) or 1, {
 		position = if probe then probe.Position else shot.endPoint,
 		normal = if probe then probe.Normal elseif toward.Magnitude > 0.1 then toward.Unit else Vector3.yAxis,
 		material = if probe then probe.Material else nil,
