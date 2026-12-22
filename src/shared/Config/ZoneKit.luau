@@ -166,6 +166,11 @@ ZoneKit.NO_COLLIDE = table.freeze({
 	Halt_KmPost_01 = true,
 	Halt_Trestle_01 = true, -- open between its columns
 	Halt_Trestle_02 = true,
+	Halt_Slab_01 = true, -- its lifting eyes stand proud of the deck
+	Halt_Slab_02 = true,
+	Halt_Slab_03 = true,
+	Halt_Slab_04 = true,
+	Shelter_Bench_01 = true,
 } :: { [string]: boolean })
 
 export type Collider = { size: Vector3, at: Vector3, material: Enum.Material? }
@@ -174,6 +179,13 @@ local TRESTLE: { Collider } = {
 	{ size = Vector3.new(1.44, 1, 10), at = Vector3.new(0, 3.6, 0) },
 	{ size = Vector3.new(1, 4.6, 1), at = Vector3.new(0, 0.8, 3.05) },
 	{ size = Vector3.new(1, 4.6, 1), at = Vector3.new(0, 0.8, -3.05) },
+}
+
+-- The deck, wide enough to close the joints, and the lip along each side of it.
+local SLAB: { Collider } = {
+	{ size = Vector3.new(5, 0.7, 12), at = Vector3.new(0, 0.35, 0) },
+	{ size = Vector3.new(5, 0.5, 0.4), at = Vector3.new(0, -0.25, 5.8) },
+	{ size = Vector3.new(5, 0.5, 0.4), at = Vector3.new(0, -0.25, -5.8) },
 }
 
 -- Invisible boxes `place` puts down with a piece: size, middle from the point it was
@@ -199,9 +211,20 @@ ZoneKit.COLLIDERS = table.freeze({
 	Halt_KmPost_01 = {
 		{ size = Vector3.new(0.6, 8, 0.5), at = Vector3.new(-0.06, 4, 0) },
 		{
-			size = Vector3.new(1.2, 1.8, 1.7),
+			size = Vector3.new(0.66, 1.7, 1.7), -- the two plates, not the corner that curls out
 			at = Vector3.new(-0.115, 6.95, 0),
 			material = Enum.Material.Metal,
+		},
+	},
+	Halt_Slab_01 = SLAB,
+	Halt_Slab_02 = SLAB,
+	Halt_Slab_03 = SLAB,
+	Halt_Slab_04 = SLAB,
+	Shelter_Bench_01 = {
+		{
+			size = Vector3.new(10.2, 1.8, 1.3),
+			at = Vector3.new(-0.05, 0.82, 0.02),
+			material = Enum.Material.Wood,
 		},
 	},
 	Halt_Trestle_01 = TRESTLE,

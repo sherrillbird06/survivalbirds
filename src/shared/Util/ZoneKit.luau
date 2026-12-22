@@ -81,6 +81,9 @@ function ZoneKit.place(kit: Instance, name: string, at: CFrame): MeshPart
 	assert(source and source:IsA("MeshPart"), `the zone kit has no {name}`)
 	local part = source:Clone()
 	part.CFrame = at * CFrame.new(Config.PIECES[name].middle)
+	if Config.SEE_THROUGH[name] then
+		part.CollisionGroup = Config.RAILING -- again: a group set before it was registered may be lost
+	end
 	local boxes: { Config.Collider } = Config.COLLIDERS[name] or {}
 	for _, box in boxes do
 		local collider = Instance.new("Part")

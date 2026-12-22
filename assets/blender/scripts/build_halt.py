@@ -149,6 +149,10 @@ def slab_paint(seed, hazard=False, bars=()):
         screed = np.where(up, np.clip(0.5 + (y + 4.9) * 10, 0, 1) * np.clip(0.95 - 0.55 * step(0.12, 0.5, soft(co, 0.42, seed + 9, 4)) - 0.35 * edge_of(x, 2.46, 0.35), 0, 1), 0)
         pool = step(0.0, 0.45, soft(co, 0.35, seed + 4, 4)) * up * 0.6
         damp = np.clip(runs(co, n) + pool + 0.45 * up * edge_of(x, 2.46, 0.5) + 0.35 * face * step(0.1, -0.5, z), 0, 1)
+        # the narrow faces inside a joint hold years of black dirt; bare, they shine as a white line
+        joint = step(0.35, 0.65, np.abs(n[:, 0])) * step(2.30, 2.42, np.abs(x)) * step(-0.5, 0.2, z)
+        nose, two, three = nose * (1 - joint), two * (1 - joint), three * (1 - joint)
+        screed, damp = np.maximum(screed, 0.95 * joint), np.maximum(damp, joint)
         return dict(one=nose, two=two, three=three, four=screed, damp=damp, rust=spots(co, bars, 1.3))
 
     return paint

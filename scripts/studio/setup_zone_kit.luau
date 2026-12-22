@@ -17,6 +17,7 @@ local Grounds = require(Shared.Config.TerrainPalette)
 local Kit = require(Shared.Config.ZoneKit)
 local Palette = require(Shared.Util.TerrainPalette)
 local ZoneKit = require(Shared.Util.ZoneKit)
+require(game:GetService("ServerScriptService").Server.Util.CollisionGroups) -- so "Railing" exists when a piece is given it
 
 local used: { [string]: string } = {} -- uri -> the map's name
 local function image(name: string): Content

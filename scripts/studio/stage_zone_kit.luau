@@ -14,6 +14,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config.TerrainPalette)
 local Palette = require(Shared.Util.TerrainPalette)
 local ZoneKit = require(Shared.Util.ZoneKit)
+require(game:GetService("ServerScriptService").Server.Util.CollisionGroups) -- so "Railing" exists when a piece is given it
 local STAGE = ServerStorage.ZoneStage
 
 local function unpack(folder: Instance): buffer

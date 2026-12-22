@@ -8,6 +8,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Palette = require(game:GetService("ReplicatedStorage").Shared.Util.TerrainPalette)
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config.TerrainPalette)
 local ZoneKit = require(game:GetService("ReplicatedStorage").Shared.Util.ZoneKit)
+require(game:GetService("ServerScriptService").Server.Util.CollisionGroups) -- so "Railing" exists when a piece is given it
 
 -- It clears the terrain. Release files are local too (PlaceId 0), so look for a world, not only an id.
 assert(game.PlaceId == 0, "a published place: open a local test place")
@@ -257,10 +258,6 @@ if kit:GetAttribute("Staged") then
 end
 plot.Parent = workspace
 
-local top = math.huge
-for _, part in plot:GetChildren() do
-	if string.match(part.Name, "^Halt_Slab") then
-		top = math.min(top, part.Position.Y + part.Size.Y / 2)
-	end
-end
+local deck = workspace:Raycast(Vector3.new(40, 7, 8), Vector3.new(0, -7, 0)) -- what feet land on
+local top = if deck then deck.Position.Y else -1
 return `{#plot:GetChildren()} parts; deck {string.format("%.2f", top)}, {string.format("%.2f", top - 0.9)} above the rail head`
