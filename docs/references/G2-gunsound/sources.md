@@ -26,8 +26,32 @@ the Gun Sounds", https://www.youtube.com/watch?v=l9nWXgm1H3M (Mosin at 20:15)
 - Took: a quieter click just ahead of the shot, then a dense full-loud block of about 70-100 ms.
 - Took: indoors it is down 30 dB by about 0.67 s. The space is in the tail, not in the shot.
 - Took: real energy under 60 Hz, which is why the K-91 has its own sub layer.
+- Its AKS-74U: strongest at 150-400 Hz, with more top than the Mosin. The R-4 follows that balance.
 - The outdoor clip may have speech over parts of it, so its numbers were not used for tuning.
+
+## The Free Firearm Sound Library (used in our files)
+https://opengameart.org/content/the-free-firearm-sound-library, by Ben Jaszczak, Brian Nelson, Kevin
+Heras and Matthew Nanney. Licence: CC0, no credit needed.
+- Took: two near and two mid-distance shots of a real .380 Bersa. No free recording of a Makarov shot
+  was found. .380 is the nearest round to 9x18, and both are small blowback pistols, so it is the
+  P9's report, raised a little in pitch and with the low end held back.
+- Took: four near and two mid-distance shots of a real AK-47. They sit under the R-4's report, sped
+  up, and make its tail, mid and far versions. Each scrap gun is its parent gun's shot, rung through a pipe.
+- Measured only: the library's real .45 (a 1911), to keep the P9 away from it. Energy centre: .45
+  about 670 Hz, P9 830-940 Hz, R-4 560-570 Hz, K-91 350-400 Hz.
+
+## Freesound (used in our files, from the site's own preview files)
+- https://freesound.org/people/duesto/sounds/157900/ "AK-74U". CC BY 3.0: **credit duesto**. Its
+  description says an AK-74 on a firing range. Took: the one shot, clipped in the recording. It is
+  the R-4's report. No free AKS-74U shot was found; this is the same round from a longer barrel.
+- https://freesound.org/people/dwightsabeast/sounds/543597/ "AK 47 Action Rack 4". CC BY 3.0: **credit
+  dwightsabeast**. Took: the R-4's bolt and carrier, and the catch in its magazine sounds.
+- https://freesound.org/people/KeshaFilm/sounds/711328/ "PM Reloading". CC0. Took: the P9's slide and
+  magazine. Slowed down, it is also the body of the R-4's magazine: no free AK magazine was found.
+- https://freesound.org/people/coolabc/sounds/578596/ "Makarov Reload". CC0. Measured only.
+- Passed over: a "Makarov dry shot" (CC BY-NC, no commercial use), an AKS-74U magazine clip taken from
+  a YouTube video, and an "AK-74M" shot that is computer-made.
 
 ## Looked at, nothing taken
 Mosin bolt video, https://www.youtube.com/watch?v=N_XBuIDDoTU: measured only. Two more clips (a Makarov
-outdoors, and guns from 100 m) would not download; the Makarov one is needed again for the P9.
+outdoors, and guns from 100 m) would not download.

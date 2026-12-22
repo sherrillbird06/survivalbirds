@@ -15,7 +15,9 @@
 --          bolt are cut from a real Mosin Nagant: "Gunshot Sounds" by Tabasco,
 --          https://opengameart.org/content/gunshot-sounds. The page says CC0; the text file in its
 --          zip says "Copyright (c) 2009 Vincent Sevedge", CC BY 3.0, so credit him to be safe.
---          Its snap, sub and casings are SYNTH.
+--          Its snap, sub and casings are SYNTH. The P9's shot is a real .380 and the R-4's a real
+--          AK-74 over an AK-47; "duesto" and "dwightsabeast" on Freesound (both CC BY 3.0) must be
+--          credited for the R-4's. Every page and licence: docs/references/G2-gunsound/sources.md.
 
 export type Sound = {
 	ids: { string },
@@ -85,12 +87,9 @@ local function bank(name: string, count: number): Bank
 	return { files = files, ids = if #ids == count then ids else {} }
 end
 
--- A gun's own handling sound (three variants), or `standIn` until it's imported.
-local function handling(name: string, volume: number, rollOff: number, standIn: Sound): Sound
-	local own = bank(name, 3)
-	if #own.ids == 0 then
-		return standIn
-	end
+-- A gun's own handling sound (`count` variants, three unless said). Nothing until it's imported.
+local function hands(name: string, volume: number, rollOff: number, count: number?): Sound
+	local own = bank(name, count or 3)
 	return {
 		ids = own.ids,
 		source = "GUNS",
@@ -99,6 +98,12 @@ local function handling(name: string, volume: number, rollOff: number, standIn: 
 		pitch = 0.03,
 		rollOff = rollOff,
 	}
+end
+
+-- The same, with `standIn` played until it's imported.
+local function handling(name: string, volume: number, rollOff: number, standIn: Sound): Sound
+	local own = hands(name, volume, rollOff)
+	return if #own.ids > 0 then own else standIn
 end
 
 local Audio = {}
@@ -128,7 +133,20 @@ Audio.SOUNDS = {
 	Mag_In = synth({ "Mag_In" }, 0.6, 0.03, 40),
 	Bolt_Rack = synth({ "Bolt_Rack" }, 0.6, 0.03, 40),
 	Dry_Click = synth({ "Dry_Click" }, 0.6, 0.02),
-	Bolt_Dry = handling("K91_Dry", 0.7, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	-- each gun's own hands: `<weapon>_<marker>` plays at that marker of its clips (Util/ClipSounds)
+	K91Rifle_Dry = handling("K91_Dry", 0.7, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	P9Sidearm_Dry = handling("P9_Dry", 0.65, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	P9Sidearm_MagOut = hands("P9_MagOut", 0.75, 40),
+	P9Sidearm_MagIn = hands("P9_MagIn", 0.8, 40), -- its slap home is in it
+	P9Sidearm_SlideBack = hands("P9_Rack", 0.8, 45), -- and the slide let go after
+	P9Sidearm_SlideLock = hands("P9_SlideLock", 0.8, 40, 2), -- held open on the last round
+	P9Sidearm_SlideHome = hands("P9_SlideHome", 0.8, 40, 2), -- dropped on the fresh magazine
+	R4Carbine_Dry = handling("R4_Dry", 0.7, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	R4Carbine_MagOut = hands("R4_MagOut", 0.8, 45),
+	R4Carbine_MagIn = hands("R4_MagIn", 0.85, 45),
+	R4Carbine_BoltBack = hands("R4_Rack", 0.85, 50),
+	-- the magazine's spring and follower, heard on the last two rounds
+	Low_Round = hands("LowRound", 0.5, 20),
 	Draw = synth({ "Draw" }, 0.4, 0.05, 30),
 	Hitmarker = synth({ "Hitmarker" }, 0.28, 0.02),
 
@@ -149,18 +167,27 @@ Audio.SOUNDS = {
 -- your own is Mech (the action), Snap, Body (the report), Sub and, out of doors, Tail (the open
 -- air), all started on the same sample: their offsets and levels are in the files. Someone else's
 -- is Snap and Body up close, then Mid, then Far. A gun not here, or not imported yet, plays its one
--- recording from SOUNDS. `bolt`: its case is thrown as the bolt is worked, not by the shot.
-export type Gun = { layers: { [string]: Bank }, bolt: boolean }
-local function gun(prefix: string, bolt: boolean): Gun
+-- recording from SOUNDS. Keyed by weapon, or by an item's own model (Config/Items) where one
+-- weapon's action wears another gun: the scrap guns. `weapon` is that weapon. `bolt`: its case is
+-- thrown as the bolt is worked, not by the shot. `case`: how fast the case recordings play, a
+-- smaller case ringing higher and settling sooner.
+export type Gun = { weapon: string, layers: { [string]: Bank }, bolt: boolean, case: number }
+local CLOSE = { Mech = true, Snap = true, Body = true }
+-- `parent`: whose sub, open air and far versions it borrows; only the rest is its own.
+local function gun(weapon: string, prefix: string, case: number, parent: string?): Gun
 	local layers: { [string]: Bank } = {}
-	for _, layer in { "Mech", "Snap", "Sub", "Tail", "Mid", "Far" } do
-		layers[layer] = bank(`{prefix}_{layer}`, 3)
+	for _, layer in { "Mech", "Snap", "Body", "Sub", "Tail", "Mid", "Far" } do
+		local from = if parent and not CLOSE[layer] then parent else prefix
+		layers[layer] = bank(`{from}_{layer}`, if layer == "Body" then 4 else 3)
 	end
-	layers.Body = bank(`{prefix}_Body`, 4)
-	return { layers = layers, bolt = bolt }
+	return { weapon = weapon, layers = layers, bolt = weapon == "K91Rifle", case = case }
 end
 Audio.GUNS = {
-	K91Rifle = gun("K91", true),
+	K91Rifle = gun("K91Rifle", "K91", 1),
+	P9Sidearm = gun("P9Sidearm", "P9", 1.5),
+	R4Carbine = gun("R4Carbine", "R4", 1.2),
+	ScrapPistol = gun("P9Sidearm", "ScrapPistol", 1.5, "P9"),
+	ScrapCarbine = gun("R4Carbine", "ScrapCarbine", 1.2, "R4"),
 } :: { [string]: Gun }
 
 -- A rifle case landing, by what's underfoot (Config/Effects surfaceOf).
@@ -199,6 +226,19 @@ Audio.GUN = table.freeze({
 	-- seconds ahead every sound is scheduled: a little over the mixer's 1,024-sample block, so no
 	-- layer of a shot can miss the block the others start in
 	lead = 0.023,
+	-- which gives way first when full auto fills the voices: the action, then the open air
+	weight = table.freeze({
+		Mech = 0.25,
+		Tail = 0.35,
+		Snap = 0.5,
+		Sub = 0.6,
+		Body = 1,
+		Mid = 1,
+		Far = 1,
+		Casing = 0.02, -- under any shot, however far off
+	}) :: { [string]: number },
+	settle = 0.25, -- seconds a shot is heard before one as loud may take its voice
+	low = 2, -- the magazine is heard on this many last rounds
 	-- seconds a voice is kept for each layer: a little over its longest file
 	hold = table.freeze({
 		Mech = 0.2,

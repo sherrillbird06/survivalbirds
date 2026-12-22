@@ -48,7 +48,8 @@ local SURFACE_SOUND: { [string]: string } = {
 	Wood = "Hit_Wood",
 	Dirt = "Hit_Dirt",
 }
--- How a reload sounds. A whole recording, started `offset` seconds in and played at `speed`, so
+-- How a reload sounds, for a gun whose clips don't voice it (ClipSounds.handled). A whole
+-- recording, started `offset` seconds in and played at `speed`, so
 -- its mag-out, mag-in and bolt land through the weapon's reload time; or steps at set points
 -- (0..1) through it. Keyed by weapon id, then by class.
 type ReloadPlan = { clip: string?, offset: number?, speed: number?, steps: { { at: number, name: string } }? }
@@ -64,6 +65,7 @@ local RELOADS: { [string]: ReloadPlan } = {
 	Rifle = { clip = "Rifle_Reload", offset = 0.4, speed = 1.1 },
 	Pistol = { clip = "Pistol_Reload", offset = 0, speed = 1 },
 }
+local SLIDE_HOME = 0.3 -- after a magazine seats in a gun held open, its slide is dropped
 local BOLT_DELAY = 0.35 -- after a bolt-action shot, the bolt is worked
 local SOFT_FLOORS: { [Enum.Material]: boolean } = {
 	[Enum.Material.Grass] = true,
@@ -85,6 +87,7 @@ local walkers: { [Model]: Walker } = setmetatable({}, { __mode = "k" }) :: any
 local tracked: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 -- bodies whose bolt gun still holds the case of the round it fired
 local spent: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local slideBack: { [string]: string } = {} -- your guns held open on an empty magazine, by their look (lookOf)
 local lastPick: { [Audio.Sound]: number } = {}
 local reloadStep = 1
 local reloadClip: string? = nil
@@ -200,33 +203,51 @@ local function wallsAround(origin: Vector3): { number }
 	return walls
 end
 
+-- The gun a body holds, where it isn't the weapon's own model (CombatService sets WeaponModel).
+local function lookOf(model: Model?): string
+	local look = model and model:GetAttribute("WeaponModel")
+	return if type(look) == "string" then look else ""
+end
+
+-- Which set of layers this shot plays: the shooter's own look (the scrap guns) if it has
+-- one, else the weapon's.
+local function gunOf(weaponId: string, shooter: Model?): string
+	local look = lookOf(shooter)
+	if Guns.has(look) and Audio.GUNS[look].weapon == weaponId then
+		return look
+	end
+	return weaponId
+end
+
 -- A layered gun's shot (Guns), with its report also rung through the space you're in (Tail).
-local function layeredShot(weaponId: string, at: Vector3?)
+local function layeredShot(gunId: string, at: Vector3?)
 	local camera = Workspace.CurrentCamera
 	local ear = if camera then camera.CFrame.Position else Vector3.zero
 	local report: string?, speed: number
 	local heard = Audio.GUN.ring
 	if at then
 		local distance = (ear - at).Magnitude
-		report, speed = Guns.remote(weaponId, at, distance)
+		report, speed = Guns.remote(gunId, at, distance)
 		heard *= GunSound.loudness(distance) * GunSound.versions(distance)
 	else
-		report, speed = Guns.own(weaponId, Tail.getSpace() or "Open", wallsAround(ear))
+		report, speed = Guns.own(gunId, Tail.getSpace() or "Open", wallsAround(ear))
 	end
 	if report then
 		Tail.play(report, heard, speed)
 	end
 end
 
--- The bolt throws the last shot's case (a clip's BoltCycle or BoltOpen marker): it lands beside
--- the body a moment later, by what's underfoot.
-local function throwCase(model: Model, marker: string)
-	local casing = Audio.GUN.casing
-	local thrown = casing.thrown[marker]
-	if thrown == nil or not spent[model] then
+-- A case thrown `thrown` seconds from now: it lands beside the body a moment later, by what's
+-- underfoot. `size` is how it rings (Audio.Gun `case`).
+local anyCases = false
+for _, bank in Audio.CASINGS do
+	anyCases = anyCases or #bank.ids > 0
+end
+local function throwCase(model: Model, thrown: number, size: number)
+	if not anyCases then
 		return
 	end
-	spent[model] = nil
+	local casing = Audio.GUN.casing
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local camera = Workspace.CurrentCamera
 	if root == nil or not root:IsA("BasePart") or camera == nil then
@@ -240,7 +261,16 @@ local function throwCase(model: Model, marker: string)
 	local floor = Workspace:Raycast(from, -Vector3.yAxis * 12, wallParams)
 	if floor then
 		local fall = casing.fall + rng:NextNumber(-casing.spread, casing.spread)
-		Guns.casing(Effects.surfaceOf(floor.Material), floor.Position, thrown + fall)
+		Guns.casing(Effects.surfaceOf(floor.Material), floor.Position, thrown + fall, size)
+	end
+end
+
+-- A bolt gun's bolt throws the last shot's case (a clip's BoltCycle or BoltOpen marker).
+local function boltThrows(model: Model, marker: string)
+	local thrown = Audio.GUN.casing.thrown[marker]
+	if thrown and spent[model] then
+		spent[model] = nil
+		throwCase(model, thrown, 1)
 	end
 end
 
@@ -252,7 +282,10 @@ local function shotSounds(def: Weapons.WeaponDef, at: Vector3?, shooter: Model?)
 		spent[shooter] = true
 	end
 	if Guns.has(def.id) then
-		layeredShot(def.id, at)
+		layeredShot(gunOf(def.id, shooter), at)
+		if gun and not gun.bolt and shooter then
+			throwCase(shooter, 0, gun.case) -- after the shot, so it never takes a voice from it
+		end
 		return
 	end
 	local function play(name: string): (string?, number)
@@ -273,27 +306,54 @@ local function shotSounds(def: Weapons.WeaponDef, at: Vector3?, shooter: Model?)
 	end
 end
 
+-- A fresh magazine seated in a gun of yours held open: its slide is dropped a moment later.
+local function dropSlide(weaponId: string)
+	local look = slideBack[weaponId]
+	slideBack[weaponId] = nil
+	if look ~= lookOf(player.Character) or not ClipSounds.handled(weaponId) then
+		return
+	end
+	task.delay(SLIDE_HOME, function()
+		local def = WeaponController.getEquipped()
+		if def and def.id == weaponId then
+			SoundController.play(`{weaponId}_SlideHome`)
+		end
+	end)
+end
+
 -- A clip's sounds, from its own markers (Clips.MARKER_SOUNDS): your own unpositioned, anyone
 -- else's at their body. Anything that isn't one of the game's clips is passed over at once. A
 -- track played again before it stopped is already voiced.
 local voiced: { [AnimationTrack]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function voice(model: Model, animationTrack: AnimationTrack)
 	local animation: Animation? = animationTrack.Animation
-	if
-		voiced[animationTrack]
-		or animation == nil
-		or Clips.clipNameOf(Clips.nameOf(animation.Name, animation.AnimationId)) == nil
-	then
+	if voiced[animationTrack] or animation == nil then
 		return
+	end
+	local name = Clips.nameOf(animation.Name, animation.AnimationId)
+	if Clips.clipNameOf(name) == nil then
+		return
+	end
+	local weaponId = Clips.weaponOf(name)
+	local gun = weaponId and Audio.GUNS[weaponId]
+	if gun and not gun.bolt and string.find(name, "_Fire%w*$") then
+		return -- a self-loader's shot: nothing in it to voice, up to 12 times a second
 	end
 	voiced[animationTrack] = true
 	local connections: { RBXScriptConnection } = {}
-	for marker in Clips.MARKER_SOUNDS do
+	for _, marker in ClipSounds.MARKERS do
 		table.insert(
 			connections,
 			animationTrack:GetMarkerReachedSignal(marker):Connect(function()
-				local sound = ClipSounds.soundFor(marker)
-				throwCase(model, marker)
+				local sound = ClipSounds.soundFor(marker, weaponId)
+				boltThrows(model, marker)
+				if weaponId and model == player.Character then
+					if marker == "MagIn" then
+						dropSlide(weaponId)
+					elseif marker == "SlideBack" then
+						slideBack[weaponId] = nil -- worked by hand
+					end
+				end
 				if sound == nil then
 					return
 				elseif model == player.Character then
@@ -424,7 +484,7 @@ local function stepReload()
 	if plan == nil then
 		return
 	end
-	if reloadStep == 1 and reloadClip == nil and plan.clip then
+	if reloadStep == 1 and reloadClip == nil and plan.clip and not ClipSounds.handled(def.id) then
 		reloadClip = plan.clip
 		SoundController.play(plan.clip)
 		local sound = localSounds[plan.clip]
@@ -537,14 +597,29 @@ function SoundController.init()
 		shotSounds(def, nil, player.Character)
 		local mag = WeaponController.getAmmo()
 		local gun = Audio.GUNS[def.id]
-		if mag == 0 and not (gun and gun.bolt) then
-			SoundController.play("Last_Round") -- the slide locks back: that was the last one
+		if gun and gun.bolt then
+			return
 		end
+		if mag < Audio.GUN.low then
+			SoundController.play("Low_Round")
+		end
+		slideBack[def.id] = nil
+		if mag == 0 then
+			-- a pistol's slide locks back on the last one; an AK's bolt just closes on nothing
+			if SoundController.play(`{def.id}_SlideLock`) then
+				slideBack[def.id] = lookOf(player.Character)
+			elseif Audio.SOUNDS[`{def.id}_SlideLock`] or not Guns.has(def.id) then
+				SoundController.play("Last_Round")
+			end
+		end
+	end)
+	player.CharacterAdded:Connect(function()
+		table.clear(slideBack)
 	end)
 	WeaponController.DryFired:Connect(function()
 		local def = WeaponController.getEquipped()
-		local gun = def and Audio.GUNS[def.id]
-		SoundController.play(if gun and gun.bolt then "Bolt_Dry" else "Dry_Click")
+		local own = def and `{def.id}_Dry`
+		SoundController.play(if own and Audio.SOUNDS[own] then own else "Dry_Click")
 	end)
 	WeaponController.EquippedChanged:Connect(function(def: Weapons.WeaponDef?)
 		if def and not ClipSounds.voiced(def.id, "Draw") then

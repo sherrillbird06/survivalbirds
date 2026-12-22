@@ -49,4 +49,35 @@ function GunSound.slap(walls: { number }): number?
 	return if nearest <= slap.reach then nearest * 2 / Audio.GUN.soundSpeed else nil
 end
 
+-- Which voice of a pool plays a sound this loud that will be heard from `start` (a far shot is on its
+-- way for a while): a free one, one already holding its recording if it can. With none free the
+-- quietest gives way (of equals, the one done soonest) if it's clearly quieter, or about as loud and
+-- heard for GUN.settle already, so a far burst can't cut its own shots before they arrive. Never one
+-- that starts with it: a shot doesn't cut its own layers. nil if none does.
+export type Slot = { id: string, busyUntil: number, since: number, loud: number }
+function GunSound.voice(pool: { Slot }, id: string, now: number, start: number, loud: number): number?
+	local free: number?, quietest: number? = nil, nil
+	for index, slot in pool do
+		if slot.busyUntil <= now then
+			if slot.id == id then
+				return index
+			end
+			free = free or index
+		elseif
+			slot.since ~= start
+			and (slot.loud < loud * 0.7 or (slot.loud <= loud * 1.1 and now - slot.since >= Audio.GUN.settle))
+		then
+			local best = if quietest then pool[quietest] else nil
+			if
+				best == nil
+				or slot.loud < best.loud
+				or (slot.loud == best.loud and slot.busyUntil < best.busyUntil)
+			then
+				quietest = index
+			end
+		end
+	end
+	return free or quietest
+end
+
 return table.freeze(GunSound)

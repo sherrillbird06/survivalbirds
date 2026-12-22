@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local Combat = require(ReplicatedStorage.Shared.Config.Combat)
+local Items = require(ReplicatedStorage.Shared.Config.Items)
 local GunSound = require(ReplicatedStorage.Shared.Util.GunSound)
 local MeleeFeel = require(ReplicatedStorage.Shared.Util.MeleeFeel)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
@@ -53,8 +54,11 @@ return function(t: Spec.T)
 
 	t.test("every layered gun is a gun, with its variants named", function()
 		for id, gun in Audio.GUNS do
-			local def = Weapons.get(id)
+			local def = Weapons.get(gun.weapon)
 			t.truthy(def ~= nil and not def.melee, `{id} is a gun`)
+			local item = Items.get(id)
+			local worn = item ~= nil and item.model == id and item.weaponId == gun.weapon
+			t.truthy(id == gun.weapon or worn, `{id} is a weapon, or an item's own look`)
 			for layer, sound in gun.layers do
 				t.truthy(#sound.files >= 3, `{id} {layer} has 3+ variants`)
 				t.truthy(#sound.ids == 0 or #sound.ids == #sound.files, `{id} {layer} imported whole`)
@@ -82,6 +86,110 @@ return function(t: Spec.T)
 				local pick = MeleeFeel.variant(#sound.files, last[layer], rng:NextNumber())
 				t.truthy(pick ~= last[layer], `{layer} on shot {shot}`)
 				last[layer] = pick
+			end
+		end
+	end)
+
+	t.test("every gun has its own report, and the pistol is never the rifle", function()
+		local seen: { [string]: string } = {}
+		for id, gun in Audio.GUNS do
+			for _, layer in { "Mech", "Snap", "Body" } do
+				for _, file in gun.layers[layer].files do
+					t.equal(seen[file], nil, `{file} is {id}'s alone`)
+					seen[file] = id
+				end
+			end
+		end
+		t.equal(Audio.GUNS.ScrapPistol.layers.Far.files[1], Audio.GUNS.P9Sidearm.layers.Far.files[1])
+		t.equal(Audio.GUNS.ScrapCarbine.layers.Far.files[1], Audio.GUNS.R4Carbine.layers.Far.files[1])
+	end)
+
+	t.test("a full pool gives up its quietest voice, never one of the same shot", function()
+		local function slot(id: string, busyUntil: number, since: number, loud: number): GunSound.Slot
+			return { id = id, busyUntil = busyUntil, since = since, loud = loud }
+		end
+		t.equal(GunSound.voice({ slot("a", 9, 1, 1), slot("b", 0, 0, 1) }, "c", 5, 5, 1), 2, "a free one")
+		t.equal(
+			GunSound.voice({ slot("a", 0, 0, 1), slot("c", 0, 0, 1) }, "c", 5, 5, 1),
+			2,
+			"holding it already"
+		)
+		t.equal(GunSound.voice({ slot("a", 9, 1, 1), slot("b", 9, 1, 0.2) }, "c", 5, 5, 1), 2, "the quietest")
+		t.equal(GunSound.voice({ slot("a", 9, 1, 1), slot("b", 8, 1, 1) }, "c", 5, 5, 1), 2, "done soonest")
+		t.equal(GunSound.voice({ slot("a", 9, 1, 1), slot("b", 9, 5, 0.2) }, "c", 5, 5, 1), 1, "not its own")
+		t.equal(GunSound.voice({ slot("a", 9, 1, 1) }, "c", 5, 5, 0.5), nil, "too quiet to take one")
+	end)
+
+	t.test("on full auto every shot's report is played, and rings into the next", function()
+		local def = Weapons.get("R4Carbine")
+		local gap = 60 / (if def then def.rpm else 750)
+		local pool: { GunSound.Slot } = {}
+		for index = 1, Audio.GUN.own - Audio.GUN.slap.voices do
+			pool[index] = { id = "", busyUntil = 0, since = 0, loud = 0 }
+		end
+		for shot = 1, 30 do
+			local now = shot * gap
+			for _, layer in { "Mech", "Snap", "Body", "Sub", "Tail" } do
+				local index = GunSound.voice(pool, layer, now, now, math.huge)
+				t.truthy(index ~= nil, `{layer} of shot {shot}`)
+				if index then
+					local cut = pool[index]
+					if cut.busyUntil > now and cut.id == "Body" then
+						t.truthy(now - cut.since > 1.5 * gap, `shot {shot} cuts no report still loud`)
+					end
+					pool[index] = {
+						id = layer,
+						busyUntil = now + Audio.GUN.hold[layer],
+						since = now,
+						loud = Audio.GUN.weight[layer],
+					}
+				end
+			end
+		end
+	end)
+
+	t.test("a far burst is heard as it arrives, not cut on its way", function()
+		local pool: { GunSound.Slot } = {}
+		for index = 1, Audio.GUN.world do
+			pool[index] = { id = "", busyUntil = 0, since = 0, loud = 0 }
+		end
+		local wait = GunSound.delay(700)
+		local played = 0
+		for shot = 1, 40 do
+			local now = shot * 0.08
+			local index = GunSound.voice(pool, "Far", now, now + wait, 0.09)
+			if index then
+				local cut = pool[index]
+				if cut.busyUntil > now then
+					t.truthy(now - cut.since >= Audio.GUN.settle - 1e-6, `shot {shot} cuts one already heard`)
+				end
+				pool[index] = { id = "Far", busyUntil = now + wait + 2.6, since = now + wait, loud = 0.09 }
+				played += 1
+			end
+		end
+		t.truthy(played >= 16, `{played} of 40 heard`)
+		-- a shot close by still takes one that's on its way
+		t.truthy(GunSound.voice(pool, "Body", 3.3, 3.3, 0.6) ~= nil, "a near shot gets in")
+	end)
+
+	t.test("your own cases on full auto never keep out someone else's shot", function()
+		local pool: { GunSound.Slot } = {}
+		for index = 1, Audio.GUN.world do
+			pool[index] = { id = "", busyUntil = 0, since = 0, loud = 0 }
+		end
+		local gun = Audio.GUN
+		for shot = 1, 40 do
+			local now = shot * 0.08
+			local start = now + gun.casing.fall
+			local index = GunSound.voice(pool, "Case", now, start, gun.weight.Casing)
+			if index then
+				local busyUntil = start + gun.hold.Casing / 1.2
+				pool[index] = { id = "Case", busyUntil = busyUntil, since = start, loud = gun.weight.Casing }
+			end
+			for _, distance in { 10, 200, 450, 900 } do
+				local loud = GunSound.loudness(distance) * gun.weight.Snap
+				local at = now + GunSound.delay(distance)
+				t.truthy(GunSound.voice(pool, "Shot", now, at, loud) ~= nil, `{distance} studs, shot {shot}`)
 			end
 		end
 	end)

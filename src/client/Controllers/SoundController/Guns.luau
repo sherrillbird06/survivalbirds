@@ -17,7 +17,9 @@ local MeleeFeel = require(ReplicatedStorage.Shared.Util.MeleeFeel)
 type Gains = { high: number, mid: number, low: number }
 type Voice = {
 	player: AudioPlayer,
+	id: string,
 	busyUntil: number,
+	since: number,
 	loud: number,
 	attachment: Attachment?,
 	emitter: AudioEmitter?,
@@ -60,7 +62,7 @@ local function voice(name: string, parent: Instance, target: Instance): Voice
 	player.Name = name
 	player.Parent = parent
 	wire(player, target)
-	return { player = player, busyUntil = 0, loud = 0 }
+	return { player = player, id = "", busyUntil = 0, since = 0, loud = 0 }
 end
 
 function Guns.init(muffle: Gains)
@@ -127,8 +129,13 @@ function Guns.start(camera: Camera)
 	-- nothing holds starts it up to 0.25 s late, after the layers that were ready.
 	local held = Instance.new("Folder")
 	held.Name = "Held"
-	local function hold(bank: Audio.Bank)
-		for _, id in bank.ids do
+	local already: { [string]: boolean } = {}
+	local function hold(ids: { string })
+		for _, id in ids do
+			if already[id] then
+				continue -- a scrap gun's, borrowed from its parent
+			end
+			already[id] = true
 			local player = Instance.new("AudioPlayer")
 			player.Asset = id
 			player.Parent = held
@@ -136,18 +143,23 @@ function Guns.start(camera: Camera)
 	end
 	for _, gun in Audio.GUNS do
 		for _, layer in gun.layers do
-			hold(layer)
+			hold(layer.ids)
 		end
 	end
 	for _, casing in Audio.CASINGS do
-		hold(casing)
+		hold(casing.ids)
+	end
+	for _, sound in Audio.SOUNDS do
+		if sound.source == "GUNS" then
+			hold(sound.ids) -- the hands: reloads, bolts, dry clicks
+		end
 	end
 	held.Parent = equalizer and equalizer.Parent
 end
 
 -- Whether this gun's layers are imported (every one of them, so a shot is never missing a part).
-function Guns.has(weaponId: string): boolean
-	local gun = Audio.GUNS[weaponId]
+function Guns.has(gunId: string): boolean
+	local gun = Audio.GUNS[gunId]
 	if gun == nil then
 		return false
 	end
@@ -169,34 +181,13 @@ local function pick(bank: Audio.Bank): string?
 	return bank.ids[index]
 end
 
--- A free voice, one that already holds this recording if there is one. With none free, the quietest
--- gives way to anything at least as loud (of equals, the one done soonest); nil if none does.
-local function take(pool: { Voice }, id: string, now: number, loud: number): Voice?
-	local free: Voice? = nil
-	local quietest = pool[1]
-	for _, candidate in pool do
-		if candidate.busyUntil <= now then
-			if candidate.player.Asset == id then
-				return candidate
-			end
-			free = free or candidate
-		end
-		if
-			candidate.loud < quietest.loud
-			or (candidate.loud == quietest.loud and candidate.busyUntil < quietest.busyUntil)
-		then
-			quietest = candidate
-		end
-	end
-	return free or (if quietest.loud <= loud then quietest else nil)
-end
-
 type Take = { volume: number, speed: number, now: number, wait: number, hold: number }
 
 local function play(chosen: Voice, id: string, loud: number, how: Take)
 	local player = chosen.player
 	player:Stop()
-	if player.Asset ~= id then
+	if chosen.id ~= id then
+		chosen.id = id
 		player.Asset = id
 	end
 	player.Volume = how.volume
@@ -204,21 +195,26 @@ local function play(chosen: Voice, id: string, loud: number, how: Take)
 	player.TimePosition = 0
 	player:Play(how.now + Audio.GUN.lead + how.wait)
 	chosen.busyUntil = how.now + how.wait + how.hold
+	chosen.since = how.now + how.wait
 	chosen.loud = loud
 end
 
-local function playOwn(pool: { Voice }, id: string, how: Take)
+local function take(pool: { Voice }, id: string, how: Take, loud: number): Voice?
+	local index = GunSound.voice(pool :: { any }, id, how.now, how.now + how.wait, loud)
+	return if index then pool[index] else nil
+end
+
+local function playOwn(pool: { Voice }, id: string, weight: number, how: Take)
 	-- a full pool cuts its quietest sound: your own shot is always heard
-	local chosen = take(pool, id, how.now, math.huge)
+	local chosen = take(pool, id, how, math.huge)
 	if chosen then
-		play(chosen, id, how.volume, how)
+		play(chosen, id, weight, how)
 	end
 end
 
--- `heard` is how much of its volume reaches the camera.
-local function playAt(id: string, at: Vector3, curve: { [number]: number }, heard: number, how: Take)
-	local loud = how.volume * heard
-	local chosen = take(world, id, how.now, loud)
+-- `loud` is about how loud it reaches the camera, to rank it against the rest.
+local function playAt(id: string, at: Vector3, curve: { [number]: number }, loud: number, how: Take)
+	local chosen = take(world, id, how, loud)
 	local attachment, emitter = chosen and chosen.attachment, chosen and chosen.emitter
 	if chosen and attachment and emitter then
 		attachment.WorldPosition = at
@@ -232,17 +228,22 @@ local function vary(): (number, number)
 	return 1 + rng:NextNumber(-gun.pitch, gun.pitch), 1 - rng:NextNumber(0, gun.volume)
 end
 
--- A shot of your own, in the space you're in (ShotTail.Space), with walls this many studs around
--- you. Returns its report and speed, for the space's ring.
-function Guns.own(weaponId: string, space: string, walls: { number }): (string?, number)
-	local layers, hold = Audio.GUNS[weaponId].layers, Audio.GUN.hold
+-- A shot of your own (`gunId` in Config/Audio GUNS), in the space you're in (ShotTail.Space), with
+-- walls this many studs around you. Returns its report and speed, for the space's ring.
+function Guns.own(gunId: string, space: string, walls: { number }): (string?, number)
+	local layers, hold, weight = Audio.GUNS[gunId].layers, Audio.GUN.hold, Audio.GUN.weight
 	local now = SoundService:GetMixerTime()
 	local speed, volume = vary()
 	local report: string? = nil
 	for _, name in OWN_LAYERS do
 		local id = pick(layers[name])
 		if id then
-			playOwn(own, id, { volume = volume, speed = speed, now = now, wait = 0, hold = hold[name] })
+			playOwn(
+				own,
+				id,
+				weight[name],
+				{ volume = volume, speed = speed, now = now, wait = 0, hold = hold[name] }
+			)
 			if name == "Body" then
 				report = id
 			end
@@ -251,11 +252,16 @@ function Guns.own(weaponId: string, space: string, walls: { number }): (string?,
 	local open = Audio.GUN.tail[space] or 0
 	local air = if open > 0 then pick(layers.Tail) else nil
 	if air then
-		playOwn(own, air, { volume = volume * open, speed = speed, now = now, wait = 0, hold = hold.Tail })
+		playOwn(
+			own,
+			air,
+			weight.Tail,
+			{ volume = volume * open, speed = speed, now = now, wait = 0, hold = hold.Tail }
+		)
 	end
 	local slap = GunSound.slap(walls)
 	if slap and report then
-		playOwn(slaps, report, {
+		playOwn(slaps, report, weight.Body, {
 			volume = volume * Audio.GUN.slap.volume,
 			speed = speed,
 			now = now,
@@ -268,8 +274,8 @@ end
 
 -- Someone else's shot, `distance` studs from the camera. Returns the close version's report (if
 -- that's what you hear) and its speed.
-function Guns.remote(weaponId: string, at: Vector3, distance: number): (string?, number)
-	local layers = Audio.GUNS[weaponId].layers
+function Guns.remote(gunId: string, at: Vector3, distance: number): (string?, number)
+	local layers, weight = Audio.GUNS[gunId].layers, Audio.GUN.weight
 	local now = SoundService:GetMixerTime()
 	local speed, volume = vary()
 	local wait, heard = GunSound.delay(distance), GunSound.loudness(distance)
@@ -279,7 +285,7 @@ function Guns.remote(weaponId: string, at: Vector3, distance: number): (string?,
 	for name, share in shares do
 		local id = if share > 0.01 then pick(layers[name]) else nil
 		if id then
-			playAt(id, at, shotCurve, heard, {
+			playAt(id, at, shotCurve, heard * share * weight[name], {
 				volume = volume * share,
 				speed = speed,
 				now = now,
@@ -294,8 +300,9 @@ function Guns.remote(weaponId: string, at: Vector3, distance: number): (string?,
 	return report, speed
 end
 
--- A case landing at `at` on this surface (Config/Effects), `wait` seconds from now.
-function Guns.casing(surface: string, at: Vector3, wait: number)
+-- A case landing at `at` on this surface (Config/Effects), `wait` seconds from now, played at `size`
+-- (Audio.Gun `case`).
+function Guns.casing(surface: string, at: Vector3, wait: number, size: number)
 	local bank = Audio.CASINGS[surface]
 	local id = bank and pick(bank)
 	if id then
@@ -303,12 +310,12 @@ function Guns.casing(surface: string, at: Vector3, wait: number)
 		local reach = Audio.GUN.casing.reach
 		local camera = Workspace.CurrentCamera
 		local distance = if camera then (at - camera.CFrame.Position).Magnitude else 0
-		playAt(id, at, casingCurve, math.max(1 - distance / reach, 0), {
+		playAt(id, at, casingCurve, Audio.GUN.weight.Casing * math.max(1 - distance / reach, 0), {
 			volume = Audio.GUN.casing.volume * volume,
-			speed = speed,
+			speed = speed * size,
 			now = SoundService:GetMixerTime(),
 			wait = wait,
-			hold = Audio.GUN.hold.Casing,
+			hold = Audio.GUN.hold.Casing / size,
 		})
 	end
 end

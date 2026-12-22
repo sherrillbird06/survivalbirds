@@ -1,0 +1,3 @@
+"The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney,
+https://opengameart.org/content/the-free-firearm-sound-library - CC0
+Cut to single shots and converted to mono.
