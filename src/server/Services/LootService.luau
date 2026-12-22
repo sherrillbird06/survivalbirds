@@ -8,6 +8,8 @@
 -- PvP (brief §6): kills and crates inside the Contested Zone add a roll from
 -- the "Contested" table, and gear dropped there is contaminated. Public drops
 -- (what a dead player loses) show to everyone and anyone can take them.
+--
+-- A living player can put crafting materials down for others, and nothing else (Util/DropRules).
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -19,6 +21,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
+local DropRules = require(Shared.Util.DropRules)
 local ItemRoll = require(Shared.Util.ItemRoll)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
@@ -41,8 +44,15 @@ local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
 local RadiationService = require(script.Parent.RadiationService)
 
--- `owner` nil: a public drop anyone can pick up.
-type Drop = { id: string, owner: Player?, position: Vector3, roll: ItemRoll.Roll, payload: Types.LootDrop }
+-- `owner` nil: a public drop anyone can pick up. `handed`: a living player put it down.
+type Drop = {
+	id: string,
+	owner: Player?,
+	position: Vector3,
+	roll: ItemRoll.Roll,
+	payload: Types.LootDrop,
+	handed: boolean?,
+}
 
 local DROP_LIFETIME = 120
 local PICKUP_RANGE = 10 -- studs, server side (the client prompt is shorter)
@@ -116,7 +126,13 @@ local function removeDrop(id: string)
 	end
 end
 
-local function dropFor(owner: Player?, roll: ItemRoll.Roll, center: Vector3, lifetime: number)
+local function dropFor(
+	owner: Player?,
+	roll: ItemRoll.Roll,
+	center: Vector3,
+	lifetime: number,
+	handed: boolean?
+)
 	local template = Items.get(roll.itemId)
 	if template == nil then
 		return
@@ -139,7 +155,14 @@ local function dropFor(owner: Player?, roll: ItemRoll.Roll, center: Vector3, lif
 		contaminated = roll.contaminated,
 		public = owner == nil,
 	}
-	drops[id] = { id = id, owner = owner, position = position, roll = roll, payload = payload }
+	drops[id] = {
+		id = id,
+		owner = owner,
+		position = position,
+		roll = roll,
+		payload = payload,
+		handed = handed,
+	}
 	if owner then
 		Net.LootDropped:fireClient(owner, payload)
 	else
@@ -325,19 +348,48 @@ local function onDefeated(victim: Model, _: Model?, players: { Player })
 	end
 end
 
+-- The player's root while they're alive: the dead neither take nor leave loot, so a body can't
+-- pick back up what the death cost it.
+local function livingRoot(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character == nil or humanoid == nil or humanoid.Health <= 0 then
+		return nil
+	end
+	return character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
 local function onPickup(player: Player, id: string)
 	local drop = drops[id]
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local root = livingRoot(player)
 	if drop == nil or (drop.owner ~= nil and drop.owner ~= player) or root == nil then
 		return
 	end
 	if (root.Position - drop.position).Magnitude > PICKUP_RANGE then
 		return
 	end
-	local overflow = InventoryService.grant(player, { drop.roll }, true)
+	-- what a player put down isn't a find: dropping and taking it again can't fill a Collect quest
+	local overflow = InventoryService.grant(player, { drop.roll }, true, not drop.handed)
 	if #overflow == 0 then
 		removeDrop(id)
+	end
+end
+
+-- A player puts a whole stack down for anyone to take. The item is looked up in their own pack
+-- and leaves it before it lands, so nothing the client says can name, copy or change it.
+local function onDropItem(player: Player, instanceId: string)
+	local root = livingRoot(player)
+	local roll = InventoryService.describe(player, instanceId, math.huge)
+	if root == nil or roll == nil then
+		return
+	end
+	local refusal = DropRules.refusal(roll, InventoryService.isWorn(player, instanceId))
+	if refusal then
+		InventoryService.notify(player, refusal, "Warning")
+		return
+	end
+	if InventoryService.removeInstance(player, instanceId, roll.count or 1) > 0 then
+		dropFor(nil, roll, root.Position, DROP_LIFETIME, true)
 	end
 end
 
@@ -520,6 +572,7 @@ function LootService.init()
 	Net.LootPickup:onServer(function(payload: unknown): string?
 		return Guard.string(payload, 64)
 	end, onPickup)
+	Net.DropItem:onServer(DropRules.request, onDropItem)
 end
 
 function LootService.start()

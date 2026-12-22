@@ -20,7 +20,7 @@ export type ItemInstance = {
 	talent: string?,
 	count: number?,
 	contaminated: boolean?, -- found in the Contested Zone; unusable until extracted (Config/Pvp)
-	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, dropped and traded with it
+	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, and left with it on death
 	condition: number?, -- wear on a gun or a mask, 0..1 (nil: new) (Config/Upkeep)
 	jammed: boolean?, -- a gun that jammed and hasn't been cleared
 	issued: boolean?, -- the respawn kit: can't be looted, sold, traded or stashed; gone on death
@@ -68,7 +68,7 @@ export type LootDrop = {
 	rarity: string,
 	count: number, -- items in the drop
 	contaminated: boolean?,
-	public: boolean?, -- anyone can pick it up (dropped by a dead player)
+	public: boolean?, -- anyone can pick it up (lost by a dead player, or put down by a living one)
 }
 
 export type Notice = {
@@ -291,10 +291,10 @@ export type DamageTaken = {
 
 -- Player-to-player trading in the Undercroft (TradeService).
 export type TradeAction = {
-	action: "Request" | "Accept" | "Decline" | "Cancel" | "Ready" | "Offer" | "Remove" | "Scrip",
+	action: "Request" | "Accept" | "Decline" | "Cancel" | "Ready" | "Offer" | "Remove",
 	target: number?, -- Request: the other player's UserId
 	itemId: string?, -- Offer / Remove: an item instance in your pack
-	count: number?, -- Offer: how many of a stack; Scrip: the amount
+	count: number?, -- Offer: how many of a stack
 	ready: boolean?,
 }
 export type TradeLine = { id: string, name: string, rarity: string, level: number, count: number }
@@ -304,8 +304,6 @@ export type TradeEvent = {
 	reason: string?,
 	mine: { TradeLine }?,
 	theirs: { TradeLine }?,
-	myScrip: number?,
-	theirScrip: number?,
 	myReady: boolean?,
 	theirReady: boolean?,
 }

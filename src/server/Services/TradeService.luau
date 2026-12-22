@@ -1,10 +1,13 @@
 --!strict
 -- Player-to-player trading, only in the Undercroft (owner's call, 2026-11-16). One player asks
--- (Net.TradeAction "Request"), the other accepts; both then put items from their packs and scrip
--- on the table. Any change takes both "ready"s down, so nobody gets switched on. When both are
+-- (Net.TradeAction "Request"), the other accepts; both then put items from their packs on the
+-- table. Any change takes both "ready"s down, so nobody gets switched on. When both are
 -- ready the server checks everything is still there, not worn, and fits, then swaps it all at
 -- once. Leaving the Undercroft, dying or leaving the game calls it off. State goes to both sides
 -- as Net.TradeEvent.
+--
+-- Only crafting materials change hands, never scrip (owner, 2026-12-22), by the rule drops use
+-- (Util/DropRules): checked when a thing is offered and again at the swap.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,9 +16,9 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local Guard = require(Shared.Util.Guard)
+local DropRules = require(Shared.Util.DropRules)
 local Items = require(Shared.Config.Items)
 
-local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
 local LootService = require(script.Parent.LootService)
@@ -24,7 +27,7 @@ local ZONE = "Undercroft"
 local REQUEST_SECONDS = 20
 local MAX_LINES = 12 -- different items one side can put up
 
-type Side = { player: Player, items: { [string]: number }, scrip: number, ready: boolean }
+type Side = { player: Player, items: { [string]: number }, ready: boolean }
 type Session = { a: Side, b: Side, swapping: boolean? }
 
 local sessions: { [Player]: Session } = {}
@@ -71,8 +74,6 @@ local function send(session: Session)
 			partner = theirs.player.DisplayName,
 			mine = describe(mine),
 			theirs = describe(theirs),
-			myScrip = mine.scrip,
-			theirScrip = theirs.scrip,
 			myReady = mine.ready,
 			theirReady = theirs.ready,
 		})
@@ -86,12 +87,8 @@ local function finish(session: Session, kind: string, reason: string?)
 	end
 end
 
--- Everything still there, not worn, the scrip in hand and room to carry what's coming.
+-- Everything still there, not worn, and room to carry what's coming.
 local function valid(from: Side, to: Side): string?
-	local profile = DataService.get(from.player)
-	if profile == nil or profile.currency.scrip < from.scrip then
-		return `{from.player.DisplayName} doesn't have that much scrip`
-	end
 	local weight = 0
 	for instanceId, count in from.items do
 		local roll = InventoryService.describe(from.player, instanceId, count)
@@ -108,6 +105,9 @@ local function valid(from: Side, to: Side): string?
 		end
 		if roll.contaminated then
 			return "contaminated gear can't change hands"
+		end
+		if DropRules.tradeRefusal(roll, false) then
+			return "only crafting materials can be traded"
 		end
 		weight += template.weight * (roll.count or 1)
 	end
@@ -140,12 +140,6 @@ local function complete(session: Session)
 			end
 		end
 		table.insert(moving, { to = to.player, rolls = rolls })
-		local fromProfile = DataService.get(from.player)
-		local toProfile = DataService.get(to.player)
-		if fromProfile and toProfile and from.scrip > 0 then
-			fromProfile.currency.scrip -= from.scrip
-			toProfile.currency.scrip += from.scrip
-		end
 	end
 	for _, move in moving do
 		if #move.rolls > 0 then
@@ -156,7 +150,6 @@ local function complete(session: Session)
 				LootService.drop(move.to, overflow, root.Position)
 			end
 		end
-		DataService.replicate(move.to)
 	end
 	finish(session, "Done", nil)
 end
@@ -191,8 +184,8 @@ local function onAction(player: Player, request: Types.TradeAction)
 			return
 		end
 		local session: Session = {
-			a = { player = asked.from, items = {}, scrip = 0, ready = false },
-			b = { player = player, items = {}, scrip = 0, ready = false },
+			a = { player = asked.from, items = {}, ready = false },
+			b = { player = player, items = {}, ready = false },
 		}
 		sessions[asked.from] = session
 		sessions[player] = session
@@ -223,23 +216,15 @@ local function onAction(player: Player, request: Types.TradeAction)
 		if roll == nil or count >= MAX_LINES then
 			return
 		end
-		if roll.issued then
-			InventoryService.notify(player, "ISSUED KIT CAN'T BE TRADED", "Warning")
-			return
-		end
-		if InventoryService.isWorn(player, request.itemId) then
-			InventoryService.notify(player, "TAKE IT OFF FIRST", "Warning")
+		local refusal = DropRules.tradeRefusal(roll, InventoryService.isWorn(player, request.itemId))
+		if refusal then
+			InventoryService.notify(player, refusal, "Warning")
 			return
 		end
 		mine.items[request.itemId] = roll.count or 1
 		mine.ready, theirs.ready = false, false
 	elseif action == "Remove" and request.itemId then
 		mine.items[request.itemId] = nil
-		mine.ready, theirs.ready = false, false
-	elseif action == "Scrip" then
-		local profile = DataService.get(player)
-		local amount = math.clamp(request.count or 0, 0, if profile then profile.currency.scrip else 0)
-		mine.scrip = amount
 		mine.ready, theirs.ready = false, false
 	end
 	send(session)
@@ -250,10 +235,8 @@ local function validate(payload: unknown): Types.TradeAction?
 	if raw == nil then
 		return nil
 	end
-	local action = Guard.oneOf(
-		raw.action,
-		{ "Request", "Accept", "Decline", "Cancel", "Ready", "Offer", "Remove", "Scrip" }
-	)
+	local action =
+		Guard.oneOf(raw.action, { "Request", "Accept", "Decline", "Cancel", "Ready", "Offer", "Remove" })
 	if action == nil then
 		return nil
 	end
