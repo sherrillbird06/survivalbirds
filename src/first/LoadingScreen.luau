@@ -1,6 +1,6 @@
 --!strict
--- The loading screen, in the main menu's look: at the bottom the place you're going to, a thin
--- progress line and one tip, and nothing else. ReplicatedFirst's Loader shows it on
+-- The loading screen, in the main menu's look: at the bottom the place you're going to and a thin
+-- progress line, and nothing else. ReplicatedFirst's Loader shows it on
 -- joining any place; TravelController hands the same screen to TeleportService as the teleport GUI,
 -- so leaving one place and arriving in the next read as one load.
 --
@@ -12,7 +12,6 @@ local TweenService = game:GetService("TweenService")
 local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 local FONT_BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
 local BACKGROUND = Color3.fromRGB(11, 11, 12)
-local TEXT = Color3.fromRGB(214, 212, 204)
 local TEXT_DIM = Color3.fromRGB(136, 136, 132)
 local ACCENT = Color3.fromRGB(196, 180, 150)
 local LINE = Color3.fromRGB(150, 150, 146)
@@ -34,8 +33,8 @@ local function text(parent: Instance, name: string, font: Font, size: number, co
 	return label
 end
 
--- A new screen (not parented): `place` is where you're going, `hint` the tip.
-function LoadingScreen.build(place: string?, hint: string?): ScreenGui
+-- A new screen (not parented): `place` is where you're going.
+function LoadingScreen.build(place: string?): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "AG_Loading"
 	screen.IgnoreGuiInset = true
@@ -85,7 +84,7 @@ function LoadingScreen.build(place: string?, hint: string?): ScreenGui
 	foot.BackgroundTransparency = 1
 	foot.AnchorPoint = Vector2.new(0, 1)
 	foot.Position = UDim2.new(0, 62, 1, -64)
-	foot.Size = UDim2.fromOffset(560, 132)
+	foot.Size = UDim2.fromOffset(560, 50)
 	foot.Parent = content
 
 	local placeLabel = text(foot, "Place", FONT_BOLD, 17, ACCENT)
@@ -112,11 +111,6 @@ function LoadingScreen.build(place: string?, hint: string?): ScreenGui
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.Parent = track
 
-	local hintLabel = text(foot, "Hint", FONT, 15, TEXT)
-	hintLabel.Position = UDim2.fromOffset(0, 66)
-	hintLabel.Size = UDim2.fromOffset(BAR_WIDTH + 40, 42)
-	hintLabel.TextWrapped = true
-	hintLabel.Text = hint or ""
 	return screen
 end
 
@@ -148,21 +142,6 @@ function LoadingScreen.setProgress(screen: ScreenGui, fraction: number)
 	if fill and fill:IsA("Frame") then
 		fill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 	end
-end
-
-function LoadingScreen.setHint(screen: ScreenGui, hint: string)
-	local label = find(screen, { "Content", "Foot", "Hint" })
-	if label and label:IsA("TextLabel") then
-		label.Text = hint
-	end
-end
-
-function LoadingScreen.hintOf(screen: ScreenGui): string?
-	local label = find(screen, { "Content", "Foot", "Hint" })
-	if label and label:IsA("TextLabel") and label.Text ~= "" then
-		return label.Text
-	end
-	return nil
 end
 
 function LoadingScreen.placeOf(screen: ScreenGui): string?

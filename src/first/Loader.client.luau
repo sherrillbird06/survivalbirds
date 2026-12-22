@@ -1,7 +1,6 @@
 --!strict
 -- The first thing the client runs, in every place: Roblox's own loading screen goes and ours
--- (LoadingScreen) stays up while the place loads, with the place's name, a progress line and one
--- tip (Config/Hints). It goes when the game has loaded and the client's controllers have
+-- (LoadingScreen) stays up while the place loads, with the place's name and a progress line. It goes when the game has loaded and the client's controllers have
 -- started (init.client sets AG_ClientReady), or after MAX_SECONDS whatever happens, so a stuck
 -- asset never keeps anyone out.
 
@@ -14,11 +13,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local LoadingScreen = require(script.Parent.LoadingScreen)
 
-type Hints = {
-	LIST: { string },
-}
-
-local MIN_SECONDS = 2.5 -- long enough to read a tip, never a flash
+local MIN_SECONDS = 2.5 -- never a flash
 local MAX_SECONDS = 45 -- it goes by then, loaded or not
 local FADE_SECONDS = 0.8
 local READY_ATTRIBUTE = "AG_ClientReady"
@@ -28,14 +23,13 @@ local started = os.clock()
 
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
--- arriving by train: the teleport GUI carried where we're going and the tip that was showing
+-- arriving by train: the teleport GUI carried where we're going
 local arriving = TeleportService:GetArrivingTeleportGui()
 local place = if arriving then LoadingScreen.placeOf(arriving) else nil
-local firstHint = if arriving then LoadingScreen.hintOf(arriving) else nil
 local data = TeleportService:GetLocalPlayerTeleportData()
 local travelled = type(data) == "table" and (data :: any).travelled == true
 
-local screen = LoadingScreen.build(place, firstHint)
+local screen = LoadingScreen.build(place)
 screen.Parent = player:WaitForChild("PlayerGui")
 if arriving then
 	arriving:Destroy()
@@ -62,22 +56,6 @@ if place == nil then
 		end)
 		if ok and screen.Parent then
 			LoadingScreen.setPlace(screen, name)
-		end
-	end)
-end
-
--- one tip for the whole load, so it's never cut off mid-read (a train brings its own)
-if firstHint == nil then
-	task.spawn(function()
-		local module = waitForShared({ "Config", "Hints" })
-		if module == nil then
-			return
-		end
-		local ok, Hints = pcall(function(): Hints
-			return (require :: any)(module) :: Hints
-		end)
-		if ok and #Hints.LIST > 0 and screen.Parent then
-			LoadingScreen.setHint(screen, Hints.LIST[math.random(1, #Hints.LIST)])
 		end
 	end)
 end

@@ -21,7 +21,7 @@ local GameConfig = require(Shared.Config.Game)
 local Map = require(Shared.Config.Map)
 local Areas = require(Shared.Config.Areas)
 local SettingsConfig = require(Shared.Config.Settings)
-local Hints = require(Shared.Config.Hints)
+local FieldManual = require(Shared.Config.FieldManual)
 local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -277,14 +277,17 @@ local function showManual()
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroll
+	local gutter = Instance.new("UIPadding") -- keeps long lines clear of the scroll bar
+	gutter.PaddingRight = UDim.new(0, 12)
+	gutter.Parent = scroll
 	scroll.Parent = frame
 	local order = 0
-	for _, group in Hints.GROUPS do
+	for _, section in FieldManual.SECTIONS do
 		order += 1
-		line(scroll, group.title, order, Theme.TEXT_DIM).FontFace = Theme.FONT_BOLD
-		for _, tip in group.tips do
+		line(scroll, section.title, order, Theme.TEXT_DIM).FontFace = Theme.FONT_BOLD
+		for _, text in section.lines do
 			order += 1
-			line(scroll, tip, order)
+			line(scroll, text, order)
 		end
 	end
 	manual = scroll

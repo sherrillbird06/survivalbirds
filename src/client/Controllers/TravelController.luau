@@ -18,7 +18,6 @@ local Theme = require(Shared.Config.Theme)
 local Areas = require(Shared.Config.Areas)
 local Radiation = require(Shared.Config.Radiation)
 local Travel = require(Shared.Util.Travel)
-local Hints = require(Shared.Config.Hints)
 local LoadingScreen = require(game:GetService("ReplicatedFirst").LoadingScreen)
 local MenuController = require(script.Parent.MenuController)
 
@@ -172,16 +171,14 @@ local function buildBanner()
 end
 
 -- The screen shown while a teleport takes you away (Roblox shows it until the next place's own
--- loading screen takes over): the same loading screen, with where the train is going and a tip
--- that the next place carries on from.
+-- loading screen takes over): the same loading screen, with where the train is going.
 local teleportScreen: ScreenGui? = nil
 
 local function setTeleportScreen(destination: string?)
 	if teleportScreen then
 		teleportScreen:Destroy()
 	end
-	local hint = Hints.LIST[math.random(1, #Hints.LIST)]
-	local screen = LoadingScreen.build(destination, hint)
+	local screen = LoadingScreen.build(destination)
 	LoadingScreen.setStatus(screen, "The train pulls out")
 	teleportScreen = screen
 	TeleportService:SetTeleportGui(screen)
