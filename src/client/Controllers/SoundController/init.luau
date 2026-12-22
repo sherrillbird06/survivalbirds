@@ -261,7 +261,9 @@ local function throwCase(model: Model, thrown: number, size: number)
 	local floor = Workspace:Raycast(from, -Vector3.yAxis * 12, wallParams)
 	if floor then
 		local fall = casing.fall + rng:NextNumber(-casing.spread, casing.spread)
-		Guns.casing(Effects.surfaceOf(floor.Material), floor.Position, thrown + fall, size)
+		local surface = Effects.surfaceOf(floor.Material)
+		local mine = model == Players.LocalPlayer.Character
+		Guns.casing(surface, floor.Position, thrown + fall, size, mine)
 	end
 end
 

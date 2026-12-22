@@ -35,6 +35,8 @@ local own: { Voice } = {}
 local slaps: { Voice } = {}
 local world: { Voice } = {}
 local last: { [Audio.Bank]: number } = {}
+-- when the last case heard landed, on the mixer's clock: your own (true) and everyone else's
+local lastCase: { [boolean]: number } = {}
 local equalizer: AudioEqualizer? = nil
 local host: Part? = nil
 local listener: AudioListener? = nil
@@ -213,14 +215,16 @@ local function playOwn(pool: { Voice }, id: string, weight: number, how: Take)
 end
 
 -- `loud` is about how loud it reaches the camera, to rank it against the rest.
-local function playAt(id: string, at: Vector3, curve: { [number]: number }, loud: number, how: Take)
+local function playAt(id: string, at: Vector3, curve: { [number]: number }, loud: number, how: Take): boolean
 	local chosen = take(world, id, how, loud)
 	local attachment, emitter = chosen and chosen.attachment, chosen and chosen.emitter
 	if chosen and attachment and emitter then
 		attachment.WorldPosition = at
 		emitter:SetDistanceAttenuation(curve)
 		play(chosen, id, loud, how)
+		return true
 	end
+	return false
 end
 
 local function vary(): (number, number)
@@ -301,8 +305,12 @@ function Guns.remote(gunId: string, at: Vector3, distance: number): (string?, nu
 end
 
 -- A case landing at `at` on this surface (Config/Effects), `wait` seconds from now, played at `size`
--- (Audio.Gun `case`).
-function Guns.casing(surface: string, at: Vector3, wait: number, size: number)
+-- (Audio.Gun `case`). `mine`: thrown by your own gun.
+function Guns.casing(surface: string, at: Vector3, wait: number, size: number, mine: boolean)
+	local now = SoundService:GetMixerTime()
+	if not GunSound.caseDue(lastCase[mine], now + wait) then
+		return
+	end
 	local bank = Audio.CASINGS[surface]
 	local id = bank and pick(bank)
 	if id then
@@ -310,13 +318,19 @@ function Guns.casing(surface: string, at: Vector3, wait: number, size: number)
 		local reach = Audio.GUN.casing.reach
 		local camera = Workspace.CurrentCamera
 		local distance = if camera then (at - camera.CFrame.Position).Magnitude else 0
-		playAt(id, at, casingCurve, Audio.GUN.weight.Casing * math.max(1 - distance / reach, 0), {
+		if distance >= reach then
+			return -- silent from here, so it takes no one's place
+		end
+		local heard = playAt(id, at, casingCurve, Audio.GUN.weight.Casing * (1 - distance / reach), {
 			volume = Audio.GUN.casing.volume * volume,
 			speed = speed * size,
-			now = SoundService:GetMixerTime(),
+			now = now,
 			wait = wait,
 			hold = Audio.GUN.hold.Casing / size,
 		})
+		if heard then
+			lastCase[mine] = now + wait
+		end
 	end
 end
 
