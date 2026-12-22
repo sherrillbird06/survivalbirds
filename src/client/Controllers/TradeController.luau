@@ -2,9 +2,8 @@
 -- Trading with other players in the Undercroft (TradeService). While you're down there, every
 -- other player has a "Trade" prompt; asking sends them a request they can take or turn down. The
 -- trade window: the crafting materials in your pack on the left (Util/DropRules; click to put a
--- stack on the table), the two tables in the middle (click yours to take a thing back), scrip on
--- each side, and READY. Both ready and the server swaps everything at once; any change takes the
--- readies down.
+-- stack on the table), the two tables in the middle (click yours to take a thing back), and
+-- READY. Both ready and the server swaps everything at once; any change takes the readies down.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +18,6 @@ local Items = require(Shared.Config.Items)
 local DropRules = require(Shared.Util.DropRules)
 local MenuController = require(script.Parent.MenuController)
 local InventoryController = require(script.Parent.InventoryController)
-local ProfileController = require(script.Parent.ProfileController)
 
 local MENU = "Trade"
 local KEYS = { Enum.KeyCode.Escape, Enum.KeyCode.Backspace, Enum.KeyCode.ButtonB }
@@ -31,8 +29,6 @@ local mineList: ScrollingFrame? = nil
 local theirsList: ScrollingFrame? = nil
 local titleLabel: TextLabel? = nil
 local statusLabel: TextLabel? = nil
-local scripBox: TextBox? = nil
-local theirScripLabel: TextLabel? = nil
 local readyButton: TextButton? = nil
 local requestFrame: Frame? = nil
 local requestLabel: TextLabel? = nil
@@ -76,7 +72,7 @@ local function column(parent: Instance, title: string, x: number, width: number)
 	scroller.BackgroundTransparency = 0.2
 	scroller.BorderSizePixel = 0
 	scroller.Position = UDim2.fromOffset(x, 92)
-	scroller.Size = UDim2.fromOffset(width, 330)
+	scroller.Size = UDim2.fromOffset(width, 366)
 	scroller.ScrollBarThickness = 4
 	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroller.CanvasSize = UDim2.new()
@@ -169,13 +165,6 @@ local function render()
 				)
 			end
 		end
-	end
-	if theirScripLabel then
-		theirScripLabel.Text = `+ {current.theirScrip or 0} SCRIP`
-	end
-	local box = scripBox
-	if box and not box:IsFocused() then
-		box.Text = tostring(current.myScrip or 0)
 	end
 	if readyButton then
 		readyButton.Text = if current.myReady then "READY ✓ (click to undo)" else "READY"
@@ -275,30 +264,6 @@ local function build()
 	packList = column(panel, "YOUR MATERIALS", 20, 250)
 	mineList = column(panel, "YOU GIVE", 290, 250)
 	theirsList = column(panel, "YOU GET", 560, 240)
-
-	local scripLabel = text(panel, "SCRIP", 13, true, Theme.TEXT_DIM)
-	scripLabel.Position = UDim2.fromOffset(290, 436)
-	local box = Instance.new("TextBox")
-	box.BackgroundColor3 = Color3.fromRGB(34, 33, 30)
-	box.BorderSizePixel = 0
-	box.Position = UDim2.fromOffset(340, 430)
-	box.Size = UDim2.fromOffset(120, 28)
-	box.FontFace = Theme.FONT_BOLD
-	box.TextSize = 14
-	box.TextColor3 = Theme.ACCENT
-	box.Text = "0"
-	box.ClearTextOnFocus = false
-	box.FocusLost:Connect(function()
-		local amount = math.floor(tonumber(box.Text) or 0)
-		local profile = ProfileController.get()
-		amount = math.clamp(amount, 0, if profile then profile.currency.scrip else 0)
-		Net.TradeAction:fireServer({ action = "Scrip", count = amount })
-	end)
-	box.Parent = panel
-	scripBox = box
-	local theirScrip = text(panel, "", 15, true, Theme.ACCENT)
-	theirScrip.Position = UDim2.fromOffset(560, 434)
-	theirScripLabel = theirScrip
 
 	local ready = button(panel, "READY", UDim2.fromOffset(250, 34))
 	ready.Position = UDim2.fromOffset(290, 470)
