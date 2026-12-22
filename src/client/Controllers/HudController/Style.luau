@@ -9,7 +9,7 @@ local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Style = {}
 
 Style.BOTTOM_MARGIN = 18
-Style.SLOT_SIZE = Vector2.new(78, 38)
+Style.SLOT_SIZE = Vector2.new(96, 38) -- wide enough for "K-91 LONGRIFLE"
 Style.SLOT_GAP = 4
 -- V, 1 and 2: the slots in use. Add more here when items can sit on the hotbar.
 Style.SLOT_COUNT = 4

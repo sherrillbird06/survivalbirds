@@ -161,7 +161,7 @@ local function marker(parent: Instance, position: Vector3, color: Color3, size: 
 	dot.Rotation = 45
 	dot.ZIndex = 4
 	if label then
-		local name = text(parent, label, 10, true, color)
+		local name = text(parent, label, 12, true, color)
 		name.Position = toMap(position.X, position.Z) + UDim2.fromOffset(size, -6)
 		name.ZIndex = 4
 	end
@@ -182,7 +182,7 @@ local function buildMap(parent: Frame)
 		area.Name = district.id
 		area.Position = toMap(rect.x0, rect.z0)
 		outline(area, if district.id == "Contested" then Theme.DANGER else Theme.LINE, 1, 0.75)
-		local name = text(area, string.upper(district.displayName), 9, true, Theme.TEXT_DIM)
+		local name = text(area, string.upper(district.displayName), 12, true, Theme.TEXT_DIM)
 		name.Position = UDim2.fromOffset(4, 3)
 		name.TextWrapped = true
 		name.AutomaticSize = Enum.AutomaticSize.Y
@@ -300,7 +300,7 @@ local function drawTabs()
 		button.AutoButtonColor = false
 		button.Text = if tab.enabled then tab.label else `{tab.label}  SOON`
 		button.FontFace = Theme.FONT_BOLD
-		button.TextSize = 13
+		button.TextSize = 16
 		button.TextColor3 = if selected then INK elseif tab.enabled then Theme.TEXT else DIM
 		button.BackgroundColor3 = Theme.ACCENT
 		button.BackgroundTransparency = if selected then 0 else 1
@@ -474,7 +474,7 @@ local function scoutCard(parent: Instance, week: number, order: number)
 		local label = string.upper(objective.text) .. (if need > 1 then `  {have}/{need}` else "")
 		objectiveRow(frame, 10 + index, index, label, finished or have >= need)
 	end
-	text(frame, `REWARD  {def.reward.xp} XP  ·  {def.reward.scrip} SCRIP`, 11, true, Theme.TEXT_DIM).LayoutOrder =
+	text(frame, `REWARD  {def.reward.xp} XP  ·  {def.reward.scrip} SCRIP`, 12, true, Theme.TEXT_DIM).LayoutOrder =
 		20
 end
 
@@ -525,7 +525,7 @@ local function questList(parent: Instance, order: number, title: string, filter:
 				elseif state then "Ready to turn in"
 				else QuestController.status(quest)
 			text(frame, string.upper(quest.title), 13, true, Theme.ACCENT).LayoutOrder = 10 + shown * 2
-			text(frame, line, 12, false, Theme.TEXT_DIM).LayoutOrder = 11 + shown * 2
+			text(frame, line, 15, false, Theme.TEXT_DIM).LayoutOrder = 11 + shown * 2
 		end
 	end
 	if shown == 0 then
@@ -732,7 +732,7 @@ local function build()
 	local mapTitle = text(canvas, "THE CITY", 12, true, Theme.TEXT_DIM)
 	mapTitle.Position = UDim2.fromOffset(1280 - 40 - MAP_SIZE, 146)
 
-	local hints = text(canvas, "Q / E  TABS     A / D  WEEKS     M  CLOSE", 11, true, Theme.TEXT_DIM)
+	local hints = text(canvas, "Q / E  TABS     A / D  WEEKS     M  CLOSE", 12, true, Theme.TEXT_DIM)
 	hints.Position = UDim2.fromOffset(40, REFERENCE_HEIGHT - 34)
 
 	gui.Parent = player:WaitForChild("PlayerGui")

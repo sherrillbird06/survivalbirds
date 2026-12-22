@@ -131,7 +131,7 @@ local function addRogueMarker(character: Model)
 	column(gui)
 	diamond(gui, Theme.DANGER)
 	label(gui, 13, Theme.DANGER, true).Text = "ROGUE"
-	local detail = label(gui, 11, Theme.TEXT, true)
+	local detail = label(gui, 12, Theme.TEXT, true)
 	gui.Parent = markerFolder
 	rogueMarkers[character] = { gui = gui, detail = detail }
 end
@@ -265,7 +265,7 @@ local function addLanding(info: Types.ExtractionState)
 	column(marker)
 	diamond(marker, Theme.ACCENT)
 	local title = label(marker, 13, Theme.ACCENT, true)
-	local detail = label(marker, 11, Theme.TEXT, true)
+	local detail = label(marker, 12, Theme.TEXT, true)
 	marker.Parent = markerFolder
 
 	landings[info.id] = {

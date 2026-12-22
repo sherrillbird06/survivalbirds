@@ -59,7 +59,7 @@ local function button(parent: Instance, value: string, size: UDim2): TextButton
 	b.BorderSizePixel = 0
 	b.Size = size
 	b.FontFace = Theme.FONT_BOLD
-	b.TextSize = 13
+	b.TextSize = 16
 	b.TextColor3 = Theme.TEXT
 	b.Text = value
 	b.Parent = parent
@@ -94,7 +94,7 @@ local function line(list: ScrollingFrame, label: string, detail: string, onClick
 	b.Text = ""
 	local name = text(b, label, 13, true)
 	name.Position = UDim2.fromOffset(8, 3)
-	local sub = text(b, detail, 11, false, Theme.TEXT_DIM)
+	local sub = text(b, detail, 15, false, Theme.TEXT_DIM)
 	sub.Position = UDim2.fromOffset(8, 19)
 	if onClick then
 		b.Activated:Connect(onClick)
@@ -281,7 +281,7 @@ local function build()
 	box.Position = UDim2.fromOffset(340, 430)
 	box.Size = UDim2.fromOffset(120, 28)
 	box.FontFace = Theme.FONT_BOLD
-	box.TextSize = 14
+	box.TextSize = 15
 	box.TextColor3 = Theme.ACCENT
 	box.Text = "0"
 	box.ClearTextOnFocus = false

@@ -31,16 +31,16 @@ function QuestTracker.mount(gui: ScreenGui): ((dt: number) -> ())?
 	bar.BorderSizePixel = 0
 	bar.Parent = frame
 
-	local title = Style.label(frame, "", 13, true)
+	local title = Style.label(frame, "", 14, true)
 	title.Position = UDim2.fromOffset(10, 2)
 	title.TextColor3 = Theme.ACCENT
-	local objective = Style.label(frame, "", 12)
+	local objective = Style.label(frame, "", 14)
 	objective.Position = UDim2.fromOffset(10, 20)
 	objective.AutomaticSize = Enum.AutomaticSize.Y
 	objective.Size = UDim2.new(1, -60, 0, 0)
 	objective.TextWrapped = true
 	objective.TextXAlignment = Enum.TextXAlignment.Left
-	local distance = Style.label(frame, "", 12, true)
+	local distance = Style.label(frame, "", 14, true)
 	distance.AnchorPoint = Vector2.new(1, 0)
 	distance.Position = UDim2.new(1, 0, 0, 20)
 	distance.TextColor3 = Theme.TEXT_DIM

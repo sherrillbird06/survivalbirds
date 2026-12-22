@@ -173,7 +173,7 @@ function LoadingScreen.build(place: string?, hint: string?): ScreenGui
 	placeLabel.Size = UDim2.fromOffset(560, 22)
 	placeLabel.Text = string.upper(place or "")
 
-	local status = text(foot, "Status", FONT, 12, TEXT_DIM)
+	local status = text(foot, "Status", FONT, 13, TEXT_DIM)
 	status.Position = UDim2.fromOffset(0, 26)
 	status.Size = UDim2.fromOffset(BAR_WIDTH, 16)
 	status.Text = "LOADING"
@@ -193,7 +193,7 @@ function LoadingScreen.build(place: string?, hint: string?): ScreenGui
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.Parent = track
 
-	local hintHead = text(foot, "HintHead", FONT_BOLD, 11, TEXT_DIM)
+	local hintHead = text(foot, "HintHead", FONT_BOLD, 12, TEXT_DIM)
 	hintHead.Position = UDim2.fromOffset(0, 66)
 	hintHead.Size = UDim2.fromOffset(BAR_WIDTH, 14)
 	hintHead.Text = "HINT"

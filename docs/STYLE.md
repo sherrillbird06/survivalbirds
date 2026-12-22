@@ -37,9 +37,11 @@ The combat HUD uses near-white (236,236,230) on dark see-through backing, with 1
 ## Type
 
 - **Menus, panels, boards and world labels:** PT Sans Regular/Bold, all caps for labels
-  (Theme.FONT, FONT_BOLD). Creator Store font 12187606934; ReplicatedFirst/LoadingScreen keeps a
+  (Theme.FONT, FONT_BOLD). Roblox chat uses it too. Creator Store font 12187606934; ReplicatedFirst/LoadingScreen keeps a
   copy of the id and loads it before the first frame.
 - **HUD, prompts, numbers and the watch:** Jura SemiBold/Bold (Theme.HUD_FONT, HUD_FONT_BOLD).
+- **Sizes (at 900 px tall):** body text 15-16, caps labels 12-13, buttons 16; HUD ammo 30,
+  small HUD 14. Nothing under 12.
 - **Logo and area titles:** image lettering (tools/make_logo.py for the logo), never a text font
   once imported.
 - **Static signs and graffiti:** baked textures, not fonts (docs/signs-to-bake.md lists those
