@@ -19,6 +19,7 @@ local CameraController = require(script.Parent.CameraController)
 local FlashlightController = require(script.Parent.FlashlightController)
 local InputController = require(script.Parent.InputController)
 local InventoryController = require(script.Parent.InventoryController)
+local MenuController = require(script.Parent.MenuController)
 local QuestController = require(script.Parent.QuestController)
 local WeaponController = require(script.Parent.WeaponController)
 
@@ -136,6 +137,11 @@ function GamepadController.start()
 	ContextActionService:BindActionAtPriority(
 		"AG_PadRight",
 		function(_: string, state: Enum.UserInputState): Enum.ContextActionResult
+			if MenuController.isOpen() and not QuestController.isOpen() then
+				press += 1
+				opened = true -- nothing on release, if the menu closes first
+				return Enum.ContextActionResult.Pass -- the open menu's
+			end
 			if state == Enum.UserInputState.Begin then
 				press += 1
 				opened = false
@@ -146,7 +152,7 @@ function GamepadController.start()
 				end
 				local this = press
 				task.delay(PAD.MENU_HOLD, function()
-					if this == press and not opened and Game.QUESTS then
+					if this == press and not opened and Game.QUESTS and not MenuController.isOpen() then
 						opened = true
 						QuestController.open(nil)
 					end
