@@ -1,0 +1,24 @@
+[low] Corner_Low: 1384 tris, 14 charts, map filled to row 621/1024
+[scan] damaged_plaster rests at 0.821, not 0.5
+[wear] Corner_High: ridges are 1.7x denser on exposed edges before the contact weight
+[time] corner dense mesh: 25.1 s
+[dense] Corner: 1310744 tris
+[cage] Corner_High: proud 0.053, deep 0.123 -> cage_extrusion 0.069, max_ray 0.285
+[time] bake Sculpt_Corner Color: 4.3 s
+[time] bake Sculpt_Corner Normal: 1.8 s
+[time] bake Sculpt_Corner Roughness: 2.4 s
+[time] bake Sculpt_Corner MaskA: 4.6 s
+[time] bake Sculpt_Corner MaskB: 5.6 s
+[bake] Sculpt_Corner: Color 4.3 s, Normal 1.8 s, Roughness 2.4 s, MaskA 4.6 s, MaskB 5.6 s, total 18.7 s
+[T1] PASS: 162 edges over 30 deg, all on bevel strips, sharpest step 49 deg
+[T2] N/A: one piece of masonry, nothing repeats here
+[T3] PASS: normal deviation 2.36x flat (28.3 vs 12.0), wear mask 3.46x flat (need 2x each), 9 chips on 18.0 studs of exposed edge (need 6.0)
+[T4] PASS: flat mean (126.5, 127.7, 253.6) (need 128, 128, 255 +-3), blue < 128 on 0.000% (need 0.1; 0.503% before limit_tilt), rays that miss 0.300% (need 1), holes they leave 0.000% (need 0), OpenGL green matches the sculpt 0.986 vs 0.919 flipped, seams, step in the map / in the sculpt / error / error with no seam / added by the seam: Normal 59.5/61.0/12.4/11.7/3.8, Color 13.1/12.8/2.7/3.1/0.0, Roughness 4.1/0.0/4.1/0.0/4.1 (need < 6 added)
+[time] checks Corner: 23.7 s
+[time] render Corner Front dense: 57.9 s
+[time] render Corner Front low: 43.5 s
+[time] render Corner Close dense: 45.5 s
+[time] render Corner Close low: 27.7 s
+[T5] PASS: Front SSIM 0.864, outline 0.988; Close SSIM 0.856, outline 0.992 (need 0.85 and 0.95)
+[T6] PASS: 128 px/stud mean, 121-137 by face, 100.0% of area within 96-160; maps Color, Normal, Roughness, Metalness; 1384 triangles (cap 20000)
+[done] corner: T1 PASS, T2 N/A, T3 PASS, T4 PASS, T5 PASS, T6 PASS

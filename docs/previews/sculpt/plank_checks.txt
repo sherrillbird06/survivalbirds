@@ -1,0 +1,26 @@
+[low] Plank_Low: 676 tris, 21 charts, map filled to row 281/1024
+[scan] raw_plank_wall board rests at 0.816, not 0.5
+[wear] Plank_High0: ridges are 16.0x denser on exposed edges before the contact weight
+[time] plank dense mesh: 16.2 s
+[dense] Plank: 786300 tris
+[cage] Plank_High0: proud 0.036, deep 0.044 -> cage_extrusion 0.047, max_ray 0.123
+[time] bake Sculpt_Plank Color: 1.3 s
+[time] bake Sculpt_Plank Normal: 0.6 s
+[time] bake Sculpt_Plank Roughness: 0.8 s
+[time] bake Sculpt_Plank MaskA: 1.5 s
+[time] bake Sculpt_Plank MaskB: 1.5 s
+[bake] Sculpt_Plank: Color 1.3 s, Normal 0.6 s, Roughness 0.8 s, MaskA 1.5 s, MaskB 1.5 s, total 5.7 s
+[T1] PASS: 144 edges over 30 deg, all on bevel strips, sharpest step 47 deg
+[T2] PASS: 3 seeds: least pair RMS 0.038 studs by edge offsets (need 0.030; 0.020 by radii about its own centre), most outline overlap 0.913 (need < 0.970)
+[T3] PASS: normal deviation 2.28x flat (29.0 vs 12.7), wear mask 114.28x flat (need 2x each), 9 chips on 15.5 studs of exposed edge (need 5.2)
+[T4] PASS: flat mean (127.8, 127.7, 252.4) (need 128, 128, 255 +-3), blue < 128 on 0.000% (need 0.1; 0.912% before limit_tilt), rays that miss 0.000% (need 1), holes they leave 0.000% (need 0), OpenGL green matches the sculpt 0.988 vs 0.858 flipped, seams, step in the map / in the sculpt / error / error with no seam / added by the seam: Normal 71.3/72.6/11.2/10.1/5.0, Color 13.1/13.0/2.8/2.7/0.9, Roughness 4.8/0.0/4.8/0.0/4.8 (need < 6 added)
+[time] checks Plank: 9.7 s
+[time] render Plank Front dense: 14.4 s
+[time] render Plank Front low: 9.5 s
+[time] render Plank Rotted foot dense: 37.4 s
+[time] render Plank Rotted foot low: 28.7 s
+[time] render Plank Chipped top dense: 32.0 s
+[time] render Plank Chipped top low: 25.0 s
+[T5] PASS: Front SSIM 0.912, outline 0.988; Rotted foot SSIM 0.873, outline 0.969; Chipped top SSIM 0.894, outline 0.984 (need 0.85 and 0.95)
+[T6] PASS: 128 px/stud mean, 123-135 by face, 100.0% of area within 96-160; maps Color, Normal, Roughness, Metalness; 676 triangles (cap 20000)
+[done] plank: T1 PASS, T2 PASS, T3 PASS, T4 PASS, T5 PASS, T6 PASS
