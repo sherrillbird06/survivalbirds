@@ -1,6 +1,6 @@
 """Proof renders of the zone kit in Cycles under the overcast sky (AgX).
 
-    blender -b assets/blender/Zone_Weeds.blend --python assets/blender/scripts/render_zone_kit.py -- <out.png> <w> <h> <samples> <camera x,y,z> <target x,y,z> <lens> [Object@x,y,turn ...]
+    blender -b assets/blender/Zone_Halt_Trim.blend --python assets/blender/scripts/render_zone_kit.py -- <out.png> <w> <h> <samples> <camera x,y,z> <target x,y,z> <lens> [Object@x,y,turn ...]
 
 With no objects named, every mesh in the file is set side by side.
 """

@@ -3,7 +3,6 @@
 -- at 1 stud a unit. Gives every piece its sheet's shared skin, checks its size, and keeps the kit in
 -- ServerStorage.ZonePlantKit. Safe to run again: a piece imported since replaces the one in the kit.
 -- Asset Manager names belong to one experience: IDS wins over them, so fill it in for any other.
--- The first plants (Zone_Kit/foliage) used the same names: this kit replaces them.
 
 local IDS: { [string]: number } = {}
 

@@ -14,8 +14,6 @@ import sheet_lib as S
 from creature_lib import node
 from mathutils import Matrix, Vector, noise
 
-OUT = os.path.join(S.ROOT, "assets", "export", "Zone_Kit", "foliage")
-
 
 # --- Dense leaves for the sheet ----------------------------------------------------------------
 
@@ -122,7 +120,7 @@ class Atlas:
         px = self.size / self.span
         return round(self.size - (y + h) * px), round(self.size - y * px), round(x * px), round((x + w) * px)
 
-    def bake(self, folder=OUT, limit=0.34):
+    def bake(self, folder, limit=0.34):
         color, rough, height, alpha = S.render_sheet(self.span, self.span, self.size)
         px = self.span / self.size
         solid = alpha > 0.5
@@ -306,7 +304,7 @@ class Plant:
         return obj
 
 
-def worn(name, folder=OUT, prefix=None):
+def worn(name, folder, prefix=None):
     """A Blender material wearing a baked atlas, for the previews (light comes through the leaves)."""
     material = bpy.data.materials.new(name)
     material.use_nodes = True

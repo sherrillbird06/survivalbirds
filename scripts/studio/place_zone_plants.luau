@@ -22,8 +22,11 @@ local SITE = {
 	lines = {
 		{ kind = "Fence", from = Vector3.new(-70, 0, 17.4), to = Vector3.new(70, 0, 17.4), side = -1 },
 		{ kind = "Roof", from = Vector3.new(-70, 4.8, 5.3), to = Vector3.new(70, 4.8, 5.3), side = -1 },
-		{ kind = "Joint", from = Vector3.new(-70, 4.8, 15.9), to = Vector3.new(70, 4.8, 15.9), side = 1 },
-		{ kind = "Kerb", from = Vector3.new(-146, 0, -8), to = Vector3.new(146, 0, -8), side = 1 }, -- the ballast's foot
+		-- the joint at the railing's foot, broken where the board and the shelter stand on it
+		{ kind = "Joint", from = Vector3.new(-70, 4.8, 15.9), to = Vector3.new(-9.5, 4.8, 15.9), side = 1 },
+		{ kind = "Joint", from = Vector3.new(1.5, 4.8, 15.9), to = Vector3.new(14, 4.8, 15.9), side = 1 },
+		{ kind = "Joint", from = Vector3.new(30, 4.8, 15.9), to = Vector3.new(70, 4.8, 15.9), side = 1 },
+		{ kind = "Kerb", from = Vector3.new(-146, 0, -9), to = Vector3.new(146, 0, -9), side = 1 }, -- clear of the ballast, which ends at 8
 	},
 	paths = { -- from the steps out to the road
 		{ from = Vector2.new(84, 11), to = Vector2.new(104, 30), half = 2 },

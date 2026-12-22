@@ -141,13 +141,11 @@ for _, source in STAGE.Meshes:GetChildren() do
 	part.Name = name
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Color3.new(1, 1, 1)
-	local leafy = data.sheet == "Weeds" or data.sheet == "Trees"
-	part.DoubleSided = leafy
 	local skin = Instance.new("SurfaceAppearance")
 	skin.ColorMapContent = image(data.sheet .. "_Color", 1024)
 	skin.NormalMapContent = image(data.sheet .. "_Normal", 1024)
 	skin.RoughnessMapContent = image(data.sheet .. "_Roughness", 1024)
-	skin.AlphaMode = if leafy then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
+	skin.AlphaMode = Enum.AlphaMode.Overlay
 	skin.Parent = part
 	ZoneKit.dress(part, image("Halt_Glow", 128))
 	part.Parent = kit

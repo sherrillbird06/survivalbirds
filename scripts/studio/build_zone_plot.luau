@@ -102,12 +102,6 @@ local LAYOUT = { -- piece, x, y, z, degrees
 	{ "Halt_Board_01", -4.000, 4.800, 15.650, 0 },
 	{ "Halt_Lamp_01", -20.000, 0.000, 18.450, 0 },
 	{ "Halt_KmPost_01", -34.000, 0.000, -9.500, 0 },
-	{ "Weed_Nettle_01", -11.000, 0.000, 19.550, 40 },
-	{ "Weed_Burdock_01", -27.000, 0.000, 20.550, 200 },
-	{ "Weed_OatGrass_01", -38.000, 0.000, -13.000, 90 },
-	{ "Sapling_Birch_01", 36.000, 0.000, 23.050, 0 },
-	{ "Sapling_Pine_01", -45.000, 0.000, 27.050, 0 },
-	{ "Tree_Birch_01", 52.000, 0.000, 39.050, 60 },
 	{ "Halt_Lamp_Bulb", -20.000, 16.800, 15.250, 0 },
 }
 -- </generated>
@@ -124,11 +118,31 @@ local GRID = 4
 local MEADOW, BALLAST, PATH =
 	Palette.slotOf("RuderalMeadow"), Palette.slotOf("Ballast"), Palette.slotOf("Trampled")
 local count = #Config.GROUNDS
+-- From the steps out to the road, trodden to bare earth: the paths place_zone_plants.luau keeps clear.
+local WALKED = {
+	{ Vector2.new(84, 11), Vector2.new(104, 30) },
+	{ Vector2.new(104, 30), Vector2.new(112, 152) },
+	{ Vector2.new(-84, 11), Vector2.new(-98, 34) },
+	{ Vector2.new(-98, 34), Vector2.new(-152, 63) },
+}
+local function walked(x: number, z: number): boolean
+	local spot = Vector2.new(x, z)
+	for _, path in WALKED do
+		local way = path[2] - path[1]
+		local along = math.clamp((spot - path[1]):Dot(way) / way:Dot(way), 0, 1)
+		if (path[1] + way * along - spot).Magnitude < 2.9 then -- far enough to join up 4-stud columns
+			return true
+		end
+	end
+	return false
+end
 local function slotAt(x: number, z: number): number
 	if math.abs(z) <= 6 then
 		return BALLAST -- stays bare: nothing is planted here
 	elseif z > 6 and z <= 18 and math.abs(x) < 84 then
 		return PATH -- under the platform and round its steps, where people walk
+	elseif walked(x, z) then
+		return PATH
 	elseif z < -48 and z > -136 then
 		local column = math.floor((x + 144) / 24) + 1
 		local across = (x + 144) % 24

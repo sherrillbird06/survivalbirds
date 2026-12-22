@@ -1,5 +1,5 @@
 -- Studio step (Edit DataModel), once the owner has imported the zone kit (assets/export/Zone_Kit):
--- the images in the Asset Manager under their file names, and the five FBX files with the 3D
+-- the images in the Asset Manager under their file names, and the four FBX files with the 3D
 -- Importer at 1 stud a unit. Makes the 24 ground MaterialVariants, gives every kit piece its shared
 -- skin, checks each piece's size, moves the kit to ServerStorage.ZoneKit and sets the terrain slots.
 -- Safe to run again: a piece imported since replaces the one in the kit. It leaves the water alone.
@@ -67,6 +67,11 @@ end
 kit.Name = "ZoneKit"
 kit.Parent = ServerStorage
 local problems = {}
+for _, old in kit:GetChildren() do
+	if not Kit.PIECES[old.Name] then
+		old:Destroy() -- a piece the kit no longer has
+	end
+end
 for name, piece in Kit.PIECES do
 	local old, new = kit:FindFirstChild(name), imported(name)
 	if old and new then
@@ -81,18 +86,16 @@ for name, piece in Kit.PIECES do
 		table.insert(problems, `{name}: {part.Size}, should be {piece.size}`)
 	end
 	part:ClearAllChildren()
-	local leafy = ZoneKit.isPlant(name)
 	local skin = Instance.new("SurfaceAppearance")
 	skin.ColorMapContent = image(piece.sheet .. "_Color")
 	skin.NormalMapContent = image(piece.sheet .. "_Normal")
 	skin.RoughnessMapContent = image(piece.sheet .. "_Roughness")
-	skin.AlphaMode = if leafy then Enum.AlphaMode.Transparency else Enum.AlphaMode.Overlay
+	skin.AlphaMode = Enum.AlphaMode.Overlay
 	skin.Parent = part
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = Color3.new(1, 1, 1)
-	part.DoubleSided = leafy
 	part.CollisionFidelity = ZoneKit.fidelity(name)
-	part.RenderFidelity = if leafy then Enum.RenderFidelity.Performance else Enum.RenderFidelity.Automatic
+	part.RenderFidelity = Enum.RenderFidelity.Automatic
 	ZoneKit.dress(part, image("Halt_Glow"))
 	part:SetAttribute("ZoneKit", true) -- a placed copy carries this, so a later run leaves it alone
 	part.Parent = kit

@@ -1,22 +1,15 @@
 --!strict
 -- Dresses and places the zone kit's pieces (Config/ZoneKit). `dress` sets what an import can't carry:
 -- collision, shadows, and the lamp's bulb. `place` puts a clone down by the point it was modelled
--- from (the foot of a plant or post, the bottom of a slab), with its collider boxes under it.
+-- from (the foot of a post, the bottom of a slab), with its collider boxes under it.
 
 local Config = require(script.Parent.Parent.Config.ZoneKit)
 local NightLights = require(script.Parent.Parent.Config.NightLights)
 
 local ZoneKit = {}
 
-local FOLIAGE = { Weeds = true, Trees = true }
-
-function ZoneKit.isPlant(name: string): boolean
-	local piece = Config.PIECES[name]
-	return piece ~= nil and FOLIAGE[piece.sheet] == true
-end
-
 function ZoneKit.collides(name: string): boolean
-	return Config.PIECES[name] ~= nil and not ZoneKit.isPlant(name) and not Config.NO_COLLIDE[name]
+	return Config.PIECES[name] ~= nil and not Config.NO_COLLIDE[name]
 end
 
 function ZoneKit.fidelity(name: string): Enum.CollisionFidelity

@@ -23,7 +23,7 @@ import numpy as np
 import render_zone_plot as plot
 import sheet_lib as S
 
-FILES = {"Weeds": "foliage/Weeds", "Trees": "foliage/Trees", "Halt_Platform": "halt/Halt_Platform", "Halt_Shelter": "halt/Halt_Shelter", "Halt_Track": "halt/Halt_Track", "Halt_Trim": "halt/Halt_Trim"}
+FILES = {"Halt_Platform": "halt/Halt_Platform", "Halt_Shelter": "halt/Halt_Shelter", "Halt_Track": "halt/Halt_Track", "Halt_Trim": "halt/Halt_Trim"}
 CHUNK = 180000  # characters; a StringValue holds 200,000
 PLOT = os.path.join(S.ROOT, "scripts", "studio", "build_zone_plot.luau")
 
@@ -122,7 +122,15 @@ def main(root):
                 rebase(value)
 
     rebase(project["tree"])
+    # Studio tries to upload the maps of the game's own materials whenever it opens a place with them, so this
+    # one goes without. RoadCondition.spec looks for them: that one test fails here and passes in a full place.
+    looks = project["tree"].get("MaterialService", {})
+    for name in [n for n, v in looks.items() if isinstance(v, dict) and v.get("$className") == "MaterialVariant"]:
+        del looks[name]
     project["tree"].setdefault("ServerStorage", {})["ZoneStage"] = {"$path": "ZoneStage"}
+    plants = os.path.join(S.ROOT, "build", "plants", "stage", "PlantStage")  # stage_plants.py's, if it has run
+    if os.path.isdir(plants):
+        project["tree"]["ServerStorage"]["PlantStage"] = {"$path": os.path.relpath(plants, root).replace(os.sep, "/")}
     steps = os.path.relpath(os.path.join(S.ROOT, "scripts", "studio"), root).replace(os.sep, "/")
     project["tree"]["ServerStorage"]["ZoneSteps"] = {"$path": steps}  # so they can be required there
     with open(os.path.join(root, "stage.project.json"), "w", encoding="utf8") as file:

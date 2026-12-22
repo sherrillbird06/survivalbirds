@@ -132,6 +132,18 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("no sapling is placed over 14 studs tall, and no thicket over 18", function()
+		for kind, about in Config.KINDS do
+			for name in about.pieces do
+				local most = if family(name) == "Sapling"
+					then 14
+					elseif family(name) == "Thicket" then 18
+					else nil
+				local tall = Pieces[name].size.Y * about.scale[2]
+				t.truthy(most == nil or tall <= most, `{kind}: {name} grows to {tall}`)
+			end
+		end
+	end)
 	t.test("saplings and thickets keep their branches out of walls and off paths", function()
 		local path = { from = Vector2.new(30, -80), to = Vector2.new(30, 80), half = 2 }
 		local wide = 0
@@ -405,6 +417,19 @@ return function(t: Spec.T)
 		local trunk = tree:FindFirstChild("Trunk") :: Part
 		t.truthy(trunk and trunk.CanCollide and trunk.Transparency == 1, "trunk")
 		t.near(trunk.Position.Y - trunk.Size.X / 2, 1, 0.001, "stands on the ground")
+	end)
+
+	t.test("nobody bumps into a plant or has a shot stopped by one; only big plants cast shadows", function()
+		for name in Pieces do
+			local part = Instance.new("MeshPart")
+			part.Name = name
+			ZonePlants.dress(part)
+			t.equal(part.CanCollide or part.CanTouch or part.CanQuery, false, name)
+			local kind = family(name)
+			t.equal(part.CastShadow, kind == "Tree" or kind == "Sapling" or kind == "Thicket", name)
+			t.equal(part.Anchored, true, name)
+			part:Destroy()
+		end
 	end)
 
 	t.test("a piece's foot goes where it is placed, whatever its size", function()

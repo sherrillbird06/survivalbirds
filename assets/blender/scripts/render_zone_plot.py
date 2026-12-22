@@ -51,14 +51,6 @@ def layout():
         ("Halt_Lamp_01", 20, EDGE + 13.4, 0, 0),
         ("Halt_KmPost_01", 34, -9.5, 0, 0),
     ]
-    out += [
-        ("Weed_Nettle_01", 11, EDGE + 14.5, 0, 40),
-        ("Weed_Burdock_01", 27, EDGE + 15.5, 0, 200),
-        ("Weed_OatGrass_01", 38, -13, 0, 90),
-        ("Sapling_Birch_01", -36, EDGE + 18, 0, 0),
-        ("Sapling_Pine_01", 45, EDGE + 22, 0, 0),
-        ("Tree_Birch_01", -52, EDGE + 34, 0, 60),
-    ]
     return out
 
 
@@ -130,7 +122,7 @@ def scene(night):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = os.path.join(S.ROOT, "assets", "blender")
     kit = {}
-    for file in ("Weeds", "Trees", "Halt_Platform", "Halt_Shelter", "Halt_Track", "Halt_Trim"):
+    for file in ("Halt_Platform", "Halt_Shelter", "Halt_Track", "Halt_Trim"):
         with bpy.data.libraries.load(os.path.join(root, f"Zone_{file}.blend")) as (source, into):
             into.objects = list(source.objects)
         kit.update({o.name: o for o in into.objects if o and o.type == "MESH"})

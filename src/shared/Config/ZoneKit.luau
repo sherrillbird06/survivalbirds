@@ -110,16 +110,6 @@ ZoneKit.PIECES = table.freeze({
 		middle = Vector3.new(0.0001, 1.3004, 0.0002),
 		size = Vector3.new(1.9003, 5.6009, 10.0001),
 	},
-	Sapling_Birch_01 = {
-		sheet = "Trees",
-		middle = Vector3.new(-0.0356, 3.5325, -0.5453),
-		size = Vector3.new(5.3637, 7.4791, 4.7501),
-	},
-	Sapling_Pine_01 = {
-		sheet = "Trees",
-		middle = Vector3.new(0.0863, 2.7219, 0.1483),
-		size = Vector3.new(4.4150, 5.8660, 4.1482),
-	},
 	Shelter_Bench_01 = {
 		sheet = "Halt_Trim",
 		middle = Vector3.new(-0.0509, 0.8206, 0.0181),
@@ -149,31 +139,6 @@ ZoneKit.PIECES = table.freeze({
 		sheet = "Halt_Shelter",
 		middle = Vector3.new(-0.0001, 3.8491, 0.0018),
 		size = Vector3.new(7.0078, 8.3041, 0.5100),
-	},
-	Tree_Birch_01 = {
-		sheet = "Trees",
-		middle = Vector3.new(2.0785, 29.2963, -0.5931),
-		size = Vector3.new(35.2507, 61.0936, 32.2853),
-	},
-	Tree_Birch_01_Far = {
-		sheet = "Trees",
-		middle = Vector3.new(1.0047, 29.2963, -1.4171),
-		size = Vector3.new(35.9079, 61.0936, 37.2813),
-	},
-	Weed_Burdock_01 = {
-		sheet = "Weeds",
-		middle = Vector3.new(0.0067, 2.6693, 0.0086),
-		size = Vector3.new(4.8985, 6.3300, 5.4873),
-	},
-	Weed_Nettle_01 = {
-		sheet = "Weeds",
-		middle = Vector3.new(0.6149, 1.8594, -0.0072),
-		size = Vector3.new(4.1890, 4.0369, 4.6651),
-	},
-	Weed_OatGrass_01 = {
-		sheet = "Weeds",
-		middle = Vector3.new(-0.0932, 2.7522, 0.1782),
-		size = Vector3.new(5.9826, 5.7122, 6.7814),
 	},
 } :: { [string]: Piece })
 -- </generated>
@@ -289,9 +254,6 @@ ZoneKit.COLLIDERS = table.freeze({
 	Halt_Track_02 = RAILS,
 	Halt_Track_03 = RAILS,
 	Halt_Track_04 = RAILS,
-	Tree_Birch_01 = {
-		{ size = Vector3.new(2, 24, 2), at = Vector3.new(0, 12, 0), material = Enum.Material.Wood },
-	},
 } :: { [string]: { Collider } })
 
 -- Railings: they stop a player, but shots and sight pass between the pickets. That takes a collision
@@ -306,9 +268,6 @@ ZoneKit.SEE_THROUGH = table.freeze({
 } :: { [string]: boolean })
 
 ZoneKit.NO_SHADOW = table.freeze({
-	Weed_Nettle_01 = true,
-	Weed_Burdock_01 = true,
-	Weed_OatGrass_01 = true,
 	Halt_Lamp_Bulb = true,
 } :: { [string]: boolean })
 

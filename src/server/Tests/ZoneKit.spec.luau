@@ -11,18 +11,6 @@ require(script.Parent.Parent.Util.CollisionGroups) -- registers the groups the r
 local ALOFT = Vector3.new(0, 4000, 0)
 
 return function(t: Spec.T)
-	t.test("no sapling stands over 14 studs", function()
-		for name, piece in Config.PIECES do
-			if string.match(name, "^Sapling") then
-				t.truthy(piece.size.Y <= 14, `{name} is {piece.size.Y}`)
-			end
-		end
-	end)
-	t.test("plants never collide; walls do", function()
-		t.equal(ZoneKit.collides("Weed_Nettle_01"), false)
-		t.equal(ZoneKit.collides("Tree_Birch_01"), false)
-		t.equal(ZoneKit.collides("Shelter_Wall_01"), true)
-	end)
 	t.test("the lists name real pieces", function()
 		local lists: { { [string]: any } } = {
 			Config.NO_COLLIDE,
@@ -39,15 +27,9 @@ return function(t: Spec.T)
 		end
 	end)
 	t.test("nothing solid is left without a collider", function()
-		-- weeds and saplings are pushed through; the far tree and the bulb are never touched
-		local open = { "^Weed_", "^Sapling_", "_Far$", "_Bulb$" }
 		for name in Config.PIECES do
-			local passable = false
-			for _, pattern in open do
-				passable = passable or string.match(name, pattern) ~= nil
-			end
 			local solid = ZoneKit.collides(name) or Config.COLLIDERS[name] ~= nil
-			t.equal(solid, not passable, name)
+			t.equal(solid, name ~= "Halt_Lamp_Bulb", name) -- nobody reaches the bulb
 		end
 	end)
 	t.test("the stair rail follows its slope; steps are exact; the rest are boxes", function()
@@ -246,15 +228,15 @@ return function(t: Spec.T)
 		t.equal(bulb.CastShadow, false)
 		bulb:Destroy()
 	end)
-	t.test("a tree's collider turns and moves with it", function()
+	t.test("a piece's collider turns and moves with it", function()
 		local kit = Instance.new("Folder")
-		local tree = Instance.new("MeshPart")
-		tree.Name = "Tree_Birch_01"
-		tree.Parent = kit
-		local put = ZoneKit.place(kit, "Tree_Birch_01", CFrame.new(50, 2, 30) * CFrame.Angles(0, 1, 0))
+		local lamp = Instance.new("MeshPart")
+		lamp.Name = "Halt_Lamp_01"
+		lamp.Parent = kit
+		local put = ZoneKit.place(kit, "Halt_Lamp_01", CFrame.new(50, 2, 30) * CFrame.Angles(0, 1, 0))
 		local box = put:FindFirstChild("Collider") :: BasePart
 		t.near(box.Position.X, 50, 1e-3)
-		t.near(box.Position.Y, 14, 1e-3)
+		t.near(box.Position.Y, 11, 1e-3)
 		t.equal(box.CanCollide, true)
 		t.equal(box.Transparency, 1)
 		put:Destroy()
