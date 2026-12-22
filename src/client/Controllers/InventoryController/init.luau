@@ -1,8 +1,8 @@
 --!strict
 -- Inventory and stash menu (brief §7.2). Holds the latest server snapshot for
 -- the HUD, and runs the menu: Tab / I toggles it, Q / E switch tabs, F is the
--- item's main action (equip, unequip, use, take), G stores at a stash, X twice
--- discards. It runs in MenuController's menu mode (input sunk, cursor free,
+-- item's main action (equip, unequip, use, take), G stores at a stash, X drops
+-- crafting materials for anyone to take, and twice discards anything else. It runs in MenuController's menu mode (input sunk, cursor free,
 -- world blurred). Every change is a request; the server answers with a new snapshot.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Items = require(Shared.Config.Items)
+local DropRules = require(Shared.Util.DropRules)
 local InputConfig = require(Shared.Config.Input)
 local MenuController = require(script.Parent.MenuController)
 local SoundController = require(script.Parent.SoundController)
@@ -24,6 +25,7 @@ local Panel = require(script.Panel)
 type Item = Types.ItemInstance
 
 local DISCARD_CONFIRM_SECONDS = 2
+local DROP_COOLDOWN = 0.5 -- X rests after a drop, so a double tap can't drop the next stack too
 local MENU = "Inventory"
 local TABS = { "Weapons", "Gear", "Supplies", "Stash" }
 
@@ -38,6 +40,7 @@ local tabIndex = 1
 local selectedId: string? = nil
 local discardArmedAt = -math.huge
 local discardArmedId: string? = nil
+local droppedAt = -math.huge
 local panel: Panel.Panel? = nil
 
 local InventoryController = {
@@ -154,6 +157,11 @@ local function primaryAction(item: Item, stored: boolean): Types.InventoryAction
 	return if template.use then "Use" else nil
 end
 
+-- X puts it on the ground for others rather than destroying it. The server decides again.
+local function canDrop(item: Item): boolean
+	return DropRules.refusal(item, isEquipped(item.id)) == nil
+end
+
 local function render()
 	local view = panel
 	if view == nil or not isOpen then
@@ -179,6 +187,7 @@ local function render()
 			and not isEquipped(selected.id)
 			and not selected.issued,
 		canDiscard = selected ~= nil and not stored and not isEquipped(selected.id) and not selected.issued,
+		canDrop = selected ~= nil and not stored and canDrop(selected),
 		discardArmed = selected ~= nil
 			and discardArmedId == selected.id
 			and os.clock() - discardArmedAt < DISCARD_CONFIRM_SECONDS,
@@ -207,6 +216,11 @@ local function act(kind: "Primary" | "Store" | "Discard")
 		if stashMode and not stored and not isEquipped(item.id) then
 			request("Store", item)
 		end
+	elseif os.clock() - droppedAt < DROP_COOLDOWN then
+		return
+	elseif not stored and canDrop(item) then
+		droppedAt = os.clock()
+		Net.DropItem:fireServer(item.id)
 	elseif not stored and not isEquipped(item.id) then
 		if discardArmedId == item.id and os.clock() - discardArmedAt < DISCARD_CONFIRM_SECONDS then
 			discardArmedId = nil

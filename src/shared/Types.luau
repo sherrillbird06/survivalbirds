@@ -68,7 +68,7 @@ export type LootDrop = {
 	rarity: string,
 	count: number, -- items in the drop
 	contaminated: boolean?,
-	public: boolean?, -- anyone can pick it up (dropped by a dead player)
+	public: boolean?, -- anyone can pick it up (lost by a dead player, or put down by a living one)
 }
 
 export type Notice = {

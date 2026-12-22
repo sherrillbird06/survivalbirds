@@ -33,6 +33,7 @@ export type ViewModel = {
 	primary: Types.InventoryActionKind?,
 	canStore: boolean,
 	canDiscard: boolean,
+	canDrop: boolean, -- X drops it for others instead of discarding it
 	discardArmed: boolean,
 	isEquipped: (itemId: string) -> boolean,
 	isNew: (itemId: string) -> boolean, -- never owned before this look in the pack
@@ -823,7 +824,9 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 		if model.canStore then
 			addHint("G", "STORE", nil, "Store")
 		end
-		if model.canDiscard then
+		if model.canDrop then
+			addHint("X", "DROP", nil, "Discard")
+		elseif model.canDiscard then
 			if model.discardArmed then
 				addHint("X", "CONFIRM DISCARD", Theme.DANGER, "Discard")
 			else

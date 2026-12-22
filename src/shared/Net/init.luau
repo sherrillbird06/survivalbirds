@@ -155,6 +155,9 @@ return table.freeze({
 	LootRemoved = define("LootRemoved", {}) :: Remote<string>,
 	-- client -> server: pick up a loot drop (id): your own, or a public one
 	LootPickup = define("LootPickup", { rate = 6, burst = 10 }) :: Remote<string>,
+	-- client -> server: put a stack from your pack on the ground for anyone (instance id); only
+	-- crafting materials (Util/DropRules)
+	DropItem = define("DropItem", { rate = 2, burst = 4 }) :: Remote<string>,
 	-- server -> owner: toast (loot picked up, inventory full, ...)
 	Notify = define("Notify", {}) :: Remote<Types.Notice>,
 
