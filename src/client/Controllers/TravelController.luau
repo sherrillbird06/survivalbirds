@@ -85,7 +85,6 @@ local function buildBoard()
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = panel
 
-	label(panel, "THE UNDERCROFT LINE", 22, Theme.FONT_BOLD, Theme.ACCENT)
 	label(
 		panel,
 		`Pick a stop. The train leaves {Travel.DEPART_SECONDS} s after its first rider boards.`,

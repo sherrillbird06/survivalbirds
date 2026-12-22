@@ -250,7 +250,7 @@ local function showLoad()
 end
 
 local function showDetails()
-	local frame = openPanel(`AFTERGROWTH  v{GameConfig.VERSION}`)
+	local frame = openPanel("PATCH NOTES")
 	local notes = Instance.new("ScrollingFrame")
 	notes.BackgroundTransparency = 1
 	notes.BorderSizePixel = 0

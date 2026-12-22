@@ -236,7 +236,7 @@ local function build(character: Model): Watch?
 	dial.Size = UDim2.fromScale(1, 1)
 	dial.BackgroundTransparency = 1
 	dial.Parent = faceGui
-	-- the printed scale: ticks round the top, coloured by zone, longer every 50 degrees, the name
+	-- the printed scale: ticks round the top, coloured by zone, longer every 50 degrees
 	local radius = dialSize * PIXELS_PER_STUD * 0.46
 	for degrees = -NEEDLE_SWEEP / 2, NEEDLE_SWEEP / 2, 10 do
 		local color = GREEN
@@ -251,28 +251,18 @@ local function build(character: Model): Watch?
 			dial,
 			radius,
 			if major then radius * 0.2 else radius * 0.11,
-			if major then 5 else 3,
+			if major then 8 else 5,
 			degrees,
 			color
 		)
 	end
-	local name = Instance.new("TextLabel")
-	name.AnchorPoint = Vector2.new(0.5, 0.5)
-	name.Position = UDim2.fromScale(0.5, 0.7)
-	name.Size = UDim2.fromScale(0.34, 0.08)
-	name.BackgroundTransparency = 1
-	name.FontFace = Theme.HUD_FONT_BOLD
-	name.TextScaled = true
-	name.TextColor3 = Color3.fromRGB(196, 190, 170)
-	name.Text = "RDW-7"
-	name.Parent = dial
 	-- the needle sweeps the printed zones: green at the left, through amber, to red at the right
-	local needle = hand(dial, dialSize * PIXELS_PER_STUD * 0.36, 4, Color3.fromRGB(226, 214, 176))
-	-- the readout window: filter time left
+	local needle = hand(dial, dialSize * PIXELS_PER_STUD * 0.36, 7, Color3.fromRGB(226, 214, 176))
+	-- the readout: filter time left, big across the lower half, under the needle's sweep
 	local digits = Instance.new("TextLabel")
 	digits.AnchorPoint = Vector2.new(0.5, 0.5)
-	digits.Position = UDim2.fromScale(0.5, 0.36)
-	digits.Size = UDim2.fromScale(0.3, 0.1)
+	digits.Position = UDim2.fromScale(0.5, 0.7)
+	digits.Size = UDim2.fromScale(0.7, 0.24)
 	digits.BackgroundTransparency = 1
 	digits.FontFace = Theme.HUD_FONT_BOLD
 	digits.TextScaled = true

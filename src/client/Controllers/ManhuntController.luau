@@ -729,9 +729,6 @@ local function build()
 	arrow.ZIndex = 5
 	outline(arrow, INK, 2)
 	you = arrow
-	local mapTitle = text(canvas, "THE CITY", 12, true, Theme.TEXT_DIM)
-	mapTitle.Position = UDim2.fromOffset(1280 - 40 - MAP_SIZE, 146)
-
 	local hints = text(canvas, "Q / E  TABS     A / D  WEEKS     M  CLOSE", 12, true, Theme.TEXT_DIM)
 	hints.Position = UDim2.fromOffset(40, REFERENCE_HEIGHT - 34)
 
