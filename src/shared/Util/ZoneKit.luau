@@ -4,6 +4,7 @@
 -- from (the foot of a plant or post, the bottom of a slab), with its collider boxes under it.
 
 local Config = require(script.Parent.Parent.Config.ZoneKit)
+local NightLights = require(script.Parent.Parent.Config.NightLights)
 
 local ZoneKit = {}
 
@@ -45,6 +46,7 @@ local function light(bulb: MeshPart, glow: Content)
 	spot.Brightness = lamp.brightness
 	spot.Color = lamp.color
 	spot.Shadows = lamp.shadows
+	spot:AddTag(NightLights.TAG)
 	spot.Parent = bulb
 	local halo = Instance.new("BillboardGui")
 	halo.Name = "Glow"

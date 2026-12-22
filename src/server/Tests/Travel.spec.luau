@@ -154,16 +154,4 @@ return function(t: Spec.T)
 		t.equal(nearUptown and nearUptown.id, "Uptown")
 		t.equal(Travel.nearestGate("Hub", Vector3.zero), nil, "the hub has no gates")
 	end)
-
-	t.test("the hour is the same for the same time", function()
-		t.equal(Travel.hourAt(NOW, 0), Travel.hourAt(NOW, 0))
-		local later = Travel.hourAt(NOW + 1800, 0)
-		t.truthy(math.abs(later - Travel.hourAt(NOW, 0)) < 1e-6, "a full day passes in 30 minutes")
-		local quarter = (Travel.hourAt(NOW + 450, 0) - Travel.hourAt(NOW, 0)) % 24
-		t.truthy(math.abs(quarter - 6) < 1e-6, "7.5 minutes is 6 hours")
-		t.truthy(
-			math.abs((Travel.hourAt(NOW, 3) - Travel.hourAt(NOW, 0)) % 24 - 3) < 1e-6,
-			"an offset shifts it"
-		)
-	end)
 end

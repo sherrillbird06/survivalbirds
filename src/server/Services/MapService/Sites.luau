@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local NightLights = require(ReplicatedStorage.Shared.Config.NightLights)
 local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Kit = require(script.Parent.Kit)
 local Regions = require(script.Parent.Regions)
@@ -127,11 +128,12 @@ local function lampOn(model: Model?, range: number)
 	local bulb = model and model:FindFirstChild("Lamp")
 	if bulb and bulb:IsA("BasePart") then
 		local glow = Instance.new("PointLight")
-		glow.Color = Color3.fromRGB(255, 200, 140)
+		glow.Color = NightLights.LAMP
 		glow.Range = range
 		glow.Brightness = 1.6
 		-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
 		glow.Shadows = false
+		glow:AddTag(NightLights.TAG)
 		glow.Parent = bulb
 	end
 end

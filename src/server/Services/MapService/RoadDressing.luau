@@ -19,6 +19,7 @@ local Benchmark = require(ReplicatedStorage.Shared.Config.Benchmark)
 local JunctionLayout = require(ReplicatedStorage.Shared.Util.JunctionLayout)
 local KerbLayout = require(ReplicatedStorage.Shared.Util.KerbLayout)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local NightLights = require(ReplicatedStorage.Shared.Config.NightLights)
 local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
 local RoadKitLayout = require(ReplicatedStorage.Shared.Config.RoadKitLayout)
 local Roads = require(ReplicatedStorage.Shared.Config.Roads)
@@ -375,11 +376,12 @@ function RoadDressing.burn(lamp: Model): boolean
 	glow.CFrame = lamp:GetPivot() * LAMP_HEAD
 	local light = Instance.new("SpotLight")
 	light.Face = Enum.NormalId.Bottom
-	light.Color = Color3.fromRGB(255, 170, 100)
+	light.Color = NightLights.LAMP
 	light.Brightness = 5
 	light.Range = 48
 	light.Angle = 110
 	light.Shadows = true
+	light:AddTag(NightLights.TAG)
 	light.Parent = glow
 	glow.Parent = lamp
 	return true

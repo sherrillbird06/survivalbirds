@@ -28,6 +28,7 @@
 --   "season"                   -> season week and progress keys
 --   "week", n                  -> pretends week n is the latest unlocked one
 --   "hour", h                  -> sets the time of day (19.5+ is night)
+--   "sky", state               -> turns the day's sky at once: "Clear" or "Overcast"
 --   "weather", state?          -> forces the weather (Config/Sky.STATES); nil goes back to the schedule
 --   "apex"                     -> spawns the Skyharrow now if it isn't up; returns where it is
 --   "wear", itemId, condition? -> sets a carried item's condition (Config/Upkeep); returns it and any jam
@@ -364,6 +365,9 @@ local function invoke(command: string, ...: any): any
 		local state = args[1]
 		Workspace:SetAttribute("WeatherForce", if type(state) == "string" then state else nil)
 		return `weather {Workspace:GetAttribute("WeatherForce") or "scheduled"}`
+	elseif command == "sky" then
+		WorldClockService.setSky(if args[1] == "Clear" then "Clear" else "Overcast", true)
+		return `sky {Workspace:GetAttribute("SkyState")}`
 	elseif command == "hour" then
 		WorldClockService.setHour(tonumber(args[1]) or 12)
 		return `hour {math.floor(WorldClockService.hour() * 10) / 10}`

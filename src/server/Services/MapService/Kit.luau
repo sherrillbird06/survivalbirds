@@ -9,6 +9,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
+local NightLights = require(ReplicatedStorage.Shared.Config.NightLights)
 local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local Dressing = require(script.Parent.Dressing)
 
@@ -459,11 +460,12 @@ function Kit.lightTower(parent: Instance, frame: CFrame, target: Vector3): boole
 	local beam = Instance.new("SpotLight")
 	beam.Face = Enum.NormalId.Front
 	beam.Angle = 55
-	beam.Range = 90
+	beam.Range = NightLights.MAX_RANGE
 	beam.Brightness = 3
 	beam.Color = Color3.fromRGB(255, 236, 200)
 	-- no shadows: a light inside a modelled kit piece (box collision hull) is otherwise snuffed out
 	beam.Shadows = false
+	beam:AddTag(NightLights.TAG)
 	beam.Parent = holder
 	holder.Parent = model
 	return true

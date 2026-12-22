@@ -1,71 +1,9 @@
 --!strict
--- The world's light and ground: a cold blue dusk under heavy broken cloud (the user's
--- reference of a white house going under ivy), haze that thins buildings to blue down a street,
--- paved city districts with overgrown lots, darker desaturated grass, and the density of
--- planting and street furniture. MapService applies the light when the map is built; Ground
--- reads the paving and City the street.
+-- The world's ground: paved city districts with overgrown lots, darker desaturated grass, and the
+-- density of planting and street furniture. MapService sets the ground materials, Ground reads the
+-- paving and City the street. The light is Config/Sky's.
 
 local WorldLook = {}
-
-WorldLook.LIGHTING = table.freeze({
-	brightness = 1.9,
-	ambient = Color3.fromRGB(54, 60, 76),
-	outdoorAmbient = Color3.fromRGB(116, 128, 156),
-	colorShiftTop = Color3.fromRGB(176, 194, 255), -- cool sunlight
-	exposure = -0.15,
-	diffuseScale = 0.8,
-	specularScale = 0.4,
-	latitude = 28, -- a lower sun: longer shadows
-	shadowSoftness = 0.5,
-})
-
-WorldLook.FOG = table.freeze({
-	start = 40,
-	finish = 640, -- nothing is visible past this, which also hides streaming
-	color = Color3.fromRGB(112, 126, 150), -- the sky's horizon colour
-	nightColor = Color3.fromRGB(7, 8, 12),
-	dawn = { from = 5, to = 7 }, -- fog brightens over these hours
-	dusk = { from = 18, to = 20 }, -- and darkens over these
-	updateSeconds = 2,
-	stars = 1500,
-})
-
--- Broken cloud over the engine's own sky (Terrain.Clouds).
-WorldLook.CLOUDS = table.freeze({
-	cover = 0.74,
-	density = 0.9,
-	color = Color3.fromRGB(150, 158, 178),
-})
-
-WorldLook.GRADE = table.freeze({
-	saturation = -0.4,
-	contrast = 0.24,
-	brightness = -0.04,
-	tint = Color3.fromRGB(206, 220, 250),
-})
-
-WorldLook.BLOOM = table.freeze({ intensity = 0.4, size = 28, threshold = 1.3 })
-
--- The forest's air (Util/Sky.withAir, written by SkyController on the client): clearer and warmer than the streets, the sun
--- coming through a haze instead of the city's grey wall of fog. Crossing over, the fog thins to
--- `fogEnd` first, then the haze comes up (Lighting's fog and an Atmosphere never show together).
-WorldLook.FOREST_AIR = table.freeze({
-	styles = { Forest = true },
-	fogStart = 200,
-	fogEnd = 6000,
-	density = 0.32,
-	offset = 0.12,
-	haze = 1.6,
-	glare = 0.25,
-	color = Color3.fromRGB(198, 204, 202),
-	decay = Color3.fromRGB(112, 118, 104),
-	brightness = 3.2,
-	outdoorAmbient = Color3.fromRGB(134, 136, 124),
-	sunRays = 0.08,
-	saturation = -0.04,
-	seconds = 3, -- across the whole change
-})
-WorldLook.SUN_RAYS = table.freeze({ intensity = 0.03, spread = 0.6 })
 
 WorldLook.TERRAIN_COLORS = table.freeze({
 	[Enum.Material.Grass] = Color3.fromRGB(74, 84, 54),

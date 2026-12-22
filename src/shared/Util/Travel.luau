@@ -1,19 +1,16 @@
 --!strict
 -- Travel between the places (pure): where an arriving player is put, who leaves together, the
--- nearest gate down, and the hour every place shows (docs/superpowers/specs/
--- 2026-11-27-world-split-design.md). TravelService and the arriving server act on these.
+-- nearest gate down (docs/superpowers/specs/2026-11-27-world-split-design.md). TravelService and the
+-- arriving server act on these.
 
 local Areas = require(script.Parent.Parent.Config.Areas)
 local Hub = require(script.Parent.Parent.Config.Hub)
 local Map = require(script.Parent.Parent.Config.Map)
-local GameConfig = require(script.Parent.Parent.Config.Game)
 local Types = require(script.Parent.Parent.Types)
 
 type AreaId = Types.AreaId
 
 export type Arrival = { kind: "Gate" | "Logout" | "Main", at: Vector3 }
-
-local SECONDS_PER_HOUR = GameConfig.DAY_CYCLE.dayMinutes * 60 / 24
 
 local Travel = {}
 
@@ -186,12 +183,6 @@ function Travel.nearestGate(area: AreaId, position: Vector3): Areas.Gate?
 		end
 	end
 	return best
-end
-
--- The hour of the day at a real time, the same in every place (GameConfig.DAY_CYCLE: a day every
--- dayMinutes); `offsetHours` is the QA shift.
-function Travel.hourAt(unixTime: number, offsetHours: number): number
-	return (GameConfig.DAY_CYCLE.startHour + unixTime / SECONDS_PER_HOUR + offsetHours) % 24
 end
 
 return table.freeze(Travel)

@@ -4,7 +4,6 @@
 -- and at low health a lasting dark edge with the colour draining. Death cuts the
 -- screen to black until you're back.
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -13,6 +12,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local CameraController = require(script.Parent.Parent.CameraController)
+local PlayerGrade = require(script.Parent.Parent.PlayerGrade)
 
 type Arc = { holder: Frame, image: ImageLabel, from: Vector3?, startedAt: number }
 
@@ -70,10 +70,6 @@ function DamageFeedback.mount(gui: ScreenGui): ((dt: number) -> ())?
 	end
 	local nextArc = 1
 
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name = "AG_LowHealth"
-	grade.Parent = Lighting
-
 	local spike = 0
 
 	Net.DamageTaken:onClient(function(taken: Types.DamageTaken)
@@ -102,7 +98,7 @@ function DamageFeedback.mount(gui: ScreenGui): ((dt: number) -> ())?
 		local low = if alive then math.clamp(1 - ratio / LOW_HEALTH, 0, 1) else 0
 		local pulse = low * (0.32 + 0.1 * math.sin(now * 5))
 		edge.ImageTransparency = 1 - math.clamp(math.max(pulse, spike * 0.85), 0, 1)
-		grade.Saturation = -0.55 * low
+		PlayerGrade.set("LowHealth", { saturation = -0.55 * low })
 
 		-- no character between lives: stays as it was, so the cut holds until the respawn
 		if humanoid then

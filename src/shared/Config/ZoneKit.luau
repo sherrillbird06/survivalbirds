@@ -2,6 +2,8 @@
 -- The zone kit's pieces (assets/export/Zone_Kit), shared by every outdoor zone: which sheet each one
 -- wears, its middle (from the point it was modelled from to the centre of the mesh) and its size.
 
+local NightLights = require(script.Parent.NightLights)
+
 export type Piece = { sheet: string, middle: Vector3, size: Vector3 }
 
 local ZoneKit = {}
@@ -281,7 +283,7 @@ ZoneKit.HULL = table.freeze({
 
 ZoneKit.LAMP = table.freeze({
 	bulb = Color3.fromRGB(255, 176, 92),
-	color = Color3.fromRGB(255, 190, 120),
+	color = NightLights.LAMP,
 	brightness = 3,
 	range = 50,
 	angle = 130,
