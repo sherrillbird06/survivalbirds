@@ -44,6 +44,8 @@ local cells: { [BasePart]: Cell } = {}
 local order: { BasePart } = {} -- cells in visiting order
 local cursor = 1
 local sortedAt: Vector3? = nil
+local cameraWas: Vector3? = nil -- the camera last frame
+local catchUntil = 0 -- os.clock() until which the bigger CATCHUP budget applies
 local folder: Folder
 
 local function addTemplate(template: Instance)
@@ -281,7 +283,13 @@ local function step()
 		return
 	end
 	local at = camera.CFrame.Position
-	local deadline = os.clock() + Config.BUDGET_MS / 1000
+	local now = os.clock()
+	if cameraWas == nil or (at - cameraWas).Magnitude > Config.JUMP then
+		catchUntil = now + Config.CATCHUP_SECONDS
+	end
+	cameraWas = at
+	local budget = if now < catchUntil then Config.CATCHUP_MS else Config.BUDGET_MS
+	local deadline = now + budget / 1000
 	if sortedAt == nil or (at - sortedAt).Magnitude > RESORT then
 		resort(at)
 	end

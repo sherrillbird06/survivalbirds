@@ -109,6 +109,23 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("every radius class survives the round trip, INTERIOR included", function()
+		for _, radius in Dressing.RADII do
+			local back = Dressing.decode(Dressing.encode({
+				{
+					template = 2,
+					cframe = CFrame.identity,
+					size = Vector3.one,
+					color = Color3.new(1, 1, 1),
+					radius = radius,
+					tiles = {},
+				},
+			}))
+			t.equal(back[1].radius, radius, `radius {radius}`)
+		end
+		t.equal(#Dressing.RADII, 4)
+	end)
+
 	t.test("text that isn't whole records fails to read rather than misreading", function()
 		local text = Dressing.encode({
 			{

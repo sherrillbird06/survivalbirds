@@ -6,7 +6,7 @@
 -- text so a StringValue carries them unchanged.
 --
 -- Layout, little-endian: template u16, flags u8 (bit 0: has tint; bits 1-2: draw radius, 0 NEAR,
--- 1 MID, 2 FAR), texture count u8, position 3 x f32, rotation as a quaternion 4 x i16, size
+-- 1 MID, 2 FAR, 3 INTERIOR), texture count u8, position 3 x f32, rotation as a quaternion 4 x i16, size
 -- 3 x f32, colour 3 x u8, tint 3 x u8, then per texture StudsPerTileU, StudsPerTileV,
 -- OffsetStudsU, OffsetStudsV as f32. Each record says how many textures follow, so reading never
 -- depends on the client's templates.
@@ -37,7 +37,8 @@ function Dressing.cellName(cx: number, cz: number): string
 	return `{cx},{cz}`
 end
 
-local RADII = table.freeze({ Config.NEAR, Config.MID, Config.FAR })
+local RADII = table.freeze({ Config.NEAR, Config.MID, Config.FAR, Config.INTERIOR })
+assert(#RADII <= 4, "[Dressing] the flags byte holds four radius classes")
 Dressing.RADII = RADII
 local EMPTY: { number } = table.freeze({})
 
@@ -199,7 +200,7 @@ end
 
 local function radiusClass(radius: number): number
 	local class = table.find(RADII, radius)
-	assert(class, `[Dressing] radius {radius} is not one of NEAR, MID, FAR`)
+	assert(class, `[Dressing] radius {radius} is not one of RADII`)
 	return class - 1
 end
 

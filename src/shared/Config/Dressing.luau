@@ -20,6 +20,7 @@ Dressing.TEMPLATES = "DressingTemplates" -- under ReplicatedStorage: one piece p
 Dressing.CELL_TAG = "DressingCell" -- on every anchor (clients follow it as cells stream in and out)
 Dressing.CLIENT_FOLDER = "Dressing" -- the client's own folder in Workspace for the pieces it draws
 Dressing.CHUNK = 100000 -- characters per StringValue on an anchor
+Dressing.MAX_RECORDS = 1000 -- records per anchor; a fuller cell gets more anchors
 
 -- How far from the camera a piece is drawn, by its largest side. Big pieces (road slabs, hedges)
 -- reach the streaming radius, as they did when the server held them; small ones go sooner.
@@ -28,9 +29,16 @@ Dressing.LARGE = 20 -- studs: at or over this, drawn within FAR
 Dressing.NEAR = 150
 Dressing.MID = 300
 Dressing.FAR = 640
+-- a house's furniture: as near as InteriorController drew it (Config/HouseInteriors.SHOW), so the
+-- draw calls it saved stay saved
+Dressing.INTERIOR = require(script.Parent.HouseInteriors).SHOW
 Dressing.HYSTERESIS = 16 -- studs past its radius before a drawn piece is put away (no flicker)
 
 Dressing.BUDGET_MS = 2 -- client milliseconds a frame for drawing and putting away pieces
+-- after joining, respawning or a long move, while the view fills (PC and console first)
+Dressing.CATCHUP_MS = 8
+Dressing.CATCHUP_SECONDS = 6
+Dressing.JUMP = 256 -- studs the camera moves in one frame that count as a long move
 
 Dressing.SKIN = table.freeze({ SurfaceAppearance = true, Texture = true, Decal = true } :: { [string]: true })
 

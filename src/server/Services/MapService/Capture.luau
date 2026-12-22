@@ -40,7 +40,7 @@ end
 
 -- A Suburbs house carries InteriorController's tag and its Kind; nothing else may be on it.
 local function plainHouse(instance: Instance): boolean
-	if not (instance:IsA("Model") and instance.Name == "House") then
+	if not (instance:IsA("Model") and instance.Name == "House" and instance:HasTag(HouseInteriors.TAG)) then
 		return false
 	end
 	for _, tag in instance:GetTags() do
@@ -56,8 +56,22 @@ local function plainHouse(instance: Instance): boolean
 	return true
 end
 
--- Whether `part` under `map` can be drawn by the clients instead: on the lists, never touched by
--- the game, with nothing but surface children, and nothing tagged or marked between it and the map.
+-- The plain house `part` sits in, if any.
+local function houseOf(part: Instance, map: Instance): Model?
+	local at = part.Parent
+	while at and at ~= map do
+		if plainHouse(at) then
+			return at :: Model
+		end
+		at = at.Parent
+	end
+	return nil
+end
+
+-- Whether `part` under `map` can be drawn by the clients instead: never touched by the game, with
+-- nothing but surface children, nothing tagged or marked between it and the map, and either on the
+-- lists or inside a plain house (job W0.3: a house's walls, roof, rooms, furniture and yard props
+-- are all looks; what stops players and bullets is its colliders, which stay).
 function Capture.qualifies(part: BasePart, map: Instance): boolean
 	if
 		part.CanCollide
@@ -70,7 +84,7 @@ function Capture.qualifies(part: BasePart, map: Instance): boolean
 		return false
 	end
 	local model = nearestModel(part, map)
-	if not (Config.PARTS[part.Name] or (model and Config.MODELS[model.Name])) then
+	if not (Config.PARTS[part.Name] or (model and Config.MODELS[model.Name]) or houseOf(part, map)) then
 		return false
 	end
 	for _, child in part:GetChildren() do
@@ -160,10 +174,22 @@ local function surface(part: Instance): SurfaceAppearance?
 	return part:FindFirstChildOfClass("SurfaceAppearance")
 end
 
--- How far a piece is drawn: by its kit model's size for road and plant kits (so a tree's leaves go
--- with its trunk), else by its own.
-function Capture.radius(part: BasePart, model: Model?): number
-	if model and Config.MODELS[model.Name] then
+-- Whether a piece's radius comes from its whole model's size (so a tree's leaves go with its trunk
+-- and a swing's seat with its frame): kit models, and models inside a house other than the house.
+local function byModel(model: Model?, house: Model?): boolean
+	return model ~= nil and (Config.MODELS[model.Name] ~= nil or (house ~= nil and model ~= house))
+end
+
+-- How far a piece is drawn. A house's own furniture meshes go at INTERIOR, as InteriorController
+-- drew them; the rest of a house by the whole house's size, so it never comes apart with distance;
+-- pieces of a kit or yard model by the model's size; anything else by its own.
+function Capture.radius(part: BasePart, model: Model?, house: Model?): number
+	if house and part.Parent == house then
+		if HouseInteriors.NAMES[part.Name] then
+			return Config.INTERIOR
+		end
+		return Dressing.radiusFor(house:GetExtentsSize())
+	elseif model and byModel(model, house) then
 		return Dressing.radiusFor(model:GetExtentsSize())
 	end
 	return Dressing.radiusFor(part.Size)
@@ -223,6 +249,33 @@ function Capture.run(map: Instance): Report
 		end
 	end
 
+	-- radii first, while every model is whole: a model's size is measured once, before any of its
+	-- pieces are taken out
+	local radiusOf: { [BasePart]: number } = {}
+	for i, part in pieces do
+		if i % 20000 == 0 then
+			task.wait()
+		end
+		local model = nearestModel(part, map)
+		local house = houseOf(part, map)
+		local key: Model? = if house
+				and part.Parent == house
+				and not HouseInteriors.NAMES[part.Name]
+			then house
+			elseif model and byModel(model, house) then model
+			else nil
+		if key then
+			local radius = radii[key]
+			if radius == nil then
+				radius = Capture.radius(part, model, house)
+				radii[key] = radius
+			end
+			radiusOf[part] = radius
+		else
+			radiusOf[part] = Capture.radius(part, model, house)
+		end
+	end
+
 	for i, part in pieces do
 		if i % 20000 == 0 then
 			task.wait()
@@ -245,16 +298,7 @@ function Capture.run(map: Instance): Report
 			template:SetAttribute("Model", modelName)
 			template.Parent = templates
 		end
-		local radius
-		if model then
-			radius = radii[model]
-			if radius == nil then
-				radius = Capture.radius(part, model)
-				radii[model] = radius
-			end
-		else
-			radius = Capture.radius(part, nil)
-		end
+		local radius = radiusOf[part]
 		local position = part.Position
 		local cx, cz = Dressing.cellOf(position.X, position.Z)
 		local name = Dressing.cellName(cx, cz)
@@ -278,7 +322,11 @@ function Capture.run(map: Instance): Report
 		earlier:Destroy()
 	end
 	local count, largest = 0, 0
-	for name, cell in cells do
+	local function anchorFor(
+		name: string,
+		cell: { cx: number, cz: number, y: number },
+		records: { Dressing.Record }
+	)
 		local anchor = Instance.new("Part")
 		anchor.Name = name
 		anchor.Anchored = true
@@ -288,10 +336,14 @@ function Capture.run(map: Instance): Report
 		anchor.CastShadow = false
 		anchor.Transparency = 1
 		anchor.Size = Vector3.one
+		local y = 0
+		for _, record in records do
+			y += record.cframe.Y
+		end
 		anchor.Position =
-			Vector3.new((cell.cx + 0.5) * Config.CELL, cell.y / #cell.records, (cell.cz + 0.5) * Config.CELL)
-		local text = Dressing.encode(cell.records)
-		largest = math.max(largest, #cell.records)
+			Vector3.new((cell.cx + 0.5) * Config.CELL, y / #records, (cell.cz + 0.5) * Config.CELL)
+		local text = Dressing.encode(records)
+		largest = math.max(largest, #records)
 		local part = 1
 		for start = 1, #text, Config.CHUNK do
 			local value = Instance.new("StringValue")
@@ -301,11 +353,26 @@ function Capture.run(map: Instance): Report
 			part += 1
 		end
 		-- clients check these before trusting what they read
-		anchor:SetAttribute("Records", #cell.records)
+		anchor:SetAttribute("Records", #records)
 		anchor:SetAttribute("Chunks", part - 1)
 		anchor.Parent = folder
 		CollectionService:AddTag(anchor, Config.CELL_TAG)
 		count += 1
+	end
+	for name, cell in cells do
+		-- the farthest-drawn pieces (house shells) first, so a client fills the view with them
+		-- before the small things; then no anchor over MAX_RECORDS, so one never costs a client a
+		-- long frame to read
+		table.sort(cell.records, function(a: Dressing.Record, b: Dressing.Record): boolean
+			return a.radius > b.radius
+		end)
+		local total = #cell.records
+		for first = 1, total, Config.MAX_RECORDS do
+			local last = math.min(first + Config.MAX_RECORDS - 1, total)
+			local slice = table.move(cell.records, first, last, 1, table.create(last - first + 1))
+			local k = (first - 1) // Config.MAX_RECORDS
+			anchorFor(if k == 0 then name else `{name}#{k + 1}`, cell, slice)
+		end
 	end
 	folder.Parent = map
 
