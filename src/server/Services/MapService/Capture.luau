@@ -93,12 +93,18 @@ function Capture.qualifies(part: BasePart, map: Instance): boolean
 	return at == map
 end
 
--- nil if the property can't be read here (a SurfaceAppearance's maps need plugin access)
+-- The property as text; "-" if this class has no such property; nil if it exists but can't be read
+-- here (a SurfaceAppearance's maps may need plugin access).
 local function readable(instance: Instance, property: string): string?
 	local ok, value = pcall(function(): any
 		return (instance :: any)[property]
 	end)
-	return if ok then tostring(value) else nil
+	if ok then
+		return tostring(value)
+	elseif string.find(tostring(value), "is not a valid member", 1, true) then
+		return "-"
+	end
+	return nil
 end
 
 local PART_KEYS = {
