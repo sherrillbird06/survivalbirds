@@ -1,7 +1,6 @@
 --!strict
 -- The first thing the client runs, in every place: Roblox's own loading screen goes and ours
--- (LoadingScreen) stays up while the place loads, with the place's name, a progress line and a
--- rotating hint (Config/Hints). It goes when the game has loaded and the client's controllers have
+-- (LoadingScreen) stays up while the place loads, with the place's name and a progress line. It goes when the game has loaded and the client's controllers have
 -- started (init.client sets AG_ClientReady), or after MAX_SECONDS whatever happens, so a stuck
 -- asset never keeps anyone out.
 
@@ -14,13 +13,7 @@ local TeleportService = game:GetService("TeleportService")
 
 local LoadingScreen = require(script.Parent.LoadingScreen)
 
-type Hints = {
-	LIST: { string },
-	ROTATE_SECONDS: number,
-	nextIndex: (current: number, pick: (lo: number, hi: number) -> number) -> number,
-}
-
-local MIN_SECONDS = 2.5 -- long enough to read a hint, never a flash
+local MIN_SECONDS = 2.5 -- never a flash
 local MAX_SECONDS = 45 -- it goes by then, loaded or not
 local FADE_SECONDS = 0.8
 local READY_ATTRIBUTE = "AG_ClientReady"
@@ -30,14 +23,13 @@ local started = os.clock()
 
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
--- arriving by train: the teleport GUI carried where we're going and the hint that was showing
+-- arriving by train: the teleport GUI carried where we're going
 local arriving = TeleportService:GetArrivingTeleportGui()
 local place = if arriving then LoadingScreen.placeOf(arriving) else nil
-local firstHint = if arriving then LoadingScreen.hintOf(arriving) else nil
 local data = TeleportService:GetLocalPlayerTeleportData()
 local travelled = type(data) == "table" and (data :: any).travelled == true
 
-local screen = LoadingScreen.build(place, firstHint)
+local screen = LoadingScreen.build(place)
 screen.Parent = player:WaitForChild("PlayerGui")
 if arriving then
 	arriving:Destroy()
@@ -67,34 +59,6 @@ if place == nil then
 		end
 	end)
 end
-
--- the hints, turning over every few seconds until the screen goes
-task.spawn(function()
-	local module = waitForShared({ "Config", "Hints" })
-	if module == nil then
-		return
-	end
-	local ok, Hints = pcall(function(): Hints
-		return (require :: any)(module) :: Hints
-	end)
-	if not ok or #Hints.LIST == 0 then
-		return
-	end
-	local at = table.find(Hints.LIST, firstHint or "") or math.random(1, #Hints.LIST)
-	if firstHint == nil then
-		LoadingScreen.setHint(screen, Hints.LIST[at], true)
-	end
-	while screen.Parent do
-		task.wait(Hints.ROTATE_SECONDS)
-		if not screen.Parent then
-			break
-		end
-		at = Hints.nextIndex(at, function(lo: number, hi: number): number
-			return math.random(lo, hi)
-		end)
-		LoadingScreen.setHint(screen, Hints.LIST[at], true)
-	end
-end)
 
 -- Progress: the asset queue draining (most of the line), then the controllers starting, then (off
 -- a train, with no menu in between) the character arriving.

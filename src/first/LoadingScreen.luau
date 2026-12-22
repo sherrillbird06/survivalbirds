@@ -1,6 +1,6 @@
 --!strict
--- The loading screen, in the main menu's look: the distressed logo top-left, and at the bottom
--- the place you're going to, a thin progress line and a hint. ReplicatedFirst's Loader shows it on
+-- The loading screen, in the main menu's look: at the bottom the place you're going to and a thin
+-- progress line, and nothing else. ReplicatedFirst's Loader shows it on
 -- joining any place; TravelController hands the same screen to TeleportService as the teleport GUI,
 -- so leaving one place and arriving in the next read as one load.
 --
@@ -9,17 +9,14 @@
 
 local TweenService = game:GetService("TweenService")
 
-local LOGO_FONT = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 local FONT_BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
 local BACKGROUND = Color3.fromRGB(11, 11, 12)
-local TEXT = Color3.fromRGB(214, 212, 204)
 local TEXT_DIM = Color3.fromRGB(136, 136, 132)
 local ACCENT = Color3.fromRGB(196, 180, 150)
 local LINE = Color3.fromRGB(150, 150, 146)
 local REFERENCE_HEIGHT = 900 -- the layout's units: scaled to the screen's height, like the menu
 local BAR_WIDTH = 460
-local HINT_FADE = 0.35
 
 local LoadingScreen = {}
 
@@ -36,41 +33,8 @@ local function text(parent: Instance, name: string, font: Font, size: number, co
 	return label
 end
 
--- The logo with chips and scratches knocked out of it (the menu's, same seed).
-local function logo(parent: Instance)
-	local group = Instance.new("Frame")
-	group.Name = "Logo"
-	group.BackgroundTransparency = 1
-	group.Position = UDim2.fromOffset(62, 60)
-	group.Size = UDim2.fromOffset(380, 64)
-	group.Parent = parent
-	local title = text(group, "Title", LOGO_FONT, 54, Color3.fromRGB(206, 203, 194))
-	title.Size = UDim2.fromScale(1, 1)
-	title.TextYAlignment = Enum.TextYAlignment.Center
-	title.Text = "AFTERGROWTH"
-	local rng = Random.new(7)
-	for _ = 1, 16 do
-		local chip = Instance.new("Frame")
-		chip.BorderSizePixel = 0
-		chip.BackgroundColor3 = BACKGROUND
-		chip.BackgroundTransparency = rng:NextNumber(0.1, 0.5)
-		chip.Position = UDim2.fromOffset(rng:NextNumber(0, 320), rng:NextNumber(10, 54))
-		chip.Size = UDim2.fromOffset(rng:NextNumber(3, 22), rng:NextNumber(1, 2))
-		chip.Rotation = rng:NextNumber(-25, 25)
-		chip.ZIndex = 2
-		chip.Parent = group
-	end
-	local rule = Instance.new("Frame")
-	rule.BorderSizePixel = 0
-	rule.BackgroundColor3 = LINE
-	rule.BackgroundTransparency = 0.4
-	rule.Position = UDim2.fromOffset(66, 128)
-	rule.Size = UDim2.fromOffset(64, 1)
-	rule.Parent = parent
-end
-
--- A new screen (not parented): `place` is where you're going, `hint` the first tip.
-function LoadingScreen.build(place: string?, hint: string?): ScreenGui
+-- A new screen (not parented): `place` is where you're going.
+function LoadingScreen.build(place: string?): ScreenGui
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "AG_Loading"
 	screen.IgnoreGuiInset = true
@@ -115,14 +79,12 @@ function LoadingScreen.build(place: string?, hint: string?): ScreenGui
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 
-	logo(content)
-
 	local foot = Instance.new("Frame")
 	foot.Name = "Foot"
 	foot.BackgroundTransparency = 1
 	foot.AnchorPoint = Vector2.new(0, 1)
 	foot.Position = UDim2.new(0, 62, 1, -64)
-	foot.Size = UDim2.fromOffset(560, 132)
+	foot.Size = UDim2.fromOffset(560, 50)
 	foot.Parent = content
 
 	local placeLabel = text(foot, "Place", FONT_BOLD, 17, ACCENT)
@@ -149,17 +111,6 @@ function LoadingScreen.build(place: string?, hint: string?): ScreenGui
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.Parent = track
 
-	local hintHead = text(foot, "HintHead", FONT_BOLD, 11, TEXT_DIM)
-	hintHead.Position = UDim2.fromOffset(0, 66)
-	hintHead.Size = UDim2.fromOffset(BAR_WIDTH, 14)
-	hintHead.Text = "HINT"
-	hintHead.Visible = hint ~= nil
-
-	local hintLabel = text(foot, "Hint", FONT, 15, TEXT)
-	hintLabel.Position = UDim2.fromOffset(0, 84)
-	hintLabel.Size = UDim2.fromOffset(BAR_WIDTH + 40, 42)
-	hintLabel.TextWrapped = true
-	hintLabel.Text = hint or ""
 	return screen
 end
 
@@ -191,39 +142,6 @@ function LoadingScreen.setProgress(screen: ScreenGui, fraction: number)
 	if fill and fill:IsA("Frame") then
 		fill.Size = UDim2.fromScale(math.clamp(fraction, 0, 1), 1)
 	end
-end
-
--- Shows `hint`; `animate` fades the old one out and the new one in (not in a teleport GUI, which
--- runs no scripts).
-function LoadingScreen.setHint(screen: ScreenGui, hint: string, animate: boolean?)
-	local label = find(screen, { "Content", "Foot", "Hint" })
-	local head = find(screen, { "Content", "Foot", "HintHead" })
-	if not (label and label:IsA("TextLabel")) then
-		return
-	end
-	if head and head:IsA("TextLabel") then
-		head.Visible = true
-	end
-	if not animate then
-		label.Text = hint
-		label.TextTransparency = 0
-		return
-	end
-	local info = TweenInfo.new(HINT_FADE, Enum.EasingStyle.Sine)
-	local out = TweenService:Create(label, info, { TextTransparency = 1 })
-	out.Completed:Once(function()
-		label.Text = hint
-		TweenService:Create(label, info, { TextTransparency = 0 }):Play()
-	end)
-	out:Play()
-end
-
-function LoadingScreen.hintOf(screen: ScreenGui): string?
-	local label = find(screen, { "Content", "Foot", "Hint" })
-	if label and label:IsA("TextLabel") and label.Text ~= "" then
-		return label.Text
-	end
-	return nil
 end
 
 function LoadingScreen.placeOf(screen: ScreenGui): string?
