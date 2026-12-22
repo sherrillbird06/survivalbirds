@@ -149,7 +149,7 @@ local function build(
 	object.Size = UDim2.fromOffset(0, 0)
 	object.LayoutOrder = 1
 	HudStyle.tag(object, "Hud", "HudSmall")
-	object.TextSize = 12
+	object.TextSize = 14
 	object.TextTransparency = 0.35
 	object.Parent = backing
 	local action = Instance.new("TextLabel")

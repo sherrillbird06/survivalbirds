@@ -47,15 +47,15 @@ function Hotbar.mount(gui: ScreenGui): ((dt: number) -> ())?
 		frame.Name = `Slot{slot}`
 		frame.Position = UDim2.fromOffset((index - 1) * (Style.SLOT_SIZE.X + Style.SLOT_GAP), 0)
 
-		local keyLabel = Style.label(frame, key, 11, true)
+		local keyLabel = Style.label(frame, key, 14, true)
 		keyLabel.Position = UDim2.fromOffset(4, 2)
 		keyLabel.TextColor3 = Theme.TEXT_DIM
 
-		local nameLabel = Style.label(frame, if slot == 0 then "UNARMED" else "", 8)
+		local nameLabel = Style.label(frame, if slot == 0 then "UNARMED" else "", 12)
 		nameLabel.AutomaticSize = Enum.AutomaticSize.None
 		nameLabel.AnchorPoint = Vector2.new(0, 1)
 		nameLabel.Position = UDim2.new(0, 4, 1, -3)
-		nameLabel.Size = UDim2.new(1, -8, 0, 10)
+		nameLabel.Size = UDim2.new(1, -8, 0, 12)
 		nameLabel.TextXAlignment = Enum.TextXAlignment.Left
 		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
 		names[slot] = nameLabel

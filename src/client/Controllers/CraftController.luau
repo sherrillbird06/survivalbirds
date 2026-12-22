@@ -52,7 +52,7 @@ local function button(parent: Instance, text: string, width: number, enabled: bo
 	b.BorderSizePixel = 0
 	b.Size = UDim2.fromOffset(width, 28)
 	b.FontFace = Theme.FONT_BOLD
-	b.TextSize = 13
+	b.TextSize = 16
 	b.TextColor3 = if enabled then Theme.TEXT else Theme.TEXT_DIM
 	b.Text = text
 	local stroke = Instance.new("UIStroke")
@@ -127,12 +127,17 @@ local function render()
 		frame.BackgroundColor3 = Color3.fromRGB(30, 30, 28)
 		frame.BackgroundTransparency = if bench or not recipe.bench then 0.15 else 0.6
 		frame.BorderSizePixel = 0
-		frame.Size = UDim2.new(1, -8, 0, 62)
+		local tall = if #recipe.description > 65 then 15 else 0 -- the description wraps
+		frame.Size = UDim2.new(1, -8, 0, 62 + tall)
 		frame.LayoutOrder = order
 		local name = label(frame, recipe.name, 15, true, if usable then Theme.TEXT else Theme.TEXT_DIM)
 		name.Position = UDim2.fromOffset(12, 6)
-		local words = label(frame, recipe.description, 12, false, Theme.TEXT_DIM)
+		local words = label(frame, recipe.description, 15, false, Theme.TEXT_DIM)
 		words.Position = UDim2.fromOffset(12, 25)
+		words.AutomaticSize = Enum.AutomaticSize.Y
+		words.Size = UDim2.fromOffset(450, 0)
+		words.TextWrapped = true
+		words.TextYAlignment = Enum.TextYAlignment.Top
 		local cost = label(
 			frame,
 			table.concat(parts, "  ·  ") .. (if recipe.bench and not bench then "   (BENCH)" else ""),
@@ -140,7 +145,7 @@ local function render()
 			true,
 			if enough then Theme.ACCENT else Theme.TEXT_DIM
 		)
-		cost.Position = UDim2.fromOffset(12, 42)
+		cost.Position = UDim2.fromOffset(12, 42 + tall)
 		local b = button(frame, "MAKE", 76, usable)
 		b.AnchorPoint = Vector2.new(1, 0.5)
 		b.Position = UDim2.new(1, -12, 0.5, 0)
@@ -211,7 +216,7 @@ local function build()
 	local title = label(panel, "", 20, true)
 	title.Position = UDim2.fromOffset(20, 16)
 	header = title
-	local hint = label(panel, "K / ESC  close", 11, true, Theme.TEXT_DIM)
+	local hint = label(panel, "K / ESC  close", 12, true, Theme.TEXT_DIM)
 	hint.Position = UDim2.fromOffset(20, 46)
 
 	local closeButton = button(panel, "X", 32, true)

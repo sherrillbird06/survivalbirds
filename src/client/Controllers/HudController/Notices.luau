@@ -63,7 +63,7 @@ function Notices.mount(gui: ScreenGui): ((dt: number) -> ())?
 		bar.BackgroundColor3 = accent
 		bar.BorderSizePixel = 0
 		bar.Parent = panel
-		local text = Style.label(panel, string.upper(notice.text), 12, true)
+		local text = Style.label(panel, string.upper(notice.text), 14, true)
 		text.AnchorPoint = Vector2.new(0, 0.5)
 		text.Position = UDim2.new(0, 12, 0.5, 0)
 		text.TextColor3 = if notice.kind == "Warning" then Theme.DANGER else Theme.TEXT

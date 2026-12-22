@@ -11,7 +11,7 @@ local CameraController = require(script.Parent.Parent.CameraController)
 local WeaponController = require(script.Parent.Parent.WeaponController)
 local Style = require(script.Parent.Style)
 
-local PANEL_SIZE = Vector2.new(120, Style.SLOT_SIZE.Y)
+local PANEL_SIZE = Vector2.new(120, Style.SLOT_SIZE.Y + 10) -- room for the mode over the count
 local ACTIVE_SECONDS = 3
 local IDLE_TRANSPARENCY = 0.45
 local FADE_SPEED = 8
@@ -28,15 +28,15 @@ function AmmoPanel.mount(gui: ScreenGui): ((dt: number) -> ())?
 	group.GroupTransparency = 1
 	group.Parent = gui
 
-	local mag = Style.label(group, "30", 28, true)
+	local mag = Style.label(group, "30", 30, true)
 	mag.AnchorPoint = Vector2.new(0, 1)
 	mag.Position = UDim2.new(0, 0, 1, -1)
 
-	local reserve = Style.label(group, "/ 120", 13)
+	local reserve = Style.label(group, "/ 120", 14)
 	reserve.AnchorPoint = Vector2.new(0, 1)
 	reserve.TextColor3 = Theme.TEXT_DIM
 
-	local mode = Style.label(group, "AUTO", 9, true)
+	local mode = Style.label(group, "AUTO", 14, true)
 	mode.Position = UDim2.fromOffset(1, -1)
 	mode.TextColor3 = Theme.TEXT_DIM
 

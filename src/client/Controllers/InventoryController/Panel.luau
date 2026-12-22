@@ -195,7 +195,7 @@ local function keycap(parent: Instance, key: string): Frame
 	padding.PaddingLeft = UDim.new(0, 5)
 	padding.PaddingRight = UDim.new(0, 5)
 	padding.Parent = cap
-	local text = label(cap, key, 11, true)
+	local text = label(cap, key, 12, true)
 	text.AutomaticSize = Enum.AutomaticSize.X
 	text.Size = UDim2.fromScale(0, 1)
 	text.TextXAlignment = Enum.TextXAlignment.Center
@@ -218,7 +218,7 @@ local function hint(parent: Instance, key: string, text: string, order: number, 
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
 	keycap(row, key).LayoutOrder = 1
-	local caption = label(row, text, 11, true, color)
+	local caption = label(row, text, 12, true, color)
 	caption.LayoutOrder = 2
 	row.Parent = parent
 	return row
@@ -311,21 +311,21 @@ local function tile(
 	bar.Parent = button
 
 	if template and template.maxStack then
-		local count = label(button, `x{item.count or 1}`, 10, true)
+		local count = label(button, `x{item.count or 1}`, 12, true)
 		count.AnchorPoint = Vector2.new(1, 1)
 		count.Position = UDim2.new(1, -4, 1, -5)
 	elseif item.level > 0 then
-		local level = label(button, tostring(item.level), 10, false, Theme.TEXT_DIM)
-		level.AnchorPoint = Vector2.new(1, 0)
-		level.Position = UDim2.new(1, -4, 0, 3)
+		local level = label(button, tostring(item.level), 12, false, Theme.TEXT_DIM)
+		level.AnchorPoint = Vector2.new(1, 1)
+		level.Position = UDim2.new(1, -4, 1, -5)
 	end
 	if equipped then
-		local badge = label(button, "E", 10, true, Theme.ACCENT)
+		local badge = label(button, "E", 12, true, Theme.ACCENT)
 		badge.Position = UDim2.fromOffset(5, 3)
 	end
 	local first = tags(item, isNew)[1]
 	if first then
-		local tag = label(button, first.text, 8, true, first.color)
+		local tag = label(button, first.text, 12, true, first.color)
 		tag.Name = "Tag"
 		tag.AnchorPoint = Vector2.new(0.5, 0)
 		tag.Position = UDim2.new(0.5, 0, 0, 4)
@@ -374,7 +374,7 @@ local function statLines(parent: Instance, item: Item, template: Items.ItemTempl
 			order += 1
 			local isCore = statId == coreId
 			local text = GearStats.formatStat(statId, value)
-			local row = line(parent, if isCore then `{text}   CORE` else text, 13, Theme.TEXT, isCore)
+			local row = line(parent, if isCore then `{text}   CORE` else text, 15, Theme.TEXT, isCore)
 			row.LayoutOrder = 10 + order
 		end
 	end
@@ -396,7 +396,7 @@ local function weaponLine(parent: Instance, template: Items.ItemTemplate, item: 
 	line(parent, text, 12, Theme.TEXT_DIM, true).LayoutOrder = 5
 end
 
-local function details(container: Frame, model: ViewModel)
+local function details(container: GuiObject, model: ViewModel)
 	clear(container)
 	local item = model.selected
 	local template = if item then Items.get(item.itemId) else nil
@@ -435,9 +435,9 @@ local function details(container: Frame, model: ViewModel)
 		for _, tag in itemTags do
 			table.insert(texts, tag.text)
 		end
-		line(container, table.concat(texts, "   ·   "), 11, itemTags[1].color, true).LayoutOrder = 2
+		line(container, table.concat(texts, "   ·   "), 12, itemTags[1].color, true).LayoutOrder = 2
 	end
-	line(container, template.description, 13, Theme.TEXT_DIM).LayoutOrder = 3
+	line(container, template.description, 15, Theme.TEXT_DIM).LayoutOrder = 3
 	if item.issued then
 		line(
 			container,
@@ -472,7 +472,7 @@ local function details(container: Frame, model: ViewModel)
 		statLines(container, item, template)
 	end
 	if item.talent then
-		line(container, GearStats.talentText(item.talent), 13, Theme.ACCENT, true).LayoutOrder = 30
+		line(container, GearStats.talentText(item.talent), 15, Theme.ACCENT, true).LayoutOrder = 30
 	end
 	if template.brand then
 		local brand = Items.BRANDS[template.brand]
@@ -488,7 +488,7 @@ local function details(container: Frame, model: ViewModel)
 			).LayoutOrder =
 				40
 			for index, bonus in GearStats.setBonusLines(template.brand, pieces) do
-				line(container, bonus.text, 12, if bonus.active then Theme.TEXT else Theme.TEXT_DIM).LayoutOrder = 40
+				line(container, bonus.text, 15, if bonus.active then Theme.TEXT else Theme.TEXT_DIM).LayoutOrder = 40
 					+ index
 			end
 		end
@@ -524,14 +524,14 @@ local function loadout(container: GuiObject, model: ViewModel, callbacks: Callba
 		accent.BorderSizePixel = 0
 		accent.Parent = row
 		local slotName = SLOT_LABELS[slot] or string.upper(Items.SLOT_NAMES[slot] or slot)
-		local slotLabel = label(row, slotName, 9, true, Theme.TEXT_DIM)
+		local slotLabel = label(row, slotName, 12, true, Theme.TEXT_DIM)
 		slotLabel.Position = UDim2.fromOffset(12, 2)
 		local name = label(row, if item then string.upper(itemName(item)) else "EMPTY", 12, true)
 		name.Position = UDim2.fromOffset(12, 13)
 		name.TextColor3 = if item then rarityColor(item) else Theme.TEXT_DIM
 		local rowTag = if item then tags(item, model.isNew(item.itemId))[1] else nil
 		if rowTag then
-			local tag = label(row, rowTag.text, 9, true, rowTag.color)
+			local tag = label(row, rowTag.text, 12, true, rowTag.color)
 			tag.AnchorPoint = Vector2.new(1, 0.5)
 			tag.Position = UDim2.new(1, -10, 0.5, 0)
 		elseif item and item.level > 0 then
@@ -584,7 +584,7 @@ local function loadout(container: GuiObject, model: ViewModel, callbacks: Callba
 	if #stats.talents > 0 then
 		for _, talentId in stats.talents do
 			order += 1
-			line(container, GearStats.talentText(talentId), 11, Theme.TEXT_DIM).LayoutOrder = order
+			line(container, GearStats.talentText(talentId), 15, Theme.TEXT_DIM).LayoutOrder = order
 		end
 	end
 end
@@ -654,6 +654,9 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 	column.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	column.CanvasSize = UDim2.new()
 	list(column, 4)
+	local clearance = Instance.new("UIPadding") -- keeps the values clear of the scroll bar
+	clearance.PaddingRight = UDim.new(0, 12)
+	clearance.Parent = column
 	column.Parent = gui
 	fitViewport() -- now the column is there to place
 
@@ -719,7 +722,12 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 	gridLayout.Parent = grid
 	grid.Parent = panel
 
-	local info = Instance.new("Frame")
+	local info = Instance.new("ScrollingFrame")
+	info.BorderSizePixel = 0
+	info.ScrollBarThickness = 4
+	info.CanvasSize = UDim2.new()
+	info.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	info.ScrollingDirection = Enum.ScrollingDirection.Y
 	info.Name = "Details"
 	info.Position = UDim2.fromOffset(0, 46 + gridHeight + 16)
 	info.Size = UDim2.new(1, 0, 1, -(46 + gridHeight + 16 + 40))
@@ -751,7 +759,7 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 			button.AutomaticSize = Enum.AutomaticSize.X
 			button.Size = UDim2.fromOffset(0, 20)
 			button.FontFace = Theme.FONT_BOLD
-			button.TextSize = 14
+			button.TextSize = 16
 			button.Text = string.upper(tab)
 			button.TextColor3 = if active then Theme.ACCENT else Theme.TEXT_DIM
 			button.LayoutOrder = index

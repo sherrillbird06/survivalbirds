@@ -26,13 +26,13 @@ local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
 local ProfileController = require(script.Parent.ProfileController)
 local KeyArt = require(script.KeyArt)
+local LoadingScreen = require(game:GetService("ReplicatedFirst").LoadingScreen)
 
 type Item = { id: string, text: string, enabled: () -> boolean, soon: boolean? }
 
 local MENU = "MainMenu"
 local MANUAL_HEIGHT = 560 -- the Field Manual's scrolling window, in the menu's units
 local MANUAL_STEP = 80 -- what one Up or Down press scrolls it
-local LOGO_FONT = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 local KEYS = {
 	Enum.KeyCode.W,
 	Enum.KeyCode.S,
@@ -153,7 +153,7 @@ local function openPanel(title: string): Frame
 end
 
 local function line(parent: Instance, text: string, order: number, color: Color3?): TextLabel
-	local textLabel = label(parent, text, 13, false, color)
+	local textLabel = label(parent, text, 15, false, color)
 	textLabel.AutomaticSize = Enum.AutomaticSize.Y
 	textLabel.Size = UDim2.fromScale(1, 0)
 	textLabel.TextWrapped = true
@@ -168,7 +168,7 @@ local function smallButton(parent: Instance, text: string, onClick: () -> ()): T
 	button.BackgroundColor3 = Color3.fromRGB(40, 46, 52)
 	button.BorderSizePixel = 0
 	button.FontFace = Theme.FONT_BOLD
-	button.TextSize = 13
+	button.TextSize = 16
 	button.TextColor3 = Theme.TEXT
 	button.Text = text
 	local padding = Instance.new("UIPadding")
@@ -255,9 +255,23 @@ local function showLoad()
 end
 
 local function showDetails()
-	local frame = openPanel(`AFTERGROWTH  v{GameConfig.VERSION}`)
+	local frame = openPanel("PATCH NOTES")
+	local notes = Instance.new("ScrollingFrame")
+	notes.BackgroundTransparency = 1
+	notes.BorderSizePixel = 0
+	notes.Size = UDim2.new(1, 0, 0, 560)
+	notes.CanvasSize = UDim2.new()
+	notes.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	notes.ScrollingDirection = Enum.ScrollingDirection.Y
+	notes.ScrollBarThickness = 4
+	notes.LayoutOrder = 1
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = notes
+	notes.Parent = frame
 	for order, note in GameConfig.PATCH_NOTES do
-		line(frame, note, order, if order == 1 then Theme.TEXT else Theme.TEXT_DIM)
+		line(notes, note, order, if order == 1 then Theme.TEXT else Theme.TEXT_DIM)
 	end
 	line(frame, "BACKSPACE  CLOSE", 100, Theme.TEXT_DIM)
 end
@@ -415,34 +429,14 @@ local function onKey(key: Enum.KeyCode)
 	end
 end
 
--- Distressed title: the logo with chips and scratches knocked out of it.
+-- Distressed title, shared with the loading screen (LoadingScreen.title).
 local function logo(parent: Instance)
 	local group = Instance.new("CanvasGroup")
 	group.BackgroundTransparency = 1
 	group.Position = UDim2.fromOffset(62, 60)
-	group.Size = UDim2.fromOffset(380, 64)
+	group.Size = UDim2.fromOffset(400, 64)
 	group.Parent = parent
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 1)
-	title.FontFace = LOGO_FONT
-	title.Text = "AFTERGROWTH"
-	title.TextSize = 54
-	title.TextColor3 = Color3.fromRGB(206, 203, 194)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Parent = group
-	local rng = Random.new(7)
-	for _ = 1, 16 do
-		local chip = Instance.new("Frame")
-		chip.BorderSizePixel = 0
-		chip.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
-		chip.BackgroundTransparency = rng:NextNumber(0.1, 0.5)
-		chip.Position = UDim2.fromOffset(rng:NextNumber(0, 320), rng:NextNumber(10, 54))
-		chip.Size = UDim2.fromOffset(rng:NextNumber(3, 22), rng:NextNumber(1, 2))
-		chip.Rotation = rng:NextNumber(-25, 25)
-		chip.ZIndex = 2
-		chip.Parent = group
-	end
+	LoadingScreen.title(group)
 	local rule = Instance.new("Frame")
 	rule.BorderSizePixel = 0
 	rule.BackgroundColor3 = Theme.LINE
@@ -531,7 +525,7 @@ local function buildGui()
 			button.AutomaticSize = Enum.AutomaticSize.X
 			button.Size = UDim2.fromOffset(0, 24)
 			button.FontFace = Theme.FONT
-			button.TextSize = 15
+			button.TextSize = 16
 			button.Text = item.text
 			button.TextColor3 = Theme.TEXT
 			button.TextXAlignment = Enum.TextXAlignment.Left
@@ -543,7 +537,7 @@ local function buildGui()
 			underline.Size = UDim2.fromOffset(0, 1)
 			underline.Parent = button
 			if item.soon then
-				local tag = label(holder, "SOON", 10, true, Theme.TEXT_DIM)
+				local tag = label(holder, "SOON", 12, true, Theme.TEXT_DIM)
 				tag.AnchorPoint = Vector2.new(0, 0.5)
 				tag.Position = UDim2.new(0, 230, 0.5, 0)
 			end

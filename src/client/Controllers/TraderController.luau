@@ -53,7 +53,7 @@ local function button(parent: Instance, text: string, width: number, enabled: bo
 	b.BorderSizePixel = 0
 	b.Size = UDim2.fromOffset(width, 28)
 	b.FontFace = Theme.FONT_BOLD
-	b.TextSize = 13
+	b.TextSize = 16
 	b.TextColor3 = if enabled then Theme.TEXT else Theme.TEXT_DIM
 	b.Text = text
 	local stroke = Instance.new("UIStroke")
@@ -78,12 +78,17 @@ local function row(
 	frame.BackgroundColor3 = Color3.fromRGB(30, 30, 28)
 	frame.BackgroundTransparency = 0.15
 	frame.BorderSizePixel = 0
-	frame.Size = UDim2.new(1, -8, 0, 46)
+	-- long descriptions wrap to three lines, short of the price
+	frame.Size = UDim2.new(1, -8, 0, if #detail > 55 then 74 else 46)
 	frame.LayoutOrder = order
 	local name = label(frame, title, 15, true)
 	name.Position = UDim2.fromOffset(12, 6)
-	local sub = label(frame, detail, 12, false, Theme.TEXT_DIM)
+	local sub = label(frame, detail, 15, false, Theme.TEXT_DIM)
 	sub.Position = UDim2.fromOffset(12, 25)
+	sub.AutomaticSize = Enum.AutomaticSize.Y
+	sub.Size = UDim2.fromOffset(370, 0)
+	sub.TextWrapped = true
+	sub.TextYAlignment = Enum.TextYAlignment.Top
 	local cost = label(frame, price, 15, true, Theme.ACCENT)
 	cost.AnchorPoint = Vector2.new(1, 0)
 	cost.Position = UDim2.new(1, -110, 0, 13)
@@ -254,7 +259,7 @@ local function build()
 	local title = label(panel, "", 20, true)
 	title.Position = UDim2.fromOffset(20, 16)
 	header = title
-	local words = label(panel, "", 13, false, Theme.TEXT_DIM)
+	local words = label(panel, "", 15, false, Theme.TEXT_DIM)
 	words.Position = UDim2.fromOffset(20, 46)
 	words.AutomaticSize = Enum.AutomaticSize.Y
 	words.Size = UDim2.fromOffset(440, 0)
@@ -276,7 +281,7 @@ local function build()
 		b.Size = UDim2.fromOffset(80, 26)
 		b.Position = UDim2.fromOffset(20 + (i - 1) * 90, 86)
 		b.FontFace = Theme.FONT_BOLD
-		b.TextSize = 15
+		b.TextSize = 16
 		b.Text = string.upper(name)
 		b.TextXAlignment = Enum.TextXAlignment.Left
 		b.Activated:Connect(function()
@@ -286,7 +291,7 @@ local function build()
 		b.Parent = panel
 		tabButtons[name] = b
 	end
-	local hint = label(panel, "TAB  switch     ESC  leave", 11, true, Theme.TEXT_DIM)
+	local hint = label(panel, "TAB  switch     ESC  leave", 12, true, Theme.TEXT_DIM)
 	hint.AnchorPoint = Vector2.new(1, 0)
 	hint.Position = UDim2.new(1, -20, 0, 92)
 

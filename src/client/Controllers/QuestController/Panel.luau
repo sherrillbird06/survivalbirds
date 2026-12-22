@@ -140,7 +140,7 @@ local function objectiveRow(parent: Instance, text: string, done: boolean, curre
 	local textLabel = label(
 		row,
 		text,
-		13,
+		15,
 		current,
 		if done then Theme.TEXT_DIM elseif current then Theme.TEXT else Theme.TEXT_DIM
 	)
@@ -162,7 +162,7 @@ local function keycap(parent: Instance, key: string, order: number)
 	padding.PaddingLeft = UDim.new(0, 5)
 	padding.PaddingRight = UDim.new(0, 5)
 	padding.Parent = cap
-	local text = label(cap, key, 11, true)
+	local text = label(cap, key, 12, true)
 	text.AutomaticSize = Enum.AutomaticSize.X
 	text.Size = UDim2.fromScale(0, 1)
 	cap.Parent = parent
@@ -181,7 +181,7 @@ local function hint(parent: Instance, key: string, text: string, order: number, 
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
 	keycap(row, key, 1)
-	label(row, text, 11, true, color).LayoutOrder = 2
+	label(row, text, 12, true, color).LayoutOrder = 2
 	row.Parent = parent
 end
 
@@ -214,14 +214,14 @@ local function details(container: Frame, model: ViewModel)
 	if model.tracked == quest.id then
 		statusText ..= "   ·   TRACKED"
 	end
-	line(container, statusText, 11, Theme.TEXT_DIM, true, 2)
-	line(container, quest.summary, 13, Theme.TEXT, false, 3)
+	line(container, statusText, 12, Theme.TEXT_DIM, true, 2)
+	line(container, quest.summary, 15, Theme.TEXT, false, 3)
 	if model.lockReason then
 		line(container, model.lockReason, 12, Theme.DANGER, true, 4)
 	end
 
 	spacer(container, 4, 10)
-	line(container, "OBJECTIVES", 11, Theme.TEXT_DIM, true, 11)
+	line(container, "OBJECTIVES", 12, Theme.TEXT_DIM, true, 11)
 	local state = row.state
 	for index, objective in quest.objectives do
 		local done = row.status == "Completed"
@@ -235,9 +235,9 @@ local function details(container: Frame, model: ViewModel)
 	end
 
 	spacer(container, 4, 40)
-	line(container, "REWARDS", 11, Theme.TEXT_DIM, true, 41)
+	line(container, "REWARDS", 12, Theme.TEXT_DIM, true, 41)
 	for index, text in rewardText(quest.rewards) do
-		line(container, text, 13, Theme.TEXT, true, 41 + index)
+		line(container, text, 15, Theme.TEXT, true, 41 + index)
 	end
 end
 
@@ -263,7 +263,7 @@ local function questList(container: ScrollingFrame, model: ViewModel, callbacks:
 			then Theme.ACCENT
 			elseif row.status == "Active" then Theme.TEXT
 			else Theme.TEXT_DIM
-		local status = label(button, STATUS_TEXT[row.status] or row.status, 9, true, statusColor)
+		local status = label(button, STATUS_TEXT[row.status] or row.status, 12, true, statusColor)
 		status.Position = UDim2.fromOffset(10, 5)
 		local title = label(
 			button,
@@ -398,7 +398,7 @@ function Panel.mount(parent: Instance, callbacks: Callbacks): Panel
 		clear(header)
 		line(header, string.upper(model.title), 12, Theme.TEXT_DIM, true, 1)
 		if model.bark then
-			line(header, `"{model.bark}"`, 13, Theme.TEXT_DIM, false, 2)
+			line(header, `"{model.bark}"`, 15, Theme.TEXT_DIM, false, 2)
 		end
 		questList(rows, model, callbacks)
 		details(info, model)

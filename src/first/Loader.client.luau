@@ -19,8 +19,8 @@ local FADE_SECONDS = 0.8
 local READY_ATTRIBUTE = "AG_ClientReady"
 
 local player = Players.LocalPlayer
-local started = os.clock()
 
+LoadingScreen.preload() -- Roblox's own screen stays up meanwhile
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 
 -- arriving by train: the teleport GUI carried where we're going
@@ -31,6 +31,7 @@ local travelled = type(data) == "table" and (data :: any).travelled == true
 
 local screen = LoadingScreen.build(place)
 screen.Parent = player:WaitForChild("PlayerGui")
+local started = os.clock() -- once it's on screen: the font wait doesn't count toward MIN_SECONDS
 if arriving then
 	arriving:Destroy()
 end

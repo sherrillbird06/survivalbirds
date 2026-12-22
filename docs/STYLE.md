@@ -36,9 +36,18 @@ The combat HUD uses near-white (236,236,230) on dark see-through backing, with 1
 
 ## Type
 
-- **Menus and labels:** Gotham SSm Medium/Bold, all caps for labels (Theme.FONT).
-- **Combat HUD and prompts:** Roboto Condensed, Medium for text and Bold for the big numbers
-  (HudStyle.FONT, FONT_BOLD).
+- **Menus, panels, boards and world labels:** PT Sans Regular/Bold, all caps for labels
+  (Theme.FONT, FONT_BOLD). Roblox chat uses it too. Creator Store font 12187606934; ReplicatedFirst/LoadingScreen keeps a
+  copy of the id and loads it before the first frame.
+- **HUD, prompts, numbers and the watch:** Jura SemiBold/Bold (Theme.HUD_FONT, HUD_FONT_BOLD).
+- **Sizes (at 900 px tall):** body text 15-16, caps labels 12-13, buttons 16; HUD ammo 30,
+  small HUD 14. Nothing under 12.
+- **Logo and area titles:** image lettering (tools/make_logo.py for the logo), never a text font
+  once imported.
+- **Static signs and graffiti:** baked textures, not fonts (docs/signs-to-bake.md lists those
+  still set in PT Sans). Boards whose words change at runtime stay SurfaceGui in PT Sans.
+- **Never:** Gotham/Montserrat, Oswald, Roboto Condensed, Source Sans, Special Elite, Permanent
+  Marker, Poppins, Fredoka, Bangers, Creepster, Stalinist One.
 - No damage numbers. Words stay short: one or two words on a prompt.
 
 ## HUD rules

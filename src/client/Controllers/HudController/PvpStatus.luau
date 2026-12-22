@@ -48,7 +48,7 @@ function PvpStatus.mount(gui: ScreenGui): ((dt: number) -> ())?
 		bar.Size = UDim2.new(0, 3, 1, 0)
 		bar.BorderSizePixel = 0
 		bar.Parent = panel
-		local text = Style.label(panel, "", 12, true)
+		local text = Style.label(panel, "", 14, true)
 		text.AnchorPoint = Vector2.new(0, 0.5)
 		text.Position = UDim2.fromScale(0, 0.5)
 		return panel, text, bar

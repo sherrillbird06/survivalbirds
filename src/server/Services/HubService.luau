@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Hub = require(Shared.Config.Hub)
+local Theme = require(Shared.Config.Theme)
 local HubLayout = require(Shared.Util.HubLayout)
 local Travel = require(Shared.Util.Travel)
 local Map = require(Shared.Config.Map)
@@ -73,7 +74,7 @@ local function piece(name: string, at: CFrame): Model?
 end
 
 -- Words painted or printed on a board: a thin invisible part in front of it carrying the text.
-local function boardText(at: CFrame, size: Vector2, text: string, color: Color3, font: Enum.Font)
+local function boardText(at: CFrame, size: Vector2, text: string, color: Color3)
 	local board = Instance.new("Part")
 	board.Name = "BoardText"
 	board.Anchored = true
@@ -94,7 +95,7 @@ local function boardText(at: CFrame, size: Vector2, text: string, color: Color3,
 	label.Position = UDim2.fromScale(0.04, 0.1)
 	label.Text = text
 	label.TextScaled = true
-	label.Font = font
+	label.FontFace = Theme.FONT_BOLD
 	label.TextColor3 = color
 	label.Parent = gui
 	gui.Parent = board
@@ -207,15 +208,13 @@ local function dress()
 		CFrame.lookAt((face * CFrame.new(0, 1.72, 0)).Position, (face * CFrame.new(0, 1.72, -1)).Position),
 		Vector2.new(2.2, 0.75),
 		"DANGER",
-		Color3.fromRGB(246, 240, 228),
-		Enum.Font.GothamBlack
+		Color3.fromRGB(246, 240, 228)
 	)
 	boardText(
 		CFrame.lookAt((face * CFrame.new(0, 0.75, 0)).Position, (face * CFrame.new(0, 0.75, -1)).Position),
 		Vector2.new(2.9, 0.5),
 		"KEEP OFF THE TRACK",
-		Color3.fromRGB(24, 24, 26),
-		Enum.Font.GothamBold
+		Color3.fromRGB(24, 24, 26)
 	)
 	piece("Barricade", CFrame.new(BARRICADE_X, -depth, 0) * CFrame.Angles(0, -math.pi / 2, 0))
 	piece("Stairwell", CFrame.new(L / 2 - 14, 0, -W / 2 + 9))
@@ -254,8 +253,7 @@ local function dress()
 				CFrame.lookAt(at, at - Vector3.zAxis * side),
 				Vector2.new(13.4, 2.2),
 				"HAVEN CROSS",
-				Color3.fromRGB(232, 228, 214),
-				Enum.Font.GothamBold
+				Color3.fromRGB(232, 228, 214)
 			)
 		end
 	end
@@ -264,8 +262,7 @@ local function dress()
 		CFrame.lookAt(plank, plank + Vector3.xAxis),
 		Vector2.new(5.6, 1.8),
 		"NO WAY THROUGH",
-		Color3.fromRGB(230, 214, 180),
-		Enum.Font.SpecialElite
+		Color3.fromRGB(230, 214, 180)
 	)
 end
 
@@ -476,7 +473,7 @@ local function stall(x: number, label: string)
 	text.Size = UDim2.fromScale(1, 1)
 	text.Text = label
 	text.TextScaled = true
-	text.Font = Enum.Font.SpecialElite
+	text.FontFace = Theme.FONT_BOLD
 	text.TextColor3 = Color3.fromRGB(230, 214, 180)
 	text.Parent = gui
 	gui.Parent = sign
@@ -537,7 +534,7 @@ local function enamelLine(
 	order: number,
 	text: string,
 	height: number,
-	font: Enum.Font,
+	font: Font,
 	size: number,
 	width: number?
 ): TextLabel
@@ -546,7 +543,7 @@ local function enamelLine(
 	label.LayoutOrder = order
 	label.Size = UDim2.new(width or 1, 0, 0, height)
 	label.Text = text
-	label.Font = font
+	label.FontFace = font
 	label.TextSize = size
 	label.TextWrapped = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
@@ -584,7 +581,7 @@ local function departuresBoard(): Part
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 6)
 	list.Parent = frame
-	enamelLine(frame, 1, "TRAINS · UP TOP", 46, Enum.Font.GothamBold, 40)
+	enamelLine(frame, 1, "TRAINS · UP TOP", 46, Theme.FONT_BOLD, 40)
 	local rule = Instance.new("Frame")
 	rule.LayoutOrder = 2
 	rule.Size = UDim2.new(1, 0, 0, 2)
@@ -601,8 +598,8 @@ local function departuresBoard(): Part
 		across.VerticalAlignment = Enum.VerticalAlignment.Center
 		across.SortOrder = Enum.SortOrder.LayoutOrder
 		across.Parent = line
-		enamelLine(line, 1, row.title, 46, Enum.Font.GothamBold, 21, 0.38)
-		local stops = enamelLine(line, 2, table.concat(row.stops, " · "), 46, Enum.Font.Gotham, 20, 0.62)
+		enamelLine(line, 1, row.title, 46, Theme.FONT_BOLD, 21, 0.38)
+		local stops = enamelLine(line, 2, table.concat(row.stops, " · "), 46, Theme.FONT, 20, 0.62)
 		local gap = Instance.new("UIPadding")
 		gap.PaddingLeft = UDim.new(0, 10)
 		gap.Parent = stops
@@ -924,8 +921,7 @@ local function build()
 		CFrame.lookAt(plateAt, plateAt + Vector3.zAxis),
 		Vector2.new(6.3, 1.4),
 		"STAIRS UP TO HAVEN",
-		ENAMEL_TEXT,
-		Enum.Font.GothamBold
+		ENAMEL_TEXT
 	)
 
 	-- spawn, clean air, no fighting
@@ -1015,8 +1011,7 @@ local function buildHatch()
 			CFrame.lookAt(sign, sign + shedAt.LookVector),
 			Vector2.new(5.8, 1.3),
 			"UNDERCROFT · DOWN",
-			Color3.fromRGB(230, 214, 180),
-			Enum.Font.SpecialElite
+			Color3.fromRGB(230, 214, 180)
 		)
 	end
 end

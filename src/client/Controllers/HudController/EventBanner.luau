@@ -34,7 +34,7 @@ function EventBanner.mount(gui: ScreenGui): ((dt: number) -> ())?
 	accent.BorderSizePixel = 0
 	accent.Parent = panel
 
-	local title = Style.label(panel, "", 11, true)
+	local title = Style.label(panel, "", 14, true)
 	title.AnchorPoint = Vector2.new(0.5, 0)
 	title.Position = UDim2.new(0.5, 0, 0, 8)
 	title.TextColor3 = Theme.ACCENT

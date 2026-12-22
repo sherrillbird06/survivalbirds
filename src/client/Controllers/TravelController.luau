@@ -84,11 +84,10 @@ local function buildBoard()
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = panel
 
-	label(panel, "THE UNDERCROFT LINE", 22, Theme.FONT_BOLD, Theme.ACCENT)
 	label(
 		panel,
 		`Pick a stop. The train leaves {Travel.DEPART_SECONDS} s after its first rider boards.`,
-		13,
+		15,
 		Theme.FONT,
 		Theme.TEXT_DIM
 	)
@@ -109,7 +108,7 @@ local function buildBoard()
 			local level = Radiation.districtLevelAt(gate.at) -- the district around the stop
 			button.Text = `    {gate.name} · {Radiation.describe(level)}`
 			button.TextXAlignment = Enum.TextXAlignment.Left
-			button.TextSize = 14
+			button.TextSize = 16
 			button.FontFace = Theme.FONT
 			button.TextColor3 = Theme.TEXT
 			button.Parent = panel

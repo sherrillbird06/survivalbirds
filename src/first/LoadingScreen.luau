@@ -5,12 +5,19 @@
 -- so leaving one place and arriving in the next read as one load.
 --
 -- It lives in ReplicatedFirst because it's on screen before anything else has replicated, so the
--- palette is Config/Theme's, copied here.
+-- palette and fonts are Config/Theme's, copied here.
 
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
-local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
-local FONT_BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
+local PT_SANS = 12187606934
+local FONT = Font.fromId(PT_SANS, Enum.FontWeight.Regular)
+local FONT_BOLD = Font.fromId(PT_SANS, Enum.FontWeight.Bold)
+-- The logo as image lettering (assets/export/ui/logo_aftergrowth.png, tools/make_logo.py). Put
+-- the imported image's id here; while it's empty the title is set in PT Sans.
+local LOGO_IMAGE = ""
+local LOGO_SIZE = Vector2.new(400, 62.5) -- the image's 1024 x 160
+local FONT_WAIT = 5 -- seconds; a font that won't download never holds the screen up
 local BACKGROUND = Color3.fromRGB(11, 11, 12)
 local TEXT_DIM = Color3.fromRGB(136, 136, 132)
 local ACCENT = Color3.fromRGB(196, 180, 150)
@@ -31,6 +38,77 @@ local function text(parent: Instance, name: string, font: Font, size: number, co
 	label.TextYAlignment = Enum.TextYAlignment.Top
 	label.Parent = parent
 	return label
+end
+
+-- The title in `group`, the menu's and this screen's: the logo image, or until it's imported the
+-- name in PT Sans with chips and scratches knocked out of it.
+function LoadingScreen.title(group: GuiObject)
+	if LOGO_IMAGE ~= "" then
+		local image = Instance.new("ImageLabel")
+		image.Name = "Title"
+		image.BackgroundTransparency = 1
+		image.AnchorPoint = Vector2.new(0, 0.5)
+		image.Position = UDim2.fromScale(0, 0.5)
+		image.Size = UDim2.fromOffset(LOGO_SIZE.X, LOGO_SIZE.Y)
+		image.Image = LOGO_IMAGE
+		image.Parent = group
+		return
+	end
+	local title = text(group, "Title", FONT_BOLD, 54, Color3.fromRGB(206, 203, 194))
+	title.Size = UDim2.fromScale(1, 1)
+	title.TextYAlignment = Enum.TextYAlignment.Center
+	title.Text = "AFTERGROWTH"
+	local rng = Random.new(7)
+	for _ = 1, 16 do
+		local chip = Instance.new("Frame")
+		chip.BorderSizePixel = 0
+		chip.BackgroundColor3 = BACKGROUND
+		chip.BackgroundTransparency = rng:NextNumber(0.1, 0.5)
+		chip.Position = UDim2.fromOffset(rng:NextNumber(0, 320), rng:NextNumber(10, 54))
+		chip.Size = UDim2.fromOffset(rng:NextNumber(3, 22), rng:NextNumber(1, 2))
+		chip.Rotation = rng:NextNumber(-25, 25)
+		chip.ZIndex = 2
+		chip.Parent = group
+	end
+end
+
+local function logo(parent: Instance)
+	local group = Instance.new("Frame")
+	group.Name = "Logo"
+	group.BackgroundTransparency = 1
+	group.Position = UDim2.fromOffset(62, 60)
+	group.Size = UDim2.fromOffset(LOGO_SIZE.X, 64)
+	group.Parent = parent
+	LoadingScreen.title(group)
+	local rule = Instance.new("Frame")
+	rule.BorderSizePixel = 0
+	rule.BackgroundColor3 = LINE
+	rule.BackgroundTransparency = 0.4
+	rule.Position = UDim2.fromOffset(66, 128)
+	rule.Size = UDim2.fromOffset(64, 1)
+	rule.Parent = parent
+end
+
+-- Waits (not for long) until PT Sans has downloaded, so the first frame isn't in fallback type.
+function LoadingScreen.preload()
+	local waiting = 0
+	for _, font in { FONT, FONT_BOLD } do
+		waiting += 1
+		task.spawn(function()
+			local params = Instance.new("GetTextBoundsParams")
+			params.Font = font
+			params.Text = "Ag"
+			params.Size = 16
+			pcall(function()
+				TextService:GetTextBoundsAsync(params)
+			end)
+			waiting -= 1
+		end)
+	end
+	local deadline = os.clock() + FONT_WAIT
+	while waiting > 0 and os.clock() < deadline do
+		task.wait()
+	end
 end
 
 -- A new screen (not parented): `place` is where you're going.
@@ -91,7 +169,7 @@ function LoadingScreen.build(place: string?): ScreenGui
 	placeLabel.Size = UDim2.fromOffset(560, 22)
 	placeLabel.Text = string.upper(place or "")
 
-	local status = text(foot, "Status", FONT, 12, TEXT_DIM)
+	local status = text(foot, "Status", FONT, 13, TEXT_DIM)
 	status.Position = UDim2.fromOffset(0, 26)
 	status.Size = UDim2.fromOffset(BAR_WIDTH, 16)
 	status.Text = "LOADING"

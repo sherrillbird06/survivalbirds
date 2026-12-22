@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Kit = require(script.Parent.Kit)
 
 local Landmarks = {}
@@ -315,7 +316,7 @@ function Landmarks.contestedWall(parent: Instance)
 			text.BackgroundTransparency = 1
 			text.Text = "CONTESTED ZONE · NO SAFE PASSAGE BEYOND THIS POINT"
 			text.TextColor3 = Color3.fromRGB(214, 206, 176)
-			text.Font = Enum.Font.GothamBlack
+			text.FontFace = Theme.FONT_BOLD
 			text.TextScaled = true
 			text.Parent = gui
 			gui.Parent = board
@@ -407,7 +408,7 @@ local function boardText(parent: Instance, at: CFrame, size: Vector2, text: stri
 	label.Position = UDim2.fromScale(0.05, 0.11)
 	label.Text = text
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Theme.FONT_BOLD
 	label.TextColor3 = Color3.fromRGB(232, 228, 214)
 	label.Parent = gui
 	gui.Parent = board

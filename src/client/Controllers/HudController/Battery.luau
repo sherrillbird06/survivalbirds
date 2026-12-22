@@ -20,7 +20,7 @@ function Battery.mount(gui: ScreenGui): ((dt: number) -> ())?
 	panel.AnchorPoint = Vector2.new(0, 1)
 	panel.Position = UDim2.new(0, 24, 1, -24)
 	panel.Visible = false
-	local label = Style.label(panel, "LIGHT", 11, true)
+	local label = Style.label(panel, "LIGHT", 14, true)
 	label.AnchorPoint = Vector2.new(0, 0.5)
 	label.Position = UDim2.new(0, 10, 0.5, 0)
 	local cells = {}
@@ -33,7 +33,7 @@ function Battery.mount(gui: ScreenGui): ((dt: number) -> ())?
 		cell.Parent = panel
 		cells[index] = cell
 	end
-	local percent = Style.label(panel, "", 11, true)
+	local percent = Style.label(panel, "", 14, true)
 	percent.AnchorPoint = Vector2.new(1, 0.5)
 	percent.Position = UDim2.new(1, -10, 0.5, 0)
 
