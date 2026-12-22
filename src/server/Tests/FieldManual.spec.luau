@@ -38,7 +38,7 @@ return function(t: Spec.T)
 	t.test("no line mentions a removed feature", function()
 		for _, section in FieldManual.SECTIONS do
 			for _, line in section.lines do
-				for _, word in { "parry", "block", "guard", "posture", "helicopter", "music" } do
+				for _, word in { "parry", "guard break", "posture", "helicopter", "music" } do
 					t.truthy(string.find(string.lower(line), word, 1, true) == nil, `{word}: {line}`)
 				end
 			end

@@ -33,6 +33,8 @@ local SECTIONS: { Section } = {
 			"Join up to make a party of four or fewer.",
 			"Expect other players to be in a zone when you arrive.",
 			"Drop crafting materials to share them with others.",
+			"Trade only crafting materials with other players.",
+			"Keep your guns and gear, because you cannot trade them.",
 		},
 	},
 	{
@@ -55,15 +57,27 @@ local SECTIONS: { Section } = {
 		},
 	},
 	{
-		title = "SNEAKING AND FIGHTING",
+		title = "GUNS",
+		lines = {
+			"Press R to reload.",
+			"Hold R to check your magazine.",
+			"Press R to clear a jam.",
+			"Take cover to survive gunfire.",
+			"Press Q or E to peek around corners.",
+		},
+	},
+	{
+		title = "MELEE",
+		lines = {
+			"Hold F to block a melee hit.",
+		},
+	},
+	{
+		title = "SNEAKING",
 		lines = {
 			"Crouch to move quietly.",
 			"Lie prone to move without a sound.",
 			"Press L to turn your flashlight off and stay hidden.",
-			"Press Q or E to peek around corners.",
-			"Take cover to survive gunfire.",
-			"Press R to clear a jam.",
-			"Hold R to check your magazine.",
 		},
 	},
 	{
