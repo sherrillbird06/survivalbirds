@@ -50,7 +50,7 @@ life size, so they hold up at 1024 px.
       `Tests/ZonePlants.spec`, `scripts/studio/place_zone_plants.luau`. It reads the terrain slot, since Wet mud and Silt
       bank share a base material
 - [x] 10. Full-density patch timed again, renders beside the photos, mesh check on every piece, check.sh, specs
-- [ ] 11. roblox-reviewer, CREDITS merged with the zone kit's, commit, export list, STOP
+- [x] 11. roblox-reviewer, CREDITS merged with the zone kit's, commit, export list, STOP. Owner approved the full kit for the test plot (2026-12-22)
 
 ## Measured for the rest
 
