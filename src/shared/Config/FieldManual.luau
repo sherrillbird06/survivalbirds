@@ -69,7 +69,7 @@ local SECTIONS: { Section } = {
 	{
 		title = "MELEE",
 		lines = {
-			"Hold F to block a melee hit.",
+			"Hold F, or L1 on a controller, to block melee hits from the front only.",
 		},
 	},
 	{

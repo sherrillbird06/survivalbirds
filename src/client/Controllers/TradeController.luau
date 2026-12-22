@@ -88,12 +88,12 @@ local function line(list: ScrollingFrame, label: string, detail: string, onClick
 	b.AutoButtonColor = onClick ~= nil
 	b.BackgroundColor3 = Color3.fromRGB(34, 33, 30)
 	b.BorderSizePixel = 0
-	b.Size = UDim2.new(1, -6, 0, 36)
+	b.Size = UDim2.new(1, -6, 0, 46)
 	b.Text = ""
-	local name = text(b, label, 13, true)
-	name.Position = UDim2.fromOffset(8, 3)
+	local name = text(b, label, 15, true)
+	name.Position = UDim2.fromOffset(8, 4)
 	local sub = text(b, detail, 15, false, Theme.TEXT_DIM)
-	sub.Position = UDim2.fromOffset(8, 19)
+	sub.Position = UDim2.fromOffset(8, 23)
 	if onClick then
 		b.Activated:Connect(onClick)
 	end
@@ -137,12 +137,7 @@ local function render()
 	end
 	local getting: { Types.TradeLine } = current.theirs or {}
 	for _, entry in getting do
-		line(
-			theirs,
-			`{entry.name}{if entry.count > 1 then ` x{entry.count}` else ""}`,
-			`{entry.rarity}  ·  gear score {entry.level}`,
-			nil
-		)
+		line(theirs, `{entry.name}{if entry.count > 1 then ` x{entry.count}` else ""}`, entry.rarity, nil)
 	end
 	local snapshot = InventoryController.getSnapshot()
 	if snapshot then

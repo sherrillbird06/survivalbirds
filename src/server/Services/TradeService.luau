@@ -58,7 +58,6 @@ local function describe(side: Side): { Types.TradeLine }
 				id = instanceId,
 				name = template.displayName,
 				rarity = roll.rarity,
-				level = roll.level,
 				count = roll.count or 1,
 			})
 		end
