@@ -23,7 +23,7 @@ def layout():
     out = []
     long = SEGMENTS * 20
     for i in range(-7, 8):
-        out.append(("Halt_Track_01", i * 20, 0, 0, 180 * (i % 2)))
+        out.append((f"Halt_Track_0{(1, 3, 2, 4)[i % 4]}", i * 20, 0, 0, 180 * (i // 4 % 2)))
     middle = EDGE + 6
     order = "4132131231213231231213213124"  # the striped slab marks each end; no two alike side by side
     for i in range(SEGMENTS * 4):
@@ -32,7 +32,7 @@ def layout():
     for i in range(SEGMENTS * 2):
         out.append((f"Halt_Trestle_0{(1, 2, 2, 1, 2, 1, 1)[i % 7]}", -long / 2 + 5 + i * 10, middle, 0, 180 * (i % 2)))
     for i in range(SEGMENTS):
-        out.append((f"Halt_Fence_0{(1, 3, 1, 1, 3, 2, 1)[i]}", -long / 2 + 10 + i * 20, EDGE + 11.6, HIGH, 0))
+        out.append((f"Halt_Fence_0{(1, 3, 4, 1, 4, 2, 1)[i]}", -long / 2 + 10 + i * 20, EDGE + 11.6, HIGH, 0))
     for side, turn in ((-1, -90), (1, 90)):  # two flights side by side at each end
         for y in (3.3, 8.4):
             out.append(("Halt_Steps_01", side * (long / 2 + 7.36), EDGE + y, 0, turn))
@@ -130,7 +130,7 @@ def scene(night):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = os.path.join(S.ROOT, "assets", "blender")
     kit = {}
-    for file in ("Weeds", "Trees", "Halt_Platform", "Halt_Shelter", "Halt_Trim"):
+    for file in ("Weeds", "Trees", "Halt_Platform", "Halt_Shelter", "Halt_Track", "Halt_Trim"):
         with bpy.data.libraries.load(os.path.join(root, f"Zone_{file}.blend")) as (source, into):
             into.objects = list(source.objects)
         kit.update({o.name: o for o in into.objects if o and o.type == "MESH"})
@@ -149,7 +149,6 @@ def scene(night):
     meadow = tiled(bpy, E, S, "RuderalMeadow", tint=TINTS["RuderalMeadow"])
     sheet("Meadow", -600, 600, -600, 600, -0.02, meadow)
     sheet("Trampled", -84, 84, EDGE, EDGE + 13, 0.0, tiled(bpy, E, S, "Trampled"))
-    sheet("Ballast", -150, 150, -7.5, EDGE + 1.0, 0.02, tiled(bpy, E, S, "Ballast"))
     # the palette's strip: every material, dry in the near row and its wet twin behind
     for i, name in enumerate(GROUND):
         for wet in (False, True):

@@ -10,28 +10,33 @@ local ZoneKit = {}
 ZoneKit.PIECES = table.freeze({
 	Halt_Board_01 = {
 		sheet = "Halt_Trim",
-		middle = Vector3.new(0.0000, 4.6750, 0.0000),
-		size = Vector3.new(9.1000, 9.3500, 0.8400),
+		middle = Vector3.new(0.0000, 4.6555, 0.0000),
+		size = Vector3.new(9.6200, 9.3110, 0.8400),
 	},
 	Halt_Fence_01 = {
 		sheet = "Halt_Trim",
-		middle = Vector3.new(0.2067, 1.9638, -0.0111),
-		size = Vector3.new(20.0985, 4.7321, 0.6299),
+		middle = Vector3.new(0.1721, 1.9694, -0.0644),
+		size = Vector3.new(20.1202, 4.7508, 0.8674),
 	},
 	Halt_Fence_02 = {
 		sheet = "Halt_Trim",
-		middle = Vector3.new(0.2008, 1.9623, -0.0701),
-		size = Vector3.new(20.0868, 4.7306, 0.7849),
+		middle = Vector3.new(0.1736, 1.9676, -0.0022),
+		size = Vector3.new(20.1232, 4.7553, 0.8988),
 	},
 	Halt_Fence_03 = {
 		sheet = "Halt_Trim",
-		middle = Vector3.new(0.1916, 1.9630, 0.0503),
-		size = Vector3.new(20.0684, 4.7346, 0.7306),
+		middle = Vector3.new(0.2056, 1.9683, 2.2396),
+		size = Vector3.new(20.1871, 4.7547, 5.1334),
+	},
+	Halt_Fence_04 = {
+		sheet = "Halt_Trim",
+		middle = Vector3.new(0.2382, 1.9694, 0.0897),
+		size = Vector3.new(20.2549, 4.7531, 0.8342),
 	},
 	Halt_KmPost_01 = {
 		sheet = "Halt_Trim",
-		middle = Vector3.new(-0.1150, 3.5760, 0.0000),
-		size = Vector3.new(1.2251, 8.7473, 1.7000),
+		middle = Vector3.new(-0.1561, 3.5899, 0.0000),
+		size = Vector3.new(1.1664, 8.7797, 1.7697),
 	},
 	Halt_Lamp_01 = {
 		sheet = "Halt_Trim",
@@ -65,8 +70,8 @@ ZoneKit.PIECES = table.freeze({
 	},
 	Halt_StairRail_01 = {
 		sheet = "Halt_Trim",
-		middle = Vector3.new(-0.0033, 4.3645, 3.6327),
-		size = Vector3.new(0.5614, 9.5274, 8.5100),
+		middle = Vector3.new(-0.0029, 4.3713, 3.6794),
+		size = Vector3.new(0.5365, 9.5497, 8.5555),
 	},
 	Halt_Steps_01 = {
 		sheet = "Halt_Platform",
@@ -74,9 +79,24 @@ ZoneKit.PIECES = table.freeze({
 		size = Vector3.new(4.9616, 4.9713, 7.6730),
 	},
 	Halt_Track_01 = {
-		sheet = "Halt_Trim",
-		middle = Vector3.new(0.0000, 0.3189, 0.0419),
-		size = Vector3.new(19.9800, 1.1623, 9.8751),
+		sheet = "Halt_Track",
+		middle = Vector3.new(0.0033, 0.1651, -0.0003),
+		size = Vector3.new(20.4229, 1.4698, 13.2058),
+	},
+	Halt_Track_02 = {
+		sheet = "Halt_Track",
+		middle = Vector3.new(-0.0061, 0.2200, 0.0003),
+		size = Vector3.new(20.4203, 1.3600, 13.2090),
+	},
+	Halt_Track_03 = {
+		sheet = "Halt_Track",
+		middle = Vector3.new(0.0036, 0.2225, -0.0021),
+		size = Vector3.new(20.4132, 1.3549, 13.2058),
+	},
+	Halt_Track_04 = {
+		sheet = "Halt_Track",
+		middle = Vector3.new(-0.0033, 0.1879, 0.0003),
+		size = Vector3.new(20.4229, 1.4243, 13.2058),
 	},
 	Halt_Trestle_01 = {
 		sheet = "Halt_Platform",
@@ -156,13 +176,34 @@ ZoneKit.PIECES = table.freeze({
 } :: { [string]: Piece })
 -- </generated>
 
+-- The one railway for every zone's halt, and for the train that will run on it. The track the Undercroft
+-- (HubService) and the Rail Yard (MapService/Regions) stand on is older, narrower and not to this yet.
+-- Track lies along a piece's x with its middle at z = 0. Every piece is straight and true at its ends, so any
+-- one follows any other, turned end for end or not. Heights are over the rail head, except `railHead`
+-- itself, which is over the point a piece is placed by. assets/blender/scripts/check_track.py measures the meshes.
+ZoneKit.TRACK = table.freeze({
+	gauge = 5.43, -- 1,520 mm between the rails' inner faces
+	segment = 20,
+	railHead = 0.9,
+	car = Vector3.new(68.6, 13, 9.5), -- 81-717: long, from the rail head to the roof, wide
+	wheelDiameter = 2.79, -- 780 mm
+	doorSill = 4.1, -- ours: no source found gives the real one; this is a small step up from the platform
+	platformEdge = 5.05, -- from the middle of the track; keep a moving car's sideways sway under 0.1
+	platformHigh = 3.9, -- a metro's is 1,100 mm
+	platformLow = 0.7, -- steps at the car's doors make up the rest
+	doorStep = 0.7, -- the tallest of those steps
+})
+
 -- The mesh itself doesn't collide: COLLIDERS stands in for it, or it is too small to matter.
 ZoneKit.NO_COLLIDE = table.freeze({
 	Halt_Board_01 = true,
-	Halt_Track_01 = true,
+	Halt_Track_01 = true, -- its stones and spikes would trip a player; the rails have boxes
+	Halt_Track_02 = true,
+	Halt_Track_03 = true,
+	Halt_Track_04 = true,
 	Halt_Lamp_01 = true,
 	Halt_Lamp_Bulb = true,
-	Halt_Fence_03 = true, -- one panel is gone, and you can walk through
+	Halt_Fence_03 = true, -- one panel has swung open, and you can walk through
 	Halt_KmPost_01 = true,
 	Halt_Trestle_01 = true, -- open between its columns
 	Halt_Trestle_02 = true,
@@ -188,25 +229,33 @@ local SLAB: { Collider } = {
 	{ size = Vector3.new(5, 0.5, 0.4), at = Vector3.new(0, -0.25, -5.8) },
 }
 
+-- Two rails, and the bed between and beside them: its stone stands about a fifth of a stud proud.
+local RAILS: { Collider } = {
+	{ size = Vector3.new(20, 0.9, 0.25), at = Vector3.new(0, 0.45, 2.84), material = Enum.Material.Metal },
+	{ size = Vector3.new(20, 0.9, 0.25), at = Vector3.new(0, 0.45, -2.84), material = Enum.Material.Metal },
+	{ size = Vector3.new(20, 0.5, 11), at = Vector3.new(0, -0.05, 0), material = Enum.Material.Pebble },
+}
+
 -- Invisible boxes `place` puts down with a piece: size, middle from the point it was
 -- modelled from, and what a hit on it throws up (concrete unless it says).
 ZoneKit.COLLIDERS = table.freeze({
 	Halt_Board_01 = {
-		{ size = Vector3.new(8.9, 6.1, 0.3), at = Vector3.new(0, 5.85, 0), material = Enum.Material.Metal },
+		{ size = Vector3.new(8.1, 6.3, 0.35), at = Vector3.new(0, 5.8, 0), material = Enum.Material.Metal },
 		{
-			size = Vector3.new(0.35, 2.8, 0.35),
-			at = Vector3.new(4.08, 1.4, 0),
+			size = Vector3.new(0.35, 9.3, 0.35),
+			at = Vector3.new(4.39, 4.65, 0),
 			material = Enum.Material.Metal,
 		},
 		{
-			size = Vector3.new(0.35, 2.8, 0.35),
-			at = Vector3.new(-4.08, 1.4, 0),
+			size = Vector3.new(0.35, 9.3, 0.35),
+			at = Vector3.new(-4.39, 4.65, 0),
 			material = Enum.Material.Metal,
 		},
 	},
 	Halt_Fence_03 = {
 		{ size = Vector3.new(5.6, 4.7, 0.6), at = Vector3.new(7.5, 1.96, 0) },
 		{ size = Vector3.new(10.3, 4.7, 0.6), at = Vector3.new(-4.85, 1.96, 0) },
+		{ size = Vector3.new(0.5, 3.6, 4.4), at = Vector3.new(0.12, 2.05, 2.35) }, -- the torn panel, out over the drop
 	},
 	Halt_KmPost_01 = {
 		{ size = Vector3.new(0.6, 8, 0.5), at = Vector3.new(-0.06, 4, 0) },
@@ -234,18 +283,10 @@ ZoneKit.COLLIDERS = table.freeze({
 		{ size = Vector3.new(0.6, 7.4, 0.6), at = Vector3.new(0, 3.7, 0.6) }, -- the stub it is strapped to
 		{ size = Vector3.new(1.8, 1.1, 2), at = Vector3.new(-1.12, 0.55, 0), material = Enum.Material.Wood }, -- the battery's box
 	},
-	Halt_Track_01 = {
-		{
-			size = Vector3.new(20, 0.9, 0.3),
-			at = Vector3.new(0, 0.45, 2.845),
-			material = Enum.Material.Metal,
-		},
-		{
-			size = Vector3.new(20, 0.9, 0.3),
-			at = Vector3.new(0, 0.45, -2.845),
-			material = Enum.Material.Metal,
-		},
-	},
+	Halt_Track_01 = RAILS,
+	Halt_Track_02 = RAILS,
+	Halt_Track_03 = RAILS,
+	Halt_Track_04 = RAILS,
 	Tree_Birch_01 = {
 		{ size = Vector3.new(2, 24, 2), at = Vector3.new(0, 12, 0), material = Enum.Material.Wood },
 	},
@@ -258,6 +299,7 @@ ZoneKit.SEE_THROUGH = table.freeze({
 	Halt_Fence_01 = true,
 	Halt_Fence_02 = true,
 	Halt_Fence_03 = true,
+	Halt_Fence_04 = true,
 	Halt_StairRail_01 = true,
 } :: { [string]: boolean })
 

@@ -4,7 +4,7 @@ is its own shaped part (part_lib), and the kit's pieces are put together from th
     blender -b --factory-startup --python assets/blender/scripts/build_halt.py -- parts [name ...]
     blender -b --factory-startup --python assets/blender/scripts/build_halt.py -- pieces
 
-`parts` sculpts and bakes (build/o0/parts, about half a minute each); `pieces` packs the three atlases,
+`parts` sculpts and bakes (build/o0/parts, about half a minute each); `pieces` packs the four atlases,
 writes assets/export/Zone_Kit/halt and assets/blender/Zone_Halt_*.blend, and prints every piece's parts.
 
 Measured from the photos in docs/references/zones/kit (1 stud = 0.28 m):
@@ -15,8 +15,9 @@ Measured from the photos in docs/references/zones/kit (1 stud = 0.28 m):
   steps                     halt_63km, near flight         8 treads, 0.15 m     8 x 0.533, going 0.92
   two flights abreast       halt_63km                      1.4 m each           4.90 each
   fence post                halt_63km, by the steps        1.2 m, capped        4.30 x 0.44
-  fence panel               halt_63km, second panel        10 balusters, a gap  10, pitch 0.45
-                                                           as wide as a bar     bar 0.25
+  fence panel, one casting  halt_63km, by the steps        9 bars, gap = bar,   4.44 x 3.20, 9 bars,
+                                                           wider end bars       end bars 0.32
+  gauge                     GOST 9238, all of the USSR     1,520 mm             5.43
   name board over table     halt_117km                     0.42 of its height   1.55 over 3.80
   board posts               halt_117km                     80-90 mm square      0.32
   sleepers                  halt_5km, GOST 78              2.7 m, 0.55 m apart  9.60, 2.00 apart
@@ -30,6 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import bmesh
 import bpy
 import numpy as np
 import part_lib as L
@@ -76,6 +78,17 @@ def spots(co, places, reach):
         below = z - co[:, 2]
         out = np.maximum(out, np.exp(-((side / 0.20) ** 2)) * step(-0.12, 0.0, below) * np.clip(1 - below / reach, 0, 1))
     return out
+
+
+def weeps_from(co, places, reach):
+    """The same, gathering slowly and breaking into threads: a lug's rust is no stencil."""
+    thread = 0.35 + 0.65 * step(-0.25, 0.35, L.E.fractal(co + 5.1, (7.0, 7.0, 0.7), 3))
+    out = np.zeros(len(co))
+    for x, y, z in places:
+        side = np.hypot(co[:, 0] - x, co[:, 1] - y)
+        below = z - co[:, 2]
+        out = np.maximum(out, np.exp(-((side / (0.13 + 0.05 * np.clip(below, 0, 1))) ** 2)) * step(-0.10, 0.30, below) * np.clip(1 - below / reach, 0, 1))
+    return out * thread
 
 
 def concrete(**k):
@@ -276,63 +289,182 @@ part("Stringer", concrete(one="#A39D8E"), stringer_base, tris=900, arris=0.045, 
 
 # --- The fence, cast in concrete ------------------------------------------------------------------------
 
-CREAM = "#A89E82"
+CREAM, DARK_BLUE = "#B0A587", "#3E4448"
+CAST = dict(one=CREAM, lumps=0.45, grain=1.0)
+PANEL, PANEL_TALL, STILE, BOTTOM_RAIL, TOP_RAIL = 4.44, 3.20, 0.32, 0.40, 0.36
 
 
-def post_base(bm):
-    box(bm, (-0.22, -0.22, -0.4), (0.22, 0.22, 4.08), 0.045, axis="z")
-    for lo, hi, z0, z1 in ((0.28, 0.28, 4.05, 4.20), (0.24, 0.24, 4.18, 4.26), (0.15, 0.15, 4.24, 4.33)):
-        box(bm, (-lo, -lo, z0), (hi, hi, z1), 0.03, axis="z")
+def near(co, cuts, reach):
+    """1 in and at a break, 0 further off than about `reach`: paint lets go from the edge of a wound."""
+    out = np.zeros(len(co))
+    for centre, radii in cuts:
+        off = np.linalg.norm((co - centre) / (np.asarray(radii) + reach), axis=1)
+        out = np.maximum(out, 1 - step(0.45, 1.0, off))
+    return out
 
 
-def post_paint(seed):
+def bar_places(count, width, half, wide=None):
+    """Bars with a gap as wide as a bar between them -> [(x, half width)]; `wide` = one cast double."""
+    gap = (2 * half - count * width) / (count + 1)
+    out = [(-half + gap * (i + 1) + width * (i + 0.5), width / 2) for i in range(count)]
+    if wide is not None:
+        (a, h), (b, _) = out[wide], out[wide + 1]
+        out[wide : wide + 2] = [((a + b) / 2, (b - a) / 2 + h)]
+    return out
+
+
+def panel_base(bars, lost=None, right=PANEL / 2, slope=0.0, half=PANEL / 2, tall=PANEL_TALL):
+    """A panel cast in one: stiles, rails, bars set back from the face. lost = {bar: (stub's top, the
+    hanging stub's foot)}; `right` = where a torn panel ends; `slope` shears it to run down a stair."""
+    lost = lost or {}
+
+    def base(bm):
+        whole = right >= half
+        box(bm, (-half, -0.13, 0), (-half + STILE, 0.13, tall), 0.03, axis="z")
+        if whole:
+            box(bm, (half - STILE, -0.13, 0), (half, 0.13, tall), 0.03, axis="z")
+        box(bm, (-half + 0.1, -0.13, 0), ((half if whole else right) - 0.1, 0.13, BOTTOM_RAIL), 0.035)
+        box(bm, (-half + 0.1, -0.13, tall - TOP_RAIL), ((half if whole else right - 0.7) - 0.1, 0.13, tall), 0.045)
+        for i, (x, w) in enumerate(bars):
+            if x > right - 0.2:
+                continue
+            low, high = lost.get(i, (None, None))
+            if low is None:
+                box(bm, (x - w, -0.09, 0.3), (x + w, 0.09, tall - 0.25), 0.032, axis="z")
+            else:
+                box(bm, (x - w, -0.09, 0.3), (x + w, 0.09, low), 0.032, axis="z")
+                box(bm, (x - w, -0.09, high), (x + w, 0.09, tall - 0.25), 0.032, axis="z")
+        if slope:
+            for v in bm.verts:
+                v.co.z += slope * v.co.x
+
+    return base
+
+
+def ends_of(bars, lost, w=0.105):
+    """A broken bar snaps ragged and on the slant, never square."""
+    out = []
+    for i, (low, high) in lost.items():
+        x = bars[i][0]
+        out += [((x + (0.05, -0.06)[i % 2], -0.03, low + 0.05), (w * 1.3, 0.13, 0.13)), ((x - (0.05, -0.05)[i % 2], 0.04, high - 0.05), (w * 1.3, 0.13, 0.12))]
+    return out
+
+
+def rods_of(bars, lost, bent):
+    """The bar's one steel rod outlives the concrete: bent = {bar: [(x, y, z) offsets]} or None = cut."""
+    out = []
+    for i, (low, high) in lost.items():
+        x, way = bars[i][0], bent.get(i)
+        if way is None:
+            out.append(bar([(x, 0, low - 0.3), (x + 0.02, -0.01, low + 0.12), (x + 0.10, -0.06, low + 0.30)], 0.026, 5))
+        elif way == "through":
+            middle = (low + high) / 2
+            out.append(bar([(x, 0, low - 0.3), (x, 0, low + 0.1), (x + 0.07, -0.14, middle), (x + 0.02, -0.03, high - 0.1), (x, 0, high + 0.3)], 0.026, 5, 2))
+        else:
+            out.append(bar([(x, 0, low - 0.3), (x, 0, low + 0.05)] + [(x + a, b, low + c) for a, b, c in way], 0.026, 5, 2))
+    return out
+
+
+def cast_paint(cuts, seed, tall=PANEL_TALL, slope=0.0, weeps=(), front=None):
+    """Lost where water stands (the rails' tops), where it splashes (the foot) and round every wound."""
+
     def paint(co, n):
-        z = co[:, 2]
-        front = (n[:, 1] < -0.6) & (z < 4.0)
-        hold = 0.62 + 0.22 * soft(co, 0.9, seed, 3) - 0.45 * np.exp(-np.clip(z, 0, None) / 0.5)
-        return dict(one=np.where(front, 0, hold), two=np.where(front, hold, 0), damp=np.clip(runs(co, n, 0.7) + 0.7 * np.exp(-np.clip(z, 0, None) / 0.5), 0, 1), rust=spots(co, [(-0.2, -0.2, 2.4)] if seed == 2 else [], 1.6))
+        z = co[:, 2] - slope * co[:, 0]
+        foot = np.exp(-np.clip(z, 0, None) / 0.22)
+        top = np.clip(n[:, 2], 0, 1) * step(-0.25, 0.3, soft(co, 0.9, seed + 4, 3))
+        weather = step(0.05, 0.45, soft(co, 1.1, seed + 2, 4)) * (0.35 + 0.65 * (np.abs(n[:, 1]) > 0.6))  # sun-struck faces craze first
+        hold = 0.90 + 0.12 * soft(co, 0.7, seed, 3) - 0.45 * foot - 0.48 * top - 0.34 * weather - 0.75 * near(co, cuts, 0.17)
+        made = dict(damp=np.clip(runs(co, n, 0.9) + 0.6 * foot + 0.35 * step(0.6, 0.0, tall - z) * runs(co, n), 0, 1), rust=weeps_from(co, weeps, 1.5), soot=0.25 * foot)
+        if front is None:
+            return dict(one=hold, **made)
+        dark = (n[:, 1] < -0.6) & (z < front)
+        return dict(one=np.where(dark, 0, hold), two=np.where(dark, hold, 0), **made)
 
     return paint
 
 
-for i, (cuts, extra) in enumerate((
-    ([((0.24, -0.2, 0.3), (0.13, 0.14, 0.5)), ((-0.25, 0.24, 4.12), (0.14, 0.12, 0.12))], ()),
-    ([((-0.24, -0.24, 1.9), (0.17, 0.17, 0.9)), ((0.26, 0.2, 4.15), (0.2, 0.2, 0.16))], [(cage(-0.14, -0.14, 1.1, 2.7, 0.2), RUST)]),
-    ([((0.2, 0.24, 2.9), (0.12, 0.12, 0.4)), ((-0.22, -0.2, 0.1), (0.15, 0.14, 0.35)), ((0.26, -0.26, 4.14), (0.12, 0.12, 0.1))], ()),
-)):
-    part(f"FencePost{i + 1}", concrete(one=CREAM, two="#44473F"), post_base, tris=420, voxel=0.024, arris=0.03, cuts=cuts, paint=post_paint(i + 1), extras=extra,
-         warp=lambda co, i=i: co + np.stack([0.012 * (i - 1) * co[:, 2], 0.008 * np.sin(co[:, 2] * 0.8 + i), 0 * co[:, 0]], axis=1),
-         moss=lambda co, n: 0.45 * np.clip(n[:, 2], 0, 1) + 0.3 * np.exp(-np.clip(co[:, 2], 0, None) / 0.3))
+def cast_moss(slope=0.0):
+    return lambda co, n: 0.42 * np.clip(n[:, 2], 0, 1) * step(-0.1, 0.4, soft(co, 1.3, 9, 3)) + 0.30 * np.exp(-np.clip(co[:, 2] - slope * co[:, 0], 0, None) / 0.2)
 
 
-def panel_paint(seed, hold=0.64):
-    return lambda co, n: dict(one=hold + 0.24 * soft(co, 1.1, seed, 3) - 0.10 * (n[:, 2] > 0.6), damp=runs(co, n, 0.8))
+NINE = bar_places(9, 0.21, PANEL / 2 - STILE)
+DOUBLE = bar_places(9, 0.21, PANEL / 2 - STILE, wide=5)  # the photo's second panel has one
 
 
-for i, cuts in enumerate((
-    [((0.4, -0.16, 0.16), (0.5, 0.10, 0.10)), ((-1.7, 0.15, -0.15), (0.3, 0.1, 0.1))],
-    [((-0.9, -0.15, 0.17), (0.25, 0.09, 0.08)), ((1.3, 0.14, 0.16), (0.6, 0.10, 0.12))],
-    [((1.8, -0.15, -0.16), (0.45, 0.12, 0.12)), ((-0.2, 0.16, 0.16), (0.2, 0.08, 0.08))],
-)):
-    part(f"FenceRail{i + 1}", concrete(one=CREAM), lambda bm: box(bm, (-2.34, -0.15, -0.16), (2.34, 0.15, 0.16), 0.035), tris=300, voxel=0.024, arris=0.028, cuts=cuts,
-         paint=panel_paint(i + 20), warp=lambda co, i=i: co - np.stack([0 * co[:, 0], 0.01 * np.sin(co[:, 0] + i), 0.02 * np.cos(co[:, 0] * 0.65)], axis=1),
-         extras=[(bar([(0.0, -0.10, 0.10), (0.85, -0.10, 0.10)], 0.022, 4), RUST)] if i == 0 else (), moss=lambda co, n: 0.40 * np.clip(n[:, 2], 0, 1))
+def sag(at, depth, reach, height=PANEL_TALL):
+    """A cracked top rail hangs in a V from the two ends that still hold."""
+    return lambda co: co - np.stack([0 * co[:, 0], 0 * co[:, 0], depth * np.clip(1 - np.abs(co[:, 0] - at) / reach, 0, 1) * step(0.45, 0.95, co[:, 2] / height)], axis=1)
 
-for i, cuts in enumerate((
-    [((0.13, -0.09, 1.9), (0.06, 0.07, 0.3))],
-    [((-0.13, -0.09, 0.7), (0.08, 0.08, 0.35)), ((0.12, 0.09, 2.2), (0.05, 0.06, 0.2))],
-    [((0.12, 0.08, 1.2), (0.07, 0.07, 0.5))],
-    [((-0.12, -0.1, 2.0), (0.10, 0.09, 0.22)), ((0.13, -0.08, 0.4), (0.05, 0.06, 0.25))],
-    [],
-)):
-    part(f"Baluster{i + 1}", concrete(one=CREAM), lambda bm: box(bm, (-0.125, -0.085, 0), (0.125, 0.085, 2.72), 0.03, axis="z"), tris=150, voxel=0.02, arris=0.022, cuts=cuts,
-         paint=panel_paint(i + 30, 0.60), warp=lambda co, i=i: co + np.stack([0.012 * np.sin(co[:, 2] * 1.1 + i * 2), 0.010 * np.sin(co[:, 2] * 0.9 + i), 0 * co[:, 0]], axis=1),
-         extras=[(bar([(-0.075, -0.05, 0.35), (-0.078, -0.05, 0.7), (-0.075, -0.05, 1.05)], 0.03, 5), RUST)] if i == 1 else ())
 
-for name, top, bend_ in (("Stub1", 0.85, (0.35, -0.25)), ("Stub2", 0.45, (-0.2, 0.4))):  # what is left of a broken bar
-    part(name, concrete(one=CREAM), lambda bm, top=top: box(bm, (-0.125, -0.085, 0), (0.125, 0.085, top), 0.03, axis="z"), tris=130, voxel=0.02, arris=0.022,
-         cuts=[((0.03, 0.0, top + 0.02), (0.2, 0.16, 0.16)), ((-0.1, 0.05, top - 0.12), (0.12, 0.1, 0.14))], paint=panel_paint(40, 0.5),
-         extras=[(bar([(0, 0, 0.1), (0, 0, top), (bend_[0] * 0.3, bend_[1] * 0.3, top + 0.35), (bend_[0], bend_[1], top + 0.62)], 0.026, 5), RUST)])
+def twist(amount, seed):
+    """Set crooked in its mould: a bow out of the plane and a slight racking."""
+    return lambda co: co + np.stack([amount * 0.6 * (co[:, 2] / PANEL_TALL - 0.5), amount * (np.sin(co[:, 0] * 0.7 + seed) * co[:, 2] / PANEL_TALL), 0 * co[:, 0]], axis=1)
+
+
+# name: bars, lost bars, their rods, breaks, rods laid bare in the rails, cracks, warp, torn end
+PANELS = {
+    "Panel1": (NINE, {}, {}, [((-1.15, -0.13, 3.20), (0.42, 0.10, 0.10)), ((1.95, -0.14, 0.02), (0.42, 0.12, 0.20)), ((NINE[6][0] + 0.1, -0.09, 1.7), (0.05, 0.05, 0.32))],
+               [], [((-2.2, -0.13, 1.15), (-1.9, -0.13, 1.0)), ((0.3, -0.13, 0.4), (0.42, -0.13, 0.0))], twist(0.035, 0.4), PANEL / 2),
+    "Panel2": (NINE, {3: (1.25, 2.55), 4: (0.72, 2.75)}, {3: "through", 4: [(0.05, -0.10, 0.45), (0.28, -0.30, 0.85), (0.55, -0.42, 0.95)]},
+               [((2.2, -0.12, 3.18), (0.22, 0.16, 0.20)), ((-0.3, 0.13, 0.40), (0.5, 0.08, 0.10))],
+               [], [((-0.2, -0.13, 2.84), (-0.05, -0.13, 3.2)), ((NINE[4][0], -0.13, 0.4), (0.3, -0.13, 0.0))], twist(-0.045, 1.2), PANEL / 2),
+    "Panel3": (DOUBLE, {1: (0.50, 2.70)}, {}, [((0.9, -0.14, 0.05), (0.75, 0.13, 0.17)), ((-2.2, 0.1, 3.2), (0.2, 0.2, 0.14)), ((DOUBLE[5][0], -0.1, 2.3), (0.16, 0.05, 0.22))],
+               [[(0.05, -0.075, 0.09), (0.9, -0.085, 0.10), (1.75, -0.075, 0.09)]], [((-1.0, -0.13, 3.2), (-0.9, -0.13, 2.84)), ((2.2, -0.13, 1.9), (1.92, -0.13, 1.7))], twist(0.03, 2.0), PANEL / 2),
+    "Panel4": (NINE, {2: (1.9, 2.72), 3: (0.95, 2.80), 4: (0.60, 2.80), 5: (1.35, 2.78)},
+               {2: "through", 3: [(0.02, 0.12, 0.35), (-0.12, 0.40, 0.75), (-0.42, 0.52, 0.80)], 4: [(0.0, -0.05, 0.5), (0.10, -0.20, 1.0), (0.38, -0.34, 1.25), (0.62, -0.32, 1.05)]},
+               [((-0.12, 0.0, 3.05), (0.17, 0.22, 0.30)), ((1.2, -0.13, 3.2), (0.3, 0.1, 0.12)), ((-1.6, -0.13, 0.02), (0.4, 0.12, 0.16))],
+               [[(-0.75, -0.04, 3.08), (-0.12, -0.04, 3.05), (0.5, -0.04, 3.08)], [(-0.7, 0.05, 2.94), (-0.12, 0.06, 2.90), (0.45, 0.05, 2.94)]],
+               [((-0.35, -0.13, 3.2), (-0.5, -0.13, 2.84)), ((-2.2, -0.13, 0.5), (-1.9, -0.13, 0.3))], sag(-0.12, 0.42, 2.0), PANEL / 2),
+    "Panel5": (NINE, {5: (1.65, 2.62), 6: (0.65, 3.0)}, {5: "through", 6: [(0.04, 0.10, 0.3), (0.20, 0.32, 0.62)]}, [((0.95, 0.0, 3.05), (0.30, 0.24, 0.32)), ((1.72, 0.0, 0.2), (0.34, 0.24, 0.34)), ((-1.2, -0.13, 3.2), (0.35, 0.1, 0.1))],
+               [[(0.4, -0.04, 3.08), (0.95, -0.04, 3.08), (1.30, 0.06, 3.02), (1.62, 0.22, 2.80)], [(0.4, 0.05, 2.94), (0.9, 0.05, 2.94), (1.18, 0.0, 2.86)], [(1.2, 0.0, 0.2), (1.75, 0.0, 0.2), (2.05, -0.10, 0.12), (2.25, -0.26, 0.14)]],
+               [((-0.6, -0.13, 0.4), (-0.75, -0.13, 0.0))], twist(0.05, 0.2), 1.75),
+    "Panel6": (NINE, {}, {}, [((0.55, 0.12, 3.18), (0.55, 0.10, 0.12)), ((-2.2, -0.13, 0.05), (0.24, 0.14, 0.32)), ((NINE[2][0] - 0.1, -0.08, 2.2), (0.05, 0.06, 0.22)), ((NINE[7][0] + 0.1, 0.08, 1.0), (0.05, 0.06, 0.4))],
+               [], [((1.0, -0.13, 3.2), (1.12, -0.13, 2.84)), ((2.2, -0.13, 2.5), (1.92, -0.13, 2.62))], twist(-0.03, 2.6), PANEL / 2),
+}
+for i, (name, (bars, lost, bent, breaks, bare, cracks, bow, right)) in enumerate(PANELS.items()):
+    hurt = breaks + ends_of(bars, lost)
+    part(name, concrete(**CAST), panel_base(bars, lost, right), tris=1250 + 60 * len(lost), voxel=0.018, arris=0.020, cuts=hurt, texels=104, warp=bow,
+         grooves=[(wander(a, b, 40 + i * 5 + j, 0.05), 0.016, 0.05) for j, (a, b) in enumerate(cracks)],
+         paint=cast_paint(hurt, i + 1, weeps=[(s * 2.2, -0.1, z) for s in (-1, 1) for z in (0.55, 2.75)] + [(way[1][0], -0.1, way[1][2]) for way in bare]), moss=cast_moss(),
+         extras=[(b, RUST) for b in rods_of(bars, lost, bent)] + [(bar(way, 0.028, 5), RUST) for way in bare])
+
+STAIR_SLOPE, STAIR_HALF, STAIR_TALL = RISE / GOING, 3.70, 2.86
+STAIR_BARS = bar_places(9, 0.36, STAIR_HALF - STILE)  # wider than the level panels', as in the photo
+STAIR_LOST = {2: (0.62, 2.50)}
+STAIR_CUTS = [((1.4, -0.13, STAIR_TALL + 1.4 * STAIR_SLOPE), (0.5, 0.1, 0.12)), ((-3.6, -0.1, -3.6 * STAIR_SLOPE + 0.05), (0.28, 0.16, 0.3)), ((STAIR_BARS[6][0] - 0.18, -0.09, 1.5 + STAIR_BARS[6][0] * STAIR_SLOPE), (0.06, 0.06, 0.35))]
+STAIR_CUTS += [((x, y, z + x * STAIR_SLOPE), r) for (x, y, z), r in ends_of(STAIR_BARS, STAIR_LOST, 0.18)]
+part("StairPanel", concrete(**CAST), panel_base(STAIR_BARS, STAIR_LOST, STAIR_HALF, STAIR_SLOPE, STAIR_HALF, STAIR_TALL), tris=1700, voxel=0.022, arris=0.022, cuts=STAIR_CUTS, texels=94,
+     grooves=[(wander((-1.0, -0.13, STAIR_TALL - STAIR_SLOPE), (-0.9, -0.13, STAIR_TALL - 0.36 - STAIR_SLOPE), 71, 0.05), 0.016, 0.05)],
+     paint=cast_paint(STAIR_CUTS, 9, STAIR_TALL, STAIR_SLOPE, [(-3.6, -0.1, 0.5 - 3.6 * STAIR_SLOPE), (3.6, -0.1, 2.4 + 3.6 * STAIR_SLOPE)]), moss=cast_moss(STAIR_SLOPE),
+     extras=[(bar([(STAIR_BARS[2][0] + a, b, STAIR_BARS[2][0] * STAIR_SLOPE + c) for a, b, c in ((0, 0, 0.3), (0, 0, 0.7), (0.10, -0.16, 1.3), (0.02, -0.04, 2.3), (0, 0, 2.7))], 0.028, 5, 2), RUST)])
+
+
+def post_base(bm):
+    box(bm, (-0.22, -0.22, -0.4), (0.22, 0.22, 4.12), 0.035, axis="z")
+    L.loft(bm, [[(x * w, y * w, z) for x, y in ((-1, -0.9), (-0.9, -1), (0.9, -1), (1, -0.9), (1, 0.9), (0.9, 1), (-0.9, 1), (-1, 0.9))] for w, z in ((0.22, 4.05), (0.262, 4.10), (0.262, 4.21), (0.235, 4.245), (0.04, 4.33))])
+
+
+POSTS = (  # breaks, rods laid bare, cracks, lean of the shaft
+    ([((0.23, -0.2, 0.3), (0.12, 0.13, 0.42)), ((-0.27, 0.24, 4.2), (0.14, 0.14, 0.14))], (), [((0.22, -0.22, 2.0), (-0.22, -0.22, 1.7))], (0.004, 0.006)),
+    ([((-0.24, -0.24, 1.9), (0.17, 0.17, 0.85)), ((0.27, 0.2, 4.2), (0.16, 0.2, 0.18))], [cage(-0.14, -0.14, 1.15, 2.65, 0.2)], [((-0.22, -0.22, 1.1), (0.22, -0.22, 0.75))], (-0.006, 0.010)),
+    ([((0.2, 0.24, 2.9), (0.12, 0.12, 0.35)), ((-0.22, -0.2, 0.1), (0.15, 0.14, 0.32)), ((0.0, -0.27, 4.17), (0.24, 0.12, 0.13))], (), [((-0.22, -0.22, 3.5), (0.22, -0.22, 3.35))], (0.009, -0.004)),
+    ([((0.25, -0.25, 3.72), (0.20, 0.20, 0.62)), ((-0.24, 0.1, 0.9), (0.10, 0.13, 0.3))], [cage(0.13, -0.13, 3.25, 4.05, 0.18)], [((0.22, -0.22, 3.0), (-0.1, -0.22, 2.6)), ((-0.22, -0.22, 0.5), (0.22, -0.22, 0.32))], (-0.003, -0.012)),
+)
+for i, (cuts, bare, cracks, lean) in enumerate(POSTS):
+    part(f"FencePost{i + 1}", concrete(two=DARK_BLUE, **CAST), post_base, tris=380, voxel=0.020, arris=0.020, cuts=cuts, texels=104,
+         paint=cast_paint(cuts, i + 11, 4.3, weeps=[(s * 0.2, -0.1, z) for s in (-1, 1) for z in (1.1, 3.3)] + ([(-0.2, -0.2, 2.2)] if i == 1 else []), front=4.05), extras=[(b, RUST) for b in bare],
+         grooves=[(wander(a, b, 80 + i * 3 + j, 0.05), 0.015, 0.05) for j, (a, b) in enumerate(cracks)],
+         warp=lambda co, a=lean[0], b=lean[1]: co + np.stack([a * co[:, 2], b * co[:, 2] + 0.008 * np.sin(co[:, 2]), 0 * co[:, 0]], axis=1), moss=cast_moss())
+
+
+def lug(bm, cell):
+    """The plate that ties a panel to its post, and the welder's bead down each side."""
+    box(bm, (-0.13, -0.025, -0.17), (0.13, 0.015, 0.17), 0.012, cell and 0.03)
+    for x in (-0.115, 0.115):
+        tube(bm, [(x, -0.02, -0.15), (x * 1.04, -0.034, 0.0), (x, -0.02, 0.15)], [0.016, 0.026, 0.018], 6 if cell else 3)
+
+
+part("Lug", RUST, lug, voxel=None, relief=lambda co, n: 0.006 * soft(co, 16, 3, 3) - 0.008 * step(0.1, 0.6, soft(co, 5.0, 2, 3)))
 
 
 # --- The shelter -------------------------------------------------------------------------------------------
@@ -527,61 +659,323 @@ part("BenchLeg", concrete(one="#53624F"), lambda bm: extrude(bm, [(-0.62, -0.1),
 # --- The track --------------------------------------------------------------------------------------------------
 
 SEAT = GAUGE / 2 + 0.125  # the rail's middle line
+FOOT = RAIL_HEAD - 0.543  # the rail stands on its plates here
+SLEEPER, HALF_WIDE, HALF_TALL = 9.6, 0.44, 0.28
 
-for i in range(5):
-    rng = np.random.default_rng(60 + i)
-    part(f"Sleeper{i + 1}", timber(tint="#6A6155", dark="#38312A", tar=0.55), plank(9.6, 0.88, 0.56), tris=760, voxel=0.034, arris=0.07, texels=104,
-         cuts=[((s * 4.8, rng.uniform(-0.4, 0.4), 0.28), (rng.uniform(0.3, 0.8), rng.uniform(0.16, 0.34), rng.uniform(0.12, 0.3))) for s in (-1, 1)] + [((rng.uniform(-1.6, 1.6), rng.choice((-0.46, 0.46)), 0.28), (rng.uniform(0.6, 1.3), 0.14, 0.14))],
-         warp=lambda co, a=rng.uniform(-0.05, 0.05), b=rng.uniform(-0.03, 0.03): co + np.stack([0 * co[:, 0], a * np.sin(co[:, 0] * 0.33 + 0.4), b * np.cos(co[:, 0] * 0.4)], axis=1),
-         grooves=splits(9.6, 0.4, 0.28, 70 + i * 5, 5), relief=wood_relief(i + 5, 0.034),
-         paint=wood_paint(9.6, 0, 0.35, [(-SEAT, 0), (SEAT, 0)]), moss=lambda co, n, s=i: np.clip(n[:, 2], 0, 1) * (0.34 * edge_of(co[:, 0], 4.8, 1.6) + 0.12))
+
+def furrows(seed, amount=0.045):
+    """Weathered softwood: the pale wood washes out between the hard rings and leaves long ridges."""
+
+    def relief(co, n):
+        along = np.abs(n[:, 0]) < 0.6
+        at = co + seed * 3.1
+        return along * amount * (np.abs(L.E.fractal(at, (0.30, 6.5, 6.5), 4)) * -1.3 + 0.7 * L.E.fractal(at, (0.22, 2.6, 2.6), 3) + 0.4 * L.E.fractal(at, (0.6, 15, 15), 3))
+
+    return relief
+
+
+def split_open(x0, x1, y, wide, deep):
+    """A check you can put a finger in: open at the end, closing with the grain."""
+    return ((x0, y, HALF_TALL), (abs(x1 - x0), wide, deep))
+
+
+def sleeper_paint(seed, x_end=(-4.8, 4.8)):
+    def paint(co, n):
+        x = co[:, 0]
+        ends = (np.abs(n[:, 0]) > 0.7) & ((x - x_end[0] < 0.25) | (x_end[1] - x < 0.25))
+        tips = np.maximum(1 - step(0, 0.7, x - x_end[0]), 1 - step(0, 0.7, x_end[1] - x))
+        stain = np.maximum(np.exp(-(((x - SEAT) / 0.62) ** 2)), np.exp(-(((x + SEAT) / 0.62) ** 2))) * step(-0.35, 0.25, soft(co, 1.8, seed, 4))
+        dust = np.clip(n[:, 2], 0, 1) * step(0.0, 0.5, soft(co, 0.7, seed + 7, 4))
+        return dict(broken=ends.astype(float), damp=np.clip(0.25 + 0.5 * tips + 0.5 * step(0.05, -0.2, co[:, 2]), 0, 1), rust=0.75 * stain, soot=0.45 * dust)
+
+    return paint
+
+
+def bow(a, b, seed, turn=0.0):
+    """Wind and bow: a sleeper that has dried on one side only. `turn` = twist from end to end, degrees."""
+
+    def warp(co):
+        x = co[:, 0]
+        t = np.radians(turn) * x / SLEEPER
+        y, z = co[:, 1] * np.cos(t) - co[:, 2] * np.sin(t), co[:, 1] * np.sin(t) + co[:, 2] * np.cos(t)
+        return np.stack([x, y + a * np.sin(x * 0.33 + seed), z + b * np.cos(x * 0.40 + seed)], axis=1)
+
+    return warp
+
+
+def wire_round(x, r=0.02):
+    """Three turns of wire twisted round an end to stop it opening."""
+
+    def base(bm, cell):
+        for i in range(3):
+            at = x + (i - 1) * 0.05
+            w, t = HALF_WIDE - 0.005 + 0.004 * i, HALF_TALL - 0.005
+            tube(bm, [(at, -w, -0.1), (at + 0.01, -w, t - 0.05), (at, -w + 0.07, t + 0.012), (at + 0.02, 0, t + 0.018), (at, w - 0.07, t + 0.012), (at - 0.01, w, t - 0.05), (at, w, -0.1)], r, 7 if cell else 4)
+
+    return base
+
+
+def s_iron(side):
+    """The S of flat iron the works drove into the end grain."""
+
+    def base(bm, cell):
+        x = side * (SLEEPER / 2 + 0.005)
+        path = [(x, 0.20 * math.sin(a * 1.5), 0.17 * math.cos(a)) for a in np.linspace(0, math.pi, 9 if cell else 6)]
+        tube(bm, path, 0.022, 6 if cell else 4)
+
+    return base
+
+
+# breaks, cracks pressed in, warp, irons, ends
+TIES = [
+    # sound, weathered silver, one corner gone
+    ([((4.85, -0.42, 0.26), (0.55, 0.20, 0.22)), split_open(-4.9, -3.9, 0.12, 0.030, 0.17)], 4, bow(0.03, 0.015, 0.3), [], None),
+    # split down half its length, bound with wire
+    ([split_open(4.9, 1.9, -0.05, 0.050, 0.30), split_open(4.9, 3.6, 0.24, 0.032, 0.18), split_open(-4.9, -4.0, -0.2, 0.030, 0.16)], 5, bow(-0.05, 0.02, 1.0), [wire_round(4.25)], None),
+    # rotted hollow between the rails, where water sat
+    ([((0.35, 0.05, 0.34), (1.15, 0.30, 0.24)), ((-0.8, -0.22, 0.31), (0.7, 0.20, 0.15)), ((-4.8, 0.42, 0.2), (0.5, 0.17, 0.3))], 4, bow(0.02, -0.03, 2.0, 3.0), [], None),
+    # one end broken off beyond the rail
+    ([((5.05, 0.05, 0.05), (1.10, 0.62, 0.52)), ((4.05, -0.36, 0.22), (0.6, 0.18, 0.2)), split_open(3.9, 2.9, 0.15, 0.035, 0.2)], 5, bow(0.04, 0.03, 0.8, -2.0), [], (-4.8, 4.1)),
+    # cracked across under the rail, and sagging there
+    ([((2.15, 0.0, 0.30), (0.10, 0.60, 0.26)), ((2.3, -0.42, 0.1), (0.3, 0.14, 0.36)), split_open(-4.9, -3.4, 0.05, 0.040, 0.22)], 4,
+     lambda co: co - np.stack([0 * co[:, 0], 0 * co[:, 0], 0.11 * np.clip(1 - np.abs(co[:, 0] - 2.15) / 1.8, 0, 1)], axis=1), [s_iron(-1)], None),
+    # wound like a propeller, edges chewed by a ballast fork
+    ([((-1.3, -0.46, 0.27), (0.9, 0.13, 0.13)), ((0.9, 0.47, 0.27), (0.6, 0.12, 0.16)), ((-4.9, 0.0, 0.33), (0.45, 0.4, 0.12))], 5, bow(-0.03, 0.02, 2.7, 7.0), [s_iron(1)], None),
+    # old spike holes beside the plates: it has been re-laid once already
+    ([((s * SEAT + dx, y, 0.29), (0.055, 0.055, 0.12)) for s in (-1, 1) for dx, y in ((-0.72, 0.15), (0.70, -0.17), (0.74, 0.2))] + [split_open(4.9, 3.2, 0.2, 0.034, 0.2)], 5, bow(0.05, -0.02, 1.7, -3.0), [], None),
+    # charred by a campfire at one end
+    ([((-4.4, 0.05, 0.36), (0.85, 0.40, 0.20)), split_open(4.9, 3.9, -0.15, 0.036, 0.2), split_open(-4.9, -2.8, -0.22, 0.034, 0.2)], 4, bow(0.02, 0.03, 0.1, 2.0), [wire_round(-3.95)], None),
+]
+for i, (cuts, count, warp, irons, ends) in enumerate(TIES):
+    part(f"Sleeper{i + 1}", timber(tint=("#6E665A", "#655E53", "#5F574B", "#6A6155", "#625A4F", "#716A5E", "#686053", "#595248")[i], dark="#332D27", tar=(0.45, 0.6, 0.55, 0.5, 0.65, 0.35, 0.55, 0.8)[i]), plank(SLEEPER, 0.88, 0.56), tris=440, voxel=0.030, arris=0.055,
+         texels=96, cuts=cuts, warp=warp, grooves=splits(SLEEPER, 0.4, 0.28, 170 + i * 7, count), relief=furrows(i + 5), paint=sleeper_paint(i, ends or (-4.8, 4.8)), extras=[(b, RUST) for b in irons],
+         moss=lambda co, n, s=i: np.clip(n[:, 2], 0, 1) * (0.36 * edge_of(co[:, 0], 4.8, 1.4) + 0.10) * step(-0.2, 0.3, soft(co, 1.1, s, 3)))
 
 RAIL = [(-0.235, 0), (0.235, 0), (0.235, 0.035), (0.14, 0.066), (0.05, 0.10), (0.03, 0.15), (0.028, 0.37), (0.05, 0.405), (0.12, 0.43), (0.125, 0.46), (0.122, 0.515), (0.09, 0.538), (0.0, 0.543),
         (-0.09, 0.538), (-0.122, 0.515), (-0.125, 0.46), (-0.12, 0.43), (-0.05, 0.405), (-0.028, 0.37), (-0.03, 0.15), (-0.05, 0.10), (-0.14, 0.066), (-0.235, 0.035)]
-for i in range(2):
-    part(f"Rail{i + 1}", steel(base="#5E3C27", polish="#8F857A"), lambda bm, cell: extrude(bm, RAIL, -4.99, 4.99, cell=cell or 3.4), voxel=None, cell=0.036, texels=104,
-         relief=lambda co, n, i=i: -0.016 * step(0.15, 0.6, soft(co, 3.0, i, 4)) + 0.007 * soft(co, 9.0, i + 2, 3),
-         warp=lambda co, i=i: co + np.stack([0 * co[:, 0], (0.012, -0.015)[i] * np.sin(co[:, 0] * 0.62), 0 * co[:, 0]], axis=1),
-         paint=lambda co, n: dict(three=step(0.50, 0.54, co[:, 2]) * (0.62 - 0.9 * np.abs(co[:, 1] + 0.02) / 0.125 * 0.3), soot=0.6 * step(0.12, 0.0, co[:, 2])))
+RAIL_RUST = dict(base="#45311F", polish="#A3561F")  # halt_5km: dull brown sides, an orange running line
+
+
+def scale(seed):
+    """Rust comes off a rail in leaves: shallow plates with a sharp lip, thickest on the web and foot."""
+
+    def relief(co, n):
+        leaves = step(0.02, 0.10, soft(co, (1.6, 5.0, 5.0), seed, 5))
+        pits = step(0.18, 0.5, soft(co, 7.0, seed + 3, 3))
+        head = step(0.40, 0.46, co[:, 2])
+        return (0.016 * leaves - 0.012 * pits) * (1 - 0.65 * head) + 0.004 * soft(co, 14.0, seed + 2, 2)
+
+    return relief
+
+
+for i in range(3):
+    part(f"Rail{i + 1}", steel(**RAIL_RUST), lambda bm, cell: extrude(bm, RAIL, -5.0, 5.0, cell=cell or 1.7), voxel=None, cell=0.034, texels=96, relief=scale(i * 2 + 1),
+         paint=lambda co, n, i=i: dict(three=step(0.500, 0.530, co[:, 2]) * (0.98 - 2.2 * np.abs(co[:, 1] + (0.03, -0.02, 0.01)[i])), soot=0.75 * step(0.14, 0.0, co[:, 2]), damp=0.4 * step(0.35, 0.1, co[:, 2])))
 
 
 def tie_plate(bm, cell):
     c = cell and 0.03
     box(bm, (-0.31, -0.58, 0.0), (0.31, 0.58, 0.05), 0.012, c)
-    for y in (-0.29, 0.29):
-        box(bm, (-0.295, y - 0.04, 0.03), (0.295, y + 0.04, 0.085), 0.012, c)
-    for x, y in ((0.16, -0.37), (-0.17, 0.37), (0.12, 0.40), (-0.12, -0.50)):  # dog spikes, one half drawn
-        tall = 0.26 if (x, y) == (-0.17, 0.37) else 0.15
-        box(bm, (x - 0.035, y - 0.035, 0.02), (x + 0.035, y + 0.035, tall - 0.03), cell=c)
-        inward = 0.07 if abs(y) < 0.45 else 0.02
-        lo, hi = (y - 0.055 - (inward if y > 0 else 0), y + 0.055 + (inward if y < 0 else 0))
-        box(bm, (x - 0.06, lo, tall - 0.055), (x + 0.06, hi, tall), 0.014, c)
+    for y in (-0.285, 0.285):  # the shoulders that hold the rail's foot
+        box(bm, (-0.295, y - 0.04, 0.03), (0.295, y + 0.04, 0.09), 0.012, c)
 
 
-part("TiePlate", RUST, tie_plate, voxel=None, relief=lambda co, n: -0.010 * step(0.1, 0.6, soft(co, 5.0, 2, 3)), paint=lambda co, n: dict(soot=0.5 * (n[:, 2] > 0.5)))
+def spike(bm, cell):
+    """A dog spike: square shank, a head with a lip over the rail's foot (toward -y) and two ears."""
+    c = cell and 0.025
+    box(bm, (-0.037, -0.037, -0.30), (0.037, 0.037, 0.05), 0, c)
+    ring = [(-0.055, -0.115), (0.055, -0.115), (0.075, 0.01), (0.055, 0.06), (-0.055, 0.06), (-0.075, 0.01)]
+    L.loft(bm, [[(x, y, z0 + (0.012 if y < -0.1 else 0)) for x, y in ring] for z0 in (0.035,)] + [[(x * 0.98, y * 0.98, 0.075) for x, y in ring], [(x * 0.6, y * 0.6, 0.105) for x, y in ring]])
 
 
-def fishplate(bm, cell):
-    c = cell and 0.03
-    extrude(bm, [(0.03, 0.10), (0.13, 0.07), (0.15, 0.10), (0.075, 0.16), (0.075, 0.34), (0.12, 0.40), (0.10, 0.425), (0.03, 0.40)], -1.35, 1.35, cell=c)
-    for x in (-1.0, -0.36, 0.36, 1.0):
-        s = 16 if cell else 6
-        tube(bm, [(x, 0.06, 0.25), (x, 0.115, 0.25)], 0.085, s)
-        tube(bm, [(x, 0.10, 0.25), (x, 0.19, 0.25)], 0.062, 6)
-        tube(bm, [(x, 0.18, 0.25), (x, 0.25, 0.25)], 0.034, s)
+def fishplate(missing=()):
+    def base(bm, cell):
+        c = cell and 0.03
+        extrude(bm, [(0.03, 0.10), (0.13, 0.07), (0.15, 0.10), (0.075, 0.16), (0.075, 0.34), (0.12, 0.40), (0.10, 0.425), (0.03, 0.40)], -1.35, 1.35, cell=c)
+        s = 12 if cell else 6
+        for i, x in enumerate((-1.02, -0.62, -0.22, 0.22, 0.62, 1.02)):
+            if i in missing:  # only the hole's rusted rim is left
+                lathe_y(bm, x, [(0.055, 0.070), (0.075, 0.082), (0.050, 0.086), (0.030, 0.060)], s)
+                continue
+            lathe_y(bm, x, [(0.082, 0.06), (0.082, 0.10), (0.06, 0.104)], s)
+            lathe_y(bm, x, [(0.066, 0.10), (0.066, 0.175), (0.055, 0.185)], 6, 0.3 + i)
+            lathe_y(bm, x, [(0.034, 0.17), (0.034, 0.235 + 0.02 * (i % 3)), (0.024, 0.25 + 0.02 * (i % 3))], s)
+
+    return base
 
 
-part("Fishplate", RUST, fishplate, voxel=None, relief=lambda co, n: -0.010 * step(0.1, 0.6, soft(co, 5.0, 4, 3)), paint=lambda co, n: dict(rust=0.4))
+def lathe_y(bm, x, profile, sides, turn=0.0, z=0.25):
+    """[(radius, y)] turned about an axis that points out of the web."""
+    L.loft(bm, [[(x + r * math.cos(a), y, z + r * math.sin(a)) for a in (turn + math.tau * k / sides for k in range(sides))] for r, y in profile])
+
+
+def anchor(bm, cell):
+    """A spring clip under the foot, hard against a sleeper, that keeps the rail from creeping."""
+    tube(bm, [(0, -0.30, 0.02), (0, -0.27, 0.075), (0, -0.20, 0.05), (0, -0.23, -0.03), (0, 0.23, -0.035), (0, 0.29, 0.03), (0, 0.18, 0.085)], 0.032, 8 if cell else 4)
+
+
+for name, base in (("TiePlate1", tie_plate), ("TiePlate2", tie_plate), ("Spike", spike), ("Fishplate1", fishplate()), ("Fishplate2", fishplate((4,))), ("Anchor", anchor)):
+    part(name, steel(base="#4A3222"), base, voxel=None, cell=0.03, relief=lambda co, n, s=len(name) + ord(name[-1]): -0.012 * step(0.1, 0.6, soft(co, 5.0, s, 4)) + 0.005 * soft(co, 15.0, s, 2),
+         paint=lambda co, n: dict(soot=0.45 * (n[:, 2] > 0.5) * step(-0.2, 0.4, soft(co, 3.0, 2, 3)), rust=0.25))
+
+
+# --- The stone the track is packed in ---------------------------------------------------------------------------
+
+BED_LONG, BED_HALF = 20.6, 6.7  # it runs 0.3 into the next piece's bed, stone among stone
+
+
+def bed_height(x, y, seed):
+    """Tamped under the rails, thrown up against the sleepers' sides and over some ends, washed low in
+    the middle, falling away past the shoulders until the ground takes over."""
+    at = np.stack([x, y, np.full(len(x), seed * 9.7)], axis=1)
+    side = np.abs((x + 10) % 2 - 1)  # from the nearest sleeper's middle
+    wide, rail = np.abs(y), np.abs(np.abs(y) - SEAT)
+    slow, quick = L.E.fractal(at, 0.32, 3), L.E.fractal(at, 1.1, 3)
+    h = 0.150 + 0.10 * slow + 0.055 * quick - 0.060 * np.exp(-((wide / 1.5) ** 2))
+    h += (0.085 + 0.10 * np.clip(quick + 0.2, 0, 1)) * np.exp(-(((side - 0.50) / 0.17) ** 2)) * step(0.36, 0.46, side)
+    h -= 0.16 * (1 - step(0.30, 0.45, side)) * (1 - step(4.4, 4.9, wide))  # the sleeper's own bed
+    h += 0.24 * step(0.05, 0.45, L.E.fractal(at + 31, 0.45, 2)) * step(3.5, 4.4, wide) * (1 - step(5.1, 5.6, wide))  # ends buried
+    h = np.where(rail < 0.45, np.minimum(h, 0.26), h)
+    fall = step(5.0, 6.35, wide)
+    return h * (1 - fall) - 0.16 * step(5.9, 6.7, wide) - 0.10 * step(10.0, 10.3, np.abs(x))
+
+
+def rock(rng):
+    """Crushed stone: a ball knocked flat by ten blows. -> unit vertices, faces"""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+    co = np.array([v.co[:] for v in bm.verts])
+    faces = np.array([[v.index for v in f.verts] for f in bm.faces])
+    bm.free()
+    blows = rng.normal(size=(10, 3))
+    for blow in blows / np.linalg.norm(blows, axis=1, keepdims=True):
+        over = np.clip(co @ blow - rng.uniform(0.45, 0.78), 0, None)
+        co = co - over[:, None] * blow
+    return co * rng.uniform(0.75, 1.15, 3), faces
+
+
+class Bed(Part):
+    """Twenty-two thousand stones laid one by one, and a game mesh drawn over their tops."""
+
+    def form(self, coat):
+        rng = np.random.default_rng(self.seed)
+        rocks = [rock(rng) for _ in range(14)]
+        pitch = 0.112
+        gx, gy = np.meshgrid(np.arange(-BED_LONG / 2, BED_LONG / 2, pitch), np.arange(-BED_HALF, BED_HALF, pitch), indexing="ij")
+        x, y = (g.ravel() + rng.uniform(-0.06, 0.06, g.size) for g in (gx, gy))
+        size = np.clip(rng.lognormal(math.log(0.078), 0.25, len(x)), 0.045, 0.15)
+        z = bed_height(x, y, self.seed) + rng.uniform(-0.028, 0.026, len(x)) - size * 0.35
+        turn = rng.normal(size=(len(x), 4))
+        turn /= np.linalg.norm(turn, axis=1, keepdims=True)
+        w, a, b, c = turn.T
+        spin = np.stack([1 - 2 * (b * b + c * c), 2 * (a * b - c * w), 2 * (a * c + b * w), 2 * (a * b + c * w), 1 - 2 * (a * a + c * c), 2 * (b * c - a * w), 2 * (a * c - b * w), 2 * (b * c + a * w), 1 - 2 * (a * a + b * b)], axis=1).reshape(-1, 3, 3)
+        kind = rng.integers(0, len(rocks), len(x))
+        shade, hue = np.clip(rng.normal(0.42, 0.24, len(x)), 0, 1), rng.random(len(x))
+        co, faces, own, count = [], [], [], 0
+        for k, (verts, tris) in enumerate(rocks):
+            who = np.nonzero(kind == k)[0]
+            placed = np.einsum("nij,vj->nvi", spin[who], verts) * size[who, None, None] * (1, 1, 0.85) + np.stack([x, y, z], axis=1)[who, None]
+            co.append(placed.reshape(-1, 3))
+            faces.append((tris[None] + np.arange(len(who))[:, None, None] * len(verts) + count).reshape(-1, 3))
+            own.append(np.repeat(who, len(verts)))
+            count += placed.shape[0] * placed.shape[1]
+        self.stones = count
+        nx, ny = 190, 124  # the dirt under the stones
+        fx, fy = np.meshgrid(np.linspace(-BED_LONG / 2, BED_LONG / 2, nx), np.linspace(-BED_HALF, BED_HALF, ny), indexing="ij")
+        dirt = np.stack([fx.ravel(), fy.ravel(), bed_height(fx.ravel(), fy.ravel(), self.seed) - 0.075], axis=1)
+        i, j = (g.ravel() for g in np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing="ij"))
+        q = i * ny + j + count
+        co.append(dirt)
+        faces.append(np.concatenate([np.stack([q, q + ny, q + ny + 1], axis=1), np.stack([q, q + ny + 1, q + 1], axis=1)]))
+        co, faces, own = np.concatenate(co), np.concatenate(faces), np.concatenate(own)
+        self.tone = np.stack([np.concatenate([shade[own], np.full(len(dirt), 0.2)]), np.concatenate([hue[own], np.full(len(dirt), 0.2)])], axis=1)
+        obj = raw_mesh(self.name, co, faces)
+        obj.data.materials.append(coat)
+        self.edges, self.hurt = np.zeros((0, 2, 3)), np.zeros(len(co))
+        return obj
+
+    def game_mesh(self, form):
+        co = L.E.get_co(form.data)
+        nx, ny = 207, 135
+        sx, sy = BED_LONG / (nx - 1), 2 * BED_HALF / (ny - 1)
+        i = np.clip(np.round((co[:, 0] + BED_LONG / 2) / sx).astype(int), 0, nx - 1)
+        j = np.clip(np.round((co[:, 1] + BED_HALF) / sy).astype(int), 0, ny - 1)
+        top = np.full((nx, ny), -1.0)
+        np.maximum.at(top, (i, j), co[:, 2])
+        fx, fy = np.meshgrid(np.linspace(-BED_LONG / 2, BED_LONG / 2, nx), np.linspace(-BED_HALF, BED_HALF, ny), indexing="ij")
+        top = np.maximum(top, bed_height(fx.ravel(), fy.ravel(), self.seed).reshape(nx, ny) - 0.05)
+        top = sum(np.roll(top, (a, b), (0, 1))[1:-1, 1:-1] for a in (-1, 0, 1) for b in (-1, 0, 1)) / 9
+        fx, fy = fx[1:-1, 1:-1], fy[1:-1, 1:-1]
+        nx, ny = top.shape
+        a, b = (g.ravel() for g in np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing="ij"))
+        q = a * ny + b
+        low = raw_mesh(self.name + "_Low", np.stack([fx.ravel(), fy.ravel(), top.ravel() - 0.02], axis=1), np.concatenate([np.stack([q, q + ny, q + ny + 1], axis=1), np.stack([q, q + ny + 1, q + 1], axis=1)]))
+        d = low.modifiers.new("Few", "DECIMATE")
+        d.ratio, d.use_collapse_triangulate = self.tris / len(low.data.polygons), True
+        L.apply_modifiers(low)
+        return low
+
+    def sculpt(self, obj):
+        mesh = obj.data
+        co, n = L.E.get_co(mesh), L.E.get_normals(mesh)
+        x, y, z = co.T
+        dirt = np.arange(len(co)) >= self.stones
+        under = bed_height(x, y, self.seed) - z  # how far down between its neighbours
+        rail = np.abs(np.abs(y) - SEAT)
+        zero = np.zeros(len(co))
+        patch = np.clip(soft(co, 0.5, 3, 3) + 0.55, 0, 1)
+        grime = np.clip(0.55 * step(0.03, 0.11, under) + 0.30 * patch * np.exp(-((np.abs(y) / 2.0) ** 2)), 0, 1)
+        grown = 0.42 * step(4.6, 5.8, np.abs(y)) * step(0.05, 0.4, soft(co, 0.6, 8, 3)) * np.clip(n[:, 2], 0, 1)
+        L.E.set_color(mesh, "Wear", np.stack([zero, np.where(dirt, 0.4, 0.75 * step(0.03, 0.11, under)), zero, grown], axis=1))
+        L.E.set_color(mesh, "Paint", np.stack([self.tone[:, 0], self.tone[:, 1], np.clip(1.0 * np.exp(-((rail / 0.8) ** 2)) + 0.35 * (np.abs(y) < SEAT), 0, 1), np.where(dirt, 1.0, grime)], axis=1))
+        L.E.set_color(mesh, "Hurt", np.stack([zero] * 4, axis=1))
+
+
+def raw_mesh(name, co, faces):
+    mesh = bpy.data.meshes.new(name)
+    mesh.vertices.add(len(co))
+    mesh.vertices.foreach_set("co", np.asarray(co, np.float32).ravel())
+    mesh.loops.add(len(faces) * 3)
+    mesh.loops.foreach_set("vertex_index", np.asarray(faces, np.int32).ravel())
+    mesh.polygons.add(len(faces))
+    mesh.polygons.foreach_set("loop_start", np.arange(len(faces), dtype=np.int32) * 3)
+    mesh.update(calc_edges=True)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+    return obj
+
+
+for i in range(3):
+    PARTS[f"Bed{i + 1}"] = Bed(f"Bed{i + 1}", L.ballast, None, tris=3500, texels=92, seed=21 + i, faceted=True)
+
+
+def stone_base(seed):
+    """A loose stone near enough to see all round."""
+
+    def base(bm):
+        rng = np.random.default_rng(seed)
+        verts = [bm.verts.new(p) for p in rock(rng)[0] * 0.14 * (1.1, 0.95, 0.8)]
+        bmesh.ops.convex_hull(bm, input=verts)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+
+    return base
+
+
+for i in range(6):
+    part(f"Stone{i + 1}", L.ballast, stone_base(300 + i), tris=20, voxel=0.013, arris=0.014, texels=110,
+         paint=lambda co, n, i=i: dict(one=(0.55, 0.3, 0.75, 0.45, 0.2, 0.6)[i], two=(0.5, 0.8, 0.2, 0.05, 0.6, 0.9)[i], three=0.35, four=0.25 * (n[:, 2] < -0.2)))
 
 
 # --- The boards --------------------------------------------------------------------------------------------------------
 
 WIDE, TALL, NAME = 7.6, 3.8, 1.55
-GREY = "#5B605C"
+GREY, ENAMEL, INK = "#5B605C", "#BDB6A2", "#2A2E30"
+FONT = os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "fonts", "Inter.woff2")
 
 
-def picture(name, lines, wide, tall, extra=None, px=256):
-    """Lettering as a map in the cache. lines = [(text, x, foot from the top, size)] in studs."""
+def picture(name, lines, wide, tall, px=256):
+    """Small print as a map in the cache. lines = [(text, x, foot from the top, size)] in studs."""
     import blf
     import imbuf
 
@@ -598,42 +992,88 @@ def picture(name, lines, wide, tall, extra=None, px=256):
     imbuf.write(sheet, filepath=path)
     out = S.load(path)
     out = out[..., 3] if out.shape[2] == 4 and out[..., 3].min() < 0.5 else out[..., 0]
-    if extra is not None:
-        out = np.maximum(out, extra(h, w))
     S.save(out, path)
     return path
 
 
-def ruled(h, w):
-    """The timetable's rows and columns; the rows stay empty for the game to write in."""
-    out = np.zeros((h, w))
-    top, foot = int(h * 0.20), int(h * 0.94)
-    for i in range(11):
-        y = top + (foot - top) * i // 10
-        out[y : y + 5, int(w * 0.04) : int(w * 0.96)] = 0.8
-    for x in (0.04, 0.17, 0.52, 0.67, 0.82, 0.957):
-        out[top:foot, int(w * x) : int(w * x) + 5] = 0.8
-    return out
+def glyphs(text, size, deep, weight=0.016, track=0.13, moved=None):
+    """Letters cut from plate, standing `deep` proud of y = 0 toward -y, the line centred on x = 0 and
+    its foot on z = 0. moved = {index: (dx, dz, degrees) about the letter's top pin}."""
+    moved = moved or {}
+
+    def base(bm, cell):
+        font = bpy.data.fonts.load(FONT, check_existing=True)
+        shapes, x = [], 0.0
+        for i, char in enumerate(text):
+            if char == " ":
+                x += 0.34 * size
+                continue
+            curve = bpy.data.curves.new("Glyph", "FONT")
+            curve.body, curve.font, curve.size = char, font, size * 1.375  # so a capital stands `size` high
+            curve.offset, curve.extrude = weight * size, deep / 2
+            curve.resolution_u = 8 if cell else 2
+            if cell:
+                curve.bevel_depth, curve.bevel_resolution = 0.007, 1
+            obj = bpy.data.objects.new("Glyph", curve)
+            bpy.context.scene.collection.objects.link(obj)
+            bpy.context.view_layer.update()
+            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            co = L.E.get_co(mesh)
+            tris = np.array([p.vertices[:] for p in mesh.polygons if len(p.vertices) == 3]).reshape(-1, 3)
+            quads = [tuple(p.vertices) for p in mesh.polygons if len(p.vertices) > 3]
+            co[:, 0] += x - co[:, 0].min()
+            shapes.append((i, co, [tuple(t) for t in tris] + quads))
+            x = co[:, 0].max() + track * size
+            bpy.data.objects.remove(obj)
+        middle = (x - track * size) / 2
+        for i, co, faces in shapes:
+            flat = np.stack([co[:, 0] - middle, co[:, 1]], axis=1)
+            if i in moved:
+                dx, dz, turn = moved[i]
+                pin = np.array([flat[:, 0].mean(), size * 0.93])
+                c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+                flat = (flat - pin) @ np.array([[c, s], [-s, c]]) + pin + (dx, dz)
+            verts = [bm.verts.new((u, -d - deep / 2, v)) for (u, v), d in zip(flat, co[:, 2])]
+            for f in faces:
+                if cell is None and all(co[k, 2] < 0 for k in f):
+                    continue  # its back lies on the sheet
+                try:
+                    bm.faces.new([verts[k] for k in f])
+                except ValueError:
+                    pass
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+
+    return base
 
 
-def table_picture():
-    row = TALL * 0.074
-    heads = ((0.05, "№"), (0.18, "НАПРАВЛЕНИЕ"), (0.53, "ПРИБ."), (0.68, "ОТПР."), (0.83, "ПУТЬ"))
-    lines = [("РАСПИСАНИЕ ДВИЖЕНИЯ ПОЕЗДОВ", 0.62, 0.52, 0.33)] + [(t, WIDE * x, TALL * 0.2 + row * 0.75, row * 0.55) for x, t in heads]
-    return picture("Table", lines, WIDE, TALL, ruled)
+def letter_paint(seed):
+    """Paint goes from the cut edges and from under the pins."""
+    return lambda co, n: dict(one=0.90 + 0.16 * soft(co, 1.3, seed, 3) - 0.38 * step(0.0, 0.5, soft(co, 2.6, seed + 3, 3)), rust=0.22 * step(-0.1, 0.4, soft(co, 1.0, seed + 5, 3)), soot=0.15)
 
 
-def sheet_base(wide, tall):
-    return lambda bm, cell: box(bm, (-wide / 2, -0.025, -tall / 2), (wide / 2, 0.025, tall / 2), 0.0, cell or max(0.55, wide / 9))
+def enamel_sheet(wide, tall, rim=0.10):
+    """A pressed sign: a flat plate whose border stands up in a rounded rim."""
+
+    def base(bm, cell):
+        c = cell or max(0.6, wide / 8)
+        box(bm, (-wide / 2 + 0.012, -0.02, -tall / 2 + 0.012), (wide / 2 - 0.012, 0.015, tall / 2 - 0.012), 0.0, c)
+        w, t = wide / 2, tall / 2
+        for lo, hi, axis in (((-w, -0.055, t - rim), (w, 0.0, t), "x"), ((-w, -0.055, -t), (w, 0.0, -t + rim), "x"), ((-w + 0.006, -0.047, -t + rim * 0.6), (-w + rim, -0.006, t - rim * 0.6), "z"), ((w - rim, -0.047, -t + rim * 0.6), (w - 0.006, -0.006, t - rim * 0.6), "z")):
+            box(bm, lo, hi, 0.022, c, axis)
+
+    return base
 
 
-def dented(dents, curl=None):
-    """Sheet steel remembers: each dent = (x, z, radius, depth); `curl` = (x side, z side, amount)."""
+def dented(dents, curl=None, puff=()):
+    """Sheet steel remembers: each dent = (x, z, radius, depth); `curl` = (x side, z side, amount,
+    from); `puff` = (x, z, half width, out): an edge that has sprung forward between its screws."""
 
     def warp(co):
         y = np.zeros(len(co))
         for x, z, r, d in dents:
             y += d * np.exp(-(((co[:, 0] - x) ** 2 + (co[:, 2] - z) ** 2) / r**2))
+        for x, z, w, d in puff:
+            y -= d * np.exp(-(((co[:, 0] - x) / w) ** 2)) * np.exp(-(((co[:, 2] - z) / 0.35) ** 2))
         if curl:
             far = np.clip((co[:, 0] * curl[0] + co[:, 2] * curl[1]) - curl[3], 0, None)
             y -= curl[2] * far**1.6
@@ -642,58 +1082,127 @@ def dented(dents, curl=None):
     return warp
 
 
-def sheet_paint(wide, tall, hold=0.86, drips=()):
+def struck(co, places, seed):
+    """Where enamel came off round a bolt or a stone's blow, `places` = [(x, z, reach)]: a ragged star, no
+    two of a size, eaten further downward, where the rust has run."""
+    rng = np.random.default_rng(seed)
+    ragged = 0.55 * L.E.fractal(co + seed, (3.2, 3.2, 3.2), 3) + 0.5 * L.E.fractal(co + seed + 9, (9, 9, 9), 3)
+    out = np.zeros(len(co))
+    for x, z, reach in places:
+        reach = reach * rng.uniform(0.7, 1.2)
+        side, up = co[:, 0] - x - rng.normal(0, 0.25) * reach, co[:, 2] - z
+        away = np.hypot(side, np.where(up < 0, up / rng.uniform(1.3, 2.3), up * 1.2)) / reach
+        out = np.maximum(out, rng.uniform(0.75, 1.1) * (1 - step(0.55, 1.35, away - 1.1 * ragged)))
+    return out
+
+
+def sheet_paint(wide, tall, bolts_=(), shots=(), hold=0.95):
+    """Enamel chips where it was struck and round the bolts, and rusts along the foot where rain hangs."""
+
     def paint(co, n):
         x, z = co[:, 0], co[:, 2]
-        rim = np.maximum(edge_of(x, wide / 2, 0.45), edge_of(z, tall / 2, 0.35))
-        front = n[:, 1] < 0
-        bolt = np.zeros(len(co))
-        for bx, bz in drips:
-            bolt = np.maximum(bolt, np.exp(-(((x - bx) ** 2 + (z - bz) ** 2) / 0.03)))
-        return dict(four=(n[:, 1] < -0.1).astype(float), one=np.where(front, hold, hold - 0.12) + 0.22 * soft(co, 0.8, wide, 4) - 0.34 * rim - 0.5 * bolt, rust=np.clip(spots(co, [(bx, -0.02, bz) for bx, bz in drips], 1.1) + 0.25 * rim, 0, 1), soot=0.3)
+        chip = struck(co, [(bx, bz, 0.085) for bx, bz in bolts_] + [(bx, bz, r * 1.1) for bx, bz, r in shots], len(bolts_) * 7 + int(wide * 10))
+        foot = edge_of(z - 0, tall / 2, 0.20) * (z < 0)
+        side = np.maximum(edge_of(x, wide / 2, 0.09), edge_of(z, tall / 2, 0.09))
+        holds = hold + 0.08 * soft(co, 0.8, wide, 4) - chip - (0.50 * foot + 0.30 * side) * step(-0.25, 0.35, soft(co, 1.2, wide + 2, 3))
+        streak = weeps_from(co, [(bx, -0.02, bz) for bx, bz in bolts_] + [(bx, -0.02, bz) for bx, bz, _ in shots], 0.9)
+        return dict(four=(n[:, 1] < -0.1).astype(float), one=np.where(n[:, 1] < 0.3, holds, holds - 0.25), rust=np.clip(0.9 * streak + 0.35 * foot, 0, 1), soot=0.22 + 0.25 * step(0.0, 0.5, soft(co, 0.6, 3, 4)))
 
     return paint
 
 
-def fixings(wide, tall, nx, nz):
-    xs, zs = np.linspace(-wide / 2 + 0.16, wide / 2 - 0.16, nx), np.linspace(-tall / 2 + 0.16, tall / 2 - 0.16, nz)
-    return [(x, z) for x in xs for z in zs if nz <= 2 or nx <= 2 or x in (xs[0], xs[-1]) or z in (zs[0], zs[-1])]
-
-
-def heads(places, y=-0.025, r=0.05):
-    """Rivet heads on the front of a sheet."""
+def mitred(length, profile):
+    """A frame member along x with its ends cut at 45 degrees; profile = [(out from the opening, y)]."""
 
     def base(bm, cell):
-        for x, z in places:
-            tube(bm, [(x, y + 0.02, z), (x, y - 0.012, z), (x, y - 0.03, z)], [r, r, r * 0.55], 12 if cell else 5)
+        pts = L.refine(profile, cell and 0.04)
+        steps = max(4, math.ceil(length / cell)) if cell else 4
+        L.loft(bm, [[(t * (length / 2 + u), y, u) for u, y in pts] for t in np.linspace(-1, 1, steps + 1)])
 
     return base
 
 
-part("Table", lambda name, seed: L.steel(name, seed, paint="#AFA995", picture=(table_picture(), (-WIDE / 2, -TALL / 2), (WIDE / 2, TALL / 2)), ink="#2A2C2B"), sheet_base(WIDE, TALL), voxel=None, cell=0.05,
-     warp=dented([(-2.2, 0.9, 0.7, 0.10), (1.6, -0.8, 0.9, 0.12), (2.9, 1.1, 0.4, 0.07)], (1, -1, 0.30, 4.9)), paint=sheet_paint(WIDE, TALL, 0.92, fixings(WIDE, TALL, 5, 3)), extras=[(heads(fixings(WIDE, TALL, 5, 3)), RUST)])
-part("Name", lambda name, seed: L.steel(name, seed, paint="#B2AC9B", picture=(picture("Name", [("ПЛАТФОРМА 63 км", 0.62, 1.03, 0.70)], WIDE, NAME), (-WIDE / 2, -NAME / 2), (WIDE / 2, NAME / 2)), ink="#23282A"), sheet_base(WIDE, NAME), voxel=None, cell=0.05,
-     warp=dented([(-1.0, -0.2, 0.5, 0.08), (2.4, 0.3, 0.6, 0.10)], (-1, -1, 0.25, 4.0)), paint=sheet_paint(WIDE, NAME, 0.90, fixings(WIDE, NAME, 5, 2)), extras=[(heads(fixings(WIDE, NAME, 5, 2)), RUST)])
-for number, seed in (("63", 1), ("64", 2)):
-    part(f"Km{number}", lambda name, s, number=number: L.steel(name, s, paint="#BDB9AD", picture=(picture("Km" + number, [(number, 0.27, 1.22, 1.02)], 1.7, 1.7), (-0.85, -0.85), (0.85, 0.85)), ink="#1F1F1D"), sheet_base(1.7, 1.7), voxel=None, cell=0.04,
-         warp=dented([(0.3, -0.3, 0.35, 0.05)], (1 if seed == 1 else -1, 1, 0.5, 1.0)), paint=sheet_paint(1.7, 1.7, 0.92, fixings(1.7, 1.7, 2, 2)), extras=[(heads(fixings(1.7, 1.7, 2, 2)), RUST)])
+def screws(xs, y, z, r=0.030):
+    def base(bm, cell):
+        for x in xs:
+            tube(bm, [(x, y + 0.02, z), (x, y - 0.010, z), (x, y - 0.022, z)], [r, r, r * 0.6], 12 if cell else 5)
+
+    return base
 
 
-def angle(length):
-    return lambda bm, cell: extrude(bm, [(0, 0), (0.20, 0), (0.20, 0.03), (0.03, 0.03), (0.03, 0.20), (0, 0.20)], -length / 2, length / 2, cell=cell or 2.6)
+def rust_foot(hold, seed):
+    """A frame member: paint gone along the inner lip and at the mitres."""
+
+    def paint(co, n):
+        half = np.abs(co[:, 0]).max()
+        return dict(one=hold + 0.10 * soft(co, 0.9, seed, 4) - 0.5 * edge_of(co[:, 0], half, 0.30) - 0.40 * step(0.10, 0.4, soft(co, 1.7, seed + 2, 3)), rust=0.3 * step(0.0, 0.5, soft(co, 1.0, seed + 4, 3)), soot=0.25)
+
+    return paint
 
 
-def frame_paint(hold):
-    return lambda co, n: dict(one=hold + 0.28 * soft(co, 1.0, 3, 4), rust=0.25, soot=0.25)
+FRAME = [(0.0, -0.10), (0.045, -0.10), (0.05, -0.105), (0.05, -0.175), (0.065, -0.19), (0.205, -0.19), (0.22, -0.175), (0.22, 0.095), (0.205, 0.11), (0.0, 0.11)]
+BEAD = [(-0.115, -0.045), (-0.105, -0.075), (0.02, -0.080), (0.02, -0.04)]
+for name, length, seed, bent in (("FrameTop", WIDE, 1, (0.02, -0.01)), ("FrameFoot", WIDE, 2, (0.03, 0.055)), ("FrameTop2", WIDE, 3, (-0.02, -0.02)), ("FrameFoot2", WIDE, 4, (0.05, 0.035)), ("FrameTall", TALL, 5, (0.02, 0.01)), ("FrameTall2", TALL, 6, (-0.03, 0.01)), ("FrameShort", NAME, 7, (0.01, 0.0)), ("FrameShort2", NAME, 8, (-0.01, 0.0))):
+    part(name, steel(paint="#8E8B7E", grain=0.8), mitred(length, FRAME), voxel=None, cell=0.034, texels=112, seed=70 + seed, relief=lambda co, n, s=seed: 0.004 * soft(co, 6, s, 3), paint=rust_foot(0.92, seed),
+         warp=lambda co, k=bent, h=length / 2: co + np.stack([0 * co[:, 0], k[0] * np.cos(co[:, 0] / h * 1.5), k[1] * np.clip(1 - (co[:, 0] / h) ** 2, 0, 1)], axis=1))
+for name, length, places in (("BeadLong", WIDE, (-3.5, -2.6, -1.6, -0.7, 0.3, 1.3, 2.2, 3.4)), ("BeadLong2", WIDE, (-3.4, -2.4, -1.5, 0.4, 1.4, 3.5)), ("BeadShort", NAME, (-0.6, 0.0, 0.6))):
+    part(name, steel(paint="#AFA68C", grain=0.8), mitred(length, BEAD), voxel=None, cell=0.03, texels=112, seed=90 + len(name) + len(places), paint=rust_foot(0.90, len(places)), extras=[(screws(places, -0.078, -0.055), RUST)],
+         warp=(lambda co: co - np.stack([0 * co[:, 0], 0.13 * np.exp(-(((co[:, 0] + 0.5) / 0.75) ** 2)), 0.05 * np.exp(-(((co[:, 0] + 0.5) / 0.75) ** 2))], axis=1)) if name == "BeadLong2" else None)
+
+# the name: a letter hangs by one pin and shows clean enamel where it stood
+NAME_TEXT = "ПЛАТФОРМА 63 КМ"
+NAME_BOLTS = [(x, z) for x in (-3.3, -1.1, 1.1, 3.3) for z in (-0.55, 0.55)]
+NAME_SHOTS = [(2.55, -0.38, 0.13), (-2.9, 0.40, 0.09)]
+part("NameSheet", steel(paint=ENAMEL, grain=0.7), lambda bm, cell: box(bm, (-WIDE / 2, -0.02, -NAME / 2), (WIDE / 2, 0.02, NAME / 2), 0.0, cell or 0.85), voxel=None, cell=0.045,
+     warp=dented([(-1.0, -0.2, 0.5, 0.06), (2.4, 0.3, 0.6, 0.07)] + [(x, z, 0.09, 0.07) for x, z, _ in NAME_SHOTS], None, [(-0.5, -0.78, 0.75, 0.12)]), paint=sheet_paint(WIDE, NAME, NAME_BOLTS, NAME_SHOTS))
+part("NameText", steel(paint=INK, grain=0.7), glyphs(NAME_TEXT, 0.66, 0.095, moved={6: (0.05, -0.06, -15)}), voxel=None, cell=0.05, seed=31, paint=letter_paint(3))
+
+# the timetable: a steel back with channels, and enamelled plates slid into them
+TITLE_TEXT = "РАСПИСАНИЕ ПОЕЗДОВ"
+COLUMNS = [-3.62, -2.62, 0.20, 1.35, 2.50, 3.62]
+HEADS = ("№", "НАПРАВЛЕНИЕ", "ПРИБ.", "ОТПР.", "ПУТЬ")
+ROWS, PITCH, FIRST = 8, 0.325, 0.62  # the first row's middle, from the board's
 
 
-for name, length in (("AngleLong1", WIDE + 0.16), ("AngleLong2", WIDE + 0.16), ("AngleTall", TALL), ("AngleShort", NAME)):
-    part(name, steel(paint="#A9A28E"), angle(length), voxel=None, cell=0.036, seed=len(name) * 7 + int(name[-1] == "2"), relief=lambda co, n: 0.004 * soft(co, 7, 3, 3), paint=frame_paint(0.70),
-         warp=lambda co, k=(0.03 if name[-1] == "2" else 0.018): co + np.stack([0 * co[:, 0], k * np.sin(co[:, 0] * 0.9), 0.6 * k * np.cos(co[:, 0] * 0.7)], axis=1))
+def table_back(bm, cell):
+    c = cell or 1.5
+    box(bm, (-WIDE / 2, -0.01, -TALL / 2), (WIDE / 2, 0.03, TALL / 2), 0.0, c)
+    for i in range(ROWS + 2):  # the channels' lips
+        z = FIRST + PITCH * (1.5 - i)
+        box(bm, (COLUMNS[0] - 0.05, -0.062, z - 0.016), (COLUMNS[-1] + 0.05, 0.0, z + 0.016), 0.008, cell or 2.5)
+    for x in COLUMNS:
+        box(bm, (x - 0.022, -0.066, FIRST - PITCH * (ROWS - 0.5)), (x + 0.022, 0.0, FIRST + PITCH * 1.5), 0.008, c, "z")
+
+
+part("TableBack", steel(paint="#6A6F68", grain=0.9), table_back, voxel=None, texels=86, cell=0.045, warp=dented([(1.6, -0.8, 0.9, 0.05)]),
+     paint=lambda co, n: dict(one=0.86 + 0.12 * soft(co, 0.9, 4, 4) - 0.45 * edge_of(co[:, 2], TALL / 2, 0.35) * (co[:, 2] < 0) - 0.35 * step(0.1, 0.5, soft(co, 1.6, 6, 3)) - 0.35 * (co[:, 1] < -0.05), rust=0.35 * step(0.0, 0.5, soft(co, 0.8, 5, 3)), soot=0.35))
+part("TitleSheet", steel(paint=INK, grain=0.7), enamel_sheet(7.24, 0.62, 0.05), voxel=None, cell=0.045, warp=dented([(2.0, 0.0, 0.4, 0.03)], None, [(2.9, -0.3, 0.5, 0.05)]), paint=sheet_paint(7.24, 0.62, [(x, 0) for x in (-3.5, 3.5)], [(-2.95, -0.12, 0.10)]),
+     extras=[(screws((-3.5, 3.5), -0.03, 0.0, 0.04), RUST)])
+part("TitleText", steel(paint=ENAMEL, grain=0.7), glyphs(TITLE_TEXT, 0.30, 0.065, track=0.20), voxel=None, cell=0.03, seed=37, paint=letter_paint(8))
+
+
+def slot_plate(wide, seed, text=None, tall=PITCH - 0.045):
+    """One slid-in plate: thin, a little bowed, a thumb-worn corner. Two of each width, none alike."""
+    lines = [(text, 0.10, tall * 0.74, tall * 0.62)] if text else []
+    name = f"Slot{seed}"
+    coat = (lambda n, s: L.steel(n, s, paint="#C2BBA7", grain=0.7, ink=INK, picture=(picture(name, lines, wide, tall), (-wide / 2, -tall / 2), (wide / 2, tall / 2)))) if text else steel(paint=("#C2BBA7", "#B4AC96")[seed % 2], grain=0.75)
+    rng = np.random.default_rng(seed)
+    corner, nick = rng.choice((-1, 1)), rng.uniform(-0.4, 0.4)
+    part(name, coat, lambda bm, cell: box(bm, (-wide / 2, -0.016, -tall / 2), (wide / 2, 0.006, tall / 2), 0.0, cell or max(0.9, wide / 3)), voxel=None, cell=0.03, seed=200 + seed,
+         warp=dented([(rng.uniform(-0.3, 0.3) * wide, 0, 0.35, rng.uniform(-0.012, 0.012))], (corner, -0.4, 0.06, wide / 2 - 0.12)),
+         paint=lambda co, n: dict(four=(n[:, 1] < -0.1).astype(float), one=0.94 + 0.10 * soft(co, 1.3, seed, 4) - struck(co, [(corner * wide / 2, -tall / 2, 0.07), (nick * wide, tall / 2 * (-1) ** seed, 0.05)], seed) - 0.3 * edge_of(co[:, 2], tall / 2, 0.03) * step(-0.1, 0.4, soft(co, 1.6, seed + 8, 3)), rust=0.18 * step(0.1, 0.5, soft(co, 1.5, seed + 2, 3)), soot=0.2 + 0.3 * step(0.1, 0.5, soft(co, 1.0, seed + 5, 4))))
+
+
+for c in range(5):
+    wide = COLUMNS[c + 1] - COLUMNS[c] - 0.06
+    slot_plate(wide, c, HEADS[c])
+    slot_plate(wide, 10 + c)
+    slot_plate(wide, 21 + c)
+
 for i in range(2):
-    part(f"BoardPost{i + 1}", steel(paint=GREY), lambda bm, cell: box(bm, (-0.16, -0.16, 0.03), (0.16, 0.16, 9.35), 0.025, cell or 3.2, "z"), voxel=None, cell=0.05,
-         relief=lambda co, n: 0.004 * soft(co, 5, 3, 3), warp=lambda co, i=i: co + np.stack([(0.05, -0.03)[i] * np.sin(co[:, 2] * 0.34), (0.02, 0.04)[i] * np.sin(co[:, 2] * 0.34), 0 * co[:, 0]], axis=1),
-         paint=lambda co, n: dict(one=0.80 + 0.22 * soft(co, 0.7, 5, 4) - 0.9 * np.exp(-co[:, 2] / 0.5), rust=np.clip(0.5 * np.exp(-co[:, 2] / 0.8) + spots(co, [(0.16, 0, z) for z in (3.3, 6.2, 7.6, 8.8)], 0.8), 0, 1)))
+    part(f"BoardPost{i + 1}", steel(paint=GREY, grain=0.9), lambda bm, cell: (box(bm, (-0.16, -0.16, 0.03), (0.16, 0.16, 9.28), 0.028, cell or 3.2, "z"), box(bm, (-0.185, -0.185, 9.26), (0.185, 0.185, 9.31), 0.012, cell)), voxel=None, texels=104, cell=0.05,
+         relief=lambda co, n: 0.004 * soft(co, 5, 3, 3), warp=lambda co, i=i: co + np.stack([(0.06, -0.04)[i] * np.sin(co[:, 2] * 0.34), (0.02, 0.05)[i] * np.sin(co[:, 2] * 0.34), 0 * co[:, 0]], axis=1),
+         paint=lambda co, n, i=i: dict(one=0.95 + 0.10 * soft(co, 0.7, 5 + i, 4) - 0.75 * np.exp(-co[:, 2] / 0.45) - 0.5 * near(co, [((0.16, 0, z), (0.1, 0.2, 0.08)) for z in (3.2, 4.75, 6.3, 7.5, 8.6)] + [((-0.16, 0, z), (0.1, 0.2, 0.08)) for z in (3.2, 4.75, 6.3, 7.5, 8.6)], 0.10) - 0.35 * step(0.15, 0.5, soft(co, 1.4, 8 + i, 3)), rust=np.clip(0.6 * np.exp(-co[:, 2] / 0.8) + spots(co, [(s * 0.16, 0, z) for z in (3.2, 6.3, 7.5, 8.6) for s in (-1, 1)], 0.8), 0, 1)))
 
 
 def base_plate(bm, cell):
@@ -704,17 +1213,64 @@ def base_plate(bm, cell):
         w = 0.02
         ring = [(lo[0] - w * s, lo[1] - w * c), (hi[0] - w * s, hi[1] - w * c), (hi[0] + w * s, hi[1] + w * c), (lo[0] + w * s, lo[1] + w * c)]
         L.loft(bm, [[(*p, 0.05) for p in ring], [((p[0] * 0.55 if abs(p[0]) > 0.3 else p[0]), (p[1] * 0.55 if abs(p[1]) > 0.3 else p[1]), 0.36) for p in ring]])
-    bolts([(x, y, 0.07) for x in (-0.31, 0.31) for y in (-0.31, 0.31)], 0.055, 0.09)(bm, cell)
+    for i, (x, y) in enumerate((x, y) for x in (-0.31, 0.31) for y in (-0.31, 0.31)):  # studs, washers, nuts
+        lathe(bm, [(0, 0.06), (0.085, 0.06), (0.085, 0.085), (0, 0.088)], 12 if cell else 6, (x, y, 0))
+        lathe(bm, [(0, 0.08), (0.062, 0.08), (0.062, 0.145), (0.05, 0.155), (0, 0.156)], 6, (x, y, 0))
+        lathe(bm, [(0, 0.15), (0.030, 0.15), (0.030, 0.20 + 0.03 * (i % 3)), (0, 0.21 + 0.03 * (i % 3))], 10 if cell else 5, (x, y, 0))
 
 
-part("BasePlate", steel(paint=GREY), base_plate, voxel=None, paint=lambda co, n: dict(one=0.45 + 0.2 * soft(co, 2, 3, 3), rust=0.5, soot=0.4))
-part("StandOff", steel(paint=GREY), lambda bm, cell: box(bm, (-0.09, -0.05, -0.05), (0.09, 0.05, 0.05), 0.012, cell), voxel=None, cell=0.03, paint=frame_paint(0.6))
+part("BasePlate", steel(paint=GREY, grain=0.9), base_plate, voxel=None, relief=lambda co, n: -0.008 * step(0.1, 0.6, soft(co, 5.0, 2, 3)), paint=lambda co, n: dict(one=0.62 + 0.25 * soft(co, 2, 3, 3) - 0.35 * (co[:, 2] > 0.09) * (np.hypot(np.abs(co[:, 0]) - 0.31, np.abs(co[:, 1]) - 0.31) < 0.10), rust=0.5, soot=0.4))
 
-part("KmPost", concrete(one="#ACA798", two="#2F2E2B"), lambda bm: box(bm, (-0.25, -0.25, -0.8), (0.25, 0.25, 7.95), 0.05, axis="z"), tris=520, arris=0.04, voxel=0.028,
-     cuts=[((0.26, -0.24, 0.9), (0.18, 0.17, 0.6)), ((-0.2, 0.2, 8.0), (0.25, 0.2, 0.22)), ((0.26, 0.24, 4.2), (0.12, 0.12, 0.5))], grooves=[(wander((-0.25, -0.25, 3.0), (0.25, -0.25, 2.5), 2, 0.05), 0.016, 0.04)],
+
+def tie_bar(bm, cell):
+    """The short tube that holds a frame off its post, with a weld collar at each end."""
+    box(bm, (-0.115, -0.05, -0.05), (0.115, 0.05, 0.05), 0.012, cell and 0.03)
+    for x in (-0.10, 0.10):
+        ring = [(x, 0.056 * math.cos(a) * 1.25, 0.056 * math.sin(a) * 1.25) for a in np.linspace(0, math.tau, 13 if cell else 5)]
+        tube(bm, ring[:-1] + [ring[0]], 0.014, 5 if cell else 3)
+
+
+part("StandOff", steel(paint=GREY, grain=0.9), tie_bar, voxel=None, cell=0.03, paint=lambda co, n: dict(one=0.85 - 0.6 * step(0.04, 0.09, np.abs(co[:, 0])), rust=0.4))
+part("Stiffener", steel(paint=GREY, grain=0.9), lambda bm, cell: extrude(bm, [(0, 0), (0.18, 0), (0.18, 0.03), (0.03, 0.03), (0.03, 0.18), (0, 0.18)], -WIDE / 2 - 0.1, WIDE / 2 + 0.1, cell=cell or 4.0), voxel=None, texels=104, cell=0.036, paint=rust_foot(0.88, 9))
+
+# --- The kilometre post ---
+
+part("KmPost", concrete(one="#B4AE9D", two="#2F2E2B", lumps=0.35, grain=0.8), lambda bm: (box(bm, (-0.25, -0.25, -0.8), (0.25, 0.25, 7.80), 0.04, axis="z"), L.loft(bm, [[(x * w, y * w, z) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for w, z in ((0.245, 7.7), (0.245, 7.80), (0.03, 7.98))])), tris=620, arris=0.024, voxel=0.024, texels=104,
+     cuts=[((0.26, -0.24, 0.9), (0.18, 0.17, 0.6)), ((-0.24, 0.22, 7.85), (0.2, 0.2, 0.22)), ((0.26, 0.24, 4.2), (0.12, 0.12, 0.45)), ((-0.25, -0.25, 5.1), (0.09, 0.09, 0.28))],
+     grooves=[(wander((-0.25, -0.25, 3.0), (0.25, -0.25, 2.5), 2, 0.05), 0.016, 0.05), (wander((0.25, -0.25, 1.9), (0.25, 0.25, 2.2), 3, 0.05), 0.016, 0.05)],
      warp=lambda co: co + np.stack([0.016 * np.clip(co[:, 2], 0, None), 0.02 * np.sin(co[:, 2] * 0.5), 0 * co[:, 0]], axis=1),
-     paint=lambda co, n: dict(one=0.74 + 0.25 * soft(co, 0.8, 3, 4), two=np.clip(0.5 + (1.15 - co[:, 2]) * 14, 0, 1) * 0.72, damp=np.clip(runs(co, n, 0.8) + 0.7 * np.exp(-np.clip(co[:, 2], 0, None) / 0.4), 0, 1), rust=spots(co, [(0.25, -0.2, 1.2), (0.3, 0.5, 6.2), (-0.2, 0.5, 6.2)], 1.6)),
-     moss=lambda co, n: 0.6 * np.exp(-np.clip(co[:, 2], 0, None) / 0.4) + 0.4 * np.clip(n[:, 2], 0, 1), extras=[(cage(0.16, -0.16, 0.45, 1.5, 0.2), RUST)])
+     paint=lambda co, n: dict(one=0.95 + 0.10 * soft(co, 0.8, 3, 4) - 0.5 * np.exp(-np.clip(co[:, 2], 0, None) / 0.4) - 0.7 * near(co, [((0.26, 0.24, 4.2), (0.12, 0.12, 0.45)), ((-0.24, 0.22, 7.85), (0.2, 0.2, 0.22)), ((-0.25, -0.25, 5.1), (0.09, 0.09, 0.28))], 0.15), two=np.clip(0.5 + (1.15 - co[:, 2]) * 14, 0, 1) * (0.92 - 0.6 * np.exp(-np.clip(co[:, 2], 0, None) / 0.25) - 0.7 * near(co, [((0.26, -0.24, 0.9), (0.18, 0.17, 0.6))], 0.15)),
+                              damp=np.clip(runs(co, n, 0.6) + 0.7 * np.exp(-np.clip(co[:, 2], 0, None) / 0.4), 0, 1), rust=spots(co, [(0.25, -0.2, 1.2), (0.32, 0.25, 6.4), (0.32, -0.25, 6.4), (-0.2, 0.25, 6.4), (-0.2, -0.25, 6.4)], 1.4)),
+     moss=lambda co, n: 0.55 * np.exp(-np.clip(co[:, 2], 0, None) / 0.4) + 0.4 * np.clip(n[:, 2], 0, 1), extras=[(cage(0.16, -0.16, 0.45, 1.5, 0.2), RUST)])
+KM_BOLTS = [(s * 0.34, z) for s in (-1, 1) for z in (-0.55, 0.55)]
+
+
+def bolt_heads(places, y=-0.02):
+    """Through-bolts on square washers, each stopped at its own turn."""
+
+    def base(bm, cell):
+        for i, (x, z) in enumerate(places):
+            box(bm, (x - 0.062, y - 0.018, z - 0.062), (x + 0.062, y + 0.01, z + 0.062), 0, cell and 0.03)
+            L.loft(bm, [[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in (0.4 * i + math.tau * k / 6 for k in range(6))] for r, yy in ((0.045, y), (0.045, y - 0.055), (0.036, y - 0.066))])
+
+    return base
+
+
+for number, shots, curl in (("63", [(0.52, 0.30, 0.16), (-0.35, -0.62, 0.10)], (1, 1, 0.42, 1.12)), ("64", [(-0.55, 0.12, 0.13)], (-1, -1, 0.55, 1.05))):
+    part(f"Km{number}", steel(paint="#C4BEAC", grain=0.65), enamel_sheet(1.7, 1.7, 0.085), voxel=None, cell=0.035, warp=dented([(0.3, -0.3, 0.35, 0.03)] + [(x, z, r * 0.6, 0.07) for x, z, r in shots], curl),
+         paint=sheet_paint(1.7, 1.7, KM_BOLTS, shots), extras=[(bolt_heads(KM_BOLTS), RUST)])
+    part(f"KmText{number}", steel(paint="#24262A", grain=0.65), glyphs(number, 0.80, 0.040, 0.022, 0.12), voxel=None, cell=0.04, seed=int(number), warp=dented([(0.3, 0.10, 0.35, 0.03)], (curl[0], curl[1], curl[2], curl[3] + 0.40 * curl[1])), paint=letter_paint(int(number)))
+
+
+def strap(bm, cell):
+    """What clamps the two plates to the post: a flat iron behind each, and the bolts running through."""
+    for x in (-0.268, 0.268):
+        box(bm, (x - 0.016, -0.47, -0.075), (x + 0.016, 0.47, 0.075), 0.008, cell and 0.03, "y")
+    for y in (-0.34, 0.34):
+        tube(bm, [(-0.30, y, 0.0), (0.0, y, 0.0), (0.30, y, 0.0)], 0.028, 8 if cell else 4)
+
+
+part("KmStrap", RUST, strap, voxel=None, relief=lambda co, n: -0.008 * step(0.1, 0.6, soft(co, 5.0, 4, 3)), paint=lambda co, n: dict(rust=0.3))
 
 
 # --- The lamp ---------------------------------------------------------------------------------------------------------------
@@ -839,7 +1395,8 @@ GROUPS = {
     "Halt_Platform": [f"Slab{i}" for i in SLABS] + ["Trestle1", "Trestle2", "Stringer"] + [f"Tread{i}" for i in range(1, 5)],
     "Halt_Shelter": ["Wall1", "Wall2", "Side1", "Roof1", "Roof2", "Grille"],
 }
-GROUPS["Halt_Trim"] = [p for p in PARTS if p not in GROUPS["Halt_Platform"] + GROUPS["Halt_Shelter"]]
+GROUPS["Halt_Track"] = [p for p in PARTS if p.startswith(("Sleeper", "Rail", "TiePlate", "Spike", "Fishplate", "Anchor", "Bed", "Stone"))]
+GROUPS["Halt_Trim"] = [p for p in PARTS if not any(p in group for group in GROUPS.values())]
 
 
 def platform(atlas):
@@ -864,79 +1421,103 @@ def shelter(atlas):
     yield L.Piece("Shelter_Roof_02", atlas).add("Roof2")
 
 
-def fence(atlas, name, seed, broken=None, gone=None):
-    """Twenty studs: posts five apart, cast panels of ten bars. `broken` has lost bars and leans,
-    `gone` has fallen out of its posts."""
+FENCES = {  # panels left to right: name, turned back to front, lean and settling in degrees
+    "Halt_Fence_01": (("Panel1", 0, 0.6, 0.2), ("Panel3", 0, -0.8, -0.5), ("Panel6", 1, 0.3, 0.3), ("Panel2", 0, 1.1, -0.2)),
+    "Halt_Fence_02": (("Panel6", 0, -0.5, 0.4), ("Panel4", 0, 3.2, 0.3), ("Panel1", 1, 0.9, -0.6), ("Panel3", 1, 0.2, 0.2)),
+    "Halt_Fence_03": (("Panel2", 1, 0.7, -0.3), ("Panel5", 0, 0, 0), ("Panel1", 0, -1.0, 0.5), ("Panel6", 1, 0.8, -0.4)),
+    "Halt_Fence_04": (("Panel3", 0, 0.4, 0.4), ("Panel6", 0, -0.7, -0.3), ("Panel2", 1, 1.4, 0.5), ("Panel1", 1, 0.5, -0.2)),
+}
+SILL = 0.50  # the gap under a panel
+
+
+def fence(atlas, name, seed):
+    """Twenty studs: posts five apart, a cast panel between each two, held by welded lugs. In Halt_Fence_03
+    one panel has torn off its left-hand post and swung out over the drop."""
     rng = np.random.default_rng(seed)
     k = L.Piece(name, atlas)
-    for i in range(4):  # the next piece brings the post at the far end
+    order = rng.permutation(4) + 1  # each of the four posts once
+    for i, (panel, back, lean, settle) in enumerate(FENCES[name]):  # the next piece brings the far post
         x = -10 + i * 5
-        k.add(f"FencePost{rng.integers(1, 4)}", (x, 0, 0), (rng.normal(0, 0.7), rng.normal(0, 0.7), 0))
-        if i == gone:
-            k.add("Stub2", (x + 0.33, 0, 0.6), (0, 78, 0))
+        k.add(f"FencePost{order[i]}", (x, rng.normal(0, 0.02), 0), (rng.normal(0, 0.9), rng.normal(0, 0.8), rng.normal(0, 1.5)))
+        if panel == "Panel5":  # open like a gate, on the lug that held
+            turn = math.radians(-94)
+            middle = np.array([x + 4.72, 0.16]) - PANEL / 2 * np.array([math.cos(turn), math.sin(turn)])
+            k.add(panel, (*middle, SILL - 0.05), (3.0, -4.0, -94)).add("Lug", (x + 4.76, 0.14, SILL + 2.95), (4, -6, -40)).add("Lug", (x + 0.27, -0.14, SILL + 0.5), (0, 24, 0))
             continue
-        tip = 5.0 if i == broken else rng.normal(0, 0.5)
-        lean = lambda co, a=math.radians(tip): np.stack([co[:, 0], co[:, 1] - np.sin(a) * co[:, 2], co[:, 2]], axis=1)  # noqa: E731
-        for z, v in ((0.72, rng.integers(1, 4)), (3.52, rng.integers(1, 4))):
-            if i == broken and z > 1:
-                k.add(f"FenceRail{v}", (x + 2.5, 0, z - 0.55), (0, 13, 0), lean)
-            else:
-                k.add(f"FenceRail{v}", (x + 2.5, 0, z), (180 * int(rng.integers(2)), rng.normal(0, 0.25), 0), lean)
-        for j in range(10):
-            at = (x + 0.48 + j * 0.45 + rng.normal(0, 0.012), rng.normal(0, 0.008), 0.76)
-            if i == broken and j > 3:
-                if j in (4, 6, 9):
-                    k.add("Stub1" if j != 6 else "Stub2", at, (0, 0, rng.uniform(0, 360) if j == 6 else 0), lean)
-                continue
-            if i != broken and rng.random() < 0.05:
-                k.add("Stub1", at, (0, 0, 180 * int(rng.integers(2))), lean)
-                continue
-            k.add(f"Baluster{rng.integers(1, 6)}", at, (0, rng.normal(0, 0.35), 180 * int(rng.integers(2))), lean)
+        k.add(panel, (x + 2.5, 0, SILL), (lean, settle, 180 * back))
+        for side in (-1, 1):
+            for z in (0.55, 2.75):
+                tip = -lean if back else lean  # a panel turned about leans the other way
+                y = -math.sin(math.radians(tip)) * z
+                if rng.random() < 0.14 and abs(lean) > 0.5:
+                    continue  # rusted through: this is why it leans
+                k.add("Lug", (x + 2.5 + side * 2.25, y - 0.140, SILL + z + rng.normal(0, 0.03)), (tip, rng.normal(0, 3), 0))
     return k
 
 
 def stair_rail(atlas):
-    """The panel that runs down beside the steps: same casts, laid to the stairs' slope."""
+    """The panel that runs down beside the steps, cast to their slope."""
     k = L.Piece("Halt_StairRail_01", atlas)
-    slope = RISE / GOING
     low, high = -0.35, TREADS * GOING + 0.3  # the top post stands on the deck
-    k.add("FencePost2", (0, low, 0.0), (0, 0, 90))
-    k.add("FencePost1", (0, high, HIGH), (0, 0, 90))
-    tilt = math.degrees(math.atan(slope))
     middle = (low + high) / 2
-    for lift, v in ((0.95, (1, 2)), (3.25, (3, 1))):
-        for s, part_ in zip((-1, 1), v):
-            y = middle + s * 2.0
-            k.add(f"FenceRail{part_}", (0, y, (y - low) * slope + lift), (0, -tilt, 90))
-    rng = np.random.default_rng(8)
-    for j in range(15):
-        y = low + 0.5 + j * (high - low - 1.0) / 14
-        k.add(f"Baluster{rng.integers(1, 6)}", (rng.normal(0, 0.008), y, (y - low) * slope + 0.72), (rng.normal(0, 0.4), 0, 90))
+    k.add("FencePost2", (0, low, 0.0), (0.6, 0.5, 90)).add("FencePost3", (0, high, HIGH), (-0.4, 0, 90))
+    k.add("StairPanel", (0, middle, (middle - low) * STAIR_SLOPE + 0.62), (0, 0, 90), lambda co: co + np.stack([0.012 * (co[:, 2] - 2), 0 * co[:, 0], 0 * co[:, 0]], axis=1))
+    for y, z in ((low + 0.27, 1.15), (low + 0.27, 3.0), (high - 0.27, HIGH + 0.95), (high - 0.27, HIGH + 2.7)):
+        k.add("Lug", (0.135, y, z), (0, 0, 90))
     return k
 
 
 def km_post(atlas):
     k = L.Piece("Halt_KmPost_01", atlas).add("KmPost")
-    k.add("Km63", (-0.19, 0, 6.95), (0, 0, -90)).add("Km64", (0.42, 0, 6.95), (0, 0, 90))
+    lean = 0.016 * 6.75 + 0.02 * 0  # the shaft has tipped this far at the plates
+    for z in (6.2, 7.3):
+        k.add("KmStrap", (lean, 0, z))
+    for number, side, tilt in (("63", -1, 1.6), ("64", 1, -2.4)):
+        k.add(f"Km{number}", (lean + side * 0.315, 0, 6.75), (0, tilt, 90 * side))
+        k.add(f"KmText{number}", (lean + side * 0.332, 0, 6.75 - 0.40), (0, tilt, 90 * side))
     return k
 
 
-RIM, SIDE = -0.145, -0.14  # how far the frame's lower and upright angles stand before the sheets
+SIDE = WIDE / 2 + 0.22 + 0.21 + 0.16  # a post's middle: past the frame and its tie bars
+
+
+def framed(k, middle, tall, sides, longs, beads=False):
+    """A mitred frame round an opening, stiffened behind."""
+    top, foot = middle + tall / 2, middle - tall / 2
+    k.add(longs[0], (0, 0, top)).add(longs[1], (0, 0, foot), (0, 180, 0))
+    k.add(sides[0], (-WIDE / 2, 0, middle), (0, -90, 0)).add(sides[1], (WIDE / 2, 0, middle), (0, 90, 0))
+    if beads:
+        k.add("BeadLong", (0, 0, top)).add("BeadLong2", (0, 0, foot), (0, 180, 0)).add("BeadShort", (-WIDE / 2, 0, middle), (0, -90, 0)).add("BeadShort", (WIDE / 2, 0, middle), (0, 90, 0))
+    for z in (middle - tall * 0.24, middle + tall * 0.24):
+        k.add("Stiffener", (0, 0.035, z), (0, 0, 0))
+
+
+GONE = {(1, 3), (2, 0), (2, 4), (4, 1), (4, 6), (3, 6)}  # (column, row): plates that fell out
+SLIPPED = {(1, 5): (0.10, -0.03, 2.6), (2, 2): (0.05, -0.02, -6.0), (3, 3): (0.0, -0.045, 4.5), (4, 4): (-0.12, 0.0, 0.0)}
 
 
 def board(atlas):
+    """The name over the timetable, as on halt_117km: two posts, two frames held off them on tie bars."""
+    rng = np.random.default_rng(12)
     k = L.Piece("Halt_Board_01", atlas)
-    side = WIDE / 2 + 0.33
-    for i, x in enumerate((-side, side)):
-        k.add(f"BoardPost{i + 1}", (x, 0, 0)).add("BasePlate", (x, 0, 0), (0, 0, 90 * i))
-    for middle, tall, sheet, upright in ((4.75, TALL, "Table", "AngleTall"), (8.05, NAME, "Name", "AngleShort")):
-        k.add(sheet, (0, -0.03, middle))
-        z0, z1 = middle - tall / 2, middle + tall / 2
-        k.add("AngleLong1", (0, RIM, z0 - 0.03)).add("AngleLong2", (0, 0.11, z1 + 0.03), (180, 0, 0))
-        k.add(upright, (-WIDE / 2 - 0.03, SIDE, middle), (90, -90, 0)).add(upright, (WIDE / 2 + 0.03, SIDE, middle), (90, 90, 0))
-        for x in (-1, 1):
-            for z in (z0 + 0.35, z1 - 0.35):
-                k.add("StandOff", (x * (WIDE / 2 + 0.11), 0.02, z))
+    for i, x in enumerate((-SIDE, SIDE)):
+        k.add(f"BoardPost{i + 1}", (x, 0, 0), (0, (0.0, 0.35)[i], 0)).add("BasePlate", (x, 0, 0), (0, 0, 90 * i))
+    table, name = 4.75, 8.05
+    framed(k, table, TALL, ("FrameTall", "FrameTall2"), ("FrameTop", "FrameFoot"))
+    framed(k, name, NAME, ("FrameShort", "FrameShort2"), ("FrameTop2", "FrameFoot2"), True)
+    for z, both in ((3.2, True), (4.75, True), (6.3, True), (7.55, True), (8.55, False)):
+        for side in (-1, 1) if both else (-1,):
+            k.add("StandOff", (side * (WIDE / 2 + 0.22 + 0.10), 0.0, z), (0, rng.normal(0, 1.0), 0))
+    k.add("NameSheet", (0, 0, name)).add("NameText", (0.0, 0.015, name - 0.31))
+    k.add("TableBack", (0, 0, table)).add("TitleSheet", (0, -0.03, table + 1.52), (0, -0.4, 0)).add("TitleText", (0, -0.015, table + 1.38), (0, -0.4, 0))
+    for c in range(5):
+        x = (COLUMNS[c] + COLUMNS[c + 1]) / 2
+        k.add(f"Slot{c}", (x, -0.034, table + FIRST + PITCH), (0, rng.normal(0, 0.3), 0))
+        for r in range(ROWS):
+            if (c, r) in GONE:
+                continue
+            dx, dz, turn = SLIPPED.get((c, r), (rng.normal(0, 0.006), rng.normal(-0.004, 0.004), rng.normal(0, 0.25)))
+            k.add(f"Slot{(10, 21)[(c + r + r // 3) % 2] + c}", (x + dx, -0.034 - 0.028 * (abs(turn) > 1), table + FIRST - PITCH * r + dz), (0, turn + 180 * int((c * 5 + r * 3) % 4 > 1), 0))  # half of them slid in upside down
     return k
 
 
@@ -967,35 +1548,93 @@ def bench(atlas):
     return k
 
 
-def track(atlas):
-    rng = np.random.default_rng(6)
-    k = L.Piece("Halt_Track_01", atlas)
-    base = RAIL_HEAD - 0.543
-    for i in range(10):
-        x = -9 + i * 2 + rng.normal(0, 0.06)
-        k.add(f"Sleeper{(i * 3) % 5 + 1}", (x, rng.normal(0, 0.10), base - 0.05 - 0.27), (0, 0, 90 + rng.normal(0, 0.8) + 180 * int(rng.integers(2))))
+def rest(on, seed):
+    """Loose stone kicked up: on the sleepers near their edges, in the angle of the rail's foot."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for x, drop in on:
+        for _ in range(rng.integers(2, 6)):
+            y = rng.choice((-1, 1)) * rng.uniform(0.2, 3.4)
+            if abs(abs(y) - SEAT) > 0.62:
+                out.append((x + rng.choice((-1, 1)) * rng.uniform(0.12, 0.40), y, FOOT - 0.05 - drop - 0.025))
+    for _ in range(26):
+        x, side = rng.uniform(-9.8, 9.8), rng.choice((-1, 1))
+        if abs((x + 10) % 2 - 1) > 0.5:
+            out.append((x, side * (SEAT + rng.choice((-1, 1)) * rng.uniform(0.27, 0.42)), 0.15))
+    return out
+
+
+# ties left to right, which have sunk; plates' missing spikes; joint; how the rails have settled (little: a train runs on them)
+TRACKS = {
+    "Halt_Track_01": ((1, 2, 7, 3, 6, 1, 5, 2, 8, 6), {6: 0.07, 3: 0.03}, True, (0.5, -0.030, 0.015), 1),
+    "Halt_Track_02": ((6, 4, 1, 7, 2, 3, 6, 1, 7, 5), {1: 0.09, 9: 0.05}, False, (-3.0, -0.040, -0.020), 2),
+    "Halt_Track_03": ((3, 7, 6, 2, 1, 5, 7, 4, 1, 2), {5: 0.06, 0: 0.03}, True, (0.0, -0.040, 0.010), 3),
+    "Halt_Track_04": ((7, 1, 5, 6, 4, 2, 1, 3, 6, 7), {2: 0.08, 4: 0.04}, False, (4.0, -0.035, 0.020), 1),
+}
+
+
+def track(atlas, name, seed):
+    """Twenty studs of track sunk in its own stone. Its ends stay true, so any piece follows any other."""
+    ties, sunk, joint, (low_at, low, kink), bed = TRACKS[name]
+    rng = np.random.default_rng(seed)
+    k = L.Piece(name, atlas)
+
+    def settle(co):
+        x = co[:, 0]
+        calm = np.clip((10 - np.abs(x)) / 4, 0, 1) ** 2
+        return co + np.stack([0 * x, calm * kink * np.sin(x * 0.7 + seed), calm * low * np.exp(-(((x - low_at) / 2.6) ** 2))], axis=1)
+
+    level = lambda x: settle(np.array([[x, 0.0, 0.0]]))[0, 2]  # noqa: E731
+    k.add(f"Bed{bed}", (0, 0, 0), (0, 0, 180 * (seed % 2)))
+    on = []
+    for i, v in enumerate(ties):
+        x = -9 + i * 2 + rng.normal(0, 0.05)
+        drop = sunk.get(i, 0) - level(x) + abs(rng.normal(0, 0.008))
+        on.append((x, drop))
+        k.add(f"Sleeper{v}", (x, rng.normal(0, 0.12), FOOT - 0.05 - HALF_TALL - drop), (rng.normal(0, 0.35), rng.normal(0, 1.3), 90 + rng.normal(0, 1.3) + 180 * int(rng.integers(2))))
         for side in (-1, 1):
-            k.add("TiePlate", (x, side * SEAT, base - 0.045), (0, 0, 180 * int(rng.integers(2))))
-    for side in (-1, 1):
-        k.add("Rail1", (-5, side * SEAT, base), (0, 0, 0 if side > 0 else 180)).add("Rail2", (5, side * SEAT, base), (0, 0, 180 if side > 0 else 0))
-        k.add("Fishplate", (0, side * SEAT, base)).add("Fishplate", (0, side * SEAT, base), (0, 0, 180))
+            k.add(f"TiePlate{rng.integers(1, 3)}", (x, side * SEAT, FOOT - 0.045), (0, 0, rng.normal(0, 1.2) + 180 * int(rng.integers(2))), settle)
+            for sx, way in ((0.17, -1), (-0.17, 1), (-0.15, -1), (0.16, 1)):
+                if rng.random() < (0.45 if i in sunk else 0.12):
+                    continue  # worked loose and gone
+                up = rng.choice((0.0, 0.015, 0.05, 0.14), p=(0.6, 0.2, 0.13, 0.07))
+                k.add("Spike", (x + sx, side * SEAT + way * 0.275, FOOT - 0.01 + up), (rng.normal(0, 2) + way * 60 * up, rng.normal(0, 3), 0 if way > 0 else 180), settle)
+    turns = rng.permutation(3) + 1
+    gap = 0.03 if joint else 0.0
+
+    def laid(co):  # the gap in the middle comes out of the rails, whose far ends stay on the joint
+        x = co[:, 0]
+        return settle(np.stack([x + np.sign(x) * gap * (1 - np.abs(x) / 10), co[:, 1], co[:, 2]], axis=1))
+
+    for n, side in enumerate((-1, 1)):
+        k.add(f"Rail{turns[0 if side > 0 else 1]}", (-5, side * SEAT, FOOT), (0, 0, 0 if side > 0 else 180), laid)
+        k.add(f"Rail{turns[2]}", (5, side * SEAT, FOOT), (0, 0, 180 if side > 0 else 0), laid)
+        if joint:
+            k.add("Fishplate1", (0, side * SEAT, FOOT), (0, 0, 0), settle).add(f"Fishplate{1 + n}", (0, side * SEAT, FOOT), (0, 0, 180), settle)
+        for x in rng.choice((-8, -6, -4, 4, 6, 8), 2, replace=False):
+            k.add("Anchor", (x + 0.49, side * SEAT, FOOT), (0, 0, 180 * int(rng.integers(2))), settle)
+    for x, y, z in rest(on, seed):
+        k.add(f"Stone{rng.integers(1, 7)}", (x, y, z), tuple(rng.uniform(0, 360, 3)))
     return k
 
 
+def way(atlas):
+    for i, name in enumerate(TRACKS):
+        yield track(atlas, name, i + 5)
+
+
 def trim(atlas):
-    yield fence(atlas, "Halt_Fence_01", 1)
-    yield fence(atlas, "Halt_Fence_02", 2, broken=2)
-    yield fence(atlas, "Halt_Fence_03", 3, gone=1)
+    for i, name in enumerate(FENCES):
+        yield fence(atlas, name, i + 1)
     yield stair_rail(atlas)
     yield km_post(atlas)
     yield board(atlas)
     yield lamp(atlas)
     yield L.Piece("Halt_Lamp_Bulb", atlas).add("Bulb")
     yield bench(atlas)
-    yield track(atlas)
 
 
-BUILD = {"Halt_Platform": platform, "Halt_Shelter": shelter, "Halt_Trim": trim}
+BUILD = {"Halt_Platform": platform, "Halt_Shelter": shelter, "Halt_Track": way, "Halt_Trim": trim}
 
 
 def glow():
@@ -1010,7 +1649,7 @@ def pieces(groups):
     for group in groups:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         atlas = L.Atlas(group, GROUPS[group])
-        atlas.save(OUT)
+        atlas.save(OUT, 0.60 if group == "Halt_Track" else 0.34)  # a rail's running line is true orange rust
         material = P.worn(group, OUT)
         made = list(BUILD[group](atlas))
         for piece in made:

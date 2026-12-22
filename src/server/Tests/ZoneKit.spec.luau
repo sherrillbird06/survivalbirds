@@ -73,10 +73,14 @@ return function(t: Spec.T)
 		end
 		local body, gap, shot =
 			stopped(7.5, "Default"), stopped(2.5, "Default"), stopped(7.5, GlassConfig.BULLETS)
+		local solid = RaycastParams.new()
+		solid.RespectCanCollide = true
+		local torn = workspace:Raycast(ALOFT + Vector3.new(2.5, 2, 2.35), Vector3.new(-5, 0, 0), solid)
 		put:Destroy()
 		kit:Destroy()
 		t.equal(body, true, "a body meets the standing panel")
-		t.equal(gap, false, "and walks through the missing one")
+		t.equal(gap, false, "and walks through the open one")
+		t.truthy(torn ~= nil, "whose panel hangs out over the drop")
 		t.equal(shot, false, "a shot passes between the pickets")
 
 		local whole = Instance.new("MeshPart")
@@ -128,6 +132,92 @@ return function(t: Spec.T)
 		for _, height in heights do
 			t.near(height, 0.7, 0.005)
 		end
+	end)
+	t.test("the track's colliders carry on from any piece into the next, at one gauge and height", function()
+		local track = Config.TRACK
+		local kit = Instance.new("Folder")
+		local names = { "Halt_Track_01", "Halt_Track_02", "Halt_Track_03", "Halt_Track_04" }
+		for _, name in names do
+			local piece = Instance.new("MeshPart")
+			piece.Name = name
+			piece.Size = Config.PIECES[name].size
+			piece.Parent = kit
+			ZoneKit.dress(piece, Content.none)
+		end
+		local line = Instance.new("Model")
+		for i, name in names do -- every other one turned end for end
+			local at = CFrame.new(ALOFT + Vector3.new((i - 1) * track.segment, 0, 0))
+			ZoneKit.place(kit, name, at * CFrame.Angles(0, i * math.pi, 0)).Parent = line
+		end
+		line.Parent = workspace
+		local params = RaycastParams.new()
+		params.RespectCanCollide = true
+		local wrong: { string } = {}
+		for step = 0, 158 do -- each half stud, just past the joints at 10, 30 and 50
+			local x = -9.49 + step * 0.5
+			for _, side in { -1, 1 } do
+				local over = ALOFT + Vector3.new(x, 3, side * (track.gauge / 2 + 0.1))
+				local head = workspace:Raycast(over, Vector3.new(0, -3, 0), params)
+				local inner = workspace:Raycast(
+					ALOFT + Vector3.new(x, track.railHead - 0.1, 0),
+					Vector3.new(0, 0, side * 5),
+					params
+				)
+				if not head or math.abs(head.Position.Y - ALOFT.Y - track.railHead) > 0.005 then
+					table.insert(wrong, `head at {x}`)
+				elseif not inner or math.abs(inner.Distance - track.gauge / 2) > 0.005 then
+					table.insert(wrong, `gauge at {x}`)
+				end
+			end
+		end
+		-- and nothing solid stands where the car goes
+		local car = CFrame.new(ALOFT + Vector3.new(30, track.railHead + track.car.Y / 2 + 0.02, 0))
+		local met = workspace:GetPartBoundsInBox(car, track.car)
+		line:Destroy()
+		kit:Destroy()
+		t.equal(table.concat(wrong, ", "), "")
+		t.equal(#met, 0, "parts in the car's way")
+		for _, name in names do -- the meshes themselves: no stone or spike stands over the rail
+			local piece = Config.PIECES[name]
+			t.near(piece.middle.Y + piece.size.Y / 2, track.railHead, 0.03, name)
+		end
+	end)
+	t.test("the car's door sill meets the high platform as built, and steps reach the low one", function()
+		local track = Config.TRACK
+		local kit = Instance.new("Folder")
+		for _, name in { "Halt_Trestle_01", "Halt_Slab_01" } do
+			local piece = Instance.new("MeshPart")
+			piece.Name = name
+			piece.Size = Config.PIECES[name].size
+			piece.Parent = kit
+			ZoneKit.dress(piece, Content.none)
+		end
+		local middle = track.platformEdge + 6
+		local trestle = ZoneKit.place(kit, "Halt_Trestle_01", CFrame.new(ALOFT + Vector3.new(0, 0, middle)))
+		trestle.Parent = workspace
+		local params = RaycastParams.new()
+		params.RespectCanCollide = true
+		local cap = workspace:Raycast(ALOFT + Vector3.new(0, 8, middle), Vector3.new(0, -8, 0), params)
+		local seat = if cap then cap.Position.Y - ALOFT.Y else -1 -- the slab lies on the trestle as it stands
+		local slab = ZoneKit.place(kit, "Halt_Slab_01", CFrame.new(ALOFT + Vector3.new(0, seat, middle)))
+		slab.Parent = workspace
+		local sill = track.railHead + track.doorSill
+		local down = workspace:Raycast(
+			ALOFT + Vector3.new(0, sill + 2, track.platformEdge + 0.5),
+			Vector3.new(0, -4, 0),
+			params
+		)
+		local across = workspace:Raycast(ALOFT + Vector3.new(0, sill - 0.5, 0), Vector3.new(0, 0, 9), params)
+		trestle:Destroy()
+		slab:Destroy()
+		kit:Destroy()
+		local deck = if down then down.Position.Y - ALOFT.Y else -1
+		t.near(deck, track.railHead + track.platformHigh, 0.005)
+		t.truthy(sill - deck >= 0 and sill - deck <= 0.5, `the step up is {sill - deck}`)
+		local gap = (if across then across.Distance else -1) - track.car.Z / 2
+		t.truthy(gap >= 0.2 and gap <= 0.4, `the gap is {gap}`)
+		local risers = math.ceil((track.doorSill - track.platformLow) / track.doorStep)
+		t.equal(risers, 5, "door steps down to a low platform")
 	end)
 	t.test("a piece with stand-in boxes never collides itself", function()
 		for name in Config.COLLIDERS do

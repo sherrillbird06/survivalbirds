@@ -222,12 +222,13 @@ def hexes(*names):
     return [tuple(float(v) for v in S.rgb(n)) for n in names]
 
 
-def coat_of_paint(k, under, color, level, seed, stain="#5E4A38", halo=0.4):
-    """Old paint: `level` (0..1) is how much of it holds here. The edge is crisp, lifted, and dirty."""
+def coat_of_paint(k, under, color, level, seed, stain="#5E4A38", halo=0.4, grain=1.5):
+    """Old paint: `level` (0..1) is how much of it holds here. The edge is crisp, lifted, and dirty.
+    A low `grain` leaves the loss to `level`, so it stays where something caused it."""
     flakes = k.add(k.mul(k.noise(1.1 + seed * 0.07, 9), 0.62), k.mul(k.noise(7.0 + seed, 6), 0.38))
-    edge = k.math("SUBTRACT", k.add(level, k.mul(k.math("SUBTRACT", flakes, 0.5), 1.5)), 0.5)
+    edge = k.math("SUBTRACT", k.add(level, k.mul(k.math("SUBTRACT", flakes, 0.5), grain)), 0.5)
     keep = k.ramp(edge, -0.008, 0.012)
-    rim = k.mul(keep, k.ramp(edge, 0.16, 0.0))
+    rim = k.mul(keep, k.ramp(edge, 0.16 * grain / 1.5, 0.0))
     chalk = k.ramp(k.noise(1.9, 10), 0.3, 0.7, 0.68, 1.08)
     coat = k.mix(1.0, color, chalk, "MULTIPLY")
     coat = k.mix(k.mul(k.ramp(k.noise(26, 4), 0.58, 0.66), 0.5), coat, tuple(c * 0.72 for c in color))
@@ -237,9 +238,10 @@ def coat_of_paint(k, under, color, level, seed, stain="#5E4A38", halo=0.4):
     return k.mix(keep, under, coat), keep
 
 
-def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=None, dark="#57524A"):
+def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=None, dark="#57524A", lumps=1.0, grain=1.5):
     """Cast concrete. Attributes: Wear = ridge, cavity, damp, moss; Paint = first coat, second coat,
-    third coat, screed; Hurt = broken, crack, rust, soot."""
+    third coat, screed; Hurt = broken, crack, rust, soot. `lumps` scales the skin's unevenness: thin
+    castings came out of steel moulds and lie flatter than slabs."""
     k = Coat(name, seed)
     ridge, cavity, damp, moss, _ = k.attribute("Wear")
     p1, p2, p3, screed, _ = k.attribute("Paint")
@@ -271,9 +273,9 @@ def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=Non
     torn = k.ramp(k.add(broken, k.mul(k.math("SUBTRACT", k.noise(9, 5), 0.5), 0.6)), 0.44, 0.52)
     color = k.mix(torn, skin, inside)
     whole = k.math("SUBTRACT", 1.0, torn)
-    k.raise_by(disp, 0.036)
-    k.raise_by(k.noise(30, 4), 0.010)
-    k.raise_by(holes, -0.03)
+    k.raise_by(disp, 0.036 * lumps)
+    k.raise_by(k.noise(30, 4), 0.010 * lumps)
+    k.raise_by(holes, -0.03 * lumps)
     k.raise_by(k.mul(laid, k.ramp(grit, 0.5, 0.0)), 0.016)
     k.raise_by(k.mul(laid, whole), 0.03)
     k.raise_by(k.mul(torn, pebble, k.ramp(stone, 0.42, 0.0)), 0.07)
@@ -283,7 +285,7 @@ def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=Non
     for i, (paint, tint_) in enumerate(((p1, one), (p2, two), (p3, coat3))):
         if tint_ is None:
             continue
-        color, keep = coat_of_paint(k, color, hexes(tint_)[0], k.mul(paint, k.math("SUBTRACT", 1.0, k.mul(broken, 0.9))), i * 1.7 + seed % 5)
+        color, keep = coat_of_paint(k, color, hexes(tint_)[0], k.mul(paint, k.math("SUBTRACT", 1.0, k.mul(broken, 0.9))), i * 1.7 + seed % 5, grain=grain)
         held = keep if held is None else k.math("MAXIMUM", held, keep)
     # rust weeps, damp, soot, dirt in the hollows, moss
     weep = k.ramp(k.add(rust, k.mul(k.math("SUBTRACT", k.noise(4, 7, (1, 1, 0.18)), 0.5), 0.5)), 0.30, 0.95)
@@ -301,7 +303,7 @@ def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=Non
     return k.finish(color, k.add(rough, k.mul(grown, 0.15)))
 
 
-def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="#22282B", second=None, polish=None):
+def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="#22282B", second=None, polish=None, grain=1.5):
     """Rolled steel gone to rust, under what is left of its paint. Wear = ridge, cavity, damp, moss;
     Paint = first coat, second coat, polish, the side a sign is painted on; Hurt = -, -, rust runs, dirt."""
     k = Coat(name, seed)
@@ -310,8 +312,8 @@ def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="
     _, _, runs, soot, _ = k.attribute("Hurt")
     diff, disp = k.scan("rusty_metal_02", "diff", 3.6), k.grey(k.scan("rusty_metal_02", "disp", 3.6))
     old, light, deep = hexes(base, "#764C2F", "#33271F")
-    metal = k.mix(0.55, k.hsv(diff, 0.95, 0.58), old)
-    metal = k.mix(k.ramp(k.noise(3.5, 8), 0.50, 0.68), metal, light)
+    metal = k.mix(0.72 if polish else 0.55, k.hsv(diff, 0.95, 0.58), old)
+    metal = k.mix(k.mul(k.ramp(k.noise(3.5, 8), 0.50, 0.68), 0.45 if polish else 1.0), metal, light)
     metal = k.mix(k.ramp(k.noise(2.1, 7), 0.55, 0.75), metal, deep)
     color, held = metal, None
     rough = k.ramp(k.grey(k.scan("rusty_metal_02", "rough", 3.6)), 0.2, 0.9, 0.80, 0.96)
@@ -325,9 +327,9 @@ def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="
             words = k.mul(k.picture(path, lo, hi), k.ramp(k.noise(5, 8), 0.28, 0.42, 0.45, 1.0))
             words = k.mul(words, front)
             coat = (k.mix(words, coat, hexes(ink)[0]),)
-            color, keep = printed(k, color, coat[0], amount, seed)
+            color, keep = printed(k, color, coat[0], amount, seed, grain)
         else:
-            color, keep = coat_of_paint(k, color, coat, amount, i * 1.3 + seed % 4, "#55341F", 0.7)
+            color, keep = coat_of_paint(k, color, coat, amount, i * 1.3 + seed % 4, "#55341F", 0.7, grain)
         held = keep if held is None else k.math("MAXIMUM", held, keep)
     if held is not None:
         rough = k.math("SUBTRACT", rough, k.mul(held, 0.30))
@@ -337,7 +339,8 @@ def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="
     k.raise_by(k.noise(2.0, 4), 0.012)
     if polish:  # a rail's running line: wheels kept it bright until five years ago
         shine = k.ramp(k.add(p3, k.mul(k.math("SUBTRACT", k.noise(3, 7, (0.15, 1, 1)), 0.5), 0.8)), 0.42, 0.62)
-        color = k.mix(k.mul(shine, 0.75), color, hexes(polish)[0])
+        streak = k.ramp(k.noise(6, 7, (0.10, 1, 1)), 0.32, 0.66, 0.55, 1.25)
+        color = k.mix(k.mul(shine, 0.85), color, k.mix(1.0, hexes(polish)[0], streak, "MULTIPLY"))
         rough = k.math("SUBTRACT", rough, k.mul(shine, 0.30))
     weep = k.ramp(k.add(runs, k.mul(k.math("SUBTRACT", k.noise(5, 7, (1, 1, 0.14)), 0.5), 0.9)), 0.42, 1.0)
     color = k.mix(k.mul(weep, 0.7), color, hexes("#5C3A25")[0])
@@ -346,12 +349,12 @@ def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="
     return k.finish(color, rough)
 
 
-def printed(k, under, coat, level, seed):
+def printed(k, under, coat, level, seed, grain=1.5):
     """coat_of_paint, for a coat that is itself a picture."""
     flakes = k.add(k.mul(k.noise(1.3, 9), 0.6), k.mul(k.noise(8.0, 6), 0.4))
-    edge = k.math("SUBTRACT", k.add(level, k.mul(k.math("SUBTRACT", flakes, 0.5), 1.5)), 0.5)
+    edge = k.math("SUBTRACT", k.add(level, k.mul(k.math("SUBTRACT", flakes, 0.5), grain)), 0.5)
     keep = k.ramp(edge, -0.008, 0.012)
-    rim = k.mul(keep, k.ramp(edge, 0.14, 0.0))
+    rim = k.mul(keep, k.ramp(edge, 0.14 * grain / 1.5, 0.0))
     sun = k.mix(1.0, coat, k.ramp(k.noise(1.4, 8), 0.3, 0.7, 0.82, 1.08), "MULTIPLY")
     sun = k.mix(k.mul(rim, 0.75), sun, hexes("#55341F")[0])
     k.raise_by(keep, 0.010)
@@ -401,6 +404,31 @@ def timber(name, seed, tint="#7E766A", dark="#4A4238", paint=None, tar=0.0):
     return k.finish(color, rough)
 
 
+def ballast(name, seed):
+    """Crushed granite that trains have rusted. Paint = each stone's own shade, its own hue, brake dust
+    and rust, dirt between the stones; Wear as ever."""
+    k = Coat(name, seed)
+    ridge, cavity, damp, moss, _ = k.attribute("Wear")
+    shade, hue, rusty, dirt, _ = k.attribute("Paint")
+    dark, pale, pink, brown, rust, soil, edge = hexes("#4A443D", "#8B8274", "#7F6C5E", "#64513F", "#5E4430", "#40382E", "#A39A8A")
+    face = k.mix(shade, dark, pale)
+    face = k.mix(k.ramp(hue, 0.78, 0.90, 0.0, 0.55), face, pink)
+    face = k.mix(k.ramp(hue, 0.45, 0.10, 0.0, 0.8), face, brown)
+    scan = k.grey(k.scan("concrete_debris", "diff", 3.0, "1k"))
+    face = k.mix(0.8, face, k.ramp(scan, 0.08, 0.55, 0.6, 1.35), "MULTIPLY")
+    face = k.mix(k.mul(k.ramp(k.cells(34.0)[0], 0.42, 0.25), 0.4), face, dark)  # the grain of granite
+    face = k.mix(k.mul(ridge, 0.35), face, edge)
+    dust = k.mul(rusty, k.ramp(k.noise(2.3, 8), 0.3, 0.65, 0.35, 1.0))
+    face = k.mix(k.mul(dust, 0.62), face, rust)
+    face = k.mix(k.mul(dirt, k.ramp(k.noise(9, 6), 0.3, 0.6, 0.7, 1.0)), face, soil)
+    face = k.mix(k.mul(cavity, 0.55), face, hexes("#2E2821")[0])
+    grown = k.ramp(k.add(moss, k.mul(k.math("SUBTRACT", k.noise(6, 8), 0.5), 0.9)), 0.46, 0.62)
+    face = k.mix(k.mul(grown, 0.8), face, k.mix(k.ramp(k.noise(19, 4), 0.35, 0.65), *hexes("#474F31", "#6A7046")))
+    k.raise_by(k.noise(14, 6), 0.012)
+    k.raise_by(k.noise(40, 4), 0.005)
+    return k.finish(face, k.ramp(scan, 0.1, 0.5, 0.80, 0.95))
+
+
 def plain(name, seed, tint, rough=0.6, dust=0.5):
     """Rubber, bakelite, porcelain: one colour under dust."""
     k = Coat(name, seed)
@@ -430,7 +458,7 @@ class Part:
     """
 
     def __init__(self, name, coat, base, tris=600, voxel=0.03, arris=0.04, cuts=(), warp=None, grooves=(), relief=None,
-                 paint=None, extras=(), texels=128, seed=0, cell=0.05, moss=None, bevel=0.0):
+                 paint=None, extras=(), texels=128, seed=0, cell=0.05, moss=None, bevel=0.0, faceted=False):
         self.__dict__.update(locals())
         self.seed = seed or sum(map(ord, name))
 
@@ -538,7 +566,10 @@ class Part:
             high, low = joined(highs), joined(lows)
             for obj in (high, low):
                 activate(obj)
-                bpy.ops.object.shade_smooth()
+                if obj is high and self.faceted:
+                    bpy.ops.object.shade_flat()
+                else:
+                    bpy.ops.object.shade_smooth()
             clean(low)
             charts, (w, h) = unwrap(low, self.texels)
             images = bake(high, low, w, h)
@@ -671,11 +702,11 @@ def unwrap(low, texels):
     return out, (width, height)
 
 
-def shelves(sizes, width):
+def shelves(sizes, width, key=lambda w, h: (-h, -w)):
     """A skyline packer: each box goes to the lowest place it fits. -> [(x, y)], height"""
     sky = [(0, 0, width)]  # x, y, w
     spots = [None] * len(sizes)
-    for i in sorted(range(len(sizes)), key=lambda i: (-sizes[i][1], -sizes[i][0])):
+    for i in sorted(range(len(sizes)), key=lambda i: key(*sizes[i])):
         w, h = sizes[i]
         best = None
         for s, (x, _, _) in enumerate(sky):
@@ -765,6 +796,11 @@ class Atlas:
                 sizes.append((int(w), int(h)))
                 home.append((part, i))
         spots, height = shelves(sizes, size)
+        for key in (lambda w, h: (-max(w, h), -h), lambda w, h: -w * h, lambda w, h: -w - h, lambda w, h: (-w, -h)):
+            if height <= size:
+                break
+            again = shelves(sizes, size, key)
+            spots, height = again if again[1] < height else (spots, height)
         if height > size:
             raise RuntimeError(f"{name}: the charts need {height} rows, the map has {size}")
         self.maps = {k: np.zeros((size, size, 3), np.uint8) for k in ("Color", "Normal", "Roughness")}
