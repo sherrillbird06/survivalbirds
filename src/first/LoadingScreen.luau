@@ -40,7 +40,7 @@ local function text(parent: Instance, name: string, font: Font, size: number, co
 	return label
 end
 
--- The title in `group`, the menu's and this screen's: the logo image, or until it's imported the
+-- The menu's title, in `group`: the logo image, or until it's imported the
 -- name in PT Sans with chips and scratches knocked out of it.
 function LoadingScreen.title(group: GuiObject)
 	if LOGO_IMAGE ~= "" then
@@ -70,23 +70,6 @@ function LoadingScreen.title(group: GuiObject)
 		chip.ZIndex = 2
 		chip.Parent = group
 	end
-end
-
-local function logo(parent: Instance)
-	local group = Instance.new("Frame")
-	group.Name = "Logo"
-	group.BackgroundTransparency = 1
-	group.Position = UDim2.fromOffset(62, 60)
-	group.Size = UDim2.fromOffset(LOGO_SIZE.X, 64)
-	group.Parent = parent
-	LoadingScreen.title(group)
-	local rule = Instance.new("Frame")
-	rule.BorderSizePixel = 0
-	rule.BackgroundColor3 = LINE
-	rule.BackgroundTransparency = 0.4
-	rule.Position = UDim2.fromOffset(66, 128)
-	rule.Size = UDim2.fromOffset(64, 1)
-	rule.Parent = parent
 end
 
 -- Waits (not for long) until PT Sans has downloaded, so the first frame isn't in fallback type.
