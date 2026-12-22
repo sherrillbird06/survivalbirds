@@ -31,6 +31,7 @@ local CombatConfig = require(Shared.Config.Combat)
 local PvpConfig = require(Shared.Config.Pvp)
 local LootConfig = require(Shared.Config.Loot)
 local Map = require(Shared.Config.Map)
+local Theme = require(Shared.Config.Theme)
 local Radiation = require(Shared.Config.Radiation)
 local Weapons = require(Shared.Config.Weapons)
 local Look = require(Shared.Util.Look)
@@ -441,7 +442,7 @@ local function mark(crate: BasePart)
 	scrawl.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	scrawl.Rotation = rng:NextNumber(-14, 14)
 	scrawl.Text = "X"
-	scrawl.Font = Enum.Font.PermanentMarker
+	scrawl.FontFace = Theme.FONT_BOLD
 	scrawl.TextScaled = true
 	scrawl.TextColor3 = CHALK_COLOR
 	scrawl.TextTransparency = 0.18

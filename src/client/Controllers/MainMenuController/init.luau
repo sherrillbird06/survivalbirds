@@ -25,11 +25,11 @@ local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
 local ProfileController = require(script.Parent.ProfileController)
 local KeyArt = require(script.KeyArt)
+local LoadingScreen = require(game:GetService("ReplicatedFirst").LoadingScreen)
 
 type Item = { id: string, text: string, enabled: () -> boolean, soon: boolean? }
 
 local MENU = "MainMenu"
-local LOGO_FONT = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 local KEYS = {
 	Enum.KeyCode.W,
 	Enum.KeyCode.S,
@@ -369,34 +369,14 @@ local function onKey(key: Enum.KeyCode)
 	end
 end
 
--- Distressed title: the logo with chips and scratches knocked out of it.
+-- Distressed title, shared with the loading screen (LoadingScreen.title).
 local function logo(parent: Instance)
 	local group = Instance.new("CanvasGroup")
 	group.BackgroundTransparency = 1
 	group.Position = UDim2.fromOffset(62, 60)
-	group.Size = UDim2.fromOffset(380, 64)
+	group.Size = UDim2.fromOffset(400, 64)
 	group.Parent = parent
-	local title = Instance.new("TextLabel")
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 1)
-	title.FontFace = LOGO_FONT
-	title.Text = "AFTERGROWTH"
-	title.TextSize = 54
-	title.TextColor3 = Color3.fromRGB(206, 203, 194)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Parent = group
-	local rng = Random.new(7)
-	for _ = 1, 16 do
-		local chip = Instance.new("Frame")
-		chip.BorderSizePixel = 0
-		chip.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
-		chip.BackgroundTransparency = rng:NextNumber(0.1, 0.5)
-		chip.Position = UDim2.fromOffset(rng:NextNumber(0, 320), rng:NextNumber(10, 54))
-		chip.Size = UDim2.fromOffset(rng:NextNumber(3, 22), rng:NextNumber(1, 2))
-		chip.Rotation = rng:NextNumber(-25, 25)
-		chip.ZIndex = 2
-		chip.Parent = group
-	end
+	LoadingScreen.title(group)
 	local rule = Instance.new("Frame")
 	rule.BorderSizePixel = 0
 	rule.BackgroundColor3 = Theme.LINE

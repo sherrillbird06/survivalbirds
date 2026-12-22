@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Bunker = require(Shared.Config.Bunker)
 local Map = require(Shared.Config.Map)
+local Theme = require(Shared.Config.Theme)
 local Areas = require(Shared.Config.Areas)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
@@ -75,7 +76,7 @@ local function box(
 	return part
 end
 
-local function label(part: BasePart, face: Enum.NormalId, text: string, color: Color3, font: Enum.Font?)
+local function label(part: BasePart, face: Enum.NormalId, text: string, color: Color3)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -86,7 +87,7 @@ local function label(part: BasePart, face: Enum.NormalId, text: string, color: C
 	textLabel.Size = UDim2.fromScale(1, 1)
 	textLabel.Text = text
 	textLabel.TextScaled = true
-	textLabel.Font = font or Enum.Font.SpecialElite
+	textLabel.FontFace = Theme.FONT_BOLD
 	textLabel.TextColor3 = color
 	textLabel.Parent = gui
 	gui.Parent = part
@@ -678,13 +679,7 @@ local function buildInside(at: CFrame)
 		Color3.fromRGB(30, 120, 50),
 		Enum.Material.Neon
 	)
-	label(
-		exitSign,
-		Enum.NormalId.Back,
-		"ВЫХОД · EXIT",
-		Color3.fromRGB(230, 255, 230),
-		Enum.Font.GothamBold
-	)
+	label(exitSign, Enum.NormalId.Back, "ВЫХОД · EXIT", Color3.fromRGB(230, 255, 230))
 	prompt(ladder, "Climb out", Bunker.NAME, 0.6, function(player: Player)
 		-- up through the hatch behind the bunker, away from the crowd at the door
 		moveTo(player, outside * CFrame.new(6, 0, 46) * CFrame.Angles(0, math.pi, 0))

@@ -16,6 +16,7 @@ local Workspace = game:GetService("Workspace")
 
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local MeshKit = require(ReplicatedStorage.Shared.Util.MeshKit)
+local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Models = ReplicatedStorage.Shared.Models
 local InputController = require(script.Parent.InputController)
 local CameraController = require(script.Parent.CameraController)
@@ -260,7 +261,7 @@ local function build(character: Model): Watch?
 	name.Position = UDim2.fromScale(0.5, 0.7)
 	name.Size = UDim2.fromScale(0.34, 0.08)
 	name.BackgroundTransparency = 1
-	name.Font = Enum.Font.SourceSansSemibold
+	name.FontFace = Theme.HUD_FONT_BOLD
 	name.TextScaled = true
 	name.TextColor3 = Color3.fromRGB(196, 190, 170)
 	name.Text = "RDW-7"
@@ -273,7 +274,7 @@ local function build(character: Model): Watch?
 	digits.Position = UDim2.fromScale(0.5, 0.36)
 	digits.Size = UDim2.fromScale(0.3, 0.1)
 	digits.BackgroundTransparency = 1
-	digits.Font = Enum.Font.Code
+	digits.FontFace = Theme.HUD_FONT_BOLD
 	digits.TextScaled = true
 	digits.TextColor3 = AMBER
 	digits.Text = "0:00"

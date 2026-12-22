@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local Theme = require(ReplicatedStorage.Shared.Config.Theme)
 local Kit = require(script.Parent.Kit)
 local Regions = require(script.Parent.Regions)
 local Buildings = require(script.Parent.Buildings)
@@ -192,7 +193,7 @@ local function havenDress(
 			text.Position = UDim2.fromScale(0.05, 0.1)
 			text.Text = "HAVEN"
 			text.TextScaled = true
-			text.Font = Enum.Font.SpecialElite
+			text.FontFace = Theme.FONT_BOLD
 			text.TextColor3 = Color3.fromRGB(230, 214, 180)
 			text.Parent = gui
 			gui.Parent = board

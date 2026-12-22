@@ -1,19 +1,20 @@
 --!strict
--- The combat HUD's look as one StyleSheet (Roblox UI styling), linked to AG_Hud: condensed white
+-- The combat HUD's look as one StyleSheet (Roblox UI styling), linked to AG_Hud: white Jura
 -- type, thin white rules and a dark see-through backing. Widgets tag what they build (.Hud,
 -- .HudBig, .HudSmall, .HudRule, .HudBacking) and leave those properties unset, so the sheet
 -- decides them.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local CONDENSED = Font.fromEnum(Enum.Font.RobotoCondensed).Family
+local Theme = require(ReplicatedStorage.Shared.Config.Theme)
+
 local WHITE = Color3.fromRGB(236, 236, 230)
 local BLACK = Color3.fromRGB(8, 9, 10)
 
 local HudStyle = {}
 
-HudStyle.FONT = Font.new(CONDENSED, Enum.FontWeight.Medium)
-HudStyle.FONT_BOLD = Font.new(CONDENSED, Enum.FontWeight.Bold)
+HudStyle.FONT = Theme.HUD_FONT
+HudStyle.FONT_BOLD = Theme.HUD_FONT_BOLD
 HudStyle.WHITE = WHITE
 HudStyle.BLACK = BLACK
 -- The backing's see-through strength at full alpha.
