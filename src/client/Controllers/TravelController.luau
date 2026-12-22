@@ -172,7 +172,7 @@ local function buildBanner()
 end
 
 -- The screen shown while a teleport takes you away (Roblox shows it until the next place's own
--- loading screen takes over): the same loading screen, with where the train is going and a hint
+-- loading screen takes over): the same loading screen, with where the train is going and a tip
 -- that the next place carries on from.
 local teleportScreen: ScreenGui? = nil
 

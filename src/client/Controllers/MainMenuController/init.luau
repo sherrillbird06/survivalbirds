@@ -1,7 +1,7 @@
 --!strict
 -- Main menu (brief §7.1): shown on join over the live key-art scene. Large
 -- distressed logo top-left; a left-aligned, grouped text menu in white caps
--- (CONTINUE / LOAD · TUTORIAL / PLAY / JOIN SQUAD · OPTIONS / STORE · QUIT) with
+-- (CONTINUE / LOAD · PLAY · OPTIONS / FIELD MANUAL · QUIT) with
 -- an orange underline that slides in on hover; music credit top-right; version
 -- and DETAILS bottom-right. PLAY and CONTINUE deploy straight away: nothing is
 -- picked in a creator, a survivor starts in the issued kit and their own face.
@@ -21,6 +21,7 @@ local GameConfig = require(Shared.Config.Game)
 local Map = require(Shared.Config.Map)
 local Areas = require(Shared.Config.Areas)
 local SettingsConfig = require(Shared.Config.Settings)
+local Hints = require(Shared.Config.Hints)
 local MenuController = require(script.Parent.MenuController)
 local CameraController = require(script.Parent.CameraController)
 local ProfileController = require(script.Parent.ProfileController)
@@ -29,6 +30,8 @@ local KeyArt = require(script.KeyArt)
 type Item = { id: string, text: string, enabled: () -> boolean, soon: boolean? }
 
 local MENU = "MainMenu"
+local MANUAL_HEIGHT = 560 -- the Field Manual's scrolling window, in the menu's units
+local MANUAL_STEP = 80 -- what one Up or Down press scrolls it
 local LOGO_FONT = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 local KEYS = {
 	Enum.KeyCode.W,
@@ -58,6 +61,7 @@ local player = Players.LocalPlayer
 local scene: KeyArt.Scene? = nil
 local gui: ScreenGui? = nil
 local panel: Frame? = nil
+local manual: ScrollingFrame? = nil -- the open Field Manual's list, which Up and Down scroll
 local fade: Frame? = nil
 local buttons: { { item: Item, button: TextButton, underline: Frame } } = {}
 local selected = 0
@@ -113,6 +117,7 @@ local function closePanel()
 	if panel then
 		panel:Destroy()
 		panel = nil
+		manual = nil
 	end
 end
 
@@ -257,6 +262,35 @@ local function showDetails()
 	line(frame, "BACKSPACE  CLOSE", 100, Theme.TEXT_DIM)
 end
 
+local function showManual()
+	local frame = openPanel("FIELD MANUAL")
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.Size = UDim2.new(1, 0, 0, MANUAL_HEIGHT)
+	scroll.CanvasSize = UDim2.new()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroll.ScrollBarThickness = 4
+	scroll.LayoutOrder = 1
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroll
+	scroll.Parent = frame
+	local order = 0
+	for _, group in Hints.GROUPS do
+		order += 1
+		line(scroll, group.title, order, Theme.TEXT_DIM).FontFace = Theme.FONT_BOLD
+		for _, tip in group.tips do
+			order += 1
+			line(scroll, tip, order)
+		end
+	end
+	manual = scroll
+	line(frame, "BACKSPACE  CLOSE", 100, Theme.TEXT_DIM)
+end
+
 local function showQuit()
 	local frame = openPanel("LEAVE AFTERGROWTH?")
 	line(frame, "Your survivor is saved.", 1, Theme.TEXT_DIM)
@@ -330,6 +364,8 @@ local function activate(item: Item)
 		showOptions()
 	elseif item.id == "Load" then
 		showLoad()
+	elseif item.id == "Manual" then
+		showManual()
 	elseif item.id == "Details" then
 		showDetails()
 	elseif item.id == "Quit" then
@@ -355,11 +391,18 @@ local function highlight(index: number)
 end
 
 local function onKey(key: Enum.KeyCode)
-	if key == Enum.KeyCode.W or key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadUp then
+	local up = key == Enum.KeyCode.W or key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadUp
+	local down = key == Enum.KeyCode.S or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadDown
+	local scroll = manual
+	if scroll and (up or down) then
+		local limit = math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y)
+		local at = scroll.CanvasPosition.Y + (if down then MANUAL_STEP else -MANUAL_STEP)
+		scroll.CanvasPosition = Vector2.new(0, math.clamp(at, 0, limit))
+	elseif up then
 		highlight(math.max(1, selected - 1))
-	elseif key == Enum.KeyCode.S or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadDown then
+	elseif down then
 		highlight(math.min(#buttons, selected + 1))
-	elseif key == Enum.KeyCode.Return or key == Enum.KeyCode.ButtonA then
+	elseif (key == Enum.KeyCode.Return or key == Enum.KeyCode.ButtonA) and not scroll then -- reading
 		local entry = buttons[selected]
 		if entry then
 			activate(entry.item)
@@ -459,6 +502,7 @@ local function buildGui()
 		},
 		{
 			{ id = "Options", text = "OPTIONS", enabled = always },
+			{ id = "Manual", text = "FIELD MANUAL", enabled = always },
 		},
 		{ { id = "Quit", text = "QUIT", enabled = always } },
 	}

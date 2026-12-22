@@ -1,49 +1,84 @@
 --!strict
--- The loading screen's tips (ReplicatedFirst/LoadingScreen): one shown at a time, changed every
--- ROTATE_SECONDS, never the same one twice running. Each is a sentence or two about how the game
--- really works, short enough for two lines under the progress bar.
+-- The tips: one on each loading screen (ReplicatedFirst/LoadingScreen), and all of them grouped on
+-- the main menu's Field Manual page. Voice (SHEET: LOADING SCREENS AND FIELD MANUAL): one short
+-- sentence, "Do X to do Y.", no colon or dash, 16 words at most. tools/check_tips.py checks it.
 
-local Hints = {}
+export type Group = { title: string, tips: { string } }
 
-Hints.MAX_LENGTH = 120
-Hints.ROTATE_SECONDS = 7
+local GROUPS: { Group } = {
+	{
+		title = "AIR",
+		tips = {
+			"Load a filter to make your gas mask work.",
+			"Carry spare filters to stay out longer.",
+			"Hold T to check your filter.",
+			"Go to a metro station to breathe clean air.",
+			"Press B to wipe your mask.",
+		},
+	},
+	{
+		title = "LOOT AND DEATH",
+		tips = {
+			"Search dirtier areas to find better loot.",
+			"Get home alive to keep what you carry.",
+			"Go underground before you log out to stay safe.",
+			"Finish your fight before logging out to avoid dying.",
+		},
+	},
+	{
+		title = "WEAPONS",
+		tips = {
+			"Press R to clear a jam.",
+			"Hold R to check your magazine.",
+			"Use gun oil to keep a worn gun working.",
+			"Visit the workbench to repair a worn gun.",
+			"Bring scrap to the workbench to build a gun.",
+		},
+	},
+	{
+		title = "FIGHTING",
+		tips = {
+			"Take cover to survive gunfire.",
+			"Press Q or E to peek around corners.",
+		},
+	},
+	{
+		title = "STEALTH",
+		tips = {
+			"Crouch to move quietly.",
+			"Lie prone to move without a sound.",
+			"Press L to turn off your flashlight and hide.",
+			"Shine your flashlight to scare off some creatures.",
+			"Wear dull clothes to hide better.",
+		},
+	},
+	{
+		title = "HEALTH",
+		tips = {
+			"Use a medkit to heal your wounds.",
+			"Rest in a safe zone to recover.",
+		},
+	},
+	{
+		title = "THE UNDERCROFT AND BEYOND",
+		tips = {
+			"Board a train to reach another area.",
+			"Sell junk to traders for money.",
+			"Leave other players alone to avoid a bounty.",
+		},
+	},
+}
 
-Hints.LIST = table.freeze({
-	"A gas mask only works with a filter in it. When one runs out, the next in your pack goes in by itself.",
-	"Hold T to read your watch: it shows how long your filter has left and how bad the air is.",
-	"The air is clean around the metro stations and gates. Catch your breath there.",
-	"The worse the air, the better the pickings. The hot districts hide the best loot.",
-	"Die on the surface and you drop all you carried. The pile waits where you fell, for a while.",
-	"Logging out on the surface leaves you there. Logging out mid-fight counts as dying.",
-	"Every gun wears as it fires. A worn gun can jam: press R to clear it.",
-	"Gun oil keeps a worn gun going in the field. The workbench brings it back properly.",
-	"Hold R to check your magazine and feel how the gun is holding up.",
-	"Tap F to parry a blow, hold F to block. Block too long and your guard breaks.",
-	"Guns can't be blocked. Close the distance or find cover.",
-	"Watchers notice you over time. Crouch, move slowly and keep to the dark.",
-	"Sprinting is loud. A crouched walk is nearly silent, and lying prone is silent.",
-	"Your flashlight (L) gives you away, and some creatures can't stand its beam.",
-	"Wounds close slowly on the surface, and only so far. Rest in a safe zone or use a medkit.",
-	"Attack a player outside the Contested Zone and you go rogue, with a bounty on your head.",
-	"Gear found in the Contested Zone is contaminated until it leaves by helicopter.",
-	"The Undercroft Line runs trains up to every area. Pick your stop on the platform's board.",
-	"Press B to wipe the glass of your mask clean.",
-	"Scrap and parts become makeshift guns at the Undercroft workbench. Crude, but they shoot.",
-	"The traders in the Undercroft buy what you bring back. Sell what you can't use.",
-	"Each week of the season brings a scout card, and some weeks a target worth hunting.",
-	"Q and E lean you round a corner without stepping out of cover.",
-	"What you wear matters: drab clothes and a dark night hide you better.",
-})
-
--- The hint after `current`: any other one, picked with `pick(lo, hi)` (an inclusive random integer).
-function Hints.nextIndex(current: number, pick: (lo: number, hi: number) -> number): number
-	local count = #Hints.LIST
-	if count < 2 then
-		return 1
+local list: { string } = {}
+for _, group in GROUPS do
+	for _, tip in group.tips do
+		table.insert(list, tip)
 	end
-	-- pick among the others, then step over the current one
-	local at = pick(1, count - 1)
-	return if at >= current then at + 1 else at
+	table.freeze(group.tips)
+	table.freeze(group)
 end
 
-return table.freeze(Hints)
+return table.freeze({
+	GROUPS = table.freeze(GROUPS),
+	LIST = table.freeze(list),
+})

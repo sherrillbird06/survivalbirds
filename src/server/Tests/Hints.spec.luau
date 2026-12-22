@@ -1,40 +1,43 @@
 --!strict
--- Hints: the loading screen's rotating tips (Config/Hints).
+-- Hints: the loading screen's tips and the Field Manual (Config/Hints).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
 local Hints = require(ReplicatedStorage.Shared.Config.Hints)
 
 return function(t: Spec.T)
-	t.test("there are enough hints to rotate through", function()
-		t.truthy(#Hints.LIST >= 12, `{#Hints.LIST} hints`)
-	end)
-
-	t.test("every hint is short enough to fit on two lines", function()
-		for _, hint in Hints.LIST do
-			t.truthy(#hint >= 20 and #hint <= Hints.MAX_LENGTH, hint)
-			t.equal(hint, string.gsub(hint, "^%s*(.-)%s*$", "%1"), "no stray spaces")
-			t.truthy(string.match(hint, "[%.!%?]$") ~= nil, `ends a sentence: {hint}`)
+	t.test("every tip is one short sentence in the voice", function()
+		for _, tip in Hints.LIST do
+			local body = string.sub(tip, 1, -2)
+			t.truthy(
+				string.sub(tip, -1) == "." and string.find(body, "[%.!%?]") == nil,
+				`one sentence: {tip}`
+			)
+			t.truthy(string.find(tip, "[:;%-]") == nil, `no colon or dash: {tip}`)
+			t.truthy(string.find(tip, "–") == nil and string.find(tip, "—") == nil, `no long dash: {tip}`)
+			t.truthy(#string.split(tip, " ") <= 16, `16 words max: {tip}`)
+			t.truthy(string.find(tip, " to ", 1, true) ~= nil, `do X to do Y: {tip}`)
 		end
 	end)
 
-	t.test("no hint is listed twice", function()
+	t.test("no tip is listed twice", function()
 		local seen: { [string]: boolean } = {}
-		for _, hint in Hints.LIST do
-			t.truthy(not seen[hint], `duplicate: {hint}`)
-			seen[hint] = true
+		for _, tip in Hints.LIST do
+			t.truthy(not seen[tip], `duplicate: {tip}`)
+			seen[tip] = true
 		end
 	end)
 
-	t.test("the next hint is never the one just shown", function()
-		local rng = Random.new(3)
-		local at = 1
-		for _ = 1, 200 do
-			local nextAt = Hints.nextIndex(at, function(lo: number, hi: number): number
-				return rng:NextInteger(lo, hi)
-			end)
-			t.truthy(nextAt ~= at and nextAt >= 1 and nextAt <= #Hints.LIST, `{at} -> {nextAt}`)
-			at = nextAt
+	t.test("the Field Manual holds the same tips as the loading screen, grouped", function()
+		local at = 0
+		for _, group in Hints.GROUPS do
+			t.truthy(group.title ~= "" and #group.tips > 0, group.title)
+			for _, tip in group.tips do
+				at += 1
+				t.equal(Hints.LIST[at], tip)
+			end
 		end
+		t.equal(#Hints.LIST, at)
+		t.truthy(at >= 12, `{at} tips`)
 	end)
 end
