@@ -62,7 +62,7 @@ Left alone: names, one to four word labels, stat lines and `·` separators. Deve
 
 `shared/Config/Quests.luau`
 
-Line 363 also names the helicopter, which the new rules remove, so that quest needs a new goal (same for 299 and the Contested Zone quests).
+Line 363 depends on the helicopter, which the new rules remove, so that quest needs a new goal.
 
 | Line | Now | Rewrite |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ Line 363 also names the helicopter, which the new rules remove, so that quest ne
 | 314 | The Ashjaw glands could tell us how the mutation spreads. Bring me fresh ones; not the rotten ones. | Bring me fresh Ashjaw glands to study the mutation. |
 | 331 | There's a cache of medical supplies in the old hospital annex. Recover it and bring it back here. | Search the hospital annex to recover the medical supplies. |
 | 352 | Every scavenger raid brings me more patients. Fewer scavengers, fewer patients. | Kill scavengers to stop more people getting hurt. |
-| 363 | Anything worth studying comes out of the contested zone contaminated. Get it out on a helicopter. | Fly contaminated loot out by helicopter to help me study it. |
+| 363 | Anything worth studying comes out of the contested zone contaminated. Get it out on a helicopter. | Remove with the feature |
 | 380 | The district only works if someone keeps it working. Help out wherever the radio says help is needed. | Answer radio calls to keep the district working. |
 
 ## Item descriptions
@@ -192,7 +192,7 @@ Ammo can never be crafted under the new rules, so recipes 49 to 72 go in a later
 | Line | Now | Rewrite |
 | --- | --- | --- |
 | 444 | ISSUED KIT  ·  YOURS UNTIL YOU DIE: IT CAN'T BE STORED, DROPPED, SOLD OR TRADED | STAY ALIVE TO KEEP YOUR ISSUED KIT |
-| 454 | CONTAMINATED  ·  CAN'T BE EQUIPPED OR STASHED UNTIL EXTRACTED FROM THE CONTESTED ZONE | EXTRACT THIS ITEM TO USE IT |
+| 454 | CONTAMINATED  ·  CAN'T BE EQUIPPED OR STASHED UNTIL EXTRACTED FROM THE CONTESTED ZONE | Remove with the feature |
 
 `client/Controllers/ManhuntController.luau`
 
@@ -204,7 +204,7 @@ Ammo can never be crafted under the new rules, so recipes 49 to 72 go in a later
 
 | Line | Now | Rewrite |
 | --- | --- | --- |
-| 93 | CONTAMINATED  {state.contaminated} / {state.contaminatedLimit}  ·  EXTRACT IT | EXTRACT {state.contaminated} OF {state.contaminatedLimit} ITEMS |
+| 93 | CONTAMINATED  {state.contaminated} / {state.contaminatedLimit}  ·  EXTRACT IT | Remove with the feature |
 
 `client/Controllers/WeaponController.luau`
 
@@ -261,15 +261,15 @@ The whole helicopter system goes under the new rules.
 
 | Line | Now | Rewrite |
 | --- | --- | --- |
-| 136 | ROPE IS DOWN: ATTACH YOUR LOOT | ATTACH YOUR LOOT TO THE ROPE |
-| 152 | EXTRACTION CALLED: HOLD THE LANDING | HOLD THE LANDING UNTIL PICKUP |
-| 155 | EXTRACTION CALLED: {string.upper(landing.name)} | HELICOPTER CALLED TO {string.upper(landing.name)} |
+| 136 | ROPE IS DOWN: ATTACH YOUR LOOT | Remove with the feature |
+| 152 | EXTRACTION CALLED: HOLD THE LANDING | Remove with the feature |
+| 155 | EXTRACTION CALLED: {string.upper(landing.name)} | Remove with the feature |
 
 `server/Services/InventoryService.luau`
 
 | Line | Now | Rewrite |
 | --- | --- | --- |
-| 725 | CONTAMINATED: EXTRACT IT FIRST | EXTRACT THIS ITEM FIRST |
+| 725 | CONTAMINATED: EXTRACT IT FIRST | Remove with the feature |
 
 `server/Services/LeviathanService.luau`
 
@@ -359,7 +359,7 @@ Simplest fix is to keep only the newest few notes.
 | 30 | 0.9.2  The city dressed: wrecks, containers, trees, street lamps, ivy and rubble. | 0.9.2  The city has more detail to explore. |
 | 31 | 0.9.1  Longshanks, Shellbacks, Gloamcrawlers and feral hordes; the flashlight. | 0.9.1  Use your flashlight against new creatures. |
 | 32 | 0.9.0  Militia, Cultists and night Raiders; day and night; the season manhunt board. | 0.9.0  Fight new factions by day and night. |
-| 33 | 0.8.0  PvP: rogue agents, the Contested Zone, helicopter extraction, bounties. | 0.8.0  Fight other players in the Contested Zone. |
+| 33 | 0.8.0  PvP: rogue agents, the Contested Zone, helicopter extraction, bounties. | Remove with the feature |
 | 34 | 0.7.0  Character creator and safehouse wardrobes; main menu. | 0.7.0  Make a character in the new menu. |
 | 35 | 0.6.0  The 4 km world: eleven districts, the metro, landmarks. | 0.6.0  Explore a much bigger world. |
 | 36 | 0.5.0  Quests: two quest givers, world activities, Rust. | 0.5.0  Take quests from two people. |
