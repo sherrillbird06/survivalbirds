@@ -35,7 +35,12 @@ return table.freeze({
 
 	-- Weapon recoil: this share of each kick stays in the aim; the rest recovers at RECOIL_RECOVERY per second.
 	RECOIL_PERMANENT = 0.35,
-	RECOIL_RECOVERY = 7,
+	RECOIL_RECOVERY = 4.5, -- slow, as Tarkov's: the muzzle takes its time coming back (SHEET: GUNPLAY)
+
+	-- The view punch on each round (Config/Weapons punch), on the picture only: it never tilts the
+	-- world more than PUNCH_ROLL_MAX, and the view never leaves PUNCH_CONE around the aim.
+	PUNCH_ROLL_MAX = math.rad(3),
+	PUNCH_CONE = math.rad(6),
 
 	-- Camera shake (trauma model): shake = trauma^2 * max angle, trauma decays per second.
 	SHAKE_MAX_ANGLE = math.rad(4),

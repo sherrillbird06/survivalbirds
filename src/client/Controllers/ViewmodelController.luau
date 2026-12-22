@@ -2,7 +2,8 @@
 -- First-person weapon while aiming down sights. In first person the character
 -- (and the gun in its hand) is hidden, so a local copy of the weapon is posed in
 -- front of the camera with its Sight attachment on the screen center, plus
--- spring sway from mouse movement and a kick per shot.
+-- spring sway from mouse movement and a kick per shot: each gun its own (Config/Weapons kick),
+-- pivoting at the grip, half its muzzle climb so the sight stays readable through a string.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local WeaponHolds = require(Shared.Config.WeaponHolds)
 local Weapons = require(Shared.Config.Weapons)
 local Spring = require(Shared.Util.Spring)
+local GunFeel = require(Shared.Util.GunFeel)
 local WeaponModel = require(Shared.Util.WeaponModel)
 local CameraController = require(script.Parent.CameraController)
 local WeaponController = require(script.Parent.WeaponController)
@@ -22,7 +24,8 @@ type WeaponDef = Weapons.WeaponDef
 
 local SWAY_PER_PIXEL = 0.0025
 local SWAY_LIMIT = 0.06
-local KICK_IMPULSE = 14
+local KICK_IMPULSE = 14 -- a gun without its own kick
+local AIMED_CLIMB = 0.5 -- the share of a gun's muzzle climb seen down the sight
 local RAISE_OFFSET = CFrame.new(0.3, -0.4, 0.1) -- where the gun starts as it comes up to the eye
 
 local model: Model? = nil
@@ -161,14 +164,24 @@ local function render(dt: number)
 	local eased = 1 - (1 - raise) ^ 3
 	local aimed = CFrame.new(0, 0, -def.ads.eyeDistance) * sightOffset:Inverse()
 	local swayFrame = CFrame.Angles(sway.position.X, sway.position.Y, sway.position.Y * 0.6)
-	local kickFrame = CFrame.new(0, 0, kick.position * 0.1) * CFrame.Angles(kick.position * 0.04, 0, 0)
+	local felt = def.kick
+	local back = if felt then felt.back else 0.1
+	local climb = if felt then math.rad(felt.pitch) * AIMED_CLIMB else 0.04
+	local kickFrame = CFrame.new(0, 0, kick.position * back) * CFrame.Angles(kick.position * climb, 0, 0)
 	current:PivotTo(camera.CFrame * (RAISE_OFFSET * aimed):Lerp(aimed, eased) * swayFrame * kickFrame)
 end
 
 function ViewmodelController.init()
 	WeaponController.EquippedChanged:Connect(rebuild)
-	WeaponController.Fired:Connect(function()
-		kick.velocity += KICK_IMPULSE
+	WeaponController.Fired:Connect(function(def: WeaponDef)
+		local felt = def.kick
+		if felt then
+			kick.frequency, kick.damping = felt.frequency, felt.damping
+			kick.velocity += GunFeel.impulseForPeak(1, felt.frequency, felt.damping)
+		else
+			kick.frequency, kick.damping = 18, 0.55
+			kick.velocity += KICK_IMPULSE
+		end
 	end)
 end
 

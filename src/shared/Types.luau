@@ -152,6 +152,8 @@ export type Settings = {
 	rightShoulder: boolean,
 	toggleAim: boolean,
 	toggleCrouch: boolean,
+	cameraShake: number, -- 0..1: the view punch, a shot's shake and other camera shake (never the aim)
+	vibration: boolean, -- gamepad rumble when firing
 }
 
 -- The places the world is split into (Config/Areas): the Undercroft hub and three surface areas.

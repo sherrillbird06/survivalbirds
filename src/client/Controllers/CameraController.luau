@@ -2,6 +2,9 @@
 -- Over-the-shoulder camera (brief §3.1): spring-smoothed shoulder swap,
 -- spherecast wall collision, lean/peek, stance eye height, sprint FOV kick,
 -- ADS that pushes into first person, weapon recoil, and a trauma-based shake API.
+-- A gun's weight (SHEET: GUNPLAY (TARKOV WEIGHT), Util/GunFeel): each gun aims in its own time,
+-- turns no faster than its weight lets while aimed and trails the mouse a little, sways with the
+-- breath (more as stamina runs out), and punches the picture on every round without moving the aim.
 -- The camera is Scriptable, so Roblox's default camera scripts stay out of the way.
 
 local Players = game:GetService("Players")
@@ -12,6 +15,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
+local Weapons = require(Shared.Config.Weapons)
+local GunFeel = require(Shared.Util.GunFeel)
 local CameraConfig = require(Shared.Config.Camera)
 local GlassConfig = require(Shared.Config.Glass)
 local MeleeFeel = require(Shared.Util.MeleeFeel)
@@ -23,6 +28,13 @@ local player = Players.LocalPlayer
 
 local yaw = 0
 local pitch = 0
+-- where the player is steering the view; yaw and pitch follow it (at once, unless aiming a gun)
+local wantedYaw = 0
+local wantedPitch = 0
+local handling: Weapons.Handling? = nil -- the gun in hand's weight, while one is held
+local staminaShare = 1
+local punchSide = 1 -- the punch's roll swaps sides every round
+local aimCFrame = CFrame.identity -- the camera before the punch, shake and nudge: where shots go
 local aimRequested = false
 local aimEnabled = false -- only with a weapon in hand
 local aimFovScale = CameraConfig.AIM_FOV_SCALE
@@ -57,6 +69,9 @@ local fov = newSpring(ProfileController.settings().fieldOfView, CameraConfig.FOV
 local inspect = Spring.new(0, 9, 1)
 local recoil =
 	Spring.vector(Vector3.zero, CameraConfig.RECOIL_SPRING.frequency, CameraConfig.RECOIL_SPRING.damping)
+-- the view punch: x = pitch, z = roll (radians); its field-of-view kick in degrees
+local punch = Spring.vector(Vector3.zero, 30, 0.6)
+local fovKick = Spring.new(0, 30, 0.6)
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -119,10 +134,15 @@ function CameraController.setSprinting(on: boolean)
 	sprinting = on
 end
 
--- WeaponController enables aiming while a weapon is held; `fovScale` is the sight's zoom.
-function CameraController.setAimEnabled(enabled: boolean, fovScale: number?)
+-- WeaponController enables aiming while a weapon is held; `fovScale` is the sight's zoom and
+-- `weight` the gun's handling (how fast it comes up, turns and sways).
+function CameraController.setAimEnabled(enabled: boolean, fovScale: number?, weight: Weapons.Handling?)
 	aimEnabled = enabled
 	aimFovScale = fovScale or CameraConfig.AIM_FOV_SCALE
+	handling = if enabled then weight else nil
+	aim.frequency = if handling
+		then GunFeel.adsFrequency(handling.adsTime)
+		else CameraConfig.AIM_SPRING.frequency
 	if not enabled then
 		aimRequested = false
 	end
@@ -154,9 +174,44 @@ end
 
 function CameraController.recoil(pitchKick: number, yawKick: number, keep: number?)
 	local permanent = keep or CameraConfig.RECOIL_PERMANENT
-	pitch = math.clamp(pitch + pitchKick * permanent, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
+	-- what stays moves where the player is steering too, so the aimed view's lag doesn't undo it
+	local kept = math.clamp(pitch + pitchKick * permanent, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
+	wantedPitch += kept - pitch
+	pitch = kept
 	yaw += yawKick * permanent
+	wantedYaw += yawKick * permanent
 	recoilTarget += Vector3.new(pitchKick, yawKick, 0) * (1 - permanent)
+end
+
+-- The view punch for one round of `gun` (its Config/Weapons punch): the picture kicks up and rolls
+-- (the roll swaps sides each round), the field of view kicks, and the round adds camera trauma.
+-- None of it moves the aim, and all of it scales with the camera shake setting.
+function CameraController.punch(gun: Weapons.Punch, scoped: boolean)
+	local scale = ProfileController.settings().cameraShake
+	if scale <= 0 then
+		return
+	end
+	punchSide = -punchSide
+	local up = if scoped then gun.scopedPitch or gun.pitch else gun.pitch
+	local roll = if scoped then gun.scopedRoll or gun.roll else gun.roll
+	punch.frequency, punch.damping = gun.frequency, gun.damping
+	fovKick.frequency, fovKick.damping = gun.frequency, gun.damping
+	local strike = GunFeel.impulseForPeak(scale, gun.frequency, gun.damping)
+	punch.velocity += Vector3.new(math.rad(up), 0, math.rad(roll) * punchSide) * strike
+	if not scoped then
+		fovKick.velocity += gun.fov * strike
+	end
+	trauma = math.clamp(trauma + gun.trauma, 0, 1)
+end
+
+-- How rested the player is, 0..1 (MovementController's stamina): the breath sway grows as it falls.
+function CameraController.setStaminaShare(share: number)
+	staminaShare = math.clamp(share, 0, 1)
+end
+
+-- Where the camera points before the punch, shake and nudge: the line shots are aimed along.
+function CameraController.getAimCFrame(): CFrame
+	return aimCFrame
 end
 
 -- Adds shake trauma in [0, 1]; it stacks and decays on its own (explosions, heavy hits).
@@ -253,20 +308,35 @@ local function readLookInput(dt: number, settings: Types.Settings)
 	-- a touch drag can also move the emulated mouse (Studio's device simulator): count it once
 	if UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch then
 		local mouse = UserInputService:GetMouseDelta()
-		yaw -= mouse.X * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
-		pitch -= mouse.Y * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
+		wantedYaw -= mouse.X * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
+		wantedPitch -= mouse.Y * CameraConfig.MOUSE_RADIANS_PER_PIXEL * sensitivity
 	end
-	yaw -= pendingLook.X * sensitivity
-	pitch -= pendingLook.Y * sensitivity
+	wantedYaw -= pendingLook.X * sensitivity
+	wantedPitch -= pendingLook.Y * sensitivity
 	pendingLook = Vector2.zero
 
 	if gamepadLook.Magnitude > CameraConfig.GAMEPAD_DEADZONE then
 		local step = CameraConfig.GAMEPAD_RADIANS_PER_SECOND * sensitivity * dt
-		yaw -= gamepadLook.X * step
-		pitch += gamepadLook.Y * step
+		wantedYaw -= gamepadLook.X * step
+		wantedPitch += gamepadLook.Y * step
 	end
 
-	pitch = math.clamp(pitch, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
+	wantedPitch = math.clamp(wantedPitch, CameraConfig.PITCH_MIN, CameraConfig.PITCH_MAX)
+end
+
+-- The view follows where the player steers it: at once with nothing aimed, and while aiming a gun
+-- trailing a little and turning no faster than its weight lets.
+local function followLook(dt: number)
+	local alpha = math.clamp(aim.position, 0, 1)
+	local weight = handling
+	if weight == nil or alpha <= 0 then
+		yaw, pitch = wantedYaw, wantedPitch
+		return
+	end
+	local cap = math.rad(weight.turnRate) / alpha
+	local lag = weight.turnLag * alpha
+	local look = GunFeel.followAim(Vector2.new(yaw, pitch), Vector2.new(wantedYaw, wantedPitch), dt, lag, cap)
+	yaw, pitch = look.X, look.Y
 end
 
 local function nudgeRotation(): CFrame
@@ -279,7 +349,7 @@ local function shakeRotation(dt: number): CFrame
 		return CFrame.identity
 	end
 	trauma = math.max(0, trauma - CameraConfig.SHAKE_DECAY * dt)
-	local strength = trauma * trauma * CameraConfig.SHAKE_MAX_ANGLE
+	local strength = trauma * trauma * CameraConfig.SHAKE_MAX_ANGLE * ProfileController.settings().cameraShake
 	local t = os.clock() * CameraConfig.SHAKE_FREQUENCY
 	return CFrame.Angles(
 		math.noise(t, 0.1) * strength,
@@ -308,6 +378,7 @@ local function update(dt: number)
 	if not menuOpen then
 		readLookInput(dt, settings)
 	end
+	followLook(dt)
 
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local dead = humanoid ~= nil and humanoid.Health <= 0
@@ -331,11 +402,19 @@ local function update(dt: number)
 	height:step(dt)
 	fov:step(dt)
 	recoil:step(dt)
+	local punched = punch:step(dt)
+	local kickedFov = fovKick:step(dt)
 
 	castParams.FilterDescendantsInstances = { character, camera }
 
-	local viewPitch = pitch + recoil.position.X
-	local rotation = CFrame.fromEulerAnglesYXZ(viewPitch, yaw + recoil.position.Y, 0)
+	-- the breath sway moves the aim itself, as a real one does: shots go where it points
+	local sway = Vector2.zero
+	local weight = handling
+	if weight and aim.position > 0.01 then
+		sway = GunFeel.breath(os.clock(), staminaShare, weight.breath) * math.clamp(aim.position, 0, 1)
+	end
+	local viewPitch = pitch + recoil.position.X + math.rad(sway.Y)
+	local rotation = CFrame.fromEulerAnglesYXZ(viewPitch, yaw + recoil.position.Y - math.rad(sway.X), 0)
 	local eye = root.Position + Vector3.yAxis * (CameraConfig.FOCUS_HEIGHT + height.position)
 	if CameraConfig.FIRST_PERSON then
 		eye += CFrame.Angles(0, yaw, 0).LookVector * CameraConfig.EYE_FORWARD
@@ -349,13 +428,14 @@ local function update(dt: number)
 	local localOffset = Vector3.new(offset.X * shoulder.position, offset.Y, offset.Z) * thirdPerson
 	local position = sweep(pivot, pivot + rotation:VectorToWorldSpace(localOffset))
 
-	camera.CFrame = CFrame.new(position)
-		* rotation
-		* CFrame.Angles(0, 0, -lean.position * CameraConfig.LEAN_ROLL)
+	aimCFrame = CFrame.new(position) * rotation * CFrame.Angles(0, 0, -lean.position * CameraConfig.LEAN_ROLL)
+	local cone, rollMax = CameraConfig.PUNCH_CONE, CameraConfig.PUNCH_ROLL_MAX
+	camera.CFrame = aimCFrame
+		* CFrame.Angles(math.clamp(punched.X, -cone, cone), 0, math.clamp(punched.Z, -rollMax, rollMax))
 		* nudgeRotation()
 		* shakeRotation(dt)
 	camera.Focus = CFrame.new(eye)
-	camera.FieldOfView = fov.position
+	camera.FieldOfView = fov.position + kickedFov
 
 	local wanted = if inspectTarget and not dead then inspectTarget() else nil
 	inspectLast = wanted or inspectLast
@@ -381,10 +461,13 @@ local function onCharacterAdded(character: Model)
 	local look = root.CFrame.LookVector
 	yaw = math.atan2(-look.X, -look.Z)
 	pitch = 0
+	wantedYaw, wantedPitch = yaw, pitch
 	aimRequested = false
 	characterHidden = false
 	recoilTarget = Vector3.zero
 	recoil:reset(Vector3.zero)
+	punch:reset(Vector3.zero)
+	fovKick:reset(0)
 	height:reset(0)
 	aim:reset(0)
 
@@ -436,7 +519,25 @@ function CameraController.init()
 	end)
 end
 
+-- Studio only, for the recoil captures: set the player's "QaLook" attribute to a point and the view
+-- turns straight to it from the eye, with the recoil spring at rest.
+local function qaLook()
+	local at = player:GetAttribute("QaLook")
+	if typeof(at) ~= "Vector3" then
+		return
+	end
+	local to = at - eyePosition
+	wantedYaw = math.atan2(-to.X, -to.Z)
+	wantedPitch = math.atan2(to.Y, Vector2.new(to.X, to.Z).Magnitude)
+	yaw, pitch = wantedYaw, wantedPitch
+	recoilTarget = Vector3.zero
+	recoil:reset(Vector3.zero)
+end
+
 function CameraController.start()
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal("QaLook"):Connect(qaLook)
+	end
 	player.CharacterAdded:Connect(onCharacterAdded)
 	if player.Character then
 		task.spawn(onCharacterAdded, player.Character)

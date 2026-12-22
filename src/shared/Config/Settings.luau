@@ -14,6 +14,8 @@ local DEFAULTS: Types.Settings = {
 	rightShoulder = true,
 	toggleAim = false,
 	toggleCrouch = true,
+	cameraShake = 1,
+	vibration = true,
 }
 
 local RULES: { [string]: Rule } = {
@@ -23,6 +25,8 @@ local RULES: { [string]: Rule } = {
 	rightShoulder = { kind = "boolean" },
 	toggleAim = { kind = "boolean" },
 	toggleCrouch = { kind = "boolean" },
+	cameraShake = { kind = "number", min = 0, max = 1 },
+	vibration = { kind = "boolean" },
 }
 
 return table.freeze({

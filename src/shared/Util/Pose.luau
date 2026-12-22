@@ -15,6 +15,7 @@
 -- joints); both expose Transform the same way.
 
 local Spring = require(script.Parent.Spring)
+local GunFeel = require(script.Parent.GunFeel)
 local Movement = require(script.Parent.Parent.Config.Movement)
 local WeaponHolds = require(script.Parent.Parent.Config.WeaponHolds)
 local Weapons = require(script.Parent.Parent.Config.Weapons)
@@ -460,8 +461,14 @@ function Pose.new(rig: Model): Poser?
 
 		local grip = hold.hip.grip:Lerp(hold.aim.grip, m):Lerp(hold.sprint.grip, s)
 		grip = grip:Lerp(grip * hold.reloadTilt, r)
-		local kick = recoil.position * ownRight -- a clip keys its own kick
-		grip *= CFrame.new(0, 0, kick * hold.kick) * CFrame.Angles(rad(kick * hold.kickPitch), 0, 0)
+		-- a clip keys its own kick; a gun kicks as hard as its own weight (Config/Weapons kick), a
+		-- blade by its hold
+		local kick = recoil.position * ownRight
+		local gun = Weapons.get(tool.Name)
+		local felt = gun and gun.kick
+		local back = if felt then felt.back else hold.kick
+		local climb = if felt then felt.pitch else hold.kickPitch
+		grip *= CFrame.new(0, 0, kick * back) * CFrame.Angles(rad(kick * climb), 0, 0)
 		grip = CFrame.new(0, -0.8 * (1 - a), 0.25 * (1 - a)) * grip
 
 		-- the weapon follows the aim up and down, pivoting at the chest
@@ -585,7 +592,16 @@ function Pose.new(rig: Model): Poser?
 	end
 
 	function poser.fired(_self: Poser)
-		recoil.velocity += 24
+		local tool = rig:FindFirstChildOfClass("Tool")
+		local gun = if tool then Weapons.get(tool.Name) else nil
+		local felt = gun and gun.kick
+		if felt then
+			-- the spring peaks at 1: the gun's kick in full, by its own spring
+			recoil.frequency, recoil.damping = felt.frequency, felt.damping
+			recoil.velocity += GunFeel.impulseForPeak(1, felt.frequency, felt.damping)
+		else
+			recoil.velocity += 24
+		end
 	end
 
 	function poser.apply(_self: Poser, dt: number, input: Input)
@@ -616,7 +632,9 @@ function Pose.new(rig: Model): Poser?
 		watchClock += dt
 		recoil.target = 0
 		if hold then
-			recoil.frequency = hold.kickRecovery
+			if not (def and def.kick) then
+				recoil.frequency, recoil.damping = hold.kickRecovery, 0.6
+			end
 			supportHand.target = if hold.sprintSupport or not input.sprinting then 1 else 0
 		end
 
