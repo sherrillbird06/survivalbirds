@@ -45,9 +45,25 @@ return table.freeze({
 		AUTOSAVE_SECONDS = 90,
 	}),
 
-	-- Day/night cycle (brief §5.4): one in-game day every `dayMinutes` real minutes,
-	-- starting at `startHour`. Night runs from `nightFrom` to `nightTo` (hours).
-	DAY_CYCLE = table.freeze({ dayMinutes = 30, startHour = 9, nightFrom = 19.5, nightTo = 5.5 }),
+	-- Day/night cycle (Util/DayCycle): one in-game day every `minutes` real minutes. The phases share
+	-- it by `share`, so dawn and dusk pass slowly and the night quickly; each starts at the clock
+	-- hour `from`, where the sun crosses +6 (day) or -12 degrees (night) at `latitude`.
+	-- Creatures and raiders keep the night from `nightFrom` to `nightTo` (hours).
+	DAY_CYCLE = table.freeze({
+		minutes = 48,
+		latitude = 52,
+		phases = table.freeze({
+			table.freeze({ name = "Dawn", from = 5.088, share = 4 }),
+			table.freeze({ name = "Day", from = 6.456, share = 30 }),
+			table.freeze({ name = "Dusk", from = 17.544, share = 4 }),
+			table.freeze({ name = "Night", from = 18.912, share = 10 }),
+		}),
+		overcastShare = 0.65, -- how many days are overcast; the rest are clear
+		skyBlend = 90, -- seconds one day's sky takes to turn into the next, from dawn
+		seed = 20261222,
+		nightFrom = 19.5,
+		nightTo = 5.5,
+	}),
 
 	-- Skill tracks that level through use (brief §3.3).
 	SKILLS = table.freeze({ "Strength", "Endurance", "Marksmanship", "Scavenging", "Crafting", "Medicine" }),

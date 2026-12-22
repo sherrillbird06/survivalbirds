@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage.Shared
 local Look = require(Shared.Util.Look)
 local Pose = require(Shared.Util.Pose)
 local AppearanceConfig = require(Shared.Config.Appearance)
+local PlayerGrade = require(script.Parent.Parent.PlayerGrade)
 
 export type Scene = { destroy: () -> () }
 
@@ -255,13 +256,7 @@ function KeyArt.build(): Scene
 	end
 
 	-- grade and focus
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name = "AG_KeyArtGrade"
-	grade.Saturation = -0.75
-	grade.Contrast = 0.1
-	grade.Brightness = 0
-	grade.TintColor = Color3.fromRGB(228, 230, 230)
-	grade.Parent = Lighting
+	PlayerGrade.set("KeyArt", { saturation = -0.75, contrast = 0.1, tint = Color3.fromRGB(228, 230, 230) })
 	local focus = Instance.new("DepthOfFieldEffect")
 	focus.Name = "AG_KeyArtFocus"
 	focus.FocusDistance = 18
@@ -327,7 +322,7 @@ function KeyArt.build(): Scene
 				entry.poser:remove()
 			end
 			camera.FieldOfView = previousFov
-			grade:Destroy()
+			PlayerGrade.set("KeyArt", nil)
 			focus:Destroy()
 			set:Destroy()
 		end,

@@ -1,306 +1,303 @@
 --!strict
--- The sky through the day and the weather (docs/superpowers/specs/2026-12-04-sky-weather-design.md):
--- warm and hazy like the owner's target-look references (docs/references/2026-12-04-target-look):
--- moonlit blue nights, a pink dawn, a warm morning haze, a neutral overcast midday, an amber
--- golden hour, a deep orange dusk going violet. Util/Sky blends the keys by the hour and lays the
--- weather, the forest's air and the Undercroft's dark over them; SkyController writes the result.
-
-export type Atmosphere = {
-	density: number,
-	offset: number,
-	haze: number,
-	glare: number,
-	color: Color3,
-	decay: Color3,
-}
+-- The light through the day. Two skies, Clear and Overcast, each keyed by the clock hour; Util/Sky
+-- eases between the keys, mixes the two by how overcast it is (Util/DayCycle), lays the weather's
+-- offsets and the Undercroft's dark over them, and SkyController writes the result every frame.
+-- Colours are Vector3, 0-255. The look: neutral to warm by day, blue only at blue hour and night,
+-- and muted even there. Nothing adapts like an eye does: each key sets its own exposure.
+--
+-- When tuning a key: ambient stays under outdoorAmbient in every channel; diffuse fills the shade
+-- from the skybox, so raising it means lowering the ambients; no tint channel goes under 230; air
+-- density stays at 0.4 or less by night (NIGHT_AIR holds the weather to it as well).
 
 export type Look = {
-	ambient: Color3,
-	outdoorAmbient: Color3,
-	colorShiftTop: Color3,
-	fogColor: Color3,
-	cloudColor: Color3,
-	gradeTint: Color3,
 	brightness: number,
 	exposure: number,
-	fogStart: number,
-	fogEnd: number,
+	shift: Vector3, -- ColorShift_Top: the sun's (or moon's) colour
+	outdoorAmbient: Vector3,
+	ambient: Vector3,
+	diffuse: number,
+	specular: number,
+	shadowSoftness: number,
+	airDensity: number,
+	airOffset: number,
+	airHaze: number,
+	airGlare: number,
+	airColor: Vector3,
+	airDecay: Vector3,
 	cloudCover: number,
 	cloudDensity: number,
+	cloudColor: Vector3,
 	saturation: number,
 	contrast: number,
 	gradeBrightness: number,
+	tint: Vector3,
 	bloom: number,
+	bloomSize: number,
+	bloomThreshold: number,
 	sunRays: number,
-	specular: number,
-	diffuse: number,
-	atmosphere: Atmosphere?,
+	disc: number, -- the sun's and moon's size: 1 on a clear day, 0 hidden by cloud
+	-- classic fog, only underground: an Atmosphere turns it off, and there's none down there
+	fogColor: Vector3,
+	fogStart: number,
+	fogEnd: number,
 }
 
+export type Key = { hour: number, look: Look }
+
 -- How a weather state changes a look, at full strength (Util/Sky.withWeather):
---   scale  multiplies a number (or a colour's channels)
---   add    adds to a number
---   set    replaces a number
---   hue    turns a colour toward this one, keeping its brightness (so night stays dark)
+--   overcast  the least overcast the sky may be under it, 0 to 1
+--   scale     multiplies a number or a colour
+--   add       adds to a number
+--   hue       turns a colour toward this one, keeping its brightness (so night stays dark)
 export type Weather = {
+	overcast: number?,
 	scale: { [string]: number }?,
 	add: { [string]: number }?,
-	set: { [string]: number }?,
-	hue: { [string]: { color: Color3, amount: number } }?,
+	hue: { [string]: { color: Vector3, amount: number } }?,
 }
 
 local Sky = {}
 
 local rgb = Color3.fromRGB
+local v = Vector3.new
 
-local function look(t: Look): Look
-	return table.freeze(t)
+local BASE = {
+	specular = 1,
+	shadowSoftness = 0.3,
+	airOffset = 0.1,
+	airGlare = 0,
+	contrast = 0.06,
+	gradeBrightness = 0,
+	bloom = 0.25,
+	bloomSize = 24,
+	bloomThreshold = 1.2,
+	sunRays = 0,
+	disc = 1,
+	fogColor = v(14, 11, 9),
+	fogStart = 0,
+	fogEnd = 100000,
+}
+
+-- A look over BASE, or over `from`.
+local function look(t: { [string]: any }, from: Look?): Look
+	local made: { [string]: any } = table.clone((from or BASE) :: any)
+	for key, value in t do
+		made[key] = value
+	end
+	return table.freeze(made) :: any
 end
 
-local NIGHT = look({
-	ambient = rgb(46, 54, 80),
-	outdoorAmbient = rgb(88, 104, 146),
-	colorShiftTop = rgb(120, 140, 200),
-	fogColor = rgb(30, 36, 56),
-	cloudColor = rgb(64, 72, 98),
-	gradeTint = rgb(190, 205, 255),
-	brightness = 1.6,
-	exposure = 0.25,
-	fogStart = 30,
-	fogEnd = 520,
-	cloudCover = 0.7,
-	cloudDensity = 0.7,
-	saturation = -0.35,
-	contrast = 0.2,
-	gradeBrightness = -0.02,
-	bloom = 0.5,
-	sunRays = 0,
-	specular = 0.35,
-	diffuse = 0.7,
+local DAWN = look({
+	brightness = 1.2,
+	exposure = 0.95,
+	shift = v(217, 199, 176),
+	outdoorAmbient = v(102, 105, 109),
+	ambient = v(24, 26, 30),
+	diffuse = 0.6,
+	airDensity = 0.33,
+	airHaze = 2.8,
+	airColor = v(142, 143, 145),
+	airDecay = v(112, 112, 114),
+	cloudCover = 0.45,
+	cloudDensity = 0.15,
+	cloudColor = v(172, 152, 160),
+	saturation = -0.12,
+	tint = v(248, 244, 240),
+	disc = 0.8,
+	contrast = 0.02,
 })
+local DAWN_OVERCAST = look({
+	brightness = 1,
+	cloudCover = 0.95,
+	cloudDensity = 0.45,
+	cloudColor = v(152, 132, 146),
+	disc = 0,
+}, DAWN)
+
+local CLEAR_NOON = look({
+	brightness = 2.6,
+	exposure = -0.25,
+	shift = v(255, 240, 225),
+	outdoorAmbient = v(128, 126, 120),
+	ambient = v(30, 30, 28),
+	diffuse = 0.5,
+	shadowSoftness = 0.25,
+	airDensity = 0.28,
+	airHaze = 0.4,
+	airColor = v(190, 186, 176),
+	airDecay = v(150, 146, 136),
+	cloudCover = 0.35,
+	cloudDensity = 0.1,
+	cloudColor = v(226, 222, 214),
+	saturation = -0.1,
+	tint = v(255, 250, 242),
+	sunRays = 0.02,
+	contrast = 0.04,
+})
+local OVERCAST = look({
+	brightness = 1.4,
+	exposure = 0,
+	shift = v(184, 178, 164),
+	outdoorAmbient = v(140, 136, 126),
+	ambient = v(36, 35, 32),
+	diffuse = 0.8,
+	shadowSoftness = 0.35,
+	airDensity = 0.34,
+	airHaze = 1.6,
+	airColor = v(164, 156, 138),
+	airDecay = v(130, 124, 112),
+	cloudCover = 0.9,
+	cloudDensity = 0.3,
+	cloudColor = v(180, 176, 168),
+	saturation = -0.15,
+	tint = v(252, 248, 240),
+	disc = 0,
+})
+
+local GOLDEN = look({
+	brightness = 1.9,
+	exposure = 0.45,
+	shift = v(232, 168, 96),
+	outdoorAmbient = v(120, 104, 86),
+	ambient = v(30, 25, 20),
+	diffuse = 0.6,
+	airDensity = 0.3,
+	airHaze = 1.4,
+	airGlare = 0.1,
+	airColor = v(184, 156, 116),
+	airDecay = v(136, 112, 84),
+	cloudCover = 0.35,
+	cloudDensity = 0.1,
+	cloudColor = v(232, 200, 160),
+	saturation = -0.05,
+	tint = v(255, 244, 230),
+	bloom = 0.4,
+	sunRays = 0.05,
+})
+-- the end of a grey day: the overcast light going down, barely warmer
+local OVERCAST_EVENING = look({
+	brightness = 1.1,
+	exposure = 0.35,
+	outdoorAmbient = v(118, 113, 104),
+	ambient = v(30, 29, 26),
+	airColor = v(146, 138, 122),
+	airDecay = v(116, 109, 97),
+	cloudColor = v(156, 150, 140),
+}, OVERCAST)
+
+local BLUE = look({
+	brightness = 0.6,
+	exposure = 1.5,
+	shift = v(180, 176, 172),
+	outdoorAmbient = v(78, 80, 90),
+	ambient = v(18, 19, 22),
+	diffuse = 0.5,
+	airDensity = 0.32,
+	airHaze = 2.6,
+	airColor = v(90, 96, 112),
+	airDecay = v(74, 78, 90),
+	cloudCover = 0.35,
+	cloudDensity = 0.1,
+	cloudColor = v(108, 110, 120),
+	saturation = -0.2,
+	tint = v(244, 244, 250),
+	disc = 0.6,
+	contrast = 0,
+})
+local BLUE_OVERCAST = look({
+	brightness = 0.5,
+	cloudCover = 0.9,
+	cloudDensity = 0.3,
+	cloudColor = v(92, 93, 99),
+	disc = 0,
+}, BLUE)
+
+local NIGHT = look({
+	brightness = 1.6,
+	exposure = 0.95,
+	shift = v(150, 162, 186),
+	outdoorAmbient = v(74, 77, 86),
+	ambient = v(14, 15, 18),
+	diffuse = 0.3,
+	airDensity = 0.3,
+	airHaze = 2.2,
+	airColor = v(78, 85, 98),
+	airDecay = v(30, 34, 42),
+	cloudCover = 0.35,
+	cloudDensity = 0.1,
+	cloudColor = v(52, 56, 64),
+	saturation = -0.3,
+	tint = v(236, 240, 250),
+	disc = 0.8,
+	contrast = 0,
+})
+local DEEP_NIGHT = look({
+	brightness = 0.7,
+	exposure = 1,
+	shift = v(140, 145, 155),
+	outdoorAmbient = v(66, 69, 76),
+	ambient = v(12, 12, 15),
+	diffuse = 0.25,
+	shadowSoftness = 0.35,
+	airDensity = 0.32,
+	airHaze = 3,
+	airColor = v(54, 58, 65),
+	airDecay = v(26, 28, 33),
+	cloudCover = 0.9,
+	cloudDensity = 0.3,
+	cloudColor = v(40, 42, 46),
+	saturation = -0.35,
+	tint = v(240, 240, 246),
+	disc = 0,
+	contrast = 0,
+})
+
+-- The engine lights the world from the moon instead of the sun once the sun is about 17.5 degrees
+-- down (19.33 and 4.67 on the clock), and the shadows turn round in one frame. The light is at its
+-- lowest and has no colour of its own just then, so the turn doesn't show.
+local SWITCH = { brightness = 0.12, shift = v(170, 170, 170), outdoorAmbient = v(66, 68, 77) }
+local MOON_SWITCH = look(SWITCH, BLUE)
+local MOON_SWITCH_OVERCAST = look(SWITCH, BLUE_OVERCAST)
+Sky.MOON_SWITCH = table.freeze({ dusk = 19.33, dawn = 4.67 })
 
 -- Keyed hours, in order; the day wraps from the last back to the first.
 Sky.KEYS = table.freeze({
-	{ hour = 0, look = NIGHT },
-	{ hour = 4.5, look = NIGHT },
-	{ -- first light: violet going pink
-		hour = 5.5,
-		look = look({
-			ambient = rgb(70, 64, 82),
-			outdoorAmbient = rgb(130, 118, 140),
-			colorShiftTop = rgb(255, 170, 140),
-			fogColor = rgb(70, 64, 78),
-			cloudColor = rgb(150, 120, 130),
-			gradeTint = rgb(240, 215, 225),
-			brightness = 1.6,
-			exposure = 0.3,
-			fogStart = 30,
-			fogEnd = 520,
-			cloudCover = 0.7,
-			cloudDensity = 0.7,
-			saturation = -0.25,
-			contrast = 0.2,
-			gradeBrightness = -0.02,
-			bloom = 0.5,
-			sunRays = 0.06,
-			specular = 0.4,
-			diffuse = 0.75,
-		}),
-	},
-	{ -- sunrise
-		hour = 6.5,
-		look = look({
-			ambient = rgb(92, 76, 64),
-			outdoorAmbient = rgb(176, 140, 112),
-			colorShiftTop = rgb(255, 190, 140),
-			fogColor = rgb(150, 124, 104),
-			cloudColor = rgb(210, 170, 150),
-			gradeTint = rgb(255, 226, 200),
-			brightness = 1.8,
-			exposure = 0.1,
-			fogStart = 35,
-			fogEnd = 560,
-			cloudCover = 0.66,
-			cloudDensity = 0.65,
-			saturation = -0.2,
-			contrast = 0.22,
-			gradeBrightness = -0.03,
-			bloom = 0.55,
-			sunRays = 0.1,
-			specular = 0.4,
-			diffuse = 0.8,
-		}),
-	},
-	{ -- a warm morning haze
-		hour = 8,
-		look = look({
-			ambient = rgb(78, 72, 64),
-			outdoorAmbient = rgb(150, 140, 124),
-			colorShiftTop = rgb(255, 226, 190),
-			fogColor = rgb(176, 164, 146),
-			cloudColor = rgb(196, 186, 170),
-			gradeTint = rgb(255, 240, 222),
-			brightness = 2.2,
-			exposure = -0.1,
-			fogStart = 40,
-			fogEnd = 760,
-			cloudCover = 0.68,
-			cloudDensity = 0.62,
-			saturation = -0.22,
-			contrast = 0.26,
-			gradeBrightness = -0.04,
-			bloom = 0.45,
-			sunRays = 0.06,
-			specular = 0.4,
-			diffuse = 0.8,
-		}),
-	},
-	{ -- midday: a neutral, warm overcast, crisp and contrasty, the haze pulled back (ref 4)
-		hour = 11,
-		look = look({
-			ambient = rgb(74, 74, 72),
-			outdoorAmbient = rgb(128, 126, 118),
-			colorShiftTop = rgb(240, 236, 226),
-			fogColor = rgb(150, 146, 134),
-			cloudColor = rgb(170, 168, 162),
-			gradeTint = rgb(246, 240, 222),
-			brightness = 2.4,
-			exposure = -0.2,
-			fogStart = 70,
-			fogEnd = 950,
-			cloudCover = 0.8,
-			cloudDensity = 0.65,
-			saturation = -0.12,
-			contrast = 0.32,
-			gradeBrightness = -0.04,
-			bloom = 0.35,
-			sunRays = 0.03,
-			specular = 0.4,
-			diffuse = 0.8,
-		}),
-	},
-	{
-		hour = 14,
-		look = look({
-			ambient = rgb(76, 74, 70),
-			outdoorAmbient = rgb(132, 128, 118),
-			colorShiftTop = rgb(246, 236, 220),
-			fogColor = rgb(156, 150, 136),
-			cloudColor = rgb(176, 170, 160),
-			gradeTint = rgb(250, 242, 224),
-			brightness = 2.4,
-			exposure = -0.2,
-			fogStart = 70,
-			fogEnd = 950,
-			cloudCover = 0.78,
-			cloudDensity = 0.65,
-			saturation = -0.12,
-			contrast = 0.32,
-			gradeBrightness = -0.04,
-			bloom = 0.38,
-			sunRays = 0.04,
-			specular = 0.4,
-			diffuse = 0.8,
-		}),
-	},
-	{ -- the afternoon turning gold
-		hour = 16.5,
-		look = look({
-			ambient = rgb(86, 74, 60),
-			outdoorAmbient = rgb(164, 140, 108),
-			colorShiftTop = rgb(255, 206, 150),
-			fogColor = rgb(196, 164, 118),
-			cloudColor = rgb(220, 186, 140),
-			gradeTint = rgb(255, 226, 178),
-			brightness = 2.4,
-			exposure = -0.08,
-			fogStart = 35,
-			fogEnd = 620,
-			cloudCover = 0.66,
-			cloudDensity = 0.6,
-			saturation = -0.18,
-			contrast = 0.26,
-			gradeBrightness = -0.03,
-			bloom = 0.55,
-			sunRays = 0.12,
-			specular = 0.45,
-			diffuse = 0.8,
-		}),
-	},
-	{ -- golden hour: the amber, sepia haze of refs 1-3
-		hour = 17.75,
-		look = look({
-			ambient = rgb(96, 72, 50),
-			outdoorAmbient = rgb(182, 138, 92),
-			colorShiftTop = rgb(255, 180, 110),
-			fogColor = rgb(214, 160, 98),
-			cloudColor = rgb(236, 180, 120),
-			gradeTint = rgb(255, 214, 160),
-			brightness = 2.2,
-			exposure = 0,
-			fogStart = 30,
-			fogEnd = 560,
-			cloudCover = 0.62,
-			cloudDensity = 0.55,
-			saturation = -0.12,
-			contrast = 0.3,
-			gradeBrightness = -0.02,
-			bloom = 0.7,
-			sunRays = 0.16,
-			specular = 0.5,
-			diffuse = 0.8,
-		}),
-	},
-	{ -- dusk: deep orange. The sun is down by now, so the ambient carries the light
-		hour = 19,
-		look = look({
-			ambient = rgb(100, 70, 60),
-			outdoorAmbient = rgb(180, 124, 104),
-			colorShiftTop = rgb(255, 140, 90),
-			fogColor = rgb(110, 72, 58),
-			cloudColor = rgb(190, 110, 84),
-			gradeTint = rgb(255, 200, 170),
-			brightness = 1.5,
-			exposure = 0.25,
-			fogStart = 30,
-			fogEnd = 520,
-			cloudCover = 0.66,
-			cloudDensity = 0.6,
-			saturation = -0.15,
-			contrast = 0.28,
-			gradeBrightness = -0.02,
-			bloom = 0.65,
-			sunRays = 0.1,
-			specular = 0.45,
-			diffuse = 0.75,
-		}),
-	},
-	{ -- twilight going violet
-		hour = 20.25,
-		look = look({
-			ambient = rgb(66, 62, 86),
-			outdoorAmbient = rgb(130, 118, 160),
-			colorShiftTop = rgb(170, 140, 200),
-			fogColor = rgb(44, 42, 62),
-			cloudColor = rgb(80, 66, 90),
-			gradeTint = rgb(220, 210, 245),
-			brightness = 1.4,
-			exposure = 0.35,
-			fogStart = 30,
-			fogEnd = 500,
-			cloudCover = 0.68,
-			cloudDensity = 0.65,
-			saturation = -0.25,
-			contrast = 0.24,
-			gradeBrightness = -0.02,
-			bloom = 0.55,
-			sunRays = 0.02,
-			specular = 0.38,
-			diffuse = 0.72,
-		}),
-	},
-	{ hour = 22, look = NIGHT },
-} :: { { hour: number, look: Look } })
+	Clear = table.freeze({
+		{ hour = 0, look = NIGHT },
+		{ hour = 3.4, look = NIGHT },
+		{ hour = Sky.MOON_SWITCH.dawn, look = MOON_SWITCH },
+		{ hour = 5.3, look = BLUE },
+		{ hour = 6.2, look = DAWN },
+		{ hour = 8.5, look = CLEAR_NOON },
+		{ hour = 15.2, look = CLEAR_NOON },
+		{ hour = 17.2, look = GOLDEN },
+		{ hour = 17.7, look = GOLDEN },
+		{ hour = 18.7, look = BLUE },
+		{ hour = Sky.MOON_SWITCH.dusk, look = MOON_SWITCH },
+		{ hour = 20.6, look = NIGHT },
+	}),
+	Overcast = table.freeze({
+		{ hour = 0, look = DEEP_NIGHT },
+		{ hour = 3.4, look = DEEP_NIGHT },
+		{ hour = Sky.MOON_SWITCH.dawn, look = MOON_SWITCH_OVERCAST },
+		{ hour = 5.3, look = BLUE_OVERCAST },
+		{ hour = 6.2, look = DAWN_OVERCAST },
+		{ hour = 8.5, look = OVERCAST },
+		{ hour = 15.2, look = OVERCAST },
+		{ hour = 17.4, look = OVERCAST_EVENING },
+		{ hour = 18.7, look = BLUE_OVERCAST },
+		{ hour = Sky.MOON_SWITCH.dusk, look = MOON_SWITCH_OVERCAST },
+		{ hour = 20.6, look = DEEP_NIGHT },
+	}),
+}) :: { Clear: { Key }, Overcast: { Key } }
+
+-- The most air there may be with the sun this far down, whatever the weather.
+Sky.NIGHT_AIR = table.freeze({ density = 0.4, below = -6 })
+
+Sky.STARS = 1500 -- on a clear night; none under cloud
+Sky.SUN_SIZE = 12
+Sky.MOON_SIZE = 9
+Sky.RAYS_SPREAD = 0.6
 
 -- The hazy sky (assets/textures/build_haze_sky.py): pale and neutral so each hour's grade colours it
 -- (amber at golden hour, grey at noon); the stock blue skybox turned teal under the warm grade.
@@ -315,78 +312,60 @@ Sky.SKYBOX = table.freeze({
 
 Sky.STATES = table.freeze({ "Clear", "Overcast", "Rain", "Storm", "Fog", "Dust", "Ash", "Fallout" })
 
+-- The weather's offsets, on top of the hour. Clear and Overcast here mean no weather: how cloudy it is
+-- comes from the day's sky.
 Sky.WEATHER = table.freeze({
-	Clear = { set = { cloudCover = 0.62 }, scale = { sunRays = 1.4 } },
-	Overcast = {
-		set = { cloudCover = 0.92, cloudDensity = 1 },
-		scale = { brightness = 0.82, sunRays = 0.2 },
-		add = { saturation = -0.08 },
-		hue = {
-			fogColor = { color = rgb(150, 152, 154), amount = 0.5 },
-			gradeTint = { color = rgb(240, 242, 246), amount = 0.5 },
-		},
-	},
+	Clear = {},
+	Overcast = {},
 	Rain = {
-		set = { cloudCover = 0.97, cloudDensity = 1 },
-		scale = { brightness = 0.65, fogEnd = 0.6, fogStart = 0.5, sunRays = 0, bloom = 0.8, fogColor = 0.8 },
-		add = { saturation = -0.12, specular = 0.5, exposure = -0.1 },
+		overcast = 1,
+		scale = { brightness = 0.8, sunRays = 0 },
+		add = { saturation = -0.05, airDensity = 0.04 },
 		hue = {
-			fogColor = { color = rgb(110, 116, 122), amount = 0.6 },
-			cloudColor = { color = rgb(90, 94, 100), amount = 0.6 },
-			gradeTint = { color = rgb(225, 232, 245), amount = 0.5 },
+			airColor = { color = v(124, 126, 126), amount = 0.5 },
+			cloudColor = { color = v(120, 121, 122), amount = 0.5 },
 		},
 	},
 	Storm = {
-		set = { cloudCover = 1, cloudDensity = 1 },
-		scale = {
-			brightness = 0.45,
-			fogEnd = 0.5,
-			fogStart = 0.4,
-			sunRays = 0,
-			bloom = 0.8,
-			fogColor = 0.6,
-			cloudColor = 0.6,
-		},
-		add = { saturation = -0.15, specular = 0.6, exposure = -0.2, contrast = 0.06 },
+		overcast = 1,
+		scale = { brightness = 0.55, outdoorAmbient = 0.85, cloudColor = 0.65, airColor = 0.8, sunRays = 0 },
+		add = { saturation = -0.07, airDensity = 0.05, cloudDensity = 0.3 },
 		hue = {
-			fogColor = { color = rgb(70, 76, 84), amount = 0.7 },
-			cloudColor = { color = rgb(50, 54, 60), amount = 0.75 },
-			gradeTint = { color = rgb(215, 225, 245), amount = 0.55 },
+			airColor = { color = v(106, 110, 112), amount = 0.6 },
+			cloudColor = { color = v(90, 92, 94), amount = 0.6 },
 		},
 	},
 	Fog = {
-		set = { cloudCover = 0.9 },
-		scale = { fogEnd = 0.32, fogStart = 0.2, brightness = 0.85, sunRays = 0.3 },
-		add = { saturation = -0.1 },
-		hue = { fogColor = { color = rgb(170, 172, 170), amount = 0.5 } },
+		overcast = 1,
+		scale = { brightness = 0.85, sunRays = 0 },
+		add = { saturation = -0.05, airDensity = 0.14, airHaze = 1.2 },
 	},
-	Dust = { -- the amber haze of refs 1-2
-		scale = { fogEnd = 0.45, fogStart = 0.4, sunRays = 1.6, bloom = 1.3 },
-		add = { contrast = 0.04 },
+	Dust = {
+		overcast = 0.4,
+		add = { airDensity = 0.08, airHaze = 1 },
 		hue = {
-			fogColor = { color = rgb(200, 150, 90), amount = 0.65 },
-			gradeTint = { color = rgb(255, 212, 150), amount = 0.6 },
-			cloudColor = { color = rgb(210, 160, 110), amount = 0.5 },
+			airColor = { color = v(196, 156, 104), amount = 0.6 },
+			cloudColor = { color = v(200, 164, 120), amount = 0.5 },
+			tint = { color = v(255, 240, 216), amount = 0.4 },
 		},
 	},
 	Ash = {
-		set = { cloudCover = 0.95 },
-		scale = { fogEnd = 0.55, brightness = 0.75, sunRays = 0.4 },
-		add = { saturation = -0.3 },
+		overcast = 1,
+		scale = { brightness = 0.75, sunRays = 0 },
+		add = { saturation = -0.15, airDensity = 0.06 },
 		hue = {
-			fogColor = { color = rgb(128, 124, 120), amount = 0.6 },
-			gradeTint = { color = rgb(235, 232, 228), amount = 0.5 },
-			cloudColor = { color = rgb(110, 106, 102), amount = 0.6 },
+			airColor = { color = v(128, 124, 120), amount = 0.6 },
+			cloudColor = { color = v(110, 106, 102), amount = 0.6 },
 		},
 	},
 	Fallout = { -- rare: a sickly green-yellow sky, and the air outdoors one level hotter
-		set = { cloudCover = 0.9 },
-		scale = { fogEnd = 0.5, brightness = 0.8, bloom = 1.2, sunRays = 0.5 },
-		add = { saturation = -0.1 },
+		overcast = 0.9,
+		scale = { brightness = 0.85, sunRays = 0 },
+		add = { saturation = -0.05, airDensity = 0.08, airHaze = 0.8 },
 		hue = {
-			fogColor = { color = rgb(150, 168, 92), amount = 0.6 },
-			gradeTint = { color = rgb(226, 248, 170), amount = 0.55 },
-			cloudColor = { color = rgb(140, 156, 96), amount = 0.55 },
+			airColor = { color = v(150, 164, 96), amount = 0.6 },
+			cloudColor = { color = v(140, 154, 100), amount = 0.55 },
+			tint = { color = v(244, 255, 226), amount = 0.8 },
 		},
 	},
 } :: { [string]: Weather })
@@ -558,24 +537,36 @@ Sky.PARTICLES = table.freeze({
 })
 
 -- Down in the Undercroft (UndergroundController): the sky's light goes out, like Metro's stations.
-Sky.UNDER = table.freeze({
-	ambient = rgb(10, 8, 6),
-	outdoorAmbient = rgb(8, 6, 5),
+-- Fixed, whatever the hour or the weather up top: a warm dark haze down the tunnels, the lamps
+-- glowing, no sun.
+Sky.UNDER = look({
+	ambient = v(10, 8, 6),
+	outdoorAmbient = v(8, 6, 5),
+	shift = v(240, 236, 226),
 	brightness = 0.15,
 	exposure = -0.9,
 	diffuse = 0.05,
 	specular = 0.1,
-	-- the station's own air and grade, whatever the hour or the weather up top: a warm dark haze
-	-- down the tunnels, the lamps glowing, no sun
-	fogColor = rgb(14, 11, 9),
+	shadowSoftness = 0.5,
+	airDensity = 0,
+	airOffset = 0,
+	airHaze = 0,
+	airColor = v(14, 11, 9),
+	airDecay = v(14, 11, 9),
+	cloudCover = 0.8,
+	cloudDensity = 0.65,
+	cloudColor = v(170, 168, 162),
+	fogColor = v(14, 11, 9),
 	fogStart = 40,
 	fogEnd = 420,
-	gradeTint = rgb(242, 234, 222),
+	tint = v(242, 234, 222),
 	saturation = -0.2,
 	contrast = 0.26,
 	gradeBrightness = -0.02,
 	bloom = 0.5,
-	sunRays = 0,
+	bloomSize = 28,
+	bloomThreshold = 1.3,
 })
+Sky.UNDER_HOUR = 12 -- the clock the Undercroft's own place stays at
 
 return table.freeze(Sky)

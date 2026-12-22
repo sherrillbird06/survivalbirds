@@ -6,7 +6,6 @@
 -- model so clients always have them (quest waypoints point at far-away zones).
 -- Skipped when Config.Map.WORLD is "DevRange" or the place has its own unbaked Map.
 
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MaterialService = game:GetService("MaterialService")
 local Workspace = game:GetService("Workspace")
@@ -14,74 +13,16 @@ local Workspace = game:GetService("Workspace")
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
-local SkyConfig = require(ReplicatedStorage.Shared.Config.Sky)
 local ZoneService = require(script.Parent.ZoneService)
 local InventoryService = require(script.Parent.InventoryService)
 local Build = require(script.Build)
-local Effect = require(script.Effect)
 
 local MapService = { priority = -20 } -- before the dev range and every system that reads the map
 
 local built = false
 
--- Config/WorldLook: light, air, cloud, grade and terrain colours.
+-- Config/WorldLook: the ground's materials and colours, and the wind. The light is SkyController's.
 local function applyLook()
-	local light = WorldLook.LIGHTING
-	Lighting.Brightness = light.brightness
-	Lighting.Ambient = light.ambient
-	Lighting.OutdoorAmbient = light.outdoorAmbient
-	Lighting.EnvironmentDiffuseScale = light.diffuseScale
-	Lighting.EnvironmentSpecularScale = light.specularScale
-	Lighting.GeographicLatitude = light.latitude
-	Lighting.ShadowSoftness = light.shadowSoftness
-
-	Lighting.ColorShift_Top = light.colorShiftTop
-	Lighting.ExposureCompensation = light.exposure
-
-	-- Classic distance fog under the engine's sky and broken cloud: buildings fade to blue down
-	-- a street. An Atmosphere would turn this fog off, and never gets this thick at street range.
-	local air = Lighting:FindFirstChildOfClass("Atmosphere")
-	if air then
-		air:Destroy()
-	end
-	local fog = WorldLook.FOG
-	Lighting.FogStart = fog.start
-	Lighting.FogEnd = fog.finish
-	Lighting.FogColor = fog.color
-	local oldSky = Lighting:FindFirstChildOfClass("Sky")
-	if oldSky then
-		oldSky:Destroy()
-	end
-	local sky = Instance.new("Sky")
-	sky.StarCount = fog.stars
-	sky.SkyboxBk = SkyConfig.SKYBOX.Bk
-	sky.SkyboxDn = SkyConfig.SKYBOX.Dn
-	sky.SkyboxFt = SkyConfig.SKYBOX.Ft
-	sky.SkyboxLf = SkyConfig.SKYBOX.Lf
-	sky.SkyboxRt = SkyConfig.SKYBOX.Rt
-	sky.SkyboxUp = SkyConfig.SKYBOX.Up
-	sky.Parent = Lighting
-	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
-	clouds.Cover = WorldLook.CLOUDS.cover
-	clouds.Density = WorldLook.CLOUDS.density
-	clouds.Color = WorldLook.CLOUDS.color
-	clouds.Parent = Workspace.Terrain
-
-	local grade = Effect.one(Lighting, "ColorCorrectionEffect", "WorldGrade") :: ColorCorrectionEffect
-	grade.Saturation = WorldLook.GRADE.saturation
-	grade.Contrast = WorldLook.GRADE.contrast
-	grade.Brightness = WorldLook.GRADE.brightness
-	grade.TintColor = WorldLook.GRADE.tint
-
-	local bloom = Effect.one(Lighting, "BloomEffect", "WorldBloom") :: BloomEffect
-	bloom.Intensity = WorldLook.BLOOM.intensity
-	bloom.Size = WorldLook.BLOOM.size
-	bloom.Threshold = WorldLook.BLOOM.threshold
-
-	local rays = Effect.one(Lighting, "SunRaysEffect", "WorldRays") :: SunRaysEffect
-	rays.Intensity = WorldLook.SUN_RAYS.intensity
-	rays.Spread = WorldLook.SUN_RAYS.spread
-
 	for material, variant in WorldLook.GROUND_VARIANTS do
 		if MaterialService:FindFirstChild(variant) then
 			MaterialService:SetBaseMaterialOverride(material, variant)
@@ -108,7 +49,7 @@ function MapService.init()
 	end
 	local area = Areas.current()
 	if Areas.LIST[area].rect == nil then
-		-- the Undercroft's place has no surface: only the light and air
+		-- the Undercroft's place has no surface: only the wind and materials
 		applyLook()
 		built = true
 		return

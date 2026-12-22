@@ -1,10 +1,10 @@
 -- Client side, in Play in the Hub place, after the server has put a test clock in the Undercroft
--- (or with the kit's ClockPost there): the hands read Lighting.ClockTime through
+-- (or with the kit's ClockPost there): the hands read WorldClock.hour() through
 -- HubLayout.clockAngles, and every flickering tube's light goes out at least once in 10 s.
 -- Returns "ok" or the problems. (docs/superpowers/plans/2026-12-04-undercroft-station.md, Task 3)
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local HubLayout = require(game.ReplicatedStorage.Shared.Util.HubLayout)
+local WorldClock = require(game.ReplicatedStorage.Shared.Util.WorldClock)
 local problems = {}
 local hall = workspace:WaitForChild("Undercroft", 10)
 local clock
@@ -16,10 +16,10 @@ end
 if not clock then
 	table.insert(problems, "no clock")
 else
-	local t0 = Lighting.ClockTime
+	local t0 = WorldClock.hour()
 	task.wait(1)
-	local rate = math.abs(Lighting.ClockTime - t0) -- game hours per second
-	local hour, minute = HubLayout.clockAngles(Lighting.ClockTime)
+	local rate = math.abs(WorldClock.hour() - t0) -- game hours per second
+	local hour, minute = HubLayout.clockAngles(WorldClock.hour())
 	local checked = 0
 	for _, hand in clock:GetChildren() do
 		if hand.Name == "HourHand" or hand.Name == "MinuteHand" then

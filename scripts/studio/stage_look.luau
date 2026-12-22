@@ -1,56 +1,21 @@
--- Studio command bar (edit mode): the game's light, air and grade (Config/WorldLook, as MapService
--- applies them) and a grass pad round the origin, so a kit piece can be judged in edit mode beside
--- the benchmark before anything is shown. Set CLOCK for the hour. Removes nothing but the old
--- staging folder and the Lighting effects it adds.
+-- Studio command bar (edit mode): the game's light at an hour (Config/Sky, through SkyController's
+-- own Writer, so it matches what players see) and a grass pad round the origin, so a kit piece can be
+-- judged in edit mode beside the benchmark before anything is shown. Set CLOCK for the hour and
+-- OVERCAST for the sky. Removes nothing but the old staging folder and spare Lighting effects.
 
-local CLOCK = 15.5
+local CLOCK = 12
+local OVERCAST = 1 -- 0 a clear day, 1 an overcast one
 local PAD = 220 -- half-size of the grass pad, studs
 
-local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
-local WorldLook = require(game.ReplicatedStorage.Shared.Config.WorldLook)
+local Shared = game.ReplicatedStorage.Shared
+local WorldLook = require(Shared.Config.WorldLook)
+local Sky = require(Shared.Util.Sky)
+local Writer = require(game.StarterPlayer.StarterPlayerScripts.Client.Controllers.SkyController.Writer)
 
-local light = WorldLook.LIGHTING
-Lighting.Brightness = light.brightness
-Lighting.Ambient = light.ambient
-Lighting.OutdoorAmbient = light.outdoorAmbient
-Lighting.EnvironmentDiffuseScale = light.diffuseScale
-Lighting.EnvironmentSpecularScale = light.specularScale
-Lighting.GeographicLatitude = light.latitude
-Lighting.ShadowSoftness = light.shadowSoftness
-Lighting.ColorShift_Top = light.colorShiftTop
-Lighting.ExposureCompensation = light.exposure
-Lighting.ClockTime = CLOCK
-for _, c in Lighting:GetChildren() do
-	if c:IsA("Atmosphere") or c:IsA("Sky") or c:IsA("PostEffect") then
-		c:Destroy()
-	end
-end
-local fog = WorldLook.FOG
-Lighting.FogStart = fog.start
-Lighting.FogEnd = fog.finish
-Lighting.FogColor = fog.color
-local sky = Instance.new("Sky")
-sky.StarCount = fog.stars
-sky.Parent = Lighting
-local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
-clouds.Cover = WorldLook.CLOUDS.cover
-clouds.Density = WorldLook.CLOUDS.density
-clouds.Color = WorldLook.CLOUDS.color
-clouds.Parent = workspace.Terrain
-local grade = Instance.new("ColorCorrectionEffect")
-grade.Name = "WorldGrade"
-grade.Saturation = WorldLook.GRADE.saturation
-grade.Contrast = WorldLook.GRADE.contrast
-grade.Brightness = WorldLook.GRADE.brightness
-grade.TintColor = WorldLook.GRADE.tint
-grade.Parent = Lighting
-local bloom = Instance.new("BloomEffect")
-bloom.Name = "WorldBloom"
-bloom.Intensity = WorldLook.BLOOM.intensity
-bloom.Size = WorldLook.BLOOM.size
-bloom.Threshold = WorldLook.BLOOM.threshold
-bloom.Parent = Lighting
+local writer = Writer.new(true)
+writer.write(Sky.at(CLOCK, OVERCAST), CLOCK, 0)
+writer.stars(OVERCAST < 0.5)
 if MaterialService:FindFirstChild("AG_ForestFloor") then
 	MaterialService:SetBaseMaterialOverride(Enum.Material.Mud, "AG_ForestFloor")
 end

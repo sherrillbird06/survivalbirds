@@ -6,11 +6,11 @@
 -- Streaming: a tube or a hand that streams back in is picked up again as it arrives.
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local HubLayout = require(ReplicatedStorage.Shared.Util.HubLayout)
+local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
 
 local TICK = 0.5 -- how often the hands move
 
@@ -111,7 +111,7 @@ local function turnHands(model: Model)
 			end
 		end
 	end
-	local hour, minute = HubLayout.clockAngles(Lighting.ClockTime)
+	local hour, minute = HubLayout.clockAngles(WorldClock.hour())
 	for part, hand in hands do
 		if part.Parent == nil then
 			hands[part] = nil
