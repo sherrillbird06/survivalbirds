@@ -17,6 +17,7 @@ local PvpConfig = require(Shared.Config.Pvp)
 local Expedition = require(Shared.Config.Expedition)
 local GearLooks = require(Shared.Config.GearLooks)
 local PvpRules = require(Shared.Util.PvpRules)
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local DataService = require(script.Parent.DataService)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -149,8 +150,8 @@ end
 
 -- CombatService asks this for every player-on-player hit.
 local function canDamage(attacker: Player, victim: Player): boolean
-	if attacker == victim then
-		return false
+	if attacker == victim or TestMode.mixed(attacker, victim) then
+		return false -- a tester's free guns never cost a normal player their gear
 	end
 	local verdict = PvpRules.judge(sideOf(attacker), sideOf(victim))
 	if verdict.allowed and verdict.goesRogue then
@@ -198,7 +199,7 @@ local function settle(player: Player, character: Model, killer: Model?)
 	if #dropped > 0 and root then
 		-- it lies there in their pack a good while: there's a chance to go back for it
 		-- (Config/Expedition)
-		LootService.dropPack(player.DisplayName, style, dropped, root.Position, Expedition.DEATH_DROP_SECONDS)
+		LootService.dropPack(player, style, dropped, root.Position, Expedition.DEATH_DROP_SECONDS)
 		InventoryService.notify(player, "YOU DROPPED EVERYTHING YOU CARRIED", "Warning")
 	elseif #dropped > 0 then
 		InventoryService.notify(player, "EVERYTHING YOU CARRIED IS LOST", "Warning")

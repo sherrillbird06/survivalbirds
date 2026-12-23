@@ -90,9 +90,16 @@ local Encounters = {
 	QUIET_CHANCE = table.freeze({ [0] = 0.2, [1] = 0.1, [2] = 0.05, [3] = 0 }),
 }
 
+-- `scale` (1 or more) makes meetings that many times likelier: testers (server Config/TestMode).
+
 -- The chance a fixed spawn sits out, in air of `level` (clamped 0..3).
-function Encounters.quietChance(level: number): number
-	return Encounters.QUIET_CHANCE[math.clamp(math.floor(level), 0, 3)]
+function Encounters.quietChance(level: number, scale: number?): number
+	return Encounters.QUIET_CHANCE[math.clamp(math.floor(level), 0, 3)] / (scale or 1)
+end
+
+-- Whether a player's quiet spell (`quiet` seconds of QUIET_SECONDS) is over after `elapsed`.
+function Encounters.quietOver(elapsed: number, quiet: number, scale: number?): boolean
+	return elapsed >= quiet / (scale or 1)
 end
 
 -- Where each member of `group` stands, from the spot it's sent to: a squad in a line along X,

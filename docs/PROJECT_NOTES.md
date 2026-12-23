@@ -39,7 +39,9 @@ its own place, because the whole world (1.29M instances) is too big for one Robl
 | Suburbs | 98189781351839 | `build/releaseN_Suburbs.rbxl` | `Map.AREA = "Suburbs"` |
 | South-east | 122622400293596 | `build/releaseN_SouthEast.rbxl` | `Map.AREA = "SouthEast"` |
 
-1. `rojo build -o build/releaseN_<Area>.rbxl` once per place (binary).
+1. `rojo build -o build/releaseN_<Area>.rbxl` once per place (binary). Run `bash scripts/check.sh`
+   first: it fails while the tester kit (`src/server/Config/TestMode.luau`) is switched on. For a
+   test build with it on, publish all four places together.
 2. For each area: open its file in a **fresh** Studio session, set `Map.AREA` in
    `ReplicatedStorage.Shared.Config.Map`'s source to the area *before anything requires Map*
    (Studio caches modules per session: a reused session bakes stale code), run

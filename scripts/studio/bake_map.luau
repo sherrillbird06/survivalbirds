@@ -9,6 +9,10 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
+local TestMode = require(ServerScriptService.Server.Config.TestMode) :: any
+if TestMode.ENABLED then
+	warn("[bake_map] TEST MODE IS ON (Config/TestMode): fine for a test build, never for a release")
+end
 local Build = require(ServerScriptService.Server.Services.MapService.Build) :: any
 
 for _, name in { "Map", "MapZones" } do

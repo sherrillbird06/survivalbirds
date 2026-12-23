@@ -197,13 +197,7 @@ local function onLeaving(player: Player)
 				return item.count or 1
 			end, true)
 			if #dropped > 0 then
-				LootService.dropPack(
-					player.DisplayName,
-					style,
-					dropped,
-					position,
-					Expedition.DEATH_DROP_SECONDS
-				)
+				LootService.dropPack(player, style, dropped, position, Expedition.DEATH_DROP_SECONDS)
 			end
 			InventoryService.removeIssued(player) -- as a death would: a fresh kit on coming back
 			profile.expedition.combatLogged = true

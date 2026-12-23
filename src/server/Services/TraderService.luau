@@ -19,6 +19,7 @@ local Items = require(Shared.Config.Items)
 local Traders = require(Shared.Config.Traders)
 local AppearanceConfig = require(Shared.Config.Appearance)
 
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 
@@ -42,14 +43,19 @@ local function notify(player: Player, text: string, kind: string)
 	InventoryService.notify(player, text, kind :: any)
 end
 
--- What each trader has left of each offer on this server, and when it last sold.
+-- What each trader has left of each offer on this server, and when it last sold. Testers buy from
+-- shelves of their own ("test:" ids), so free guns sold for scrip can't empty the players' (TestMode).
 local stock: { [string]: { [number]: { left: number, soldAt: number } } } = {}
 
-local function left(trader: Traders.Trader, index: number, offer: Traders.Offer): number
-	local byOffer = stock[trader.id]
+local function shelfOf(player: Player, trader: Traders.Trader): string
+	return if TestMode.isTester(player) then `test:{trader.id}` else trader.id
+end
+
+local function left(shelf: string, index: number, offer: Traders.Offer): number
+	local byOffer = stock[shelf]
 	if byOffer == nil then
 		byOffer = {}
-		stock[trader.id] = byOffer
+		stock[shelf] = byOffer
 	end
 	local entry = byOffer[index]
 	if entry == nil or os.clock() - entry.soldAt >= Traders.RESTOCK_SECONDS then
@@ -66,8 +72,9 @@ local function buy(player: Player, trader: Traders.Trader, index: number)
 	if offer == nil or profile == nil or template == nil then
 		return
 	end
-	if left(trader, index, offer) <= 0 then
-		local entry = stock[trader.id][index]
+	local shelf = shelfOf(player, trader)
+	if left(shelf, index, offer) <= 0 then
+		local entry = stock[shelf][index]
 		local minutes = math.max(1, math.ceil((Traders.RESTOCK_SECONDS - (os.clock() - entry.soldAt)) / 60))
 		notify(player, `SOLD OUT · MORE IN ABOUT {minutes} MIN`, "Warning")
 		return
@@ -85,7 +92,7 @@ local function buy(player: Player, trader: Traders.Trader, index: number)
 		return
 	end
 	profile.currency.scrip -= offer.price
-	local entry = stock[trader.id][index]
+	local entry = stock[shelf][index]
 	entry.left -= 1
 	entry.soldAt = os.clock()
 	DataService.replicate(player)

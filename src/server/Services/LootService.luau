@@ -39,12 +39,14 @@ local Radiation = require(Shared.Config.Radiation)
 local Weapons = require(Shared.Config.Weapons)
 local Look = require(Shared.Util.Look)
 local GearLooks = require(Shared.Config.GearLooks)
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local CombatService = require(script.Parent.CombatService)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
 local RadiationService = require(script.Parent.RadiationService)
 
--- `owner` nil: a public drop anyone can pick up. `handed`: a living player put it down.
+-- `owner` nil: a public drop anyone can pick up. `handed`: a living player put it down. `tester`:
+-- whether it came off a tester; testers and everyone else can't take each other's (Config/TestMode).
 type Drop = {
 	id: string,
 	owner: Player?,
@@ -52,6 +54,7 @@ type Drop = {
 	roll: ItemRoll.Roll,
 	payload: Types.LootDrop,
 	handed: boolean?,
+	tester: boolean,
 }
 
 local DROP_LIFETIME = 120
@@ -131,7 +134,8 @@ local function dropFor(
 	roll: ItemRoll.Roll,
 	center: Vector3,
 	lifetime: number,
-	handed: boolean?
+	handed: boolean?,
+	tester: boolean?
 )
 	local template = Items.get(roll.itemId)
 	if template == nil then
@@ -162,6 +166,7 @@ local function dropFor(
 		roll = roll,
 		payload = payload,
 		handed = handed,
+		tester = tester == true,
 	}
 	if owner then
 		Net.LootDropped:fireClient(owner, payload)
@@ -179,9 +184,14 @@ function LootService.drop(owner: Player, rolls: { ItemRoll.Roll }, center: Vecto
 end
 
 -- Drops items anyone can pick up (what a dead player loses).
-function LootService.dropPublic(rolls: { ItemRoll.Roll }, center: Vector3, lifetime: number?)
+function LootService.dropPublic(
+	rolls: { ItemRoll.Roll },
+	center: Vector3,
+	lifetime: number?,
+	tester: boolean?
+)
 	for _, roll in rolls do
-		dropFor(nil, roll, center, lifetime or PvpConfig.CONTAMINATED.dropLifetime)
+		dropFor(nil, roll, center, lifetime or PvpConfig.CONTAMINATED.dropLifetime, nil, tester)
 	end
 end
 
@@ -194,7 +204,8 @@ local function buildPack(
 	style: string,
 	rolls: { ItemRoll.Roll },
 	at: Vector3,
-	lifetime: number
+	lifetime: number,
+	tester: boolean
 )
 	local ground = groundAt(at)
 	local yaw = rng:NextNumber() * math.pi * 2
@@ -256,12 +267,16 @@ local function buildPack(
 	prompt.Parent = anchor
 	local endsAt = os.clock() + lifetime
 	local opened = false
-	prompt.Triggered:Connect(function()
+	prompt.Triggered:Connect(function(player: Player)
 		if opened then
 			return
 		end
+		if TestMode.isTester(player) ~= tester then
+			InventoryService.notify(player, "TESTERS AND PLAYERS CAN'T SHARE LOOT", "Warning")
+			return
+		end
 		opened = true
-		LootService.dropPublic(rolls, ground, math.max(30, endsAt - os.clock()))
+		LootService.dropPublic(rolls, ground, math.max(30, endsAt - os.clock()), tester)
 		model:Destroy()
 	end)
 	model.Name = "DeathPack"
@@ -275,7 +290,7 @@ local function buildPack(
 end
 
 function LootService.dropPack(
-	owner: string,
+	from: Player,
 	style: string,
 	rolls: { ItemRoll.Roll },
 	at: Vector3,
@@ -284,13 +299,14 @@ function LootService.dropPack(
 	if #rolls == 0 then
 		return
 	end
+	local tester = TestMode.isTester(from)
 	-- what they lost is already off them: whatever goes wrong with the pack, it still falls
-	local ok, built = pcall(buildPack, owner, style, rolls, at, lifetime)
+	local ok, built = pcall(buildPack, from.DisplayName, style, rolls, at, lifetime, tester)
 	if not ok or not built then
 		if not ok then
 			warn(`[LootService] the pack wouldn't build: {built}`)
 		end
-		LootService.dropPublic(rolls, at, lifetime) -- loose on the ground, as it always was
+		LootService.dropPublic(rolls, at, lifetime, tester) -- loose on the ground, as it always was
 	end
 end
 
@@ -368,6 +384,10 @@ local function onPickup(player: Player, id: string)
 	if (root.Position - drop.position).Magnitude > PICKUP_RANGE then
 		return
 	end
+	if drop.owner == nil and drop.tester ~= TestMode.isTester(player) then
+		InventoryService.notify(player, "TESTERS AND PLAYERS CAN'T SHARE LOOT", "Warning")
+		return
+	end
 	-- what a player put down isn't a find: dropping and taking it again can't fill a Collect quest
 	local overflow = InventoryService.grant(player, { drop.roll }, true, not drop.handed)
 	if #overflow == 0 then
@@ -389,7 +409,7 @@ local function onDropItem(player: Player, instanceId: string)
 		return
 	end
 	if InventoryService.removeInstance(player, instanceId, roll.count or 1) > 0 then
-		dropFor(nil, roll, root.Position, DROP_LIFETIME, true)
+		dropFor(nil, roll, root.Position, DROP_LIFETIME, true, TestMode.isTester(player))
 	end
 end
 
