@@ -205,6 +205,32 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("no fence panel reaches into a gate", function()
+		local posts: { Vector3 } = {}
+		for _, item in list do
+			if item.piece == "Yard_GatePost_01" then
+				table.insert(posts, item.frame.Position)
+			end
+		end
+		local flat = Vector3.new(1, 0, 1)
+		for i = 1, #posts, 2 do
+			local middle, span = (posts[i] + posts[i + 1]) / 2, (posts[i + 1] - posts[i]) * flat
+			local way = span.Unit
+			for _, item in list do
+				if not string.match(item.piece, "^Yard_Fence") then
+					continue
+				end
+				for _, ends in { -1, 1 } do
+					local tip = item.frame * Vector3.new(ends * Kit.PIECES[item.piece].size.X / 2, 0, 0)
+						- middle
+					local across = math.abs(tip:Dot(Vector3.new(-way.Z, 0, way.X)))
+					local into = span.Magnitude / 2 - math.abs(tip:Dot(way))
+					t.truthy(across > 2 or into < 0.3, `{into} studs into gate {(i + 1) / 2}`)
+				end
+			end
+		end
+	end)
+
 	t.test("the gas comes down outside each house's front wall, clear of its windows", function()
 		local info, drops = Kit.PIECES.Gas_House_01, 0
 		for _, item in list do

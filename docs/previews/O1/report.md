@@ -11,6 +11,10 @@ and sculpted ground across the whole zone. No other buildings in the zone are bu
   farm, gas point, chapel, dump and bus loop. ground_new.jpg.
 - **Tower:** it can be climbed inside to the top, and a far copy keeps it in view across the zone.
 
+- **Meadows:** weeds, tall grass and nettles across the whole zone, saplings beside the old trees and willow by the water.
+  Each player's machine grows them round the camera, the same for everyone; nothing grows on roads, rails or in the water.
+  compare_meadow.jpg.
+
 ## References and the one thing taken from each
 Side by side in compare_1.jpg, compare_2.jpg and compare_ground.jpg; credits in docs/references/zones/suburbs/sources.md.
 - dacha_beds: long raised strips of dug soil behind the house
@@ -33,6 +37,9 @@ Side by side in compare_1.jpg, compare_2.jpg and compare_ground.jpg; credits in 
 | Every house is reached through its own gate | PASS | 11 of 11, searched the same way; two gates had missed their paths |
 | Every garage has paving at its door | PASS | spec; one row had it on the wrong side |
 | Pond holds its water, stream has a bed | PASS | specs; water measured at -3.52 and -13.56 studs |
+| Meadow plants cost per frame | MEASURED IN STUDIO | about 2 ms for swaps, 1.5 to 6 ms while growing, a rare frame over 10 ms; not a game frame rate |
+| Plants stand on the ground, none in the water | PASS | spec, and none off its ground in a run of the client code, also when the ground loads late |
+| Fence panels stop at the gates | PASS | spec; two gates had panels almost 2 studs in |
 | Brick bar | NOT MEASURED | |
 | Something moves in every view | FAIL | nothing moves yet |
 | 60 fps on a mid-range PC | NOT PROVEN | needs the import |
@@ -41,8 +48,7 @@ Side by side in compare_1.jpg, compare_2.jpg and compare_ground.jpg; credits in 
 | Specs | all pass but 1 | RoadCondition "wet twin": the test place has no game materials |
 
 ## Worse than the references
-- Away from the test piece the meadows have no small plants, so they read as bare carpet beside the photos. The plant kit
-  is approved for the test plot only.
+- Past about 40 studs the meadows still read thin: low grass is only drawn close by.
 - Open horizons show a band of flat colour above the ground (brown-orange at golden hour).
 - The garage alley has fewer weeds along the doors than the photo, and log surfaces are soft at 5 studs.
 - The culvert under the railway is still a closed bank.
@@ -57,4 +63,4 @@ Side by side in compare_1.jpg, compare_2.jpg and compare_ground.jpg; credits in 
 
 ## Skills
 Used: writing-plans (plan), level-design (sight lines, ways in), roblox-building (light, collision), watch-video (references).
-roblox-reviewer ran after the yes, before the commit: seven findings, all fixed.
+roblox-reviewer ran after the yes, before the commit: seven findings, all fixed; and again on the meadow code: five medium findings, all fixed, and most of the small ones.

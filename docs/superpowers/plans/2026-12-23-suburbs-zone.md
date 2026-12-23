@@ -83,9 +83,9 @@ As parts, the zone's weeds would be about 630,000, past the 420,000 an area may 
 each player's machine grows the squares round its camera from the same rules and seed.
 
 - [x] Commit the approved piece first, after roblox-reviewer
-- [ ] `Util/ZoneMeadow` (squares, the same for everyone) with `Tests/ZoneMeadow.spec`; `ZonePlants.plan` takes `dice`,
+- [x] `Util/ZoneMeadow` (squares, the same for everyone) with `Tests/ZoneMeadow.spec`; `ZonePlants.plan` takes `dice`,
   `grows` and `rest`
-- [ ] `SuburbsPiece.meadow()`: the zone's ground, trodden paths and the boxes whose plants the place holds
-- [ ] `ZonePlantsController` grows and lets go of squares within a time budget per frame
-- [ ] `build_suburbs_piece` "plants": old trees, and saplings and thickets beside them and by water, as parts
-- [ ] Captures at the field, pond, stream and crossing road; cost per frame measured
+- [x] `SuburbsPiece.meadow()`: the zone's ground, trodden paths and the boxes whose plants the place holds
+- [x] `ZonePlantsController` grows and lets go of squares within a time budget per frame
+- [x] `build_suburbs_piece` "plants": old trees, and saplings and thickets beside them and by water, as parts
+- [x] Captures at the field, pond, stream and crossing road; cost per frame measured

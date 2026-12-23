@@ -128,6 +128,7 @@ end
 local templates = ReplicatedStorage:FindFirstChild(Config.TEMPLATES) or Instance.new("Folder")
 templates.Name = Config.TEMPLATES
 templates:ClearAllChildren()
+templates:SetAttribute(Config.MEADOW, nil) -- every plant here is in the place
 for _, part in kit:GetChildren() do
 	if ZonePlants.far(part.Name) then
 		part:Clone().Parent = templates

@@ -27,6 +27,9 @@ export type Site = {
 	lines: { Line },
 	paths: { Path },
 	sward: boolean?, -- false leaves out the low grass between the weeds
+	dice: number?, -- the plants' own dice, if not `seed`: squares of one field share its patches and drifts
+	grows: { [string]: boolean }?, -- only these: Tree, Thicket, Sapling, Weed, Litter, Sward; nil is all
+	rest: (() -> ())?, -- called often, for a caller that spreads the work over frames
 }
 export type Placement = { piece: string, frame: CFrame, scale: number } -- frame: at the piece's foot
 
@@ -37,6 +40,7 @@ local ZonePlants = {}
 
 local UP = Vector3.yAxis
 local NORTH = -Vector3.zAxis
+local SIDES = table.freeze({ Vector2.xAxis, -Vector2.xAxis, Vector2.yAxis, -Vector2.yAxis })
 
 -- Weighted pick, in a fixed order so a seed always gives the same one.
 local function pick(weights: Weights, rng: Random): string
@@ -116,7 +120,7 @@ local function rooted(site: Site, x: number, z: number): Ground?
 	if here == nil or (Config.SOIL[here.name] or 0) <= 0 then
 		return nil
 	end
-	for _, step in { Vector2.xAxis, -Vector2.xAxis, Vector2.yAxis, -Vector2.yAxis } do
+	for _, step in SIDES do
 		local beside = site.ground(x + step.X * Config.MARGIN, z + step.Y * Config.MARGIN)
 		if beside and (Config.SOIL[beside.name] or 0) <= 0 then
 			return nil
@@ -130,7 +134,7 @@ local function within(site: Site, x: number, z: number, half: number): boolean
 	if fromPath(site, x, z) < half then
 		return false
 	end
-	for _, step in { Vector2.xAxis, -Vector2.xAxis, Vector2.yAxis, -Vector2.yAxis } do
+	for _, step in SIDES do
 		local under = site.ground(x + step.X * half, z + step.Y * half)
 		if under == nil or (Config.SOIL[under.name] or 0) <= 0 then
 			return false
@@ -183,10 +187,28 @@ local function place(
 end
 
 -- A jittered spot in every cell of the site.
-local function eachCell(site: Site, cell: number, rng: Random, visit: (x: number, z: number) -> ())
-	for x = site.low.X, site.high.X - cell / 2, cell do
-		for z = site.low.Y, site.high.Y - cell / 2, cell do
-			local px, pz = x + rng:NextNumber() * cell, z + rng:NextNumber() * cell
+local function eachCell(
+	site: Site,
+	kind: string,
+	cell: number,
+	rng: Random,
+	visit: (x: number, z: number) -> ()
+)
+	if site.grows and not site.grows[kind] then
+		return
+	end
+	local wide, long = cell, cell
+	if site.dice then -- a square of a field: its cells fill it exactly, so that no strip is left bare at the seam
+		local span = site.high - site.low
+		wide = span.X / math.max(math.round(span.X / cell), 1)
+		long = span.Y / math.max(math.round(span.Y / cell), 1)
+	end
+	for x = site.low.X, site.high.X - wide / 2, wide do
+		for z = site.low.Y, site.high.Y - long / 2, long do
+			if site.rest then
+				site.rest()
+			end
+			local px, pz = x + rng:NextNumber() * wide, z + rng:NextNumber() * long
 			if px < site.high.X and pz < site.high.Y then
 				visit(px, pz)
 			end
@@ -340,12 +362,12 @@ end
 
 -- Everything that grows on a site. Big plants choose their places first.
 function ZonePlants.plan(site: Site): { Placement }
-	local rng = Random.new(site.seed)
+	local rng = Random.new(site.dice or site.seed)
 	local plan: { Placement } = {}
 	local field = newField()
 
 	local trees: { Vector2 } = {}
-	eachCell(site, Config.TREE_GAP, rng, function(x, z)
+	eachCell(site, "Tree", Config.TREE_GAP, rng, function(x, z)
 		local ground = rooted(site, x, z)
 		local old = if ground then Config.OLD[ground.name] else nil
 		if ground == nil or old == nil or rng:NextNumber() > Config.TREES then
@@ -368,7 +390,7 @@ function ZonePlants.plan(site: Site): { Placement }
 		table.insert(trees, Vector2.new(x, z))
 	end)
 
-	eachCell(site, Config.THICKET_CELL, rng, function(x, z)
+	eachCell(site, "Thicket", Config.THICKET_CELL, rng, function(x, z)
 		local ground = rooted(site, x, z)
 		if ground == nil or ground.name ~= "SiltBank" or not ground.wet then
 			return
@@ -384,7 +406,7 @@ function ZonePlants.plan(site: Site): { Placement }
 		field.add(x, z, Pieces[piece].size.X * scale * 0.3)
 	end)
 
-	eachCell(site, Config.SAPLING_CELL, rng, function(x, z)
+	eachCell(site, "Sapling", Config.SAPLING_CELL, rng, function(x, z)
 		local ground = rooted(site, x, z)
 		if ground == nil then
 			return
@@ -406,7 +428,7 @@ function ZonePlants.plan(site: Site): { Placement }
 		field.add(x, z, 1.6)
 	end)
 
-	eachCell(site, Config.CELL, rng, function(x, z)
+	eachCell(site, "Weed", Config.CELL, rng, function(x, z)
 		local ground = rooted(site, x, z)
 		if ground == nil then
 			return
@@ -424,7 +446,7 @@ function ZonePlants.plan(site: Site): { Placement }
 	end)
 
 	-- leaves lie where the trees drop them
-	eachCell(site, Config.LITTER_CELL, rng, function(x, z)
+	eachCell(site, "Litter", Config.LITTER_CELL, rng, function(x, z)
 		local ground = site.ground(x, z)
 		if ground == nil or #trees == 0 or fromPath(site, x, z) < 4 then
 			return
@@ -446,8 +468,8 @@ function ZonePlants.plan(site: Site): { Placement }
 		return plan
 	end
 	-- low grass fills in last, from its own dice, so it never moves what is already standing
-	local dice = Random.new(site.seed + 1)
-	eachCell(site, Config.SWARD_CELL, dice, function(x, z)
+	local dice = Random.new((site.dice or site.seed) + 1)
+	eachCell(site, "Sward", Config.SWARD_CELL, dice, function(x, z)
 		local ground = rooted(site, x, z)
 		local share = if ground then Config.SWARD[ground.name] else nil
 		if ground == nil or share == nil then

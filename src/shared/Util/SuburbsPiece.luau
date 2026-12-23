@@ -9,6 +9,8 @@ local Zone = require(script.Parent.Parent.Config.SuburbsZone)
 local Layout = require(script.Parent.ZoneLayout)
 local Rooms = require(script.Parent.SuburbsRooms)
 local HaltLayout = require(script.Parent.HaltLayout)
+local ZoneMeadow = require(script.Parent.ZoneMeadow)
+local ZonePlants = require(script.Parent.ZonePlants)
 
 export type Placement = { piece: string, frame: CFrame, search: boolean? }
 export type House = {
@@ -520,23 +522,29 @@ local function build(): ({ Placement }, { Line }, { { from: Vector2, to: Vector2
 	for side = -1, 1, 2 do
 		local n = 0
 		local function fence(from: number, to: number)
-			local bays = math.ceil((to - from - 0.4) / 9)
-			local pitch = (to - from) / math.max(bays, 1)
+			-- the end bays stop at the posts, and the rest share what is left: old fences have thin gaps
+			local long = to - from
+			local bays = if long < 9 then 0 else math.max(math.ceil((long - 2) / 9.35), 1)
+			local pitch = if bays > 1 then (long - 9.35) / (bays - 1) else 0
 			for bayed = 1, bays do
 				n += 1
 				-- bays closer than their length overlap, so every other one stands a little further out
-				local off = SuburbsPiece.FENCE + (if pitch < 8.8 then bayed % 2 * 0.15 else 0)
-				local a = beside(from + (bayed - 1) * pitch, off, side)
-				local b = beside(from + bayed * pitch, off, side)
+				local off = SuburbsPiece.FENCE + (if bays > 1 and pitch < 9.3 then bayed % 2 * 0.15 else 0)
+				local middle = if bays > 1 then from + 9.35 / 2 + (bayed - 1) * pitch else (from + to) / 2
+				local a = beside(middle - 4.5, off, side)
+				local b = beside(middle + 4.5, off, side)
 				if free(a, 3) and free(b, 3) and random:NextNumber() > 0.05 then
-					local out = (beside(from + (bayed - 1) * pitch, 0, side) - a).Unit
+					local out = (beside(middle - 4.5, 0, side) - a).Unit
 					bay(`Yard_Fence_0{random:NextInteger(1, 6)}`, a, b, out)
 				end
 			end
 		end
 		local walks = table.clone(gates[side])
 		table.sort(walks)
-		local along = math.min(SuburbsPiece.FROM, walks[1] - SuburbsPiece.GATE / 2) -- the first gate may come before
+		local along = SuburbsPiece.FROM
+		if walks[1] then
+			along = math.min(along, walks[1] - SuburbsPiece.GATE / 2) -- the first gate may come before
+		end
 		for _, at in walks do
 			if at + 2 < along then
 				continue -- it shares the gate before it
@@ -754,4 +762,58 @@ local function build(): ({ Placement }, { Line }, { { from: Vector2, to: Vector2
 end
 
 SuburbsPiece.build = build
+
+-- Where the place holds every plant itself: round the houses, the first garages, the tower and the halt.
+SuburbsPiece.PLANTED = table.freeze({
+	{ low = Vector2.new(-300, -330), high = Vector2.new(480, -20) },
+	{ low = Vector2.new(300, -660), high = Vector2.new(540, -420) },
+	{ low = Vector2.new(-240, -20), high = Vector2.new(40, 290) },
+})
+
+-- The ways people still walk or drive, where nothing grows, and the railway.
+function SuburbsPiece.trodden(): { ZonePlants.Path }
+	local walks: { ZonePlants.Path } = {}
+	for _, path in Zone.PATHS do
+		if path.kind == "Lane" or path.kind == "Path" then
+			for i = 1, #path.points - 1 do
+				table.insert(walks, {
+					from = path.points[i],
+					to = path.points[i + 1],
+					half = math.min(path.width / 2 - 1.5, SuburbsPiece.WORN),
+					tread = 3.5,
+				})
+			end
+		end
+	end
+	for _, row in { { Zone.LOW.X, Zone.HIGH.X, 0, 4.5 }, { -224, -56, 11, 7 } } do -- the line; under the platform
+		local z = Zone.RAIL_Z + row[3]
+		table.insert(
+			walks,
+			{ from = Vector2.new(row[1], z), to = Vector2.new(row[2], z), half = row[4], tread = 1.5 }
+		)
+	end
+	return walks
+end
+
+-- The zone's open ground, for Util/ZoneMeadow to grow round each player.
+function SuburbsPiece.meadow(): ZoneMeadow.Field
+	local clear = {}
+	for _, tree in Layout.trees() do
+		table.insert(clear, { at = tree.at, room = 2.5 })
+	end
+	return {
+		clear = clear,
+		seed = 23,
+		low = Zone.LOW,
+		high = Zone.HIGH,
+		ground = function(x: number, z: number): (string?, boolean)
+			local name, wet = SuburbsPiece.ground(x, z)
+			return if wet and name == "SiltBank" then nil else name, wet -- that lies under the water
+		end,
+		height = SuburbsPiece.height,
+		paths = SuburbsPiece.trodden(),
+		planted = SuburbsPiece.PLANTED,
+	}
+end
+
 return table.freeze(SuburbsPiece)

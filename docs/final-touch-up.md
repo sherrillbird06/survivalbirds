@@ -281,8 +281,11 @@ Notes, links and frames: docs/references/slice/animation-video-notes.md.
   time. Look at it whole, and walk it, once the tiles are imported.
 - The sculpted ground stops at the zone's edge (2,400 x 2,080 studs); what lies past it waits for the big map (W0).
 - The culvert under the railway is a closed bank: the stream stops at it on both sides until the culvert is modelled.
-- Small plants grow only round the test piece. The plant kit is approved for the test plot only, so the rest of the
-  meadows are bare sculpted ground and old trees until the owner says to spread it.
+- The meadows read thin past about 40 studs, where low grass stops being drawn. Look again once the frame rate is known.
+- The plant kit has no reeds, so the pond and the stream have none at the waterline.
+- Studio takes a second to register the street's 50,000 placed plants when they all load at once; check it in the real
+  game, where they stream in.
+- The Suburbs loads to 448 studs; CLAUDE.md's target for raids is 512 to 768. The owner's call after the frame rate test.
 - The log textures are soft at 5 studs.
 - A lookout in the tower can be shot from only 7 of 72 directions, all from 250 studs or more. The rule
   wants the best view to be the most exposed one.

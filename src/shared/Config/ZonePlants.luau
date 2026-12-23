@@ -228,6 +228,12 @@ ZonePlants.CLOSE = 20 -- but none changes nearer than this many studs, so most w
 ZonePlants.HYSTERESIS = 6 -- studs of slack, so nothing flickers at the line
 ZonePlants.STEP = 400 -- plants a client checks each frame, at least
 ZonePlants.SWAPS = 12 -- full copies a client stands or takes away each frame, at most
+ZonePlants.SWAP_MS = 2 -- and the milliseconds a frame it may spend on copies of any kind
+-- Open ground grown on the client (Util/ZoneMeadow): the milliseconds a frame it may spend working out new
+-- squares; more while the ground close by is still bare.
+ZonePlants.MEADOW_MS = 1.5
+ZonePlants.MEADOW_BARE_MS = 6
+ZonePlants.MEADOW_BARE = 40 -- studs that count as close by
 
 -- Invisible trunks for the full-grown trees: half their width and how tall, in studs.
 ZonePlants.TRUNKS = table.freeze(
@@ -237,5 +243,7 @@ ZonePlants.TRUNK_TALL = 14
 
 ZonePlants.TAG = "ZonePlant" -- on every placed piece
 ZonePlants.TEMPLATES = "ZonePlants" -- the folder of near versions in ReplicatedStorage
+ZonePlants.MEADOW = "Meadow" -- its attribute: the zone whose open ground clients grow; it then holds far versions too
+ZonePlants.GROUND = "ZoneGround" -- tag of the folders that hold the sculpted ground plants stand on
 
 return table.freeze(ZonePlants)

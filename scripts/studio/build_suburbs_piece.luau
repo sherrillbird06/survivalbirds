@@ -18,6 +18,7 @@ local Layout = require(Shared.Util.ZoneLayout)
 local Piece = require(Shared.Util.SuburbsPiece)
 local Palette = require(Shared.Util.TerrainPalette)
 local PlantConfig = require(Shared.Config.ZonePlants)
+local ZoneMeadow = require(Shared.Util.ZoneMeadow)
 local ZonePlants = require(Shared.Util.ZonePlants)
 local SuburbsKit = require(Shared.Config.SuburbsKit)
 local Ground = require(game:GetService("ServerScriptService").Server.Config.SuburbsGround)
@@ -33,12 +34,6 @@ local LOADED = 448 -- Build.STREAM_RADIUS.Suburbs
 local UNDER = 1.4 -- the terrain lies this far below the sculpted ground, whose own shape is walked on
 local LOW, HIGH = Zone.LOW, Zone.HIGH -- the ground is sculpted from one side of the zone to the other
 local STREAM = -13.55 -- the water stands in the hollows of the stream's bed
-local NEAR = { -- where the piece's own plants grow: low x, low z, high x, high z
-	{ -300, -330, 480, -20 },
-	{ 300, -660, 540, -420 },
-	{ -240, -20, 40, 290 }, -- the lane to the trains, and the halt
-}
-
 local function folder(name: string): Folder
 	local old = workspace:FindFirstChild(name)
 	if old then
@@ -117,8 +112,8 @@ local function ground(): string
 end
 
 local function inside(x: number, z: number): boolean
-	for _, box in NEAR do
-		if x > box[1] and x < box[3] and z > box[2] and z < box[4] then
+	for _, box in Piece.PLANTED do
+		if x > box.low.X and x < box.high.X and z > box.low.Y and z < box.high.Y then
 			return true
 		end
 	end
@@ -176,12 +171,15 @@ end
 
 -- The sculpted ground. Carries on where it left off: a call has a time limit. Workspace attribute PieceReach
 -- ("x,z,studs") builds only the tiles that near a spot, as a player there has them loaded, and clears the rest.
--- Only the ground round the houses and garages can be walked on in this preview; the imported tiles all can.
+-- Only the ground round the houses and garages, and within attribute PieceWalk studs of that spot, can be walked on
+-- in this preview; the imported tiles all can.
 local function sculpted(): string
 	local clock = os.clock()
 	local out = workspace:FindFirstChild("PieceGround") or Instance.new("Folder")
 	out.Name = "PieceGround"
+	CollectionService:AddTag(out, PlantConfig.GROUND)
 	out.Parent = workspace
+	local walk = workspace:GetAttribute("PieceWalk") or -1
 	local reach = workspace:GetAttribute("PieceReach")
 	local at, studs = Vector3.zero, math.huge
 	if reach then
@@ -204,10 +202,11 @@ local function sculpted(): string
 		elseif os.clock() - clock > 100 then
 			return `{parts} tiles so far: run again for the rest`
 		end
-		local walked = false -- exact collision takes too much of Studio's memory to give the whole zone here
-		for _, box in NEAR do
+		local walked = off.Magnitude <= walk -- exact collision takes too much of Studio's memory to give the whole zone here
+		for _, box in Piece.PLANTED do
 			local low, high = info.middle - info.size / 2, info.middle + info.size / 2
-			walked = walked or (high.X > box[1] and low.X < box[3] and high.Z > box[2] and low.Z < box[4])
+			walked = walked
+				or (high.X > box.low.X and low.X < box.high.X and high.Z > box.low.Y and low.Z < box.high.Y)
 		end
 		local part, count = tile(source, Palette.variant(info.ground, info.wet), info.middle, walked)
 		part.Name = source.Name
@@ -573,31 +572,13 @@ local function shade(): string
 	return `{count} blocks; none fits in {table.concat(none, ", ")}`
 end
 
+local PUSH = 20 -- studs saplings have spread from the old trees
 local function plants(): string
 	local kit = ServerStorage.ZonePlantKit
 	local built = workspace:FindFirstChild("SuburbsPiece")
 	assert(built, "build the pieces first")
 	local _, lines, pipes = Piece.build()
-	local paths = {}
-	for _, path in Zone.PATHS do
-		if path.kind == "Lane" or path.kind == "Path" then
-			for i = 1, #path.points - 1 do
-				table.insert(paths, {
-					from = path.points[i],
-					to = path.points[i + 1],
-					half = math.min(path.width / 2 - 1.5, Piece.WORN),
-					tread = 3.5,
-				})
-			end
-		end
-	end
-	for _, row in { { LOW.X, HIGH.X, 0, 4.5 }, { -224, -56, 11, 7 } } do -- the line, and under the platform
-		local z = Zone.RAIL_Z + row[3]
-		table.insert(
-			paths,
-			{ from = Vector2.new(row[1], z), to = Vector2.new(row[2], z), half = row[4], tread = 1.5 }
-		)
-	end
+	local paths = Piece.trodden()
 	for _, pipe in pipes do -- gas that seeps keeps the ground bare
 		table.insert(paths, { from = pipe.from, to = pipe.to, half = Piece.STRIP, tread = 0.6 })
 	end
@@ -617,9 +598,11 @@ local function plants(): string
 	local sculpt = RaycastParams.new()
 	sculpt.FilterType = Enum.RaycastFilterType.Include
 	sculpt.FilterDescendantsInstances = { workspace.PieceGround }
+	local missed = 0 -- spots with no sculpted ground loaded: a place to keep must have none
 	local function stand(x: number, z: number): number -- on the sculpted ground, not on the lie of the land
 		local y = Piece.height(x, z)
 		local hit = workspace:Raycast(Vector3.new(x, y + 3, z), Vector3.yAxis * -6, sculpt)
+		missed += if hit then 0 else 1
 		return if hit then hit.Position.Y else y
 	end
 	local old = ServerStorage:FindFirstChild("ZonePlantsHidden") -- left by view()
@@ -628,11 +611,11 @@ local function plants(): string
 	end
 	local out = folder("ZonePlants")
 	local counts, total = {}, 0
-	for n, area in NEAR do
+	for n, area in Piece.PLANTED do
 		local plan = ZonePlants.plan({
 			seed = 11 + n,
-			low = Vector2.new(area[1] + 2, area[2] + 2),
-			high = Vector2.new(area[3] - 2, area[4] - 2),
+			low = area.low + Vector2.one * 2,
+			high = area.high - Vector2.one * 2,
 			lines = lines :: any,
 			paths = paths,
 			ground = function(x: number, z: number)
@@ -654,18 +637,66 @@ local function plants(): string
 			end
 		end
 	end
-	-- the belts of old trees the layout calls for, out to the edge of what can be seen
+	-- the belts of old trees the layout calls for; ZoneMeadow grows the weeds between them on each client
 	local random = Random.new(5)
 	local sorts = { "Birch", "Birch", "Poplar", "Lime" }
+	local belts: { [Vector3]: { Vector2 } } = {} -- the old trees, by 32-stud square
 	for _, tree in Layout.trees() do
 		local x, z = tree.at.X, tree.at.Y
 		if x > LOW.X + 8 and x < HIGH.X - 8 and z > LOW.Y + 8 and z < HIGH.Y - 8 and not inside(x, z) then
 			local piece = `Tree_{sorts[random:NextInteger(1, #sorts)]}_0{random:NextInteger(1, 4)}`
-			local frame = CFrame.new(x, Piece.height(x, z), z)
-				* CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
+			local frame = CFrame.new(x, stand(x, z), z) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
 			ZonePlants.put(kit, { piece = piece, frame = frame, scale = random:NextNumber(0.8, 1.08) }).Parent =
 				out
 			total += 1
+			local square = Vector3.new(x // 32, 0, z // 32)
+			belts[square] = belts[square] or {}
+			table.insert(belts[square], tree.at)
+		end
+	end
+	-- five years of saplings pushing out from the belts, and willow by the stream and the pond
+	local clock = os.clock()
+	local young = ZonePlants.plan({
+		seed = 31,
+		low = LOW + Vector2.one * 8,
+		high = HIGH - Vector2.one * 8,
+		lines = {},
+		paths = paths,
+		grows = { Sapling = true, Thicket = true },
+		ground = function(x: number, z: number)
+			if inside(x, z) then
+				return nil
+			end
+			local near = math.huge
+			for ix = -1, 1 do
+				for iz = -1, 1 do
+					for _, tree in belts[Vector3.new(x // 32 + ix, 0, z // 32 + iz)] or {} do
+						near = math.min(near, (tree - Vector2.new(x, z)).Magnitude)
+					end
+				end
+			end
+			local wetland = Layout.toPond(x, z) < Zone.POND.radius + 30
+				or Layout.toPath(Zone.RAVINE.points, Vector2.new(x, z))
+					< Zone.RAVINE.floor + Zone.RAVINE.side
+			if near < 2.5 or near > PUSH and not wetland then
+				return nil
+			end
+			local name, wet = Piece.ground(x, z)
+			return { name = name, wet = wet, y = stand(x, z) }
+		end,
+		rest = function()
+			if os.clock() - clock > 0.5 then
+				task.wait()
+				clock = os.clock()
+			end
+		end,
+	})
+	for i, item in young do
+		ZonePlants.put(kit, item).Parent = out
+		counts.Young = (counts.Young or 0) + 1
+		total += 1
+		if i % 500 == 0 then
+			task.wait()
 		end
 	end
 	out.Parent = workspace
@@ -673,17 +704,18 @@ local function plants(): string
 	templates.Name = PlantConfig.TEMPLATES
 	templates:ClearAllChildren()
 	for _, part in kit:GetChildren() do
-		if ZonePlants.far(part.Name) then
+		if ZonePlants.far(part.Name) or string.match(part.Name, "^Weed_.+_Far$") then
 			part:Clone().Parent = templates
 		end
 	end
+	templates:SetAttribute(PlantConfig.MEADOW, "Suburbs")
 	templates.Parent = ReplicatedStorage
 	local report = {}
 	for sort, count in counts do
 		table.insert(report, `{count} {sort}`)
 	end
 	table.sort(report)
-	return `{total} plants: {table.concat(report, ", ")}`
+	return `{total} plants: {table.concat(report, ", ")}; {missed} spots looked at had no sculpted ground`
 end
 
 -- The game's own sky at Workspace attribute PieceHour, clear, through SkyController's writer.
@@ -779,6 +811,34 @@ local function view(): string
 		if i % 4000 == 0 then
 			task.wait()
 		end
+	end
+	-- the open ground, as each client grows it
+	local field = Piece.meadow()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.PieceGround }
+	for _, square in ZoneMeadow.round(field, Vector2.new(eye.X, eye.Z)) do
+		for _, item in ZoneMeadow.plan(field, square.i, square.j) do
+			local foot = item.frame.Position
+			local away = ((foot - eye) * Vector3.new(1, 0, 1)).Magnitude
+			local plain, reach = ZonePlants.far(item.piece, item.scale)
+			local level =
+				ZonePlants.level(away, reach, ZonePlants.limit(item.piece, foot, item.scale), "none")
+			if level ~= "none" then
+				local y = (ZoneMeadow.stand(field, params, foot))
+				local name = if level == "full" then item.piece else plain :: string
+				local copy = ServerStorage.ZonePlantKit[name]:Clone()
+				copy.Size, copy.CFrame = ZonePlants.fit({
+					piece = name,
+					frame = item.frame + Vector3.yAxis * y,
+					scale = item.scale,
+				})
+				copy.Parent = near
+				full += if level == "full" then 1 else 0
+				shown += if level == "held" then 1 else 0
+			end
+		end
+		task.wait()
 	end
 	near.Parent = workspace
 	-- the tower as a player there gets it: the real one within the load distance, else its far copy
