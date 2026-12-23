@@ -20,7 +20,8 @@ local LOOKS = {
 	UtilityPole_Pole = { Enum.Material.Wood, Color3.fromRGB(70, 56, 44) },
 	UtilityPole_Gear = { Enum.Material.Metal, Color3.fromRGB(96, 98, 96) },
 }
-local SOLID = { Hydrant_Body = true, TrashCan_Body = true, TrafficSignal_Pole = true, UtilityPole_Pole = true }
+local SOLID =
+	{ Hydrant_Body = true, TrashCan_Body = true, TrafficSignal_Pole = true, UtilityPole_Pole = true }
 
 local function isFacade(name: string): boolean
 	return name:match("^Panel") ~= nil or name:match("^House") ~= nil or name == "IndustrialFront"
@@ -32,7 +33,8 @@ end
 
 local kit = workspace.City_Kit
 local origin = kit.Origin_Marker.Position
-local assets = game.ReplicatedStorage:FindFirstChild("Assets") or Instance.new("Folder", game.ReplicatedStorage)
+local assets = game.ReplicatedStorage:FindFirstChild("Assets")
+	or Instance.new("Folder", game.ReplicatedStorage)
 assets.Name = "Assets"
 local old = assets:FindFirstChild("CityKit")
 if old then

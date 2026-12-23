@@ -34,7 +34,14 @@ local LOOK: { [string]: { Enum.Material | Color3 | number } } = {
 }
 local GLASS = { "rbxassetid://122533582860458", "rbxassetid://112250663497589" }
 local LEAF = "rbxassetid://131169273132381"
-local SOLID = { YardShed = true, YardHedge = true, YardPool = true, YardKennel = true, YardBin = true, CrowdBarrier = true }
+local SOLID = {
+	YardShed = true,
+	YardHedge = true,
+	YardPool = true,
+	YardKennel = true,
+	YardBin = true,
+	CrowdBarrier = true,
+}
 local NO_SHADOW = { Puddle = true, Paper = true }
 
 local kit = workspace:FindFirstChild("YardKit") :: Model

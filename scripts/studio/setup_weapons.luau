@@ -15,17 +15,62 @@
 -- The graded PNGs uploaded directly (2026-11-19). Use these rather than the textures the FBX upload
 -- makes: those come out much darker than the files.
 local TEXTURES: { [string]: { Color: string, Normal: string, Roughness: string, Metalness: string } } = {
-	AK = { Color = "rbxassetid://133317514031763", Normal = "rbxassetid://118649635919559", Roughness = "rbxassetid://134767795950827", Metalness = "rbxassetid://90014118557328" },
-	P9 = { Color = "rbxassetid://86675524519118", Normal = "rbxassetid://89618361261577", Roughness = "rbxassetid://88372089525066", Metalness = "rbxassetid://95004932021026" },
-	Knife = { Color = "rbxassetid://102750088780830", Normal = "rbxassetid://126672499107848", Roughness = "rbxassetid://96426215383645", Metalness = "rbxassetid://136064580203898" },
-	Rucksack = { Color = "rbxassetid://77073521811627", Normal = "rbxassetid://131963992483117", Roughness = "rbxassetid://87234558106181", Metalness = "rbxassetid://79481702971375" },
-	ChestRig = { Color = "rbxassetid://99322443381291", Normal = "rbxassetid://99781209958507", Roughness = "rbxassetid://111935706324747", Metalness = "rbxassetid://121712380153825" },
+	AK = {
+		Color = "rbxassetid://133317514031763",
+		Normal = "rbxassetid://118649635919559",
+		Roughness = "rbxassetid://134767795950827",
+		Metalness = "rbxassetid://90014118557328",
+	},
+	P9 = {
+		Color = "rbxassetid://86675524519118",
+		Normal = "rbxassetid://89618361261577",
+		Roughness = "rbxassetid://88372089525066",
+		Metalness = "rbxassetid://95004932021026",
+	},
+	Knife = {
+		Color = "rbxassetid://102750088780830",
+		Normal = "rbxassetid://126672499107848",
+		Roughness = "rbxassetid://96426215383645",
+		Metalness = "rbxassetid://136064580203898",
+	},
+	Rucksack = {
+		Color = "rbxassetid://77073521811627",
+		Normal = "rbxassetid://131963992483117",
+		Roughness = "rbxassetid://87234558106181",
+		Metalness = "rbxassetid://79481702971375",
+	},
+	ChestRig = {
+		Color = "rbxassetid://99322443381291",
+		Normal = "rbxassetid://99781209958507",
+		Roughness = "rbxassetid://111935706324747",
+		Metalness = "rbxassetid://121712380153825",
+	},
 	-- makeshift guns (2026-12-03)
-	ScrapPistol = { Color = "rbxassetid://120712422789197", Normal = "rbxassetid://138897804446564", Roughness = "rbxassetid://131575626564636", Metalness = "rbxassetid://96237285202437" },
-	ScrapCarbine = { Color = "rbxassetid://106377216208396", Normal = "rbxassetid://122510062496519", Roughness = "rbxassetid://92584262567737", Metalness = "rbxassetid://133538072636649" },
+	ScrapPistol = {
+		Color = "rbxassetid://120712422789197",
+		Normal = "rbxassetid://138897804446564",
+		Roughness = "rbxassetid://131575626564636",
+		Metalness = "rbxassetid://96237285202437",
+	},
+	ScrapCarbine = {
+		Color = "rbxassetid://106377216208396",
+		Normal = "rbxassetid://122510062496519",
+		Roughness = "rbxassetid://92584262567737",
+		Metalness = "rbxassetid://133538072636649",
+	},
 	-- makeshift melee (2026-12-03)
-	ScrapMachete = { Color = "rbxassetid://100269693616171", Normal = "rbxassetid://99158808147922", Roughness = "rbxassetid://91727141280117", Metalness = "rbxassetid://111256645940526" },
-	PipeClub = { Color = "rbxassetid://97845069820158", Normal = "rbxassetid://125765832683825", Roughness = "rbxassetid://108917341862020", Metalness = "rbxassetid://90710349643824" },
+	ScrapMachete = {
+		Color = "rbxassetid://100269693616171",
+		Normal = "rbxassetid://99158808147922",
+		Roughness = "rbxassetid://91727141280117",
+		Metalness = "rbxassetid://111256645940526",
+	},
+	PipeClub = {
+		Color = "rbxassetid://97845069820158",
+		Normal = "rbxassetid://125765832683825",
+		Roughness = "rbxassetid://108917341862020",
+		Metalness = "rbxassetid://90710349643824",
+	},
 }
 
 local DATA = {
@@ -34,10 +79,34 @@ local DATA = {
 		handle = Vector3.new(0.2, 0.5, 0.3),
 		fit = 1,
 		meshes = {
-			{ mesh = "AK_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0096, 0.15, -0.6613), size = Vector3.new(0.2947, 0.908, 3.3946) },
-			{ mesh = "AK_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.2712, -0.8357), size = Vector3.new(0.19, 0.9345, 0.5832) },
-			{ mesh = "AK_Bolt", piece = "Bolt", kind = "motor", center = Vector3.new(0.1402, 0.4001, -0.5855), size = Vector3.new(0.1345, 0.0762, 0.283) },
-			{ mesh = "AK_Sling", piece = "Sling", kind = "weld", center = Vector3.new(-0.165, -0.0555, -0.4974), size = Vector3.new(0.012, 0.6633, 2.7608) },
+			{
+				mesh = "AK_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.0096, 0.15, -0.6613),
+				size = Vector3.new(0.2947, 0.908, 3.3946),
+			},
+			{
+				mesh = "AK_Magazine",
+				piece = "Magazine",
+				kind = "motor",
+				center = Vector3.new(-0.0, -0.2712, -0.8357),
+				size = Vector3.new(0.19, 0.9345, 0.5832),
+			},
+			{
+				mesh = "AK_Bolt",
+				piece = "Bolt",
+				kind = "motor",
+				center = Vector3.new(0.1402, 0.4001, -0.5855),
+				size = Vector3.new(0.1345, 0.0762, 0.283),
+			},
+			{
+				mesh = "AK_Sling",
+				piece = "Sling",
+				kind = "weld",
+				center = Vector3.new(-0.165, -0.0555, -0.4974),
+				size = Vector3.new(0.012, 0.6633, 2.7608),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -55,10 +124,34 @@ local DATA = {
 		handle = Vector3.new(0.16, 0.42, 0.26),
 		fit = 1,
 		meshes = {
-			{ mesh = "P9_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, -0.0107, -0.2645), size = Vector3.new(0.2, 0.503, 0.933) },
-			{ mesh = "P9_Slide", piece = "Slide", kind = "motor", center = Vector3.new(-0.0, 0.2967, -0.3515), size = Vector3.new(0.132, 0.1462, 0.8406) },
-			{ mesh = "P9_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.0258, 0.0017), size = Vector3.new(0.15, 0.4296, 0.3118) },
-			{ mesh = "P9_Hammer", piece = "Hammer", kind = "motor", center = Vector3.new(-0.0, 0.3047, 0.081), size = Vector3.new(0.06, 0.1106, 0.0761) },
+			{
+				mesh = "P9_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.0, -0.0107, -0.2645),
+				size = Vector3.new(0.2, 0.503, 0.933),
+			},
+			{
+				mesh = "P9_Slide",
+				piece = "Slide",
+				kind = "motor",
+				center = Vector3.new(-0.0, 0.2967, -0.3515),
+				size = Vector3.new(0.132, 0.1462, 0.8406),
+			},
+			{
+				mesh = "P9_Magazine",
+				piece = "Magazine",
+				kind = "motor",
+				center = Vector3.new(-0.0, -0.0258, 0.0017),
+				size = Vector3.new(0.15, 0.4296, 0.3118),
+			},
+			{
+				mesh = "P9_Hammer",
+				piece = "Hammer",
+				kind = "motor",
+				center = Vector3.new(-0.0, 0.3047, 0.081),
+				size = Vector3.new(0.06, 0.1106, 0.0761),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -74,7 +167,13 @@ local DATA = {
 		handle = Vector3.new(0.16, 0.16, 0.45),
 		fit = 1,
 		meshes = {
-			{ mesh = "Knife_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, -0.0087, -0.4038), size = Vector3.new(0.1496, 0.3375, 1.5276) },
+			{
+				mesh = "Knife_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.0, -0.0087, -0.4038),
+				size = Vector3.new(0.1496, 0.3375, 1.5276),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -88,10 +187,34 @@ local DATA = {
 		handle = Vector3.new(0.16, 0.42, 0.26),
 		fit = 1,
 		meshes = {
-			{ mesh = "ScrapPistol_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0035, 0.0616, -0.2869), size = Vector3.new(0.233, 0.6475, 0.9777) },
-			{ mesh = "ScrapPistol_Slide", piece = "Slide", kind = "motor", center = Vector3.new(0.0625, 0.3117, -0.0817), size = Vector3.new(0.181, 0.056, 0.2666) },
-			{ mesh = "ScrapPistol_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.0516, 0.0103), size = Vector3.new(0.15, 0.4984, 0.2951) },
-			{ mesh = "ScrapPistol_Hammer", piece = "Hammer", kind = "motor", center = Vector3.new(-0.0, 0.3176, 0.1089), size = Vector3.new(0.05, 0.0848, 0.063) },
+			{
+				mesh = "ScrapPistol_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.0035, 0.0616, -0.2869),
+				size = Vector3.new(0.233, 0.6475, 0.9777),
+			},
+			{
+				mesh = "ScrapPistol_Slide",
+				piece = "Slide",
+				kind = "motor",
+				center = Vector3.new(0.0625, 0.3117, -0.0817),
+				size = Vector3.new(0.181, 0.056, 0.2666),
+			},
+			{
+				mesh = "ScrapPistol_Magazine",
+				piece = "Magazine",
+				kind = "motor",
+				center = Vector3.new(-0.0, -0.0516, 0.0103),
+				size = Vector3.new(0.15, 0.4984, 0.2951),
+			},
+			{
+				mesh = "ScrapPistol_Hammer",
+				piece = "Hammer",
+				kind = "motor",
+				center = Vector3.new(-0.0, 0.3176, 0.1089),
+				size = Vector3.new(0.05, 0.0848, 0.063),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -107,10 +230,34 @@ local DATA = {
 		handle = Vector3.new(0.2, 0.5, 0.3),
 		fit = 1,
 		meshes = {
-			{ mesh = "ScrapCarbine_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.026, 0.1367, -0.6328), size = Vector3.new(0.262, 0.8706, 3.4576) },
-			{ mesh = "ScrapCarbine_Magazine", piece = "Magazine", kind = "motor", center = Vector3.new(-0.0, -0.1438, -0.7076), size = Vector3.new(0.18, 0.6637, 0.2633) },
-			{ mesh = "ScrapCarbine_Bolt", piece = "Bolt", kind = "motor", center = Vector3.new(0.1475, 0.404, -0.696), size = Vector3.new(0.12, 0.0589, 0.063) },
-			{ mesh = "ScrapCarbine_Sling", piece = "Sling", kind = "weld", center = Vector3.new(-0.165, -0.0555, -0.4974), size = Vector3.new(0.012, 0.6633, 2.7608) },
+			{
+				mesh = "ScrapCarbine_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.026, 0.1367, -0.6328),
+				size = Vector3.new(0.262, 0.8706, 3.4576),
+			},
+			{
+				mesh = "ScrapCarbine_Magazine",
+				piece = "Magazine",
+				kind = "motor",
+				center = Vector3.new(-0.0, -0.1438, -0.7076),
+				size = Vector3.new(0.18, 0.6637, 0.2633),
+			},
+			{
+				mesh = "ScrapCarbine_Bolt",
+				piece = "Bolt",
+				kind = "motor",
+				center = Vector3.new(0.1475, 0.404, -0.696),
+				size = Vector3.new(0.12, 0.0589, 0.063),
+			},
+			{
+				mesh = "ScrapCarbine_Sling",
+				piece = "Sling",
+				kind = "weld",
+				center = Vector3.new(-0.165, -0.0555, -0.4974),
+				size = Vector3.new(0.012, 0.6633, 2.7608),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -128,8 +275,20 @@ local DATA = {
 		handle = Vector3.new(0.16, 0.2, 0.5),
 		fit = 0.7,
 		meshes = {
-			{ mesh = "ScrapMachete_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, -0.0445, -1.1222), size = Vector3.new(0.198, 0.331, 3.1543) },
-			{ mesh = "ScrapMachete_Sheath", piece = "Sheath", kind = "holster", center = Vector3.new(-0.0433, -0.0625, -1.3442), size = Vector3.new(0.2165, 0.385, 2.8284) },
+			{
+				mesh = "ScrapMachete_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.0, -0.0445, -1.1222),
+				size = Vector3.new(0.198, 0.331, 3.1543),
+			},
+			{
+				mesh = "ScrapMachete_Sheath",
+				piece = "Sheath",
+				kind = "holster",
+				center = Vector3.new(-0.0433, -0.0625, -1.3442),
+				size = Vector3.new(0.2165, 0.385, 2.8284),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -143,8 +302,20 @@ local DATA = {
 		handle = Vector3.new(0.16, 0.16, 0.6),
 		fit = 0.7,
 		meshes = {
-			{ mesh = "PipeClub_Body", piece = "Body", kind = "weld", center = Vector3.new(-0.0, 0.0, -0.805), size = Vector3.new(0.44, 0.88, 4.07) },
-			{ mesh = "PipeClub_Loop", piece = "Loop", kind = "holster", center = Vector3.new(-0.037, 0.0, -0.3175), size = Vector3.new(0.326, 0.252, 0.855) },
+			{
+				mesh = "PipeClub_Body",
+				piece = "Body",
+				kind = "weld",
+				center = Vector3.new(-0.0, 0.0, -0.805),
+				size = Vector3.new(0.44, 0.88, 4.07),
+			},
+			{
+				mesh = "PipeClub_Loop",
+				piece = "Loop",
+				kind = "holster",
+				center = Vector3.new(-0.037, 0.0, -0.3175),
+				size = Vector3.new(0.326, 0.252, 0.855),
+			},
 		},
 		attachments = {
 			Grip = Vector3.new(-0.0, 0.0, 0.0),
@@ -159,8 +330,18 @@ local DATA = {
 -- part placed relative to the body part it mounts on, the way Util/Look wears it. FitsR15 tells
 -- Look the piece is modelled on the rig already, so it is not squashed below the chin.
 local GEAR = {
-	Rucksack = { asset = "Rucksack", piece = "Pack", center = Vector3.new(0.0007, -0.065, 0.4011), size = Vector3.new(1.842, 2.11, 2.2343) },
-	ChestRig = { asset = "ChestRig", piece = "Rig", center = Vector3.new(-0.0, 0.1681, -0.1568), size = Vector3.new(2.306, 1.5999, 1.6676) },
+	Rucksack = {
+		asset = "Rucksack",
+		piece = "Pack",
+		center = Vector3.new(0.0007, -0.065, 0.4011),
+		size = Vector3.new(1.842, 2.11, 2.2343),
+	},
+	ChestRig = {
+		asset = "ChestRig",
+		piece = "Rig",
+		center = Vector3.new(-0.0, 0.1681, -0.1568),
+		size = Vector3.new(2.306, 1.5999, 1.6676),
+	},
 }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -201,7 +382,11 @@ for name, spec in DATA do
 	-- scale: the importer's units should give studs; fix it if they did not
 	local scale = first.size.Magnitude / body.Size.Magnitude
 	if math.abs(scale - 1) > 0.05 then
-		warnf("%s came in %.3gx its size; scaling it back (re-import at FBX scale 0.01 to avoid this)", name, 1 / scale)
+		warnf(
+			"%s came in %.3gx its size; scaling it back (re-import at FBX scale 0.01 to avoid this)",
+			name,
+			1 / scale
+		)
 	end
 
 	-- the grip: from its marker, else from the body's known offset
@@ -245,8 +430,12 @@ for name, spec in DATA do
 		-- place it from where it sits relative to the grip, scaled and turned as needed
 		local offset = turn * ((part.Position - grip) * scale)
 		if (offset - m.center).Magnitude > 0.05 then
-			warnf("%s: %s is %.2f studs from where the manifest puts it (mirrored import?)", name, m.mesh,
-				(offset - m.center).Magnitude)
+			warnf(
+				"%s: %s is %.2f studs from where the manifest puts it (mirrored import?)",
+				name,
+				m.mesh,
+				(offset - m.center).Magnitude
+			)
 		end
 		part.Size *= scale * fit
 		part.CFrame = CFrame.new(offset * fit) * turn.Rotation * part.CFrame.Rotation
@@ -349,13 +538,20 @@ for name, spec in GEAR do
 	local root = body:FindFirstAncestorOfClass("Model") or body.Parent :: Instance
 	local scale = spec.size.Magnitude / body.Size.Magnitude
 	if math.abs(scale - 1) > 0.05 then
-		warnf("%s came in %.3gx its size; scaling it back (re-import at FBX scale 0.01 to avoid this)", name, 1 / scale)
+		warnf(
+			"%s came in %.3gx its size; scaling it back (re-import at FBX scale 0.01 to avoid this)",
+			name,
+			1 / scale
+		)
 	end
 	local mount = findMarker(root, name .. "_Mount") or (body.Position - spec.center / scale)
 	local offset = (body.Position - mount) * scale
 	if (offset - spec.center).Magnitude > 0.05 then
-		warnf("%s sits %.2f studs from where the manifest puts it (turned or mirrored import?)", name,
-			(offset - spec.center).Magnitude)
+		warnf(
+			"%s sits %.2f studs from where the manifest puts it (turned or mirrored import?)",
+			name,
+			(offset - spec.center).Magnitude
+		)
 	end
 	local model = Instance.new("Model")
 	model.Name = spec.asset
@@ -403,4 +599,7 @@ for name, spec in GEAR do
 end
 
 game:GetService("Selection"):Set({ folder, gearFolder })
-print("[setup_weapons] built: " .. (if #built > 0 then table.concat(built, ", ") else "nothing (import the FBX files first)"))
+print(
+	"[setup_weapons] built: "
+		.. (if #built > 0 then table.concat(built, ", ") else "nothing (import the FBX files first)")
+)

@@ -58,7 +58,8 @@ local LOOK: { [string]: { any } } = {
 	LampDead = { M.SmoothPlastic, rgb(66, 68, 66) },
 }
 local GLASS = { "rbxassetid://122533582860458", "rbxassetid://112250663497589" }
-local NO_SHADOW = { Stain = true, Grime = true, Joint = true, Ash = true, Paper = true, Hazard = true, PaintWhite = true }
+local NO_SHADOW =
+	{ Stain = true, Grime = true, Joint = true, Ash = true, Paper = true, Hazard = true, PaintWhite = true }
 
 local kit = workspace:FindFirstChild("MilitaryKit") :: Model
 assert(kit, "insert the uploaded Military_Kit model as workspace.MilitaryKit first")

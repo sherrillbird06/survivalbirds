@@ -4,7 +4,11 @@
 -- then selects it for Save to File as assets/roblox/Benchmark.rbxm.
 
 local function pbr(color: string, normal: string?, rough: string?)
-	return { color = "rbxassetid://" .. color, normal = normal and ("rbxassetid://" .. normal), rough = rough and ("rbxassetid://" .. rough) }
+	return {
+		color = "rbxassetid://" .. color,
+		normal = normal and ("rbxassetid://" .. normal),
+		rough = rough and ("rbxassetid://" .. rough),
+	}
 end
 
 local SETS = {

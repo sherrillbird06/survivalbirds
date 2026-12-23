@@ -86,6 +86,18 @@ return function(t: Spec.T)
 		t.truthy(far > near * 1.5, `{near} beside the path, {far} further out`)
 	end)
 
+	t.test("a narrow strip can stay bare with growth right up to it", function()
+		local strip = { from = Vector2.new(0, -80), to = Vector2.new(0, 80), half = 0.9, tread = 0.6 }
+		local plan = ZonePlants.plan(site(all("RuderalMeadow"), { paths = { strip } }))
+		local beside = 0
+		for _, item in plan do
+			local across = math.abs(item.frame.Position.X)
+			t.truthy(across > 0.9, item.piece)
+			beside += if across < 4 then 1 else 0
+		end
+		t.truthy(beside > 40, `{beside} plants within 4 studs of the strip`)
+	end)
+
 	t.test("leaves lie under trees but not where people walk", function()
 		local path = { from = Vector2.new(-80, 0), to = Vector2.new(80, 0), half = 3 }
 		local leaves = 0

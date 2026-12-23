@@ -14,7 +14,8 @@ local AT = CFrame.new(0, 0, 0)
 local images = {}
 local function image(name: string, size: number): Content
 	if not images[name] then
-		local raw = EncodingService:Base64Decode(buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".b64")))
+		local raw =
+			EncodingService:Base64Decode(buffer.fromstring(HttpService:GetAsync(BASE .. name .. ".b64")))
 		local img = AssetService:CreateEditableImage({ Size = Vector2.new(size, size) })
 		img:WritePixelsBuffer(Vector2.zero, Vector2.new(size, size), raw)
 		images[name] = Content.fromObject(img)
@@ -82,7 +83,16 @@ local PLAIN = {
 	Room = { M.SmoothPlastic, rgb(24, 24, 26) },
 	Dark = { M.Metal, rgb(24, 24, 26) },
 }
-local NO_SHADOW = { Glass = true, Grime = true, Decay = true, Clutter = true, Picture = true, Weather = true, RoofWeather = true, Inside = true }
+local NO_SHADOW = {
+	Glass = true,
+	Grime = true,
+	Decay = true,
+	Clutter = true,
+	Picture = true,
+	Weather = true,
+	RoofWeather = true,
+	Inside = true,
+}
 
 local function build(name: string, data): (MeshPart?, Vector3)
 	local mesh = AssetService:CreateEditableMesh({})

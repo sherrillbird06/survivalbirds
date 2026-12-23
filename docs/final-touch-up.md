@@ -262,3 +262,35 @@ Notes, links and frames: docs/references/slice/animation-video-notes.md.
 - Lean, sprint knee lift, crouch depth and crouch arms now sit outside the Fluid sheet's D7/B ranges
   on purpose (the video wins); gait_checks.py VIDEO lists each one with its source. bob made the
   video ranges the standard (2026-12-18), so these are settled, not leftovers.
+
+## From O1, the Suburbs test piece, 2026-12-23
+
+- The Suburbs' load distance is 448 studs, with no added haze. The water tower stands further than that from
+  the halt and the west lanes, so it needs one always-loaded far copy to be the zone's flag from there.
+- At 448 studs the edge shows as a dark band low on the horizon across open fields. Tree belts and houses hide
+  it elsewhere; judge the fields again once they are built and planted.
+- Frame time on the test laptop (integrated graphics, below mid-range): lane 32-49 ms, house at 25 studs 53 ms,
+  tower 17-40 ms, garages 9-15 ms, room 9-18 ms. 60 fps on a mid-range PC is not proven: measure after the import.
+- A log house is about 271,000 triangles; the LOG TERRACE HOUSE sheet says 150,000. No mesh is over 19,000.
+- The daylight that comes in through the house windows is set by the preview script only. The game needs the same
+  lights on the client, following the clock.
+- Where open ground ends, at the zone's edge or at the 448-stud load distance, a band of the air's own colour shows
+  above it: brown-orange at golden hour, dark grey under overcast. Tree lines hide it from the lanes, not from the
+  farm field, the pond or the crossing road.
+- Studio can't hold the whole zone's sculpted ground in memory before the import, so it was looked at one place at a
+  time. Look at it whole, and walk it, once the tiles are imported.
+- The sculpted ground stops at the zone's edge (2,400 x 2,080 studs); what lies past it waits for the big map (W0).
+- The culvert under the railway is a closed bank: the stream stops at it on both sides until the culvert is modelled.
+- Small plants grow only round the test piece. The plant kit is approved for the test plot only, so the rest of the
+  meadows are bare sculpted ground and old trees until the owner says to spread it.
+- The log textures are soft at 5 studs.
+- A lookout in the tower can be shot from only 7 of 72 directions, all from 250 studs or more. The rule
+  wants the best view to be the most exposed one.
+- The six new sky pictures (assets/textures/sky) are made but not uploaded: Config/Sky SKYBOX still names the old ones.
+- Cinder and ballast stand on base materials with 0.8-stud lumps; the garages' floors use old asphalt for that.
+- The plant kit has no fruit trees; the yards and dachas need them.
+- The UAZ and the Moskvich in the layout have no model yet; only the Lada is built.
+- The staged test place shows the ground as a mesh stand-in, because terrain can't show a map held in
+  memory. Check the real ground once the twelve maps are imported.
+- Weeds along the garage doors are thinner than in the reference photo (coop_alley_tula_summer).
+- Nothing moves in the test piece yet: chimney smoke, crows and the scavenger camp come with the rest of the zone.

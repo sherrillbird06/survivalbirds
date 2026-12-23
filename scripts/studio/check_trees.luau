@@ -55,5 +55,7 @@ for name, n in kinds do
 	table.insert(list, `{name} {n}`)
 end
 table.sort(list)
-return `{counts.trees} trees ({counts.onWalk} on sidewalks), {counts.colliders} trunk colliders; {table.concat(list, ", ")}`
-	.. (if #problems == 0 then "\nok" else "\n" .. table.concat(problems, "\n"))
+return `{counts.trees} trees ({counts.onWalk} on sidewalks), {counts.colliders} trunk colliders; {table.concat(
+	list,
+	", "
+)}` .. (if #problems == 0 then "\nok" else "\n" .. table.concat(problems, "\n"))

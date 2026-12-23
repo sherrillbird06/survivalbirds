@@ -34,7 +34,15 @@ local PLAIN = {
 	Spine = { M.Plastic, rgb(196, 192, 166) },
 	Cattail = { M.Plastic, rgb(84, 58, 38) },
 }
-local SHADOWS = { BushA = true, BushB = true, BushLow = true, Sapling = true, Reeds = true, Parsley = true, Nettle = true }
+local SHADOWS = {
+	BushA = true,
+	BushB = true,
+	BushLow = true,
+	Sapling = true,
+	Reeds = true,
+	Parsley = true,
+	Nettle = true,
+}
 
 local kit = workspace:FindFirstChild("Flora_Kit")
 assert(kit, "import assets/export/Flora_Kit.fbx first")

@@ -17,7 +17,8 @@ export type Line = {
 	side: number, -- the open side: 1 is left of from -> to, -1 is right
 	height: number?, -- of a wall
 }
-export type Path = { from: Vector2, to: Vector2, half: number } -- half its width
+-- half: half its width; tread: studs from its edge until growth is full again, if not Config.TREAD
+export type Path = { from: Vector2, to: Vector2, half: number, tread: number? }
 export type Site = {
 	seed: number,
 	low: Vector2,
@@ -80,6 +81,16 @@ local function fromPath(site: Site, x: number, z: number): number
 	return nearest
 end
 
+-- How far growth has recovered from the paths round a spot, 0 on one to 1.
+local function untrodden(site: Site, x: number, z: number): number
+	local least = 1
+	for _, path in site.paths do
+		local off = toSegment(x, z, path.from.X, path.from.Y, path.to.X, path.to.Y) - path.half
+		least = math.min(least, off / (path.tread or Config.TREAD))
+	end
+	return math.max(least, 0)
+end
+
 -- Whether a wide plant `half` studs across from its stem stands clear of paths, walls and anything built.
 local function open(site: Site, x: number, z: number, half: number): boolean
 	if fromPath(site, x, z) < math.max(2, half) then
@@ -134,8 +145,8 @@ function ZonePlants.growth(site: Site, ground: Ground, x: number, z: number): (n
 	if soil <= 0 then
 		return 0, 0
 	end
-	local path = fromPath(site, x, z)
-	if path <= 0 then
+	local clear = untrodden(site, x, z)
+	if clear <= 0 then
 		return 0, 0
 	end
 	local edge, damp = 0, if ground.wet then 0.5 else 0
@@ -152,7 +163,7 @@ function ZonePlants.growth(site: Site, ground: Ground, x: number, z: number): (n
 		+ math.noise(x / 5, z / 5, offset + 9) * 0.35
 	-- soil decides how much of the ground the patches cover; an edge fills them in
 	local value = soil * math.clamp(0.62 + patch, 0, 1) + edge + (if ground.wet then Config.WET * soil else 0)
-	return math.clamp(value, 0, 1) * math.min(1, path / Config.TREAD), damp
+	return math.clamp(value, 0, 1) * clear, damp
 end
 
 local function place(
@@ -442,7 +453,7 @@ function ZonePlants.plan(site: Site): { Placement }
 		if ground == nil or share == nil then
 			return
 		end
-		local clear = math.clamp(fromPath(site, x, z) / Config.TREAD, 0, 1)
+		local clear = untrodden(site, x, z)
 		local growth = ZonePlants.growth(site, ground, x, z)
 		if
 			dice:NextNumber() > share * clear * (0.45 + 0.55 * growth) or not field.free(x, z, Config.GAP, 9)

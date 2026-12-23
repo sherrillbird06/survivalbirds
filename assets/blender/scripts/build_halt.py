@@ -129,7 +129,7 @@ def bar(points, r=0.035, sides=5, smooth=0):
 
 
 def several(*bases):
-    def base(bm, cell):
+    def base(bm, cell=None):
         for one in bases:
             one(bm, cell)
 

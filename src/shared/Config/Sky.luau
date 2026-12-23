@@ -94,10 +94,10 @@ local DAWN = look({
 	outdoorAmbient = v(102, 105, 109),
 	ambient = v(24, 26, 30),
 	diffuse = 0.6,
-	airDensity = 0.33,
-	airHaze = 2.8,
-	airColor = v(142, 143, 145),
-	airDecay = v(112, 112, 114),
+	airDensity = 0.3,
+	airHaze = 1, -- thin enough to see the sky through
+	airColor = v(176, 164, 156),
+	airDecay = v(168, 132, 108),
 	cloudCover = 0.45,
 	cloudDensity = 0.15,
 	cloudColor = v(172, 152, 160),
@@ -108,6 +108,10 @@ local DAWN = look({
 })
 local DAWN_OVERCAST = look({
 	brightness = 1,
+	airDensity = 0.33,
+	airHaze = 2.8,
+	airColor = v(142, 143, 145),
+	airDecay = v(112, 112, 114),
 	cloudCover = 0.95,
 	cloudDensity = 0.45,
 	cloudColor = v(152, 132, 146),
@@ -299,14 +303,14 @@ Sky.SUN_SIZE = 12
 Sky.MOON_SIZE = 9
 Sky.RAYS_SPREAD = 0.6
 
--- The hazy sky (assets/textures/build_haze_sky.py): pale and neutral so each hour's grade colours it
--- (amber at golden hour, grey at noon); the stock blue skybox turned teal under the warm grade.
+-- The sky (assets/textures/build_haze_sky.py): broken cloud over a muted blue that pales and warms toward
+-- the horizon. Clear hours show it through thin air; the clouds that move thicken it when it is overcast.
 Sky.SKYBOX = table.freeze({
 	Bk = "rbxassetid://111799021298151",
 	Dn = "rbxassetid://91918656566752",
 	Ft = "rbxassetid://79589830531373",
-	Lf = "rbxassetid://94767681957075",
-	Rt = "rbxassetid://135837081028034",
+	Lf = "rbxassetid://135837081028034", -- the engine shows Lf at +X and Rt at -X
+	Rt = "rbxassetid://94767681957075",
 	Up = "rbxassetid://133583988117561",
 })
 

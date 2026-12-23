@@ -123,6 +123,7 @@ class Brickwork(Part):
 
     def form(self, coat):
         verts, quads, tone, hue, mortar, hurt, total = [], [], [], [], [], [], 0
+        self.laid = []  # (face, course, u0, u1, the front's four corners and the block's, as the sculpt left them)
 
         def put(co, q, *values):
             nonlocal total
@@ -161,6 +162,9 @@ class Brickwork(Part):
             p = p + np.stack([p[:, 2] * a, p[:, 0] * b, -p[:, 0] * a], axis=1)
             p = p + half + (u0, rng.normal(0, 0.007), k * COURSE + JOINT / 2 + rng.normal(0, 0.003))
             put(face.at(p[:, 0], p[:, 1], p[:, 2]), q, rng.beta(2.2, 2.2), rng.random(), 0, bad)
+            front = p[: len(grid(size[0])) * len(grid(size[2]))].reshape(-1, len(grid(size[2])), 3)
+            at = lambda i, front=front: np.array([front[i, i], front[-1 - i, i], front[-1 - i, -1 - i], front[i, -1 - i]])  # noqa: E731
+            self.laid.append((face, k, u0, u1, at(1), at(0)))
 
         def bed(face, make, a, b, flip=False):
             """A sheet of mortar, raked and rubbed."""
@@ -203,6 +207,60 @@ class Brickwork(Part):
         corners += [(f.at(u, 0, o[2] * COURSE), f.at(u, 0, o[3] * COURSE)) for f in self.faces for o in f.openings for u in o[:2]]
         self.edges = np.array(corners) if corners else np.zeros((0, 2, 3))
         return obj
+
+    def real_mesh(self, high):
+        """`real`: every brick stands in the game mesh, chipped and set as it was sculpted, ten triangles each, on a
+        sheet of mortar. Its sides go down to the mortar, or all the way in where a corner or an opening shows them."""
+        bm = bmesh.new()
+
+        def quad(points, away):
+            a, b, c = points[1] - points[0], points[2] - points[0], points[3] - points[0]
+            n = np.cross(a, b) + np.cross(b, c)
+            bm.faces.new([bm.verts.new(p) for p in (points if n @ away > 0 else points[::-1])])
+
+        out = lambda face: -np.array([*face.into, 0])  # noqa: E731
+        for face, k, u0, u1, top, foot in self.laid:
+            near = lambda a, b: abs(a - b) < 0.01  # noqa: E731
+            beside = [o for o in face.openings if o[2] <= k < o[3]]
+            over = [o for o in face.openings if o[0] < u1 and o[1] > u0]
+            shown = (
+                any(k == o[3] for o in over),
+                any(near(u1, o[0]) for o in beside) or (near(u1, face.long) and face.ends[1] == "x"),
+                any(k + 1 == o[2] for o in over),
+                any(near(u0, o[1]) for o in beside) or (near(u0, 0) and face.ends[0] == "x"),
+            )
+            world = lambda p: face.at(p[..., 0], p[..., 1], p[..., 2])  # noqa: E731, B023
+            quad(world(top), out(face))
+            for i, deep in enumerate(shown):
+                j = (i + 1) % 4
+                low = foot[[j, i]].copy()
+                low[:, 1] = THICK if deep else RAKED + 0.014
+                points = world(np.concatenate([top[[i, j]], low]))
+                quad(points, points.mean(axis=0) - world(np.append(foot[:, [0, 1, 2]].mean(axis=0)[[0]], [0.2, foot[:, 2].mean()])))
+        for face in self.faces:
+            holes = sorted({v for o in face.openings for v in (o[0] - RAKED, o[1] + RAKED)})
+            stops = [(RAKED if face.ends[0] == "x" else 0.0), *holes, face.long - (RAKED if face.ends[1] == "x" else 0.0)]
+            for a, b in zip(stops, stops[1:]):
+                spans = [(face.first, face.last)]
+                for u0, u1, k0, k1 in face.openings:
+                    if u0 <= (a + b) / 2 <= u1:
+                        spans = [s for lo, hi in spans for s in ((lo, min(hi, k0)), (max(lo, k1), hi)) if s[1] > s[0]]
+                steps = np.linspace(a, b, max(1, math.ceil((b - a) / 1.0)) + 1)
+                for lo, hi in spans:
+                    for p, q in zip(steps, steps[1:]):
+                        quad([face.at(u, RAKED, z * COURSE) for u, z in ((p, lo), (q, lo), (q, hi), (p, hi))], out(face))
+            for u0, u1, k0, k1 in face.openings:
+                for u, way in ((u0 - RAKED, 1), (u1 + RAKED, -1)):
+                    for z0, z1 in zip(range(k0, k1, 4), [*range(k0, k1, 4)][1:] + [k1]):  # in steps: `clean` takes a lone square for a crumb
+                        quad([face.at(u, d, z * COURSE) for d, z in ((RAKED, z0), (THICK, z0), (THICK, z1), (RAKED, z1))], way * np.array([*face.way, 0]))
+        mesh = bpy.data.meshes.new(self.name + "_Low")
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+        bm.to_mesh(mesh)
+        bm.free()
+        low = bpy.data.objects.new(self.name + "_Low", mesh)
+        bpy.context.scene.collection.objects.link(low)
+        bpy.context.view_layer.update()
+        return low
 
     def game_mesh(self, form):
         bm = bmesh.new()

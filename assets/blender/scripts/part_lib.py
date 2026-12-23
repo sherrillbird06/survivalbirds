@@ -510,10 +510,13 @@ class Part:
     deck(co, n) -> four channels (worn, crazed, silted, patched) for a concrete with a topping
     hidden  {side: share of `texels`} for sides nobody sees: 0 -x, 1 +x, 2 -y, 3 +y, 4 below, 5 above
     extras  [(base(bm, cell), coat)] bars, bolts and loops fixed into it
+    crisp   sawn edges stay sharp: only what bends less than 38 degrees is shaded smooth
+    real    triangles of a game mesh cut from the finished sculpt, cracks and all, not from the plain base
+    flat    sharp faces, for glass
     """
 
     def __init__(self, name, coat, base, tris=600, voxel=0.03, arris=0.04, cuts=(), warp=None, grooves=(), relief=None,
-                 paint=None, extras=(), texels=128, seed=0, cell=0.05, moss=None, bevel=0.0, faceted=False, deep=None, deck=None, hidden=None):
+                 paint=None, extras=(), texels=128, seed=0, cell=0.05, moss=None, bevel=0.0, faceted=False, deep=None, deck=None, hidden=None, real=None, flat=False, crisp=False):
         self.__dict__.update(locals())
         self.seed = seed or sum(map(ord, name))
 
@@ -525,6 +528,8 @@ class Part:
             obj.data.materials.append(coat)
             self.edges = E.sharp_edges(to_object("Edges", lambda bm: self.base(bm, None)))
             bpy.data.objects.remove(bpy.data.objects["Edges"])
+            if self.real and self.arris and len(self.edges):
+                E.wear_arris(obj, E.contact_mask(obj, self.edges, self.arris * 3), self.arris, 2.2)
             self.hurt = np.zeros(len(obj.data.vertices))
             return obj
         obj = to_object(self.name, self.base)
@@ -609,6 +614,9 @@ class Part:
         if self.deck:
             E.set_color(mesh, "Deck", np.clip(np.stack(self.deck(co, n), axis=1), 0, 1))
 
+    def real_mesh(self, high):
+        return fewer(high, self.real)
+
     # -- the whole run
 
     def make(self):
@@ -616,9 +624,11 @@ class Part:
             bpy.ops.wm.read_factory_settings(use_empty=True)
             coat = self.coat(self.name + "_Coat", self.seed)
             high = self.form(coat)
-            low = self.game_mesh(high)
+            low = None if self.real else self.game_mesh(high)
             self.sink(high, True)
             self.sculpt(high)
+            if self.real:
+                low = self.real_mesh(high)
             self.bend(high)
             self.bend(low)
             highs, lows = [high], [low]
@@ -635,15 +645,28 @@ class Part:
             high, low = joined(highs), joined(lows)
             for obj in (high, low):
                 activate(obj)
-                if obj is high and self.faceted:
+                if self.flat or (obj is high and self.faceted):
                     bpy.ops.object.shade_flat()
+                elif self.crisp:
+                    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38))
                 else:
                     bpy.ops.object.shade_smooth()
-            clean(low)
+            clean(low, self.flat)
             charts, (w, h) = unwrap(low, self.texels, self.hidden or {})
             images = bake(high, low, w, h)
             save(self.name, low, charts, images)
             print(f"[part] {self.name}: sculpt {triangles(high):,} triangles, game mesh {triangles(low):,}, {len(charts)} charts, {w} x {h} px at {self.texels} px a stud", flush=True)
+
+
+def fewer(form, count):
+    """The sculpt itself with only the triangles its shape needs."""
+    low = form.copy()
+    low.data = form.data.copy()
+    bpy.context.scene.collection.objects.link(low)
+    d = low.modifiers.new("Few", "DECIMATE")
+    d.ratio, d.use_collapse_triangulate = min(1.0, count / triangles(form)), True
+    apply_modifiers(low)
+    return low
 
 
 def joined(objects):
@@ -655,7 +678,7 @@ def joined(objects):
     return objects[0]
 
 
-def clean(low):
+def clean(low, flat=False):
     bm = bmesh.new()
     bm.from_mesh(low.data)
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
@@ -677,6 +700,8 @@ def clean(low):
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bm.to_mesh(low.data)
     bm.free()
+    if flat:
+        return
     w = low.modifiers.new("WN", "WEIGHTED_NORMAL")
     w.mode = "FACE_AREA"
     apply_modifiers(low)

@@ -11,13 +11,18 @@ local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local ROOT = "http://localhost:8767/"
 _G.AG_CLIP_BUILDER = true
-local source = string.gsub(HttpService:GetAsync(ROOT .. "scripts/studio/build_clips.luau", true), "127%.0%.0%.1", "localhost")
+local source = string.gsub(
+	HttpService:GetAsync(ROOT .. "scripts/studio/build_clips.luau", true),
+	"127%.0%.0%.1",
+	"localhost"
+)
 local build = (loadstring(source) :: any)()
 _G.AG_CLIP_BUILDER = nil
 
 local lines = {}
 for _, name in _G.AG_CLIPS or {} do
-	local data = HttpService:JSONDecode(HttpService:GetAsync(ROOT .. "assets/animations/" .. name .. ".json", true))
+	local data =
+		HttpService:JSONDecode(HttpService:GetAsync(ROOT .. "assets/animations/" .. name .. ".json", true))
 	local sequence = build(data)
 	local id = KeyframeSequenceProvider:RegisterKeyframeSequence(sequence)
 	table.insert(lines, `{name}={id}`)

@@ -57,6 +57,8 @@ def pack(folder, name, data):
     """zstd, then base64, in pieces small enough for a StringValue: <name>/000.txt, 001.txt, ..."""
     text = base64.b64encode(zstandard.ZstdCompressor(level=12).compress(data)).decode()
     os.makedirs(os.path.join(folder, name), exist_ok=True)
+    for old in os.listdir(os.path.join(folder, name)):  # a longer one from before would leave its tail
+        os.remove(os.path.join(folder, name, old))
     for i in range(0, len(text), CHUNK):
         with open(os.path.join(folder, name, f"{i // CHUNK:03d}.txt"), "w") as file:
             file.write(text[i : i + CHUNK])

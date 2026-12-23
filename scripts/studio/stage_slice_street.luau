@@ -50,8 +50,22 @@ for i, kind in KINDS do
 	local door = TownSection.frontDoor(kind, frame)
 	local g0 = math.clamp(door.X - 2.4, x0 + 3, x1 - 8)
 	local g1 = g0 + 4.8
-	TownSection.fence(street, Vector3.new(x0, 0, zFence), Vector3.new(g0, 0, zFence), "Picket", streetDir, rng)
-	TownSection.fence(street, Vector3.new(g1, 0, zFence), Vector3.new(x1, 0, zFence), "Picket", streetDir, rng)
+	TownSection.fence(
+		street,
+		Vector3.new(x0, 0, zFence),
+		Vector3.new(g0, 0, zFence),
+		"Picket",
+		streetDir,
+		rng
+	)
+	TownSection.fence(
+		street,
+		Vector3.new(g1, 0, zFence),
+		Vector3.new(x1, 0, zFence),
+		"Picket",
+		streetDir,
+		rng
+	)
 	local gate = TownSection.gate(street, Vector3.new(g0, 0, zFence), Vector3.new(g1, 0, zFence), streetDir)
 	if gate then
 		gate:AddTag("AG_Gate") -- the slice's gates open and shut (GateService)
@@ -59,8 +73,22 @@ for i, kind in KINDS do
 	TownSection.fence(street, Vector3.new(x0, 0, zBack), Vector3.new(x1, 0, zBack), "Board", -streetDir, rng)
 	for _, sx in { x0, x1 } do
 		local outward = Vector3.new(if sx < x then -1 else 1, 0, 0)
-		TownSection.fence(street, Vector3.new(sx, 0, zFence), Vector3.new(sx, 0, zHouse), "Picket", outward, rng)
-		TownSection.fence(street, Vector3.new(sx, 0, zHouse), Vector3.new(sx, 0, zBack), "Board", outward, rng)
+		TownSection.fence(
+			street,
+			Vector3.new(sx, 0, zFence),
+			Vector3.new(sx, 0, zHouse),
+			"Picket",
+			outward,
+			rng
+		)
+		TownSection.fence(
+			street,
+			Vector3.new(sx, 0, zHouse),
+			Vector3.new(sx, 0, zBack),
+			"Board",
+			outward,
+			rng
+		)
 	end
 	table.insert(report, `{kind} at {x}, door {door}`)
 end
