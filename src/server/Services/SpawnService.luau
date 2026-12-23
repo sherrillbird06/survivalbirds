@@ -44,8 +44,9 @@ local rng = Random.new()
 
 -- Rolls whether this spawn sits out this time; if so it won't try again for a while.
 local function staysQuiet(entry: Entry, now: number, near: Player?): boolean
-	local scale = if near then TestMode.encounterScale(near) else 1
-	local chance = Encounters.quietChance(Radiation.districtLevelAt(entry.part.Position), scale)
+	local at = entry.part.Position
+	local scale = if near then TestMode.encounterScale(near, at, ACTIVATE_RANGE) else 1
+	local chance = Encounters.quietChance(Radiation.districtLevelAt(at), scale)
 	if rng:NextNumber() < chance then
 		entry.respawnAt = now + rng:NextNumber(QUIET_SECONDS.min, QUIET_SECONDS.max)
 		return true

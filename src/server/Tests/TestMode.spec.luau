@@ -6,6 +6,7 @@ local Spec = require(script.Parent.Spec)
 local TestMode = require(script.Parent.Parent.Config.TestMode)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
+local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local Game = require(ReplicatedStorage.Shared.Config.Game)
 
 return function(t: Spec.T)
@@ -14,15 +15,25 @@ return function(t: Spec.T)
 	end)
 
 	t.test("with the switch off nobody is a tester, listed or in Studio", function()
-		t.equal(TestMode.allows(TestMode.TESTERS[1], false, false), false)
-		t.equal(TestMode.allows(TestMode.TESTERS[1], true, false), false)
+		t.equal(TestMode.allows(TestMode.TESTERS[1], false, false, Areas.UNIVERSE_ID), false)
+		t.equal(TestMode.allows(TestMode.TESTERS[1], true, false, Areas.UNIVERSE_ID), false)
 	end)
 
 	t.test("with it on: listed ids on live servers, anyone in Studio", function()
-		t.equal(TestMode.allows(TestMode.TESTERS[1], false, true), true)
-		t.equal(TestMode.allows(1, false, true), false, "a normal player")
-		t.equal(TestMode.allows(-1, false, true), false)
-		t.equal(TestMode.allows(-1, true, true), true, "a Studio test player")
+		t.equal(TestMode.allows(TestMode.TESTERS[1], false, true, Areas.UNIVERSE_ID), true)
+		t.equal(TestMode.allows(1, false, true, Areas.UNIVERSE_ID), false, "a normal player")
+		t.equal(TestMode.allows(-1, false, true, Areas.UNIVERSE_ID), false)
+		t.equal(TestMode.allows(-1, true, true, 0), true, "a Studio test player")
+	end)
+
+	t.test("live, it only works in the Aftergrowth test game", function()
+		t.equal(Areas.UNIVERSE_ID, 10774291668)
+		t.equal(
+			TestMode.allows(TestMode.TESTERS[1], false, true, Areas.UNIVERSE_ID + 1),
+			false,
+			"another game"
+		)
+		t.equal(TestMode.allows(TestMode.TESTERS[1], false, true, 0), false)
 	end)
 
 	t.test("testers never share the real save", function()
@@ -40,8 +51,13 @@ return function(t: Spec.T)
 	t.test("a normal player near a tester keeps the normal encounter rate", function()
 		local at = Vector3.new(100, 0, 100)
 		t.equal(TestMode.shared(at, {}), false, "nobody else")
-		t.equal(TestMode.shared(at, { at + Vector3.new(349, 0, 0) }), true)
-		t.equal(TestMode.shared(at, { at + Vector3.new(351, 0, 0) }), false)
+		t.equal(
+			TestMode.shared(at, { at + Vector3.new(569, 0, 0) }),
+			true,
+			"a group could turn up between them"
+		)
+		t.equal(TestMode.shared(at, { at + Vector3.new(571, 0, 0) }), false)
+		t.equal(TestMode.shared(at, { at + Vector3.new(849, 0, 0) }, 850), true, "by a fixed spawn")
 	end)
 
 	t.test("the menu has every gun and melee weapon the code defines, each with its ammo", function()

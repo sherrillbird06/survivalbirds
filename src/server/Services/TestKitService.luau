@@ -5,12 +5,14 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Types = require(Shared.Types)
 local Guard = require(Shared.Util.Guard)
 local ItemRoll = require(Shared.Util.ItemRoll)
+local Areas = require(Shared.Config.Areas)
 local Items = require(Shared.Config.Items)
 local Weapons = require(Shared.Config.Weapons)
 local TestMode = require(script.Parent.Parent.Config.TestMode)
@@ -97,6 +99,10 @@ end
 
 function TestKitService.start()
 	if not TestMode.ENABLED then
+		return
+	end
+	if not RunService:IsStudio() and game.GameId ~= Areas.UNIVERSE_ID then
+		warn("[TestMode] The switch is on but does nothing: this isn't the Aftergrowth test game.")
 		return
 	end
 	warn("[TestMode] ON: testers get the weapon menu and a separate save. Turn it off before a release.")
