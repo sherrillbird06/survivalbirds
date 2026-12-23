@@ -122,8 +122,8 @@ local CLEAR_NOON = look({
 	ambient = v(30, 30, 28),
 	diffuse = 0.5,
 	shadowSoftness = 0.25,
-	airDensity = 0.28,
-	airHaze = 0.4,
+	airDensity = 0.4, -- thick enough to hide the 512-stud stream edge on a long road
+	airHaze = 0.9,
 	airColor = v(190, 186, 176),
 	airDecay = v(150, 146, 136),
 	cloudCover = 0.35,
@@ -338,7 +338,7 @@ Sky.WEATHER = table.freeze({
 	Fog = {
 		overcast = 1,
 		scale = { brightness = 0.85, sunRays = 0 },
-		add = { saturation = -0.05, airDensity = 0.14, airHaze = 1.2 },
+		add = { saturation = -0.05, airDensity = 0.17, airHaze = 1.2 }, -- OVERCAST + this must beat CLEAR_NOON + 0.1 (Sky.spec)
 	},
 	Dust = {
 		overcast = 0.4,
