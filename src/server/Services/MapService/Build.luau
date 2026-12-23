@@ -100,6 +100,94 @@ function Build.tagHouses(root: Instance): number
 	return tagged
 end
 
+-- Areas whose baked map is trimmed for the frame (docs/superpowers/plans/2026-12-21-suburbs-60fps.md):
+-- bushes outside the houses at Performance too, and plain wrapper models taken apart.
+Build.TRIM = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
+
+-- How far an area's place streams its map to a client, in studs; the bake sets it
+-- (scripts/studio/bake_map.luau: no game script can). At 512 the Suburbs' midday fog (the
+-- clearest) has taken about two thirds of a thing, and drawing out to 640 was a third of the frame.
+-- Areas not listed use STREAM_RADIUS_DEFAULT.
+Build.STREAM_RADIUS = table.freeze({ Suburbs = 512 } :: { [Areas.AreaId]: number })
+Build.STREAM_RADIUS_DEFAULT = 640 -- default.project.json's StreamingTargetRadius
+
+-- Draws every bush under `root` (Config/HouseInteriors.BUSHES, by model name) at RenderFidelity
+-- Performance. Returns how many meshes it set.
+function Build.lightenBushes(root: Instance): number
+	local set = 0
+	for i, descendant in root:GetDescendants() do
+		if descendant:IsA("Model") and HouseInteriors.BUSHES[descendant.Name] then
+			for _, part in descendant:GetDescendants() do
+				if part:IsA("MeshPart") then
+					part.RenderFidelity = Enum.RenderFidelity.Performance
+					set += 1
+				end
+			end
+		end
+		if i % 100000 == 0 then
+			task.wait()
+		end
+	end
+	return set
+end
+
+-- What a wrapper model may hold and still be taken apart: anything else in it (a light, an
+-- attachment, a sign, a script, another model that stays) means something may look the model up.
+local PLAIN: { [string]: true } =
+	{ MeshPart = true, Part = true, SurfaceAppearance = true, Texture = true, Decal = true }
+
+local function plain(model: Model): boolean
+	local mode = model.ModelStreamingMode
+	if
+		#model:GetTags() > 0
+		or next(model:GetAttributes()) ~= nil
+		or not (mode == Enum.ModelStreamingMode.Default or mode == Enum.ModelStreamingMode.Atomic)
+	then
+		return false
+	end
+	for _, descendant in model:GetDescendants() do
+		if not PLAIN[descendant.ClassName] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Takes plain wrapper models apart: their parts move up to the model's parent where they stand, a
+-- mesh taking the model's name, and the model goes. The Suburbs held 87,774 of them, one round
+-- nearly every fence panel, bush and bin. Trees stay whole (check_trees.luau reads them as models).
+-- Runs last: the steps before it find things by their models, and a gate to be tagged (AG_Gate) must
+-- be tagged before it, or its model goes too. Returns how many it removed.
+function Build.flatten(root: Instance): number
+	local fill = root:FindFirstChild("Fill")
+	local trees = fill and fill:FindFirstChild("Trees")
+	local models: { Model } = {}
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("Model") and not (trees and descendant:IsDescendantOf(trees)) then
+			table.insert(models, descendant)
+		end
+	end
+	local removed = 0
+	-- the innermost first (descendants list parents before children), so a wrapper round wrappers goes
+	for i = #models, 1, -1 do
+		local model = models[i]
+		if plain(model) then
+			for _, child in model:GetChildren() do
+				if child:IsA("MeshPart") then
+					child.Name = model.Name
+				end
+				child.Parent = model.Parent
+			end
+			model:Destroy()
+			removed += 1
+		end
+		if i % 2000 == 0 then
+			task.wait()
+		end
+	end
+	return removed
+end
+
 -- Builds Workspace.Map and Workspace.MapZones for `area`. Returns a one-line timing report.
 function Build.run(area: Areas.AreaId): string
 	assert(Areas.LIST[area] and Areas.LIST[area].rect, `[MapService] {area} has no surface to build`)
@@ -200,6 +288,12 @@ function Build.run(area: Areas.AreaId): string
 	if Build.INTERIORS[area] then
 		timed("Interiors", function()
 			Build.tagHouses(map)
+		end)
+	end
+	if Build.TRIM[area] then
+		timed("Trim", function()
+			Build.lightenBushes(map)
+			Build.flatten(map)
 		end)
 	end
 	map:SetAttribute("Area", area)

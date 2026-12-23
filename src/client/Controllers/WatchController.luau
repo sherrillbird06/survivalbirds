@@ -10,6 +10,7 @@
 -- camera leans in to read it. It comes up on its own for a moment when a fresh filter goes in.
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -26,6 +27,8 @@ local GREEN = Color3.fromRGB(80, 235, 110)
 local AMBER = Color3.fromRGB(255, 168, 40)
 local RED = Color3.fromRGB(255, 50, 40)
 local CLICKS_PER_SECOND = { [0] = 0, [1] = 1.4, [2] = 4, [3] = 9, [4] = 16 } :: { [number]: number }
+local FILTER_GLANCE = 2.2 -- seconds the wrist stays up for a fresh filter
+local HOLD_SLACK = 0.5 -- seconds past a prompt's hold, should its end never be heard
 local NEEDLE_SWEEP = 200 -- degrees across the printed zones, safe (left) to danger (right)
 -- The RDW-7: the baked model (assets/blender/scripts/build_watch.py, ReplicatedStorage.Assets.Gear
 -- .RDW7) is modelled round the forearm, 0.3 up from the wrist, its dial on the arm's outside this
@@ -57,6 +60,7 @@ type Watch = {
 local watches: { [Model]: Watch } = {}
 local held = false
 local raiseUntil = 0
+local busyUntil = 0 -- a prompt is being held until about then: no glance pulls the camera off it
 local lastFilter = -1
 
 local WatchController = { priority = 75 }
@@ -66,9 +70,15 @@ function WatchController.isRaised(): boolean
 	return held or os.clock() < raiseUntil
 end
 
--- Bring the wrist up for a look at the Geiger counter for a moment (the fallout siren does).
+-- Bring the wrist up for a look at the Geiger counter for a moment (the fallout siren does, and a
+-- fresh filter). Not over a held prompt: the camera leaning in to the dial takes the prompt off the
+-- screen, which let go of the hold.
 function WatchController.glance(seconds: number)
-	raiseUntil = math.max(raiseUntil, os.clock() + seconds)
+	local now = os.clock()
+	if now < busyUntil then
+		return
+	end
+	raiseUntil = math.max(raiseUntil, now + seconds)
 end
 
 local function part(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
@@ -405,6 +415,13 @@ function WatchController.start()
 		held = pressed
 		return true
 	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt: ProximityPrompt)
+		busyUntil = os.clock() + prompt.HoldDuration + HOLD_SLACK
+		raiseUntil = 0 -- a glance already up gives way (the key still holds it)
+	end)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(function()
+		busyUntil = 0
+	end)
 	Players.PlayerAdded:Connect(watchPlayer)
 	for _, other in Players:GetPlayers() do
 		watchPlayer(other)
@@ -427,7 +444,7 @@ function WatchController.start()
 		if mine then
 			local seconds = numberOf(mine, "FilterLeft")
 			if lastFilter >= 0 and seconds > lastFilter + 5 then
-				raiseUntil = now + 2.2
+				WatchController.glance(FILTER_GLANCE)
 			end
 			lastFilter = seconds
 		end
