@@ -88,6 +88,11 @@ local function build(data: any): KeyframeSequence
 	return ks
 end
 
+-- scripts/studio/temp_clips.luau borrows the builder alone
+if _G.AG_CLIP_BUILDER then
+	return build :: any
+end
+
 local lines = {}
 for _, name in _G.AG_CLIPS or {} do
 	local data = HttpService:JSONDecode(HttpService:GetAsync(SRC .. name .. ".json", true))

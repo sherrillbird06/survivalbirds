@@ -303,11 +303,12 @@ function TownSection.fence(
 	)
 end
 
--- A picket gate hanging open across the gap from `g0` to `g1` in a fence that faces `face`.
-function TownSection.gate(parent: Instance, g0: Vector3, g1: Vector3, face: Vector3)
+-- A picket gate hanging open across the gap from `g0` to `g1` in a fence that faces `face`; returns
+-- it, so a street whose gates open and shut can tag it (Config/Interact GATE_TAG).
+function TownSection.gate(parent: Instance, g0: Vector3, g1: Vector3, face: Vector3): Model?
 	local source_ = template("FenceGate")
 	if source_ == nil then
-		return
+		return nil
 	end
 	local dir = (g1 - g0).Unit
 	if dir:Cross(Vector3.yAxis):Dot(face) < 0 then
@@ -317,6 +318,7 @@ function TownSection.gate(parent: Instance, g0: Vector3, g1: Vector3, face: Vect
 	local copy = source_:Clone()
 	copy:PivotTo(CFrame.fromMatrix(g0, dir, Vector3.yAxis))
 	copy.Parent = parent
+	return copy
 end
 
 return TownSection

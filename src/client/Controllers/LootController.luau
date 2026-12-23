@@ -19,6 +19,7 @@ local Pickups = require(Shared.Config.Pickups)
 local Weapons = require(Shared.Config.Weapons)
 local Masks = require(Shared.Config.Masks)
 local WeaponModel = require(Shared.Util.WeaponModel)
+local InteractController = require(script.Parent.InteractController)
 
 local BEAM_HEIGHT = { 2.5, 3.5, 5, 7, 9, 12 } -- by rarity rank
 local LABEL_DISTANCE = 45
@@ -199,7 +200,10 @@ local function addMarker(drop: Types.LootDrop)
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function()
-		Net.LootPickup:fireServer(drop.id)
+		-- the hand goes down for it and takes it as it closes (InteractController)
+		InteractController.pickup(part, function()
+			Net.LootPickup:fireServer(drop.id)
+		end)
 	end)
 	prompt.Parent = part
 

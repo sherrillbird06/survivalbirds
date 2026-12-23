@@ -722,7 +722,8 @@ function Pose.new(rig: Model): Poser?
 		-- clip's keys where it owns the body.
 		setAbsolute("Root", CFrame.identity, g * (1 - legYield) + letGo)
 		setAbsolute("Waist", CFrame.identity, g * (1 - owned.waist))
-		setAbsolute("Neck", CFrame.identity, g)
+		-- a clip that owns the gait (a gait loop, a roll, a slide, a vault, a mantle) keys its own head
+		setAbsolute("Neck", CFrame.identity, g * (1 - gaitYield))
 		-- Root carries the whole body: crouch drops and leans in, prone lies flat, a lean
 		-- shifts the hips out, a run leans forward. The hips turn toward a strafe and swing
 		-- with the stride; the shoulders turn back against them.
@@ -772,7 +773,7 @@ function Pose.new(rig: Model): Poser?
 		set(
 			"Neck",
 			CFrame.Angles(
-				look * (1 - lookBody) + rad(60 * p + f.X * 0.9 + runLean * 0.6),
+				look * (1 - lookBody) + rad(60 * p + f.X * 0.9 + runLean * 0.6 * (1 - gaitYield)),
 				rad(shoulderYaw * 0.9 * counter + shoulders * (1 - owned.waist)),
 				rad(10 * l - f.Z * 0.6)
 			)
@@ -926,7 +927,7 @@ function Pose.new(rig: Model): Poser?
 			end
 		end
 
-		-- A gait clip (Config/Clips: Run, CrouchWalk) is keyed on one rig's legs; players' legs are their
+		-- A gait clip (Config/Clips: Walk, Run, CrouchWalk) is keyed on one rig's legs; players' legs are their
 		-- own length. Its feet are stood where this rig's feet stand: never into the ground, and while
 		-- crouched never above it either (standing, a foot off the ground is a run's flight between
 		-- steps). Lifted straight up, whatever the pelvis's lean.

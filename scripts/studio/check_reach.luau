@@ -55,10 +55,12 @@ local function roadParts(): { Instance }
 	for _, d in map:GetDescendants() do
 		if d:IsA("BasePart") and d.CanCollide then
 			local hit = isRoadName(d.Name)
-			local model = d:FindFirstAncestorWhichIsA("Model")
-			while not hit and model and model ~= map do
-				hit = isRoadName(model.Name)
-				model = model.Parent and model.Parent:FindFirstAncestorWhichIsA("Model")
+			-- folders count too (Kerbs, Junctions, RoadDetail): the Suburbs bake takes plain kerb and
+			-- sign models apart (Build.flatten), leaving their boxes in those
+			local above = d.Parent
+			while not hit and above and above ~= map do
+				hit = isRoadName(above.Name) or above.Name == "Junctions"
+				above = above.Parent
 			end
 			if hit then
 				table.insert(list, d)

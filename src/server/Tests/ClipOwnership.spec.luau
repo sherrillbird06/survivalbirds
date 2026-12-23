@@ -221,9 +221,11 @@ return function(t: Spec.T)
 	t.test("a vault takes the legs, the waist and the left hand, never the gun hand", function()
 		for _, clip in { "Vault", "MantleOneHand" } do
 			local o = Clips.ownership({ { name = `AG_Clip_Body_{clip}`, weight = 1 } })
-			for _, region in { "leftArm", "waist", "stance", "gait" } do
+			for _, region in { "leftArm", "waist", "gait" } do
 				t.equal(o[region], 1, `{clip} {region}`)
 			end
+			-- the legs as a move at speed has them (not the stance: that gives them to the stride)
+			t.equal(o.stance, 0, `{clip} stance`)
 			t.equal(o.rightArm, 0, `{clip} leaves the right arm to the hold`)
 		end
 		local o = Clips.ownership({ { name = "AG_Clip_Body_Mantle", weight = 1 } })
@@ -236,7 +238,9 @@ return function(t: Spec.T)
 		t.equal(Clips.forMove("Vault", true), "Vault")
 		t.equal(Clips.forMove("Mantle", false), "Mantle")
 		t.equal(Clips.forMove("Mantle", true), "MantleOneHand")
-		t.equal(Clips.forMove("Slide", false), nil, "a move with no clip")
+		t.equal(Clips.forMove("Slide", false), "Slide", "the slide has its own clip (slice piece 2)")
+		t.equal(Clips.forMove("Roll", true), "Roll", "the roll too, armed or not")
+		t.equal(Clips.forMove("Crouch", false), nil, "a stance has no move clip")
 		for _, clip in { "Vault", "Mantle", "MantleOneHand" } do
 			t.truthy(Clips.BODY[clip] ~= nil, `Body {clip} has a slot for its id`)
 			t.equal(
@@ -296,6 +300,22 @@ return function(t: Spec.T)
 		t.near(o.stance, 0.8, 1e-6)
 	end)
 
+	t.test("a reload or a jam cleared plays at Action3, over the fire and the swings", function()
+		for _, clip in { "Reload", "Clear" } do
+			t.equal(Clips.PRIORITY_OF[clip], Enum.AnimationPriority.Action3, clip)
+		end
+		t.equal(Clips.PRIORITY_OF.Fire, nil, "the fire stays at the combat priority")
+		t.equal(Clips.PRIORITY, Enum.AnimationPriority.Action2)
+	end)
+
+	t.test("a kneeling search or pack stands back up after its hold, not as it fades out", function()
+		for _, clip in { "SearchLow", "OpenPack", "LootBody" } do
+			local rise = Clips.MOVE_TAIL[clip]
+			t.truthy(rise ~= nil and rise >= 0.25 and rise <= 0.5, `{clip} rises after its hold ({rise})`)
+		end
+		t.equal(Clips.MOVE_TAIL.SearchMid, nil, "a search on foot has nothing to rise from")
+	end)
+
 	t.test("every clip name has regions and a priority", function()
 		local function check(set: { [string]: any }, label: string)
 			for name in set do
@@ -343,6 +363,12 @@ return function(t: Spec.T)
 		t.near(Clips.gaitSpeed("CrouchWalk", 30), 1.6, 1e-6, "never faster than 1.6")
 		t.near(Clips.gaitSpeed("CrouchWalk", 0), Clips.GAIT_MIN, 1e-6, "never stopped dead")
 		t.truthy(Clips.GAIT_MIN > 0, "a floor above zero")
+		-- the planted feet sweep as far as the legs are long: shorter legs step faster
+		t.near(Clips.gaitSpeed("Run", 21, Clips.GAIT_LEG), 1, 1e-6, "the clip rig's own legs")
+		t.near(Clips.gaitSpeed("Run", 21, Clips.GAIT_LEG * 0.9), 1 / 0.9, 1e-6, "legs a tenth shorter")
+		t.near(Clips.gaitSpeed("RunLegs", 10.5, Clips.GAIT_LEG * 1.25), 0.4, 1e-6, "longer legs, slower")
+		t.near(Clips.gaitSpeed("Run", 21, 0), 1, 1e-6, "no legs measured: the rig's")
+		t.near(Clips.GAIT_LEG, 0.822 + 0.926, 1e-3, "the players' blocky body's thigh and shin")
 		for _, move in { "Run", "RunLegs", "CrouchWalk", "CrouchWalkLegs" } do
 			local clip = Clips.BODY[move]
 			t.truthy(clip ~= nil and string.match(clip, "^rbxassetid://%d+$") ~= nil, `Body {move}`)
@@ -365,7 +391,20 @@ return function(t: Spec.T)
 			"but a walk slowing keeps going"
 		)
 		t.equal(Clips.chooseGait("Crouch", 0.3, 0.3, "CrouchWalk"), nil, "and stops when it stops")
-		t.equal(Clips.chooseGait("Walk", 12, 12, nil), nil, "walking is the pose layer's")
+		-- walking ahead plays the planted walk loop (the pose layer's until it is uploaded)
+		t.equal(Clips.chooseGait("Walk", 12, 12, nil), "Walk", "walking ahead walks")
+		t.equal(Clips.chooseGait("Walk", 12, 0, nil), nil, "walking sideways stays procedural")
+		t.equal(Clips.chooseGait("Walk", 2, 2, nil), nil, "too slow to start the walk")
+		t.equal(Clips.chooseGait("Walk", 3, 3, "Walk"), "Walk", "but a walk slowing keeps going")
+		t.equal(Clips.chooseGait("Walk", 1, 1, "Walk"), nil, "and stops when it stops")
+		t.near(Clips.gaitSpeed("Walk", 12), 1, 1e-6, "a walk plays at its own speed")
+		t.near(Clips.gaitSpeed("WalkLegs", 6), 0.5, 1e-6, "and its Legs loop the same")
+		t.truthy(Clips.LOOPED.Walk == true and Clips.LOOPED.WalkLegs == true, "the walk loops")
+		t.truthy(Clips.PRIORITY_OF.Walk == Enum.AnimationPriority.Movement, "at Movement")
+		t.truthy(
+			Clips.OWNS.Walk == Clips.OWNS.Run and Clips.OWNS.WalkLegs == Clips.OWNS.RunLegs,
+			"owning as the run"
+		)
 		t.equal(Clips.chooseGait("Slide", 30, 30, "Run"), nil, "and so is anything else")
 	end)
 
@@ -406,6 +445,98 @@ return function(t: Spec.T)
 			local hip = run(model, clip, 120, Vector3.new(0, 0, -20))
 			t.truthy(angleBetween(hip, WRITTEN) > 0.05, `the gait has the hip ({angleBetween(hip, WRITTEN)})`)
 		end)
+	end)
+
+	t.test("each gait loop steps at the cadence it was made at", function()
+		-- gait_clips.py: 38, 28 and 42 frames at 60 fps, two steps a cycle (reference pack, Fluid
+		-- animation A1: jog 3.2, sprint 4.2, crouch 2.8 steps/s)
+		local made: { [string]: { frames: number, steps: number } } = {
+			Walk = { frames = 38, steps = 3.2 },
+			Run = { frames = 28, steps = 4.2 },
+			CrouchWalk = { frames = 42, steps = 2.8 },
+		}
+		for clip, expected in made do
+			local gait = (Clips.GAIT :: { [string]: { speed: number, cycle: number }? })[clip]
+			t.truthy(gait ~= nil, `{clip} is a gait loop`)
+			if gait then
+				t.near(gait.cycle, expected.frames / 60, 1e-6, `{clip}'s cycle is its frames`)
+				local steps = 2 / gait.cycle
+				t.truthy(math.abs(steps - expected.steps) <= 0.1 * expected.steps, `{clip} steps {steps}/s`)
+			end
+		end
+	end)
+
+	t.test("a gait loop's own head motion is kept on the move", function()
+		-- the loops key the Neck (the head's nod after each contact, steadied against the lean and the
+		-- chest's turn); the layer's own head steadying is for its own gait, not a loop's
+		withRig(nil, function(model)
+			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+			root.AssemblyLinearVelocity = Vector3.new(0, 0, -12)
+			local neck = joint(model, "Neck")
+			local keyed = CFrame.Angles(math.rad(-4), math.rad(2), 0)
+			local poser = Pose.new(model) :: Pose.Poser
+			local clip = owned({ gait = 1, waist = 1 })
+			for _ = 1, 120 do
+				poser:remove()
+				neck.Transform = keyed
+				poser:apply(1 / 60, { stance = "Stand", pitch = 0, lean = 0, armed = false, clip = clip })
+			end
+			local kept = angleBetween(neck.Transform, keyed)
+			-- with nothing owning the gait, or a swing over the loop, the layer still levels the head
+			local function leveled(by: Clips.Owned): number
+				for _ = 1, 120 do
+					poser:remove()
+					neck.Transform = keyed
+					poser:apply(1 / 60, { stance = "Stand", pitch = 0, lean = 0, armed = false, clip = by })
+				end
+				return angleBetween(neck.Transform, keyed)
+			end
+			local alone = leveled(Clips.NONE)
+			local swung = leveled(owned({ gait = 1, waist = 1, stance = 1 }))
+			poser:remove()
+			t.truthy(kept < math.rad(0.5), `the head is the loop's ({math.deg(kept)} deg off)`)
+			t.truthy(alone > math.rad(2), `the layer's own gait levels it ({math.deg(alone)} deg)`)
+			t.truthy(swung > math.rad(2), `and so does a swing over the loop ({math.deg(swung)} deg)`)
+		end)
+	end)
+
+	t.test("a gait loop picks up after a roll where the roll's feet are", function()
+		local walk = Clips.gaitEntry("Roll", "Walk")
+		t.truthy(walk ~= nil and walk >= 0 and walk < 1, `a walk after the roll starts part-way ({walk})`)
+		t.equal(Clips.gaitEntry("Roll", "WalkLegs"), walk, "armed or not")
+		local runEntry = Clips.gaitEntry("Roll", "Run")
+		t.truthy(runEntry ~= nil and runEntry >= 0 and runEntry < 1, `and so does a run ({runEntry})`)
+		local crouch = Clips.gaitEntry("Slide", "CrouchWalkLegs")
+		t.truthy(
+			crouch ~= nil and crouch >= 0 and crouch < 1,
+			`a slide rises into the crouch-walk ({crouch})`
+		)
+		t.equal(Clips.gaitEntry(nil, "Walk"), nil, "from nothing in particular it starts where it is")
+		t.equal(Clips.gaitEntry("Mantle", "Walk"), nil, "and after a move with no entry too")
+		local vault = Clips.gaitEntry("Vault", "Walk")
+		t.truthy(vault ~= nil and vault >= 0 and vault < 1, `a vault lands into the walk ({vault})`)
+		t.truthy(Clips.MOVE_OUT_FADE > 0 and Clips.MOVE_OUT_FADE <= 0.12, "a move hands over quickly")
+		for move in Clips.GAIT_ENTRY do
+			local tail = Clips.MOVE_TAIL[move]
+			t.truthy(
+				tail ~= nil and tail >= Clips.MOVE_OUT_FADE,
+				`{move} plays on under its fade-out ({tail})`
+			)
+		end
+	end)
+
+	t.test("a roll, a slide, a vault or a mantle keeps the legs it keyed at full speed", function()
+		for _, move in { "Roll", "Slide", "Vault", "Mantle", "MantleOneHand" } do
+			withRig("Knife", function(model)
+				local regions = {}
+				for _, region in Clips.OWNS[move] do
+					regions[region] = 1
+				end
+				local hip = run(model, owned(regions), 120, Vector3.new(0, 0, -25))
+				local off = angleBetween(hip, WRITTEN)
+				t.truthy(off < 1e-3, `{move}: the hip is the clip's, not the layer's stride ({off})`)
+			end)
+		end
 	end)
 
 	t.test("the gait clip takes the legs on the move", function()

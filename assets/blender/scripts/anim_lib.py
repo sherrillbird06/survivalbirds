@@ -96,11 +96,13 @@ def axis_frame(axis, side):
 
 
 # --------------------------------------------------------------------------------------------
-# the game's R15 rig (CreateHumanoidModelFromDescription, captured from Studio 2026-11-19)
+# the game's two R15 bodies: a clip is solved on the body it plays on
 # --------------------------------------------------------------------------------------------
 
-# joint: (parent part, child part, C0 position, C1 position); every rig attachment is unrotated
-JOINTS = {
+# joint: (parent part, child part, C0 position, C1 position); every rig attachment is unrotated.
+# NPCs (CreateHumanoidModelFromDescription's default body, HipHeight 2.19; captured from Studio
+# 2026-11-19, the legs 2026-12-03 by scripts/studio/capture_stance.luau)
+NPC_JOINTS = {
     "Root": ("HumanoidRootPart", "LowerTorso", (0, -1.0, 0), (0, -0.20025, 0)),
     "Waist": ("LowerTorso", "UpperTorso", (0, 0.2003, 0), (0, -0.849, 0)),
     "Neck": ("UpperTorso", "Head", (0, 0.84903, 0), (0, -0.5758, 0)),
@@ -110,7 +112,6 @@ JOINTS = {
     "LeftShoulder": ("UpperTorso", "LeftUpperArm", (-0.9716, 0.5975, 0), (0.5005, 0.4189, 0)),
     "LeftElbow": ("LeftUpperArm", "LeftLowerArm", (0.0005, -0.3549, 0), (0.0005, 0.2748, 0)),
     "LeftWrist": ("LeftLowerArm", "LeftHand", (0.0005, -0.5322, 0), (0.0005, 0.1316, 0)),
-    # the legs (captured 2026-12-03 by scripts/studio/capture_stance.luau)
     "LeftHip": ("LowerTorso", "LeftUpperLeg", (-0.49785, -0.20025, 0), (0, 0.47139, 0)),
     "LeftKnee": ("LeftUpperLeg", "LeftLowerLeg", (0, -0.44935, 0), (0, 0.41319, 0)),
     "LeftAnkle": ("LeftLowerLeg", "LeftFoot", (0, -0.59649, 0), (0, 0.10602, 0)),
@@ -118,7 +119,7 @@ JOINTS = {
     "RightKnee": ("RightUpperLeg", "RightLowerLeg", (0, -0.44917, 0), (0, 0.41336, 0)),
     "RightAnkle": ("RightLowerLeg", "RightFoot", (0, -0.59649, 0), (0, 0.10602, 0)),
 }
-SIZES = {
+NPC_SIZES = {
     "UpperTorso": (1.943, 1.698, 1.004), "LowerTorso": (1.943, 0.4, 1.004), "Head": (1.159, 1.182, 1.161),
     "RightUpperArm": (1.001, 1.2416, 1.0019), "RightLowerArm": (1.001, 1.1175, 1.0019),
     "RightHand": (0.984, 0.3158, 1.028), "LeftUpperArm": (1.001, 1.2416, 1.0019),
@@ -127,6 +128,38 @@ SIZES = {
     "LeftFoot": (1.0089, 0.312, 1.0011), "RightUpperLeg": (0.9928, 1.3629, 0.9727),
     "RightLowerLeg": (0.9928, 1.3007, 0.9728), "RightFoot": (1.0089, 0.312, 1.0011),
 }
+# players: the blocky R15 body (HipHeight 2), captured from a playtest's character 2026-12-17 (its
+# AnimationConstraints' attachments); legs 0.822 + 0.926 studs against the NPCs' 0.921 + 1.01
+PLAYER_JOINTS = {
+    "Root": ("HumanoidRootPart", "LowerTorso", (0, -1.0, 0), (0, -0.19997, 0)),
+    "Waist": ("LowerTorso", "UpperTorso", (0, 0.20002, 0), (0, -0.79999, 0)),
+    "Neck": ("UpperTorso", "Head", (0, 0.80002, 0), (0, -0.586, 0)),
+    "RightShoulder": ("UpperTorso", "RightUpperArm", (1.0, 0.56302, 0), (-0.5, 0.39433, 0)),
+    "RightElbow": ("RightUpperArm", "RightLowerArm", (0, -0.33417, 0), (0, 0.25858, 0)),
+    "RightWrist": ("RightLowerArm", "RightHand", (0, -0.50093, 0), (0, 0.12505, 0)),
+    "LeftShoulder": ("UpperTorso", "LeftUpperArm", (-1.0, 0.56302, 0), (0.5, 0.39433, 0)),
+    "LeftElbow": ("LeftUpperArm", "LeftLowerArm", (0.00048, -0.33406, 0), (0.00048, 0.25869, 0)),
+    "LeftWrist": ("LeftLowerArm", "LeftHand", (0.00048, -0.50093, 0), (0.00048, 0.12505, 0)),
+    "LeftHip": ("LowerTorso", "LeftUpperLeg", (-0.5, -0.19997, 0), (0, 0.42078, 0)),
+    "LeftKnee": ("LeftUpperLeg", "LeftLowerLeg", (0, -0.4011, 0), (0, 0.37902, 0)),
+    "LeftAnkle": ("LeftLowerLeg", "LeftFoot", (0, -0.54716, 0), (0, 0.10194, 0)),
+    "RightHip": ("LowerTorso", "RightUpperLeg", (0.5, -0.19997, 0), (0, 0.42078, 0)),
+    "RightKnee": ("RightUpperLeg", "RightLowerLeg", (0, -0.40095, 0), (0, 0.37917, 0)),
+    "RightAnkle": ("RightLowerLeg", "RightFoot", (0, -0.54716, 0), (0, 0.10194, 0)),
+}
+PLAYER_SIZES = {
+    "UpperTorso": (2.0, 1.6, 1.0), "LowerTorso": (2.0, 0.4, 1.0), "Head": (1.196, 1.203, 1.198),
+    "RightUpperArm": (1.0, 1.1687, 1.0), "RightLowerArm": (1.0, 1.0519, 1.0), "RightHand": (1.0, 0.3, 1.0),
+    "LeftUpperArm": (1.0, 1.1687, 1.0), "LeftLowerArm": (1.0, 1.0519, 1.0), "LeftHand": (1.0, 0.3, 1.0),
+    "LeftUpperLeg": (1.0, 1.2166, 1.0), "LeftLowerLeg": (1.0, 1.1931, 1.0), "LeftFoot": (1.0, 0.3, 1.0),
+    "RightUpperLeg": (1.0, 1.2166, 1.0), "RightLowerLeg": (1.0, 1.1931, 1.0), "RightFoot": (1.0, 0.3, 1.0),
+}
+BODIES = {"npc": (NPC_JOINTS, NPC_SIZES), "player": (PLAYER_JOINTS, PLAYER_SIZES)}
+# the body this run solves on: AG_BODY, which build_weapon_clips.py sets from the clips asked for
+# (Npc_ clips on the NPCs' body, everything else on the players'); the NPCs' body if unset, as the
+# clips exported before 2026-12-17 were
+BODY = os.environ.get("AG_BODY", "npc")
+JOINTS, SIZES = BODIES[BODY]
 RIGHT_GRIP_ATTACHMENT = cf(0, -0.1578, 0) @ rx(deg(-90))  # on RightHand
 
 

@@ -2988,6 +2988,68 @@ I checked each game's Roblox page; I can't play them, so the agent or you should
 | Creatures | Creatures | creatures/ |
 | Lighting and interiors | Light; Interiors; Metro | lighting/, interiors/, undercroft/ |
 
+### Fluid animation
+
+```text
+SHEET: FLUID ANIMATION RULES (every character clip built by a bpy script, from 2026-12-18)
+Units: L = leg length (player 1.748 studs, NPC 1.931). 60 fps. A step is one footfall to the next (half a cycle). Phase u 0-1 across a step, 0 = leading foot's contact.
+A. CADENCE FIRST (stride = speed / cadence)
+ A1 Walk 12 (a jog on this rig): 3.2 steps/s, cycle 0.625 s (38 frames), step 3.75 studs (2.1 L), contact 0.19 s per foot (~60% of a step), airborne ~40%.
+ A2 Sprint 21: 4.2 steps/s, cycle ~0.48 s (28-30 frames), step ~5 studs (2.9 L), contact 0.11-0.12 s, airborne 45-55%.
+ A3 Crouch 7 (crouched run): 2.8 steps/s, step 2.5 studs (1.4 L), always one foot down, knees never straighten.
+ A4 Speeds stay as set; don't lower any.
+ A5 Config GAIT strides = measured strides of the new clips. AdjustSpeed within +-20% of a clip's own speed; outside that, switch clips.
+B. POSES PER STEP
+ Jog/sprint: Contact u=0: ball or midfoot lands 0.15-0.3 L ahead of the hips' ground point; knee 20-30 deg; foot 5-10 deg toe-down. Down at ~40% of contact: hips lowest, standing knee 40-50 deg (sprint 35-45). Push at end of contact: back hip extended 10-20 deg, ankle 20-35 deg toe-down, toe leaves last. Peak mid-flight: hips highest, swing heel high (near the seat in a sprint), front thigh 45-65 deg up.
+ Crouch: hips 0.3-0.4 L lower than standing, lean 15-25 deg, knees 60-90 deg at contact; foot lifts fast (peak at 0.3 of swing), lowers slowly; very little bounce.
+ Amplitudes (jog / sprint / crouch):
+  hip bob total       0.07-0.10 L / 0.05-0.07 L / 0.02-0.03 L
+  pelvis side shift   0.03 L / 0.02 L / 0.04 L, toward the standing foot
+  pelvis yaw each way 5-7 / 6-9 / 2-4 deg
+  pelvis roll         4-5 / 3-4 / 2-3 deg, swing side drops
+  shoulders vs pelvis 10-14 / 12-18 / 3-5 deg each way, opposite the pelvis
+  forward lean        5-8 / 8-14 / 15-25 deg
+  knee contact/swing  20-30/90-110 / 15-25/110-130 / 60-90/100-120 deg
+  shoulder swing      30-40 / 45-60 fwd, 30-45 back / 10-15 deg
+  elbow bend          80-95 / 70-100 (opens on the back swing) / 40-60 deg
+  ankle at push-off   20-30 / 25-35 / 10-15 deg toe-down
+C. TIMING AND CURVES
+ C1 No two parts peak on the same frame. Lag after the pelvis, as a fraction of a step: chest 0.07-0.13, neck/head 0.13-0.20; upper arm 0.07-0.13 after the opposite leg's extreme, forearm 0.13-0.27, hand/wrist 0.20-0.33.
+ C2 Chest yaw vs pelvis yaw 140-150 deg out of phase in jog and sprint (not exactly 180); 30-90 deg in the crouch.
+ C3 Hips drop into Down fast, rise slowly; impacts sharper than rises. Pose keys or a fundamental plus 2nd and 3rd harmonics, never one pure sine. A planted foot moves straight at exactly ground speed, no ease.
+ C4 Second step differs from the first by 2-5% in arm and spine amplitude and up to 1 frame in timing; whole-number harmonics so the loop closes.
+ C5 Spring pass on Waist, Neck, Shoulders, Elbows, Wrists: second-order spring (2-4 Hz, damping 0.4-0.6, response 1-2) driven by the parent's motion, run 3 cycles, keep the last, blend 30-60% over the keyed curve.
+ C6 Export Neck. Head within 3 deg of travel direction in yaw, nods 2-4 deg a few frames after each contact. The head trail is the flattest on the body.
+ C7 Feet roll: forefoot or midfoot lands, heel drops toward the floor in Down, rises through Push. R15 has no toe bone: keep the toe corner fixed in world and solve the ankle from it. The swing toe lifts to clear the floor.
+ C8 Action clips (hits, search, pickup, doors, attacks; later, not now): no smoothstep stop at every key. Anticipation, action, overshoot, settle; breakdown keys so curves only stop on real holds; key times staggered per part as C1; moving holds (1-2 deg drift); BACK-style overshoot on impacts.
+ C9 Bake one key per frame at 60 fps, Linear easing. A loop's last frame equals its first. No decimation. Blender 5.x: F-curves live in the action's channelbag.
+D. CHECKS THE SCRIPT RUNS (one table per clip; every line passes before the look step)
+ D1 Cadence: steps/s, step length in L, airborne share per step, within section A (+-10%).
+ D2 Planted-foot drift under 0.05 studs per contact in Blender (in-game limit stays 0.2); no sinking below the floor by more than 0.02.
+ D3 Stalls: per rotation channel, frames under 5% of the channel's peak angular speed while the motion keeps its direction. Loops: 0.
+ D4 Spikes: per channel, peak jerk at most 4x its RMS; hand, foot or head trail never turns more than 45 deg between frames except at a contact.
+ D5 Offsets: each child's peak lag behind its parent (cross-correlation over the loop) inside C1. 0 frames fails.
+ D6 Twinning: left and right halves (mirrored, shifted half a cycle) correlate 0.97-0.995. 1.000 fails.
+ D7 Every section B amplitude inside its range.
+ D8 Centre of mass from part centres and masses (torso 50%, head 8%, thigh 10%, shin 4.5%, foot 1.5%, upper arm 3%, forearm 2%, hand 0.6%): in airborne frames its height fits a parabola within 0.02 studs, implied gravity 15-60 studs/s^2. Floatier fails.
+ D9 Seam: first and last frames within 0.1 deg per joint; speed carries across the seam.
+E. LOOK STEP (a clip is never done on numbers alone)
+ E1 Render with Workbench, orthographic side and front cameras, 480 px, the real body mesh, a ground line, every frame of one cycle.
+ E2 Three images: a contact sheet (every 2nd frame); an onion-skin overlay of the cycle with trails for head, both hands, both feet and the pelvis; a plot of every exported channel over 2 cycles with contact frames marked.
+ E3 Look and fix: trails are smooth arcs with no corners (pelvis a figure 8 from the front, head the flattest); plots have no flat plateaus mid-motion; children visibly later than parents.
+ E4 If docs/references/animation/ holds bob's recordings of reference games, pull frames with ffmpeg at Contact, Down, Push and Peak and set them beside the matching renders. Match pose shape (lean, knee lift, arm bend, stride against body size), not style.
+ E5 Save a 3-loop MP4 or GIF (side and front together) in docs/previews/. bob judges the look; no scored review.
+Never: drive every joint from one phase with zero offsets; smoothstep between every key; flat feet through the stance; mirror the two steps exactly; change speeds to hide sliding; decimate baked keys; call a clip done without the look step.
+
+Stop report, besides what the first message listed: the section D table per loop, and old vs new steps/s, step length and airborne share.
+```
+
+Owner's decision (bob, 2026-12-18, "Use the video ranges"): for the jog, sprint and crouch run, the
+ranges read off the game footage in docs/references/slice/animation-video-notes.md replace this sheet's
+D7 and B ranges where they differ (forward lean; sprint front thigh; crouch hips, swing knee, shoulder
+forward and back, elbow). They are listed in assets/blender/scripts/gait_checks.py (VIDEO).
+
+
 ## Sources
 
 Pages I opened for this work, as of 2026-12-12. YouTube is blocked from this workspace, so no video was watched directly.

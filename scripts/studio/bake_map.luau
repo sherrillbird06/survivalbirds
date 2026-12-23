@@ -32,5 +32,7 @@ map:SetAttribute("Baked", true)
 local WorldLook = require(game:GetService("ReplicatedStorage").Shared.Config.WorldLook) :: any
 Workspace.Terrain.Decoration = true
 Workspace.Terrain.GrassLength = WorldLook.GRASS_LENGTH
+-- how far this area streams (Build.STREAM_RADIUS): only Studio can set it
+Workspace.StreamingTargetRadius = Build.STREAM_RADIUS[area] or Build.STREAM_RADIUS_DEFAULT
 print(report)
 print(`[bake_map] {area} baked. Save the place as its area's file, then publish it to that place.`)

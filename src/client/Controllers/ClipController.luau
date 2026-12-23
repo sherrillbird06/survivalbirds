@@ -9,8 +9,10 @@
 -- Drawing a blade plays its draw out of the holster (fitted to the draw's action). The Body clips
 -- go with no weapon: the watch raised, held and lowered with WatchController, and the gas mask
 -- put on or taken off when the server says so (MaskSwap, MaskSwapAt; AppearanceService), with the
--- left hand alone while a weapon is in the right. The vault and the mantle play over their move
--- (MovementController.ActionStarted), fitted to its length.
+-- left hand alone while a weapon is in the right. The vault, the mantle, the dive roll and the
+-- slide play over their move (MovementController.ActionStarted), fitted to its length. A blow
+-- landing (CombatService's HitSeq) jolts or reels the trunk; the hold-F interactions play through
+-- ClipController.playInteract (InteractController).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -95,8 +97,9 @@ local function load(def: WeaponDef?)
 	end
 end
 
--- Speeds a just-started track up or down so it lasts `seconds`.
-local function fit(track: AnimationTrack, seconds: number?)
+-- Speeds a just-started track up or down so it lasts `seconds`, less a `tail` (clip seconds) that
+-- plays on after it (Clips.MOVE_TAIL).
+local function fit(track: AnimationTrack, seconds: number?, tail: number?)
 	if seconds and seconds > 0 then
 		-- the length isn't known until the animation has loaded
 		task.spawn(function()
@@ -105,7 +108,7 @@ local function fit(track: AnimationTrack, seconds: number?)
 				waited += task.wait()
 			end
 			if track.Length > 0 and track.IsPlaying then
-				HitStopController.setSpeed(track, track.Length / seconds)
+				HitStopController.setSpeed(track, math.max(track.Length - (tail or 0), 0.01) / seconds)
 			end
 		end)
 	end
@@ -217,7 +220,7 @@ local function playBody(name: string, fade: number, seconds: number?)
 	if track then
 		track:Stop(0)
 		track:Play(fade)
-		fit(track, seconds)
+		fit(track, seconds, Clips.MOVE_TAIL[name])
 	end
 end
 
@@ -226,6 +229,28 @@ local function stopBody(name: string, fade: number)
 	if track then
 		track:Stop(fade)
 	end
+end
+
+-- Each frame: a blow landing on this character (CombatService bumps HitSeq): a light jolt, or a
+-- reeling step back for a hard one. The pose layer's flinch kicks the body on top.
+local hitSeen: unknown = nil
+local function stepHit()
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	local seq = character:GetAttribute("HitSeq")
+	if seq == hitSeen then
+		return
+	end
+	hitSeen = seq
+	if type(seq) ~= "number" or not loadBody() then
+		return
+	end
+	local power = character:GetAttribute("HitPower")
+	local heavy = type(power) == "number" and power >= Clips.HIT_HEAVY_POWER
+	stopBody(if heavy then "HitLight" else "HitHeavy", Clips.HIT_FADE)
+	playBody(if heavy then "HitHeavy" else "HitLight", Clips.HIT_FADE)
 end
 
 -- Each frame: the watch up, held (the raise hands over to the hold as it ends) and down.
@@ -304,6 +329,25 @@ local function stepBlock()
 	end
 end
 
+-- Plays a hold-F interaction's Body clip (Config/Clips INTERACT, searchClip, doorClip) over `seconds`, or at
+-- its own speed, and returns its track (for its markers), or nil with no clip uploaded.
+function ClipController.playInteract(name: string, seconds: number?): AnimationTrack?
+	if not loadBody() then
+		return nil
+	end
+	local track: AnimationTrack? = bodyTracks[name]
+	if track == nil then
+		return nil
+	end
+	playBody(name, Clips.FADE_IN, seconds)
+	return track
+end
+
+-- Lets an interaction's clip go (the hold let go or the prompt gone).
+function ClipController.stopInteract(name: string)
+	stopBody(name, Clips.FADE_OUT)
+end
+
 function ClipController.start()
 	WeaponController.EquippedChanged:Connect(function(def: WeaponDef?)
 		load(def)
@@ -322,6 +366,14 @@ function ClipController.start()
 	WeaponController.ReloadStarted:Connect(function(def: WeaponDef, clearing: boolean, seconds: number)
 		load(def)
 		play(if clearing then "Clear" else "Reload", Clips.FADE_IN, seconds)
+	end)
+	WeaponController.ReloadStopped:Connect(function()
+		for _, name in { "Reload", "Clear" } do
+			local track = tracks[name]
+			if track and track.IsPlaying then
+				track:Stop(Clips.FADE_IN)
+			end
+		end
 	end)
 	WeaponController.Swung:Connect(function(def: WeaponDef, kind: number)
 		load(def)
@@ -345,11 +397,28 @@ function ClipController.start()
 			playBody(clip, Clips.FIRE_FADE, seconds)
 		end
 	end)
+	-- The frame a move the gait loop picks up from ends, its clip lets go (playing its tail) as
+	-- quickly as GaitController brings the loop in where its feet are (both on RenderStepped).
+	local moveSeen: string? = nil
+	local function stepMoveOut()
+		local state = MovementController.getState()
+		if state == moveSeen then
+			return
+		end
+		local ended = moveSeen
+		moveSeen = state
+		local track = if ended and Clips.GAIT_ENTRY[ended] then bodyTracks[ended] else nil
+		if track and track.IsPlaying then
+			track:Stop(Clips.MOVE_OUT_FADE)
+		end
+	end
 	local function profiledClip()
+		stepMoveOut()
 		stepBlock()
 		stepWatch()
 		stepMask()
 		stepHolster()
+		stepHit()
 	end
 	RunService.RenderStepped:Connect(function()
 		debug.profilebegin("AG_Clip")
@@ -358,6 +427,7 @@ function ClipController.start()
 	end)
 	local function spawned(character: Model)
 		maskSeen = character:GetAttribute("MaskSwapAt") -- a respawn's issued mask just appears
+		hitSeen = character:GetAttribute("HitSeq")
 	end
 	player.CharacterAdded:Connect(function(character: Model)
 		table.clear(tracks) -- the old Animator went with the old character

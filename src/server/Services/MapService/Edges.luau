@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Map = require(ReplicatedStorage.Shared.Config.Map)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
+local breathe = require(script.Parent.Breathe)
 
 local TERRAIN_MARGIN = 600 -- studs of ground kept past a border, for the view
 local BIG_MODEL = 400 -- a model wider than this is judged piece by piece, not by its pivot
@@ -47,6 +48,7 @@ end
 -- piece, the rest by where they stand; a long part stays if any of it reaches in.
 local function crop(container: Instance, keep: (Vector3) -> boolean)
 	for _, child in container:GetChildren() do
+		breathe()
 		if child:IsA("Folder") then
 			crop(child, keep)
 			if #child:GetChildren() == 0 then
@@ -74,6 +76,7 @@ local function clearTerrain(x0: number, z0: number, x1: number, z1: number)
 		local z = z0
 		local w = math.min(CHUNK, x1 - x)
 		while z < z1 do
+			breathe()
 			local d = math.min(CHUNK, z1 - z)
 			terrain:FillBlock(
 				CFrame.new(x + w / 2, (LOW + HIGH) / 2, z + d / 2),
