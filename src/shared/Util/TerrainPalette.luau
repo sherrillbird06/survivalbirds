@@ -21,6 +21,11 @@ function TerrainPalette.variant(name: string, wet: boolean?): string
 	return `AG_Ground_{name}{if wet then "_Wet" else ""}`
 end
 
+-- The image a variant takes its map from: the export's file name without ".png".
+function TerrainPalette.mapName(name: string, map: "Color" | "Normal" | "Roughness", wet: boolean?): string
+	return `Ground_{name}{if wet then "_Wet" else ""}_{map}`
+end
+
 -- Dry slots first, then the wet twins in the same order: a twin is always its dry slot + #grounds.
 function TerrainPalette.plan(grounds: { Palette.Ground }?): { Slot }
 	local list = grounds or Palette.GROUNDS
@@ -34,8 +39,9 @@ function TerrainPalette.plan(grounds: { Palette.Ground }?): { Slot }
 		local wet = twin == 1
 		for i, ground in list do
 			local tint = ground.tint
-			if wet then
-				tint = Color3.new(tint.R * Palette.WET, tint.G * Palette.WET, tint.B * Palette.WET)
+			if wet and ground.base == Enum.Material.LeafyGrass then
+				local keep = Palette.WET_MEADOW
+				tint = Color3.new(tint.R * keep, tint.G * keep, tint.B * keep)
 			end
 			slots[twin * count + i] = {
 				slot = Palette.FIRST_SLOT + twin * count + i - 1,
@@ -59,8 +65,9 @@ function TerrainPalette.slotOf(name: string, wet: boolean?): number
 	return slots[TerrainPalette.variant(name, wet)] or error(`no ground called {name}`, 2)
 end
 
--- Sets every slot whose variant is in `library` (MaterialService). A slot without its
--- variant would paint the ground purple, so it is left alone. -> the variants that are missing
+-- Sets every slot whose variant is in `library` (MaterialService) on the right base material. A slot
+-- without its variant would paint the ground purple, so it is left alone.
+-- -> the variants that are missing or on the wrong base
 function TerrainPalette.apply(terrain: Terrain, library: Instance): { string }
 	local missing: { string } = {}
 	for _, entry in TerrainPalette.plan() do

@@ -24,7 +24,7 @@ def ground(size=400):
     material.use_nodes = True
     tree = material.node_tree
     coords, scale = E.node(tree, "ShaderNodeTexCoord"), E.node(tree, "ShaderNodeMapping")
-    scale.inputs["Scale"].default_value = (1 / 12, 1 / 12, 1)
+    scale.inputs["Scale"].default_value = (1 / 16, 1 / 16, 1)
     tree.links.new(coords.outputs["Object"], scale.inputs["Vector"])
     for kind, socket in (("Color", "Base Color"), ("Roughness", "Roughness")):
         tex = E.node(tree, "ShaderNodeTexImage")

@@ -75,22 +75,19 @@ SHOTS = {
 
 
 def tiled(bpy, E, S, name, wet=False, tint=None):
-    """A ground material from the palette's maps, 12 studs a tile."""
+    """A ground material from the palette's maps, 16 studs a tile."""
     material = bpy.data.materials.new(name + ("_Wet" if wet else ""))
     material.use_nodes = True
     tree = material.node_tree
     bsdf = tree.nodes["Principled BSDF"]
     coords, scale = E.node(tree, "ShaderNodeTexCoord"), E.node(tree, "ShaderNodeMapping")
-    scale.inputs["Scale"].default_value = (1 / 12, 1 / 12, 1)
+    scale.inputs["Scale"].default_value = (1 / 16, 1 / 16, 1)
     tree.links.new(coords.outputs["Object"], scale.inputs["Vector"])
-    base = os.path.join(S.ROOT, "assets", "export", "Zone_Kit", "ground", f"Ground_{name}_")
+    base = os.path.join(S.ROOT, "assets", "export", "Zone_Kit", "ground", f"Ground_{name}_" + ("Wet_" if wet else ""))
     images = {}
     for kind in ("Color", "Normal", "Roughness"):
-        path = base + ("Wet" if wet and kind != "Color" else "") + kind + ".png"
-        if not os.path.exists(path):
-            path = base + kind + ".png"
         tex = E.node(tree, "ShaderNodeTexImage")
-        tex.image = bpy.data.images.load(path, check_existing=True)
+        tex.image = bpy.data.images.load(f"{base}{kind}.png", check_existing=True)
         if kind != "Color":
             tex.image.colorspace_settings.name = "Non-Color"
         tree.links.new(scale.outputs[0], tex.inputs[0])
@@ -98,7 +95,7 @@ def tiled(bpy, E, S, name, wet=False, tint=None):
     mix = E.node(tree, "ShaderNodeMix")
     mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
     mix.inputs[0].default_value = 1
-    shade = 0.42 if wet else 1.0
+    shade = 0.57 if wet and tint else 1.0  # only the meadows' wet maps leave the darkening to their tint
     linear = [((c / 255 + 0.055) / 1.055) ** 2.4 * shade for c in (tint or (255, 255, 255))]
     mix.inputs[7].default_value = (*linear, 1)
     tree.links.new(images["Color"], mix.inputs[6])
@@ -110,7 +107,7 @@ def tiled(bpy, E, S, name, wet=False, tint=None):
     return material
 
 
-TINTS = {"RuderalMeadow": (118, 112, 74), "DryMeadow": (176, 156, 112)}
+TINTS = {"RuderalMeadow": (146, 140, 104), "DryMeadow": (190, 172, 134)}
 
 
 def scene(night):

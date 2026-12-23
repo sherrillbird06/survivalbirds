@@ -50,7 +50,6 @@ for _, ground in Grounds.GROUNDS do
 end
 for _, entry in Palette.plan() do
 	local ground = byName[entry.name]
-	local base = `Ground_{entry.name}_`
 	local variant = MaterialService:FindFirstChild(entry.variant) or Instance.new("MaterialVariant")
 	variant.Name = entry.variant
 	variant.BaseMaterial = entry.base
@@ -58,9 +57,9 @@ for _, entry in Palette.plan() do
 	variant.MaterialPattern = if ground.regular
 		then Enum.MaterialPattern.Regular
 		else Enum.MaterialPattern.Organic
-	variant.ColorMapContent = image(base .. "Color")
-	variant.NormalMapContent = image(base .. (if entry.wet and ground.puddles then "WetNormal" else "Normal"))
-	variant.RoughnessMapContent = image(base .. (if entry.wet then "WetRoughness" else "Roughness"))
+	variant.ColorMapContent = image(Palette.mapName(entry.name, "Color", entry.wet))
+	variant.NormalMapContent = image(Palette.mapName(entry.name, "Normal", entry.wet))
+	variant.RoughnessMapContent = image(Palette.mapName(entry.name, "Roughness", entry.wet))
 	variant.Parent = MaterialService
 end
 

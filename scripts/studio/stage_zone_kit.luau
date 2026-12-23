@@ -69,7 +69,7 @@ for _, entry in Palette.plan() do
 			ground = candidate
 		end
 	end
-	local base = "Ground_" .. entry.name .. "_"
+	local color = Palette.mapName(entry.name, "Color", entry.wet)
 	local variant = Instance.new("MaterialVariant")
 	variant.Name = entry.variant
 	variant.BaseMaterial = entry.base
@@ -77,10 +77,9 @@ for _, entry in Palette.plan() do
 	variant.MaterialPattern = if ground.regular
 		then Enum.MaterialPattern.Regular
 		else Enum.MaterialPattern.Organic
-	variant.ColorMapContent = image(base .. "Color", 512)
-	variant.NormalMapContent =
-		image(base .. (if entry.wet and ground.puddles then "WetNormal" else "Normal"), 512)
-	variant.RoughnessMapContent = image(base .. (if entry.wet then "WetRoughness" else "Roughness"), 512)
+	variant.ColorMapContent = image(color, 1024)
+	variant.NormalMapContent = image(Palette.mapName(entry.name, "Normal", entry.wet), 1024)
+	variant.RoughnessMapContent = image(Palette.mapName(entry.name, "Roughness", entry.wet), 512)
 	variant.Parent = MaterialService
 	-- the same maps as a skin, for the plot's preview tiles
 	local skin = Instance.new("SurfaceAppearance")
@@ -89,7 +88,7 @@ for _, entry in Palette.plan() do
 	skin.NormalMapContent = variant.NormalMapContent
 	skin.RoughnessMapContent = variant.RoughnessMapContent
 	skin.Color = entry.tint
-	local average = averages[base .. "Color"]
+	local average = averages[color]
 	skin:SetAttribute(
 		"Average",
 		Color3.new(average.R * entry.tint.R, average.G * entry.tint.G, average.B * entry.tint.B)

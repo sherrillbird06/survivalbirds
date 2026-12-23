@@ -238,6 +238,18 @@ if kit:GetAttribute("Staged") then
 		end
 	end
 	task.wait(1) -- terrain written this frame can't be hit yet
+	-- the engine makes these two lumpy (0.4 and 0.8 studs either way), and lifts the ground beside them
+	local function lumpy(x: number, z: number): boolean
+		if math.max(math.abs(x), math.abs(z)) >= HALF then
+			return false
+		end
+		local base = bases[slotAt(x, z)]
+		return base == Enum.Material.Slate or base == Enum.Material.Basalt
+	end
+	local LAP = 0.04 -- level tiles run a little over their neighbours, or the terrain shows through as a white line
+	local function level(mesh: EditableMesh, x0: number, x1: number, z: number)
+		quad(mesh, x0 - LAP, x1 + LAP, z - 2 - LAP, z + 2 + LAP, false)
+	end
 	for k = 1, cells do
 		local z = -HALF + (k - 0.5) * GRID
 		local from, slot = 1, slotAt(-HALF + 0.5 * GRID, z)
@@ -247,15 +259,28 @@ if kit:GetAttribute("Staged") then
 				local mesh = meshes[slot] or AssetService:CreateEditableMesh()
 				meshes[slot] = mesh
 				local x0, x1 = -HALF + (from - 1) * GRID, -HALF + (i - 1) * GRID
-				if bases[slot] == Enum.Material.Slate or bases[slot] == Enum.Material.Basalt then
-					-- the engine makes these two lumpy (0.4 and 0.8 studs either way): follow it
-					for x = x0, x1 - 1 do
-						for side = -2, 1 do
-							quad(mesh, x, x + 1, z + side, z + side + 1, true)
+				local flat = x0 -- where the level stretch being gathered starts
+				for x = x0 + GRID / 2, x1, GRID do
+					local near = false
+					for dx = -GRID, GRID, GRID do
+						for dz = -GRID, GRID, GRID do
+							near = near or lumpy(x + dx, z + dz)
 						end
 					end
-				else
-					quad(mesh, x0, x1, z - 2, z + 2, false)
+					if near then
+						if flat < x - 2 then
+							level(mesh, flat, x - 2, z)
+						end
+						for step = -2, 1 do
+							for side = -2, 1 do
+								quad(mesh, x + step, x + step + 1, z + side, z + side + 1, true)
+							end
+						end
+						flat = x + 2
+					end
+				end
+				if flat < x1 then
+					level(mesh, flat, x1, z)
 				end
 				from, slot = i, here
 			end

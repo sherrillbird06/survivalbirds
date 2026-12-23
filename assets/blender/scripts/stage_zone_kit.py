@@ -108,8 +108,9 @@ def main(root):
             maps += 1
     pack(os.path.join(folder, "Maps"), "Halt_Glow", pixels(os.path.join(kit, "halt", "Halt_Glow.png"), 128))
     for path in sorted(os.listdir(os.path.join(kit, "ground"))):
-        if path.endswith(".png"):
-            pack(os.path.join(folder, "Maps"), path[:-4], pixels(os.path.join(kit, "ground", path), 512))
+        if path.endswith(("_Color.png", "_Normal.png", "_Roughness.png")):
+            size = 512 if path.endswith("_Roughness.png") else 1024
+            pack(os.path.join(folder, "Maps"), path[:-4], pixels(os.path.join(kit, "ground", path), size))
             maps += 1
     with open(os.path.join(S.ROOT, "default.project.json"), encoding="utf8") as file:
         project = json.load(file)
