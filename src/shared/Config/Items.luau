@@ -853,6 +853,29 @@ function Items.ofKind(kind: Kind): { ItemTemplate }
 	return list
 end
 
+-- Every gun and melee weapon there is, crafted and named ones too, by slot (the testers' menu).
+function Items.weapons(): { ItemTemplate }
+	local list = {}
+	for _, slot in Items.WEAPON_SLOTS do
+		for _, template in TEMPLATES do
+			if template.kind == "Weapon" and template.slot == slot then
+				table.insert(list, template)
+			end
+		end
+	end
+	return list
+end
+
+-- The rounds a caliber takes.
+function Items.ammoFor(caliber: string): ItemTemplate?
+	for _, template in TEMPLATES do
+		if template.kind == "Ammo" and template.caliber == caliber then
+			return template
+		end
+	end
+	return nil
+end
+
 -- Every slot an item fills: a one-piece's `slots`, else its one `slot`.
 function Items.slotsOf(template: ItemTemplate): { string }
 	if template.slots then

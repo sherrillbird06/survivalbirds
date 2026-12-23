@@ -156,6 +156,9 @@ return table.freeze({
 	-- client -> server: put a stack from your pack on the ground for anyone (instance id); only
 	-- crafting materials (Util/DropRules)
 	DropItem = define("DropItem", { rate = 2, burst = 4 }) :: Remote<string>,
+	-- client -> server: a tester's pick from the weapon menu (item id); TestKitService refuses
+	-- anyone who isn't one
+	TestKit = define("TestKit", { rate = 4, burst = 6 }) :: Remote<string>,
 	-- server -> owner: toast (loot picked up, inventory full, ...)
 	Notify = define("Notify", {}) :: Remote<Types.Notice>,
 

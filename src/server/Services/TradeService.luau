@@ -19,6 +19,7 @@ local Guard = require(Shared.Util.Guard)
 local DropRules = require(Shared.Util.DropRules)
 local Items = require(Shared.Config.Items)
 
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local InventoryService = require(script.Parent.InventoryService)
 local ZoneService = require(script.Parent.ZoneService)
 local LootService = require(script.Parent.LootService)
@@ -163,6 +164,10 @@ local function onAction(player: Player, request: Types.TradeAction)
 		end
 		if not inHub(player) or not inHub(target) then
 			InventoryService.notify(player, "TRADE ONLY IN THE UNDERCROFT", "Warning")
+			return
+		end
+		if TestMode.mixed(player, target) then
+			InventoryService.notify(player, "TESTERS CAN ONLY TRADE WITH TESTERS", "Warning")
 			return
 		end
 		requests[target] = { from = player, at = os.clock() }

@@ -18,6 +18,7 @@ local AiRoles = require(ReplicatedStorage.Shared.Config.AiRoles)
 local Encounters = require(ReplicatedStorage.Shared.Config.Encounters)
 local Radiation = require(ReplicatedStorage.Shared.Config.Radiation)
 local WorldClock = require(ReplicatedStorage.Shared.Util.WorldClock)
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local AiService = require(script.Parent.AiService)
 local CreatureService = require(script.Parent.CreatureService)
 
@@ -42,8 +43,9 @@ local QUIET_SECONDS = { min = 480, max = 900 }
 local rng = Random.new()
 
 -- Rolls whether this spawn sits out this time; if so it won't try again for a while.
-local function staysQuiet(entry: Entry, now: number): boolean
-	local chance = Encounters.quietChance(Radiation.districtLevelAt(entry.part.Position))
+local function staysQuiet(entry: Entry, now: number, near: Player?): boolean
+	local scale = if near then TestMode.encounterScale(near) else 1
+	local chance = Encounters.quietChance(Radiation.districtLevelAt(entry.part.Position), scale)
 	if rng:NextNumber() < chance then
 		entry.respawnAt = now + rng:NextNumber(QUIET_SECONDS.min, QUIET_SECONDS.max)
 		return true
@@ -55,16 +57,19 @@ local entries: { Entry } = {}
 
 local SpawnService = { priority = 85 }
 
-local function nearestPlayer(position: Vector3): number
-	local nearest = math.huge
+local function nearestPlayer(position: Vector3): (number, Player?)
+	local nearest, who = math.huge, nil :: Player?
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
-			nearest = math.min(nearest, (root.Position - position).Magnitude)
+			local distance = (root.Position - position).Magnitude
+			if distance < nearest then
+				nearest, who = distance, player
+			end
 		end
 	end
-	return nearest
+	return nearest, who
 end
 
 local function patrolRoute(center: Vector3, radius: number): { Vector3 }
@@ -161,7 +166,7 @@ function SpawnService.start()
 	while true do
 		local now = os.clock()
 		for _, entry in entries do
-			local distance = nearestPlayer(entry.part.Position)
+			local distance, near = nearestPlayer(entry.part.Position)
 			local time = entry.part:GetAttribute("Time")
 			local inTime = WorldClock.allows(if type(time) == "string" then time else nil)
 			if entry.group == nil then
@@ -169,7 +174,7 @@ function SpawnService.start()
 					distance < ACTIVATE_RANGE
 					and now >= entry.respawnAt
 					and inTime
-					and not staysQuiet(entry, now)
+					and not staysQuiet(entry, now, near)
 				then
 					fill(entry)
 				end

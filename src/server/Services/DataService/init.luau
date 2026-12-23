@@ -18,6 +18,7 @@ local Guard = require(Shared.Util.Guard)
 local GameConfig = require(Shared.Config.Game)
 local SettingsConfig = require(Shared.Config.Settings)
 
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local Migrations = require(script.Migrations)
 local Template = require(script.Template)
 
@@ -34,6 +35,8 @@ type Session = {
 }
 
 local store = ProfileStore.New(GameConfig.Data.STORE_NAME, Template :: any)
+-- testers play on a save of their own; their real one is never opened (Config/TestMode)
+local testStore = if TestMode.ENABLED then ProfileStore.New(TestMode.STORE_NAME, Template :: any) else nil
 local sessions: { [Player]: Session } = {}
 
 local DataService = {
@@ -109,7 +112,8 @@ function DataService.replicate(player: Player)
 end
 
 local function loadProfile(player: Player)
-	local session = store:StartSessionAsync(
+	local from: any = if testStore and TestMode.isTester(player) then testStore else store
+	local session = from:StartSessionAsync(
 		`Player_{player.UserId}`,
 		{
 			Cancel = function(): boolean

@@ -17,6 +17,7 @@ local Areas = require(Shared.Config.Areas)
 local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
 local WorldClock = require(Shared.Util.WorldClock)
+local TestMode = require(script.Parent.Parent.Config.TestMode)
 local AiService = require(script.Parent.AiService)
 local CreatureService = require(script.Parent.CreatureService)
 local ZoneService = require(script.Parent.ZoneService)
@@ -278,10 +279,11 @@ local function tick()
 		end
 		local since = quietSince[player] or now
 		quietSince[player] = since
-		quietFor[player] = quietFor[player]
+		local quiet = quietFor[player]
 			or rng:NextNumber(Encounters.QUIET_SECONDS.min, Encounters.QUIET_SECONDS.max)
+		quietFor[player] = quiet
 		if
-			now - since >= quietFor[player]
+			Encounters.quietOver(now - since, quiet, TestMode.encounterScale(player))
 			and #active < Encounters.MAX_TOTAL
 			and sentAfter(player) < Encounters.MAX_PER_PLAYER
 		then

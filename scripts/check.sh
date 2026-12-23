@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 
 TYPES_URL="https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
 
+grep -Eq '^[[:space:]]*ENABLED = false\b' src/server/Config/TestMode.luau || {
+	echo "TestMode.ENABLED is on: turn it off before a commit or a release (the tester kit)."
+	exit 1
+}
 stylua --check src
 selene src
 rojo sourcemap default.project.json --output sourcemap.json
