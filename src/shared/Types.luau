@@ -302,7 +302,7 @@ export type TradeAction = {
 	count: number?, -- Offer: how many of a stack
 	ready: boolean?,
 }
-export type TradeLine = { id: string, name: string, rarity: string, level: number, count: number }
+export type TradeLine = { id: string, name: string, rarity: string, count: number }
 export type TradeEvent = {
 	kind: string, -- "Request" | "State" | "Done" | "Cancelled"
 	partner: string?,

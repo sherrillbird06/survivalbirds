@@ -35,6 +35,23 @@ return function(t: Spec.T)
 		end
 	end)
 
+	t.test("the block line names both buttons and says it covers the front", function()
+		local found: string? = nil
+		for _, section in FieldManual.SECTIONS do
+			if section.title == "MELEE" then
+				for _, line in section.lines do
+					if string.find(line, "block", 1, true) then
+						found = line
+					end
+				end
+			end
+		end
+		local line = found or ""
+		for _, word in { "Hold F", "L1", "controller", "front only" } do
+			t.truthy(string.find(line, word, 1, true) ~= nil, `{word}: {line}`)
+		end
+	end)
+
 	t.test("no line mentions a removed feature", function()
 		for _, section in FieldManual.SECTIONS do
 			for _, line in section.lines do
