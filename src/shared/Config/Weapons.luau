@@ -16,6 +16,29 @@ export type ModelPart = {
 	transparency: number?,
 }
 
+-- How heavy a gun feels (SHEET: GUNPLAY (TARKOV WEIGHT), Util/GunFeel). Guns only; blades leave them out.
+-- The view punch moves the picture, never the aim: degrees up and of roll (its sign flips each
+-- round) per shot, the field of view's kick, its spring, and the camera trauma each round adds.
+-- A scoped sight punches `scopedPitch`/`scopedRoll` and never kicks the field of view.
+export type Punch = {
+	pitch: number,
+	roll: number,
+	fov: number,
+	frequency: number,
+	damping: number,
+	trauma: number,
+	scopedPitch: number?,
+	scopedRoll: number?,
+}
+-- The gun kicking in the hands (Util/Pose, ViewmodelController): degrees muzzle-up, studs back.
+export type Kick = { pitch: number, back: number, frequency: number, damping: number }
+-- Weight: seconds to come up to the eye; while aimed, the fastest it turns (degrees a second) and how
+-- long the view trails the mouse; how wide the breath sway is (degrees) when rested.
+export type Handling = { adsTime: number, turnRate: number, turnLag: number, breath: number }
+-- Gamepad rumble per round: the motor, its strength and seconds, then an optional tail.
+export type Rumble =
+	{ large: boolean, strength: number, seconds: number, tail: number?, tailSeconds: number? }
+
 export type WeaponDef = {
 	id: string,
 	displayName: string,
@@ -60,6 +83,10 @@ export type WeaponDef = {
 		reset: number?,
 		keep: number?,
 	},
+	punch: Punch?,
+	kick: Kick?,
+	handling: Handling?,
+	rumble: Rumble?,
 	ads: {
 		fovScale: number,
 		sight: SightKind,
@@ -116,8 +143,8 @@ local DEFS: { WeaponDef } = {
 		reloadTime = 2.3,
 		-- a workhorse at medium range: taps and 5-round bursts land; a held trigger climbs and
 		-- wanders off unless you pull it down. Tuned with tools/recoil_sim.py on a chest-sized
-		-- target at 30 studs: taps 100%, bursts 100%, a full magazine 29% left alone and 68%
-		-- pulling down half the climb (it was 13% / 18%).
+		-- target at 30 studs: taps 100%, bursts 100%, a full magazine 21% left alone and 36%
+		-- pulling down half the climb (Tarkov weight, G1; it was 29% / 68% before, 13% / 18% first).
 		spread = {
 			hip = 2.6,
 			ads = 0.22,
@@ -128,16 +155,20 @@ local DEFS: { WeaponDef } = {
 			recovery = 6,
 		},
 		recoil = {
-			pitch = 0.4,
+			pitch = 0.52,
 			yaw = 0.2,
 			adsMultiplier = 0.7,
 			climb = 0.06,
 			climbMax = 2.4,
 			drift = 0.25,
-			firstShot = 0.5,
+			firstShot = 0.6,
 			reset = 0.28,
 			keep = 0.45,
 		},
+		punch = { pitch = 0.26, roll = 0.39, fov = -0.52, frequency = 40, damping = 0.65, trauma = 0.03 },
+		kick = { pitch = 3, back = 0.03, frequency = 38, damping = 0.6 },
+		handling = { adsTime = 0.32, turnRate = 260, turnLag = 0.04, breath = 0.08 },
+		rumble = { large = false, strength = 0.35, seconds = 0.04 },
 		ads = { fovScale = 0.8, sight = "RedDot", eyeDistance = 1.15 },
 		grip = CFrame.new(0, -0.1, 0.05),
 		model = {
@@ -215,8 +246,8 @@ local DEFS: { WeaponDef } = {
 		reloadTime = 2.0, -- matches its reload recording (Config/Audio Pistol_Reload)
 		-- the close-quarters tool: the steadiest from the hip and on the move, a sharp kick that
 		-- settles fast, so paced shots land and mashed ones scatter. tools/recoil_sim.py, chest
-		-- target: paced 100% (hip at 12 studs, aimed at 25 and 50); mashed 65% from the hip at 12,
-		-- 39% aimed at 25 (it was 48% / 29%). Range is handled by damage falloff (25-70 studs).
+		-- target: paced 100% (hip at 12 studs, aimed at 25 and 50); mashed 54% from the hip at 12,
+		-- 31% aimed at 25 (Tarkov weight, G1; it was 65% / 39% before, 48% / 29% first). Range is handled by damage falloff (25-70 studs).
 		spread = {
 			hip = 1.0,
 			ads = 0.32,
@@ -232,10 +263,14 @@ local DEFS: { WeaponDef } = {
 			adsMultiplier = 0.75,
 			climb = 0.05,
 			climbMax = 1.3,
-			firstShot = 1,
+			firstShot = 1.2,
 			reset = 0.22,
 			keep = 0.25,
 		},
+		punch = { pitch = 0.65, roll = 1.04, fov = -1.3, frequency = 32, damping = 0.6, trauma = 0.03 },
+		kick = { pitch = 10, back = 0.05, frequency = 30, damping = 0.55 },
+		handling = { adsTime = 0.18, turnRate = 600, turnLag = 0.015, breath = 0.1 },
+		rumble = { large = false, strength = 0.35, seconds = 0.04 },
 		ads = { fovScale = 0.9, sight = "Iron", eyeDistance = 1.5 },
 		grip = CFrame.new(0, -0.05, 0),
 		model = {
@@ -290,7 +325,20 @@ table.insert(DEFS, {
 		maxBloom = 0,
 		recovery = 10,
 	},
-	recoil = { pitch = 4.5, yaw = 0.8, adsMultiplier = 0.55, keep = 0.2 },
+	recoil = { pitch = 4.5, yaw = 0.8, adsMultiplier = 0.55, firstShot = 1.2, keep = 0.2 },
+	punch = {
+		pitch = 1.56,
+		roll = 2.6,
+		fov = -3.25,
+		frequency = 20,
+		damping = 0.6,
+		trauma = 0.1,
+		scopedPitch = 1.04,
+		scopedRoll = 1.3,
+	},
+	kick = { pitch = 12, back = 0.14, frequency = 18, damping = 0.55 },
+	handling = { adsTime = 0.45, turnRate = 170, turnLag = 0.07, breath = 0.12 },
+	rumble = { large = true, strength = 0.8, seconds = 0.09, tail = 0.3, tailSeconds = 0.06 },
 	ads = { fovScale = 0.2, sight = "Scope", eyeDistance = 1.0 },
 	grip = CFrame.new(0, -0.1, 0.05),
 	model = {

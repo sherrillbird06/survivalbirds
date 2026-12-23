@@ -1,0 +1,175 @@
+--!strict
+-- How heavy a gun feels (Util/GunFeel, SHEET: GUNPLAY (TARKOV WEIGHT)): the view punch and the kick
+-- in the hands peak where the config says and settle before the next round, at any frame rate;
+-- aiming takes each gun's own time; a heavy gun turns slowly while aimed; the breath sway grows as
+-- stamina runs out.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Spec = require(script.Parent.Spec)
+local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
+local Spring = require(ReplicatedStorage.Shared.Util.Spring)
+local GunFeel = require(ReplicatedStorage.Shared.Util.GunFeel)
+
+local GUNS = { "P9Sidearm", "R4Carbine", "K91Rifle" }
+
+-- The highest a spring reaches after an impulse, stepped at `fps`.
+local function peakAt(velocity: number, frequency: number, damping: number, fps: number): number
+	local spring = Spring.new(0, frequency, damping)
+	spring.velocity = velocity
+	local most = 0
+	for _ = 1, fps do
+		most = math.max(most, spring:step(1 / fps))
+	end
+	return most
+end
+
+local function def(id: string): Weapons.WeaponDef
+	return Weapons.get(id) :: Weapons.WeaponDef
+end
+
+return function(t: Spec.T)
+	t.test("an impulse peaks at the asked angle, the same at 60 and 240 fps", function()
+		for _, tuning in { { 32, 0.6 }, { 40, 0.65 }, { 20, 0.6 }, { 30, 0.55 } } do
+			local f, d = tuning[1], tuning[2]
+			local v = GunFeel.impulseForPeak(1.3, f, d)
+			local fast = peakAt(v, f, d, 240)
+			local slow = peakAt(v, f, d, 60)
+			t.near(fast, 1.3, 0.02, `peak at 240 fps (w{f})`)
+			t.truthy(math.abs(slow - fast) <= 0.1 * fast, `60 fps within 10% of 240 (w{f}: {slow} vs {fast})`)
+		end
+	end)
+
+	t.test("every gun's punch and kick have settled 80% before its next round", function()
+		for _, id in GUNS do
+			local gun = def(id)
+			local interval = 60 / gun.rpm
+			local punch, kick = gun.punch :: Weapons.Punch, gun.kick :: Weapons.Kick
+			t.truthy(
+				GunFeel.settledShare(punch.frequency, punch.damping, interval) >= 0.8,
+				`{id} punch by {interval} s`
+			)
+			t.truthy(
+				GunFeel.settledShare(kick.frequency, kick.damping, interval) >= 0.8,
+				`{id} kick by {interval} s`
+			)
+		end
+		-- and each by the time the sheet asks (gunplay-melee.md 1B)
+		local by: { [string]: number } = { P9Sidearm = 0.12, R4Carbine = 0.07, K91Rifle = 0.25 }
+		for id, seconds in by do
+			local punch = def(id).punch :: Weapons.Punch
+			t.truthy(
+				GunFeel.settledShare(punch.frequency, punch.damping, seconds) >= 0.8,
+				`{id} punch by {seconds} s`
+			)
+		end
+	end)
+
+	t.test("the punch is the sheet's table x1.3, and the kick is the sheet's range", function()
+		local want: { [string]: { pitch: number, roll: number, fov: number } } = {
+			P9Sidearm = { pitch = 0.65, roll = 1.04, fov = -1.3 },
+			R4Carbine = { pitch = 0.26, roll = 0.39, fov = -0.52 },
+			K91Rifle = { pitch = 1.56, roll = 2.6, fov = -3.25 },
+		}
+		for id, w in want do
+			local punch = def(id).punch :: Weapons.Punch
+			t.near(punch.pitch, w.pitch, 1e-9, `{id} pitch`)
+			t.near(punch.roll, w.roll, 1e-9, `{id} roll`)
+			t.near(punch.fov, w.fov, 1e-9, `{id} fov`)
+		end
+		local kicks: { [string]: { number } } =
+			{ P9Sidearm = { 8, 12 }, R4Carbine = { 2, 4 }, K91Rifle = { 10, 14 } }
+		for id, range in kicks do
+			local pitch = (def(id).kick :: Weapons.Kick).pitch
+			t.truthy(pitch >= range[1] and pitch <= range[2], `{id} kick {pitch} in {range[1]}-{range[2]}`)
+		end
+	end)
+
+	t.test("aiming takes each gun's own time: pistol 0.18 s, R-4 0.32 s, K-91 0.45 s", function()
+		local want: { [string]: number } = { P9Sidearm = 0.18, R4Carbine = 0.32, K91Rifle = 0.45 }
+		for id, seconds in want do
+			local handling = def(id).handling :: Weapons.Handling
+			t.near(handling.adsTime, seconds, 1e-9, id)
+			local spring = Spring.new(0, GunFeel.adsFrequency(seconds), 1)
+			spring.target = 1
+			for _ = 1, math.floor(seconds * 240 + 0.5) do
+				spring:step(1 / 240)
+			end
+			t.near(spring.position, 0.95, 0.01, `{id} 95% aimed at {seconds} s`)
+		end
+	end)
+
+	t.test("aimed, the view lags and never turns faster than the cap", function()
+		-- a big flick: capped
+		local moved = GunFeel.follow(0, 10, 1 / 60, 0.04, math.rad(260))
+		t.near(moved, math.rad(260) / 60, 1e-9, "capped")
+		-- a small move: eased in, not snapped
+		local small = GunFeel.follow(0, 0.001, 1 / 60, 0.04, math.rad(260))
+		t.truthy(small > 0 and small < 0.001, `eased ({small})`)
+		-- no lag and no cap: it goes straight there
+		t.equal(GunFeel.follow(0.5, 2, 1 / 60, 0, math.huge), 2)
+		-- the same ground covered at 60 and 240 fps over a quarter second
+		local function run(fps: number): number
+			local at = 0
+			for _ = 1, fps / 4 do
+				at = GunFeel.follow(at, 0.2, 1 / fps, 0.04, math.rad(260))
+			end
+			return at
+		end
+		t.near(run(60), run(240), 0.01, "frame-rate independent")
+		-- heavier guns turn slower
+		local p9, r4, k91 =
+			def("P9Sidearm").handling :: Weapons.Handling,
+			def("R4Carbine").handling :: Weapons.Handling,
+			def("K91Rifle").handling :: Weapons.Handling
+		t.truthy(p9.turnRate > r4.turnRate and r4.turnRate > k91.turnRate, "turn rate falls with weight")
+		t.truthy(p9.turnLag < r4.turnLag and r4.turnLag < k91.turnLag, "lag grows with weight")
+	end)
+
+	t.test("the breath sway is small when rested and four times as wide when spent", function()
+		local function widest(share: number): number
+			local most = 0
+			for i = 0, 400 do
+				most = math.max(most, GunFeel.breath(i * 0.02, share, 0.1).Magnitude)
+			end
+			return most
+		end
+		local rested, spent = widest(1), widest(0)
+		t.truthy(rested <= 0.1 + 1e-6 and rested > 0.05, `rested {rested}`)
+		t.near(spent / rested, 4, 0.2, "spent / rested")
+	end)
+
+	t.test(
+		"full auto fires rpm / 6 rounds in 10 s at 30, 60 and 144 fps, and an idle gap banks nothing",
+		function()
+			local function rounds(rpm: number, fps: number): number
+				local interval, dt = 60 / rpm, 1 / fps
+				local scheduled, fired = 0, 0
+				for frame = 0, math.floor(10 * fps) - 1 do
+					local now = frame * dt
+					if now >= scheduled then
+						fired += 1
+						scheduled = GunFeel.nextShot(scheduled, now, interval)
+					end
+				end
+				return fired
+			end
+			for _, id in GUNS do
+				local rpm = def(id).rpm
+				for _, fps in { 30, 60, 144 } do
+					t.near(rounds(rpm, fps), rpm / 6, 1, `{id} at {fps} fps`)
+				end
+			end
+			t.near(GunFeel.nextShot(0, 5, 0.1), 5.1, 1e-9, "after an idle gap the clock restarts from now")
+			t.near(GunFeel.nextShot(1, 1.02, 0.1), 1.1, 1e-9, "a late frame keeps the clock")
+		end
+	)
+
+	t.test("a diagonal turn is capped on its whole length, and a still spring gets no impulse", function()
+		local cap = math.rad(170)
+		local moved = GunFeel.followAim(Vector2.zero, Vector2.new(1, 1), 1 / 60, 0, cap)
+		t.near(moved.Magnitude, cap / 60, 1e-6, "diagonal step")
+		local eased = GunFeel.followAim(Vector2.zero, Vector2.new(0.001, 0), 1 / 60, 0.05, cap)
+		t.truthy(eased.X > 0 and eased.X < 0.001, "a small turn still eases in")
+		t.equal(GunFeel.impulseForPeak(1, 0, 0.5), 0, "frequency 0")
+	end)
+end

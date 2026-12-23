@@ -25,8 +25,12 @@ return table.freeze({
 	RAY_TOLERANCE = 2.5,
 	-- Shots the fire-rate bucket allows back to back (absorbs network jitter).
 	FIRE_BURST = 3,
-	-- Other players within this distance of the shot see its tracer.
-	SHOT_REPLICATION_RANGE = 700,
+	-- Other players within this distance of a gunshot are told of it, to hear it (Audio.GUN); within
+	-- SHOT_SIGHT_RANGE (all a melee blow gets) they see its tracer too.
+	SHOT_REPLICATION_RANGE = 1200,
+	SHOT_SIGHT_RANGE = 700,
+	-- Farther than that they're told only roughly where it came from: the origin to this many studs.
+	SHOT_HEARD_GRID = 25,
 
 	-- However many NPCs are firing, a player takes at most this much per second from
 	-- them: a whole squad in the open has to give you time to reach cover.

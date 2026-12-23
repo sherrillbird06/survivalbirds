@@ -11,11 +11,18 @@
 --          tail and tone, since the Metro homage wants heavy guns with long echo tails, loud close
 --          foley and the breath inside the mask (references: Metro Exodus Volga walkthrough, the
 --          PRZ gas-mask audio mod).
+--   GUNS   the layered gun sounds, built by assets/audio/build_gun_audio.py. The K-91's shots and
+--          bolt are cut from a real Mosin Nagant: "Gunshot Sounds" by Tabasco,
+--          https://opengameart.org/content/gunshot-sounds. The page says CC0; the text file in its
+--          zip says "Copyright (c) 2009 Vincent Sevedge", CC BY 3.0, so credit him to be safe.
+--          Its snap, sub and casings are SYNTH. The P9's shot is a real .380 and the R-4's a real
+--          AK-74 over an AK-47; "duesto" and "dwightsabeast" on Freesound (both CC BY 3.0) must be
+--          credited for the R-4's. Every page and licence: docs/references/G2-gunsound/sources.md.
 
 export type Sound = {
 	ids: { string },
-	source: "SYNTH" | "PSE" | "STORE",
-	files: { string }?, -- the SYNTH files behind `ids`
+	source: "SYNTH" | "PSE" | "STORE" | "GUNS",
+	files: { string }?, -- the SYNTH or GUNS files behind `ids`
 	volume: number,
 	pitch: number?, -- random spread either side of 1
 	rollOff: number?, -- studs to full fade out, for sounds in the world
@@ -46,6 +53,151 @@ local UPLOADED: { [string]: number } = {
 	Step_Soft1 = 127787146743632,
 	Step_Soft2 = 132751896899427,
 	Step_Soft3 = 109843996659789,
+	-- GUNS files, in assets/export/audio/
+	K91_Mech1 = 120904033217099,
+	K91_Mech2 = 101256874045929,
+	K91_Mech3 = 130178803044024,
+	K91_Snap1 = 128456177768900,
+	K91_Snap2 = 103167984748784,
+	K91_Snap3 = 88703968751104,
+	K91_Body1 = 136792050071280,
+	K91_Body2 = 126866115278590,
+	K91_Body3 = 87170952662416,
+	K91_Body4 = 92171845083046,
+	K91_Sub1 = 104928316608893,
+	K91_Sub2 = 132433911940577,
+	K91_Sub3 = 125352495625268,
+	K91_Tail1 = 130899469339879,
+	K91_Tail2 = 122560771372819,
+	K91_Tail3 = 133366856593816,
+	K91_Mid1 = 136965347236969,
+	K91_Mid2 = 81699676126959,
+	K91_Mid3 = 74646063835140,
+	K91_Far1 = 79651623178899,
+	K91_Far2 = 76839424511958,
+	K91_Far3 = 128456051037233,
+	K91_BoltCycle1 = 111062502633031,
+	K91_BoltCycle2 = 103229325776173,
+	K91_BoltCycle3 = 132526158996898,
+	K91_BoltOpen1 = 76093882074769,
+	K91_BoltOpen2 = 92212835407825,
+	K91_BoltOpen3 = 131890743198274,
+	K91_Insert1 = 112311144180076,
+	K91_Insert2 = 85245983844785,
+	K91_Insert3 = 77325064602496,
+	K91_BoltClose1 = 106146088415890,
+	K91_BoltClose2 = 134865921671081,
+	K91_BoltClose3 = 127025514736043,
+	K91_Dry1 = 75949666269989,
+	K91_Dry2 = 138894272933643,
+	K91_Dry3 = 140551590491129,
+	RifleCase_Concrete1 = 84372161300486,
+	RifleCase_Concrete2 = 97870484051282,
+	RifleCase_Concrete3 = 134116475032104,
+	RifleCase_Metal1 = 88758250295512,
+	RifleCase_Metal2 = 86747577266238,
+	RifleCase_Metal3 = 102576866247530,
+	RifleCase_Wood1 = 134977543885235,
+	RifleCase_Wood2 = 81215566647828,
+	RifleCase_Wood3 = 84579294308660,
+	RifleCase_Dirt1 = 84825653390618,
+	RifleCase_Dirt2 = 99558689959583,
+	RifleCase_Dirt3 = 106047394496936,
+	P9_Mech1 = 87103635917479,
+	P9_Mech2 = 131847574972432,
+	P9_Mech3 = 111239594541164,
+	P9_Snap1 = 106820583927003,
+	P9_Snap2 = 114369469442745,
+	P9_Snap3 = 108369938776358,
+	P9_Body1 = 93941020514383,
+	P9_Body2 = 77948531989468,
+	P9_Body3 = 131588712916237,
+	P9_Body4 = 137691521424657,
+	P9_Sub1 = 94808210487560,
+	P9_Sub2 = 131914650941049,
+	P9_Sub3 = 89930790267053,
+	P9_Tail1 = 120733591425587,
+	P9_Tail2 = 75967372702934,
+	P9_Tail3 = 94958013558864,
+	P9_Mid1 = 133195585362534,
+	P9_Mid2 = 82196045280353,
+	P9_Mid3 = 76274617720760,
+	P9_Far1 = 134943603704158,
+	P9_Far2 = 104806374758146,
+	P9_Far3 = 137924004354396,
+	P9_Dry1 = 121614907770869,
+	P9_Dry2 = 126208665357801,
+	P9_Dry3 = 72674382863043,
+	P9_MagOut1 = 84880733469799,
+	P9_MagOut2 = 138815955096956,
+	P9_MagOut3 = 96446641167829,
+	P9_MagIn1 = 95017817044787,
+	P9_MagIn2 = 103399156365690,
+	P9_MagIn3 = 81966093286194,
+	P9_Rack1 = 119149681864628,
+	P9_Rack2 = 120497395926093,
+	P9_Rack3 = 75193697859103,
+	P9_SlideLock1 = 107434147778846,
+	P9_SlideLock2 = 91915895237247,
+	P9_SlideHome1 = 96348721133976,
+	P9_SlideHome2 = 122902217122060,
+	R4_Mech1 = 137887481609928,
+	R4_Mech2 = 78401270299179,
+	R4_Mech3 = 81468239343214,
+	R4_Snap1 = 92772194089168,
+	R4_Snap2 = 90902026019214,
+	R4_Snap3 = 75063789249144,
+	R4_Body1 = 136778155400627,
+	R4_Body2 = 122663323735604,
+	R4_Body3 = 84277603303862,
+	R4_Body4 = 132284459789245,
+	R4_Sub1 = 108468918553279,
+	R4_Sub2 = 71571306236049,
+	R4_Sub3 = 88553526817460,
+	R4_Tail1 = 91941405842483,
+	R4_Tail2 = 140723102174821,
+	R4_Tail3 = 115307911775073,
+	R4_Mid1 = 123358932019396,
+	R4_Mid2 = 92599904453825,
+	R4_Mid3 = 135574638760661,
+	R4_Far1 = 84531930209904,
+	R4_Far2 = 84067465847011,
+	R4_Far3 = 128931367415777,
+	R4_Dry1 = 86630414968340,
+	R4_Dry2 = 94475489762951,
+	R4_Dry3 = 133079026323881,
+	R4_MagOut1 = 125222614598769,
+	R4_MagOut2 = 78886862973454,
+	R4_MagOut3 = 89834102821744,
+	R4_MagIn1 = 100715485754277,
+	R4_MagIn2 = 127254700926294,
+	R4_MagIn3 = 74606644845165,
+	R4_Rack1 = 123455194113430,
+	R4_Rack2 = 96278214502308,
+	R4_Rack3 = 132554171610072,
+	LowRound1 = 112884825986954,
+	LowRound2 = 102618083460216,
+	LowRound3 = 109400881797973,
+	ScrapPistol_Mech1 = 97222871018588,
+	ScrapPistol_Mech2 = 71445944916757,
+	ScrapPistol_Mech3 = 129511684143231,
+	ScrapPistol_Snap1 = 92541179604594,
+	ScrapPistol_Snap2 = 87460730862787,
+	ScrapPistol_Snap3 = 71665678107582,
+	ScrapPistol_Body1 = 75272646165736,
+	ScrapPistol_Body2 = 135263140881029,
+	ScrapPistol_Body3 = 90457749701419,
+	ScrapPistol_Body4 = 85835802953809,
+	ScrapCarbine_Mech1 = 108501070754452,
+	ScrapCarbine_Mech2 = 104379449168296,
+	ScrapCarbine_Mech3 = 75906902149853,
+	ScrapCarbine_Snap1 = 82954511060486,
+	ScrapCarbine_Snap2 = 133576598284935,
+	ScrapCarbine_Snap3 = 138441650881052,
+	ScrapCarbine_Body1 = 130129468608732,
+	ScrapCarbine_Body2 = 135764929913722,
+	ScrapCarbine_Body3 = 128727271179725,
+	ScrapCarbine_Body4 = 112602646451253,
 }
 
 local function synth(files: { string }, volume: number, pitch: number?, rollOff: number?): Sound
@@ -64,6 +216,41 @@ local function store(ids: { number }, volume: number, pitch: number?, rollOff: n
 	return { ids = list, source = "STORE", volume = volume, pitch = pitch, rollOff = rollOff }
 end
 
+-- `<name>1` to `<name><count>`, and their ids once every one is imported (in UPLOADED). Until then
+-- `ids` is empty, so half a set never plays.
+export type Bank = { files: { string }, ids: { string } }
+local function bank(name: string, count: number): Bank
+	local files, ids = {}, {}
+	for index = 1, count do
+		local file = `{name}{index}`
+		table.insert(files, file)
+		local id: number? = UPLOADED[file]
+		if id then
+			table.insert(ids, `rbxassetid://{id}`)
+		end
+	end
+	return { files = files, ids = if #ids == count then ids else {} }
+end
+
+-- A gun's own handling sound (`count` variants, three unless said). Nothing until it's imported.
+local function hands(name: string, volume: number, rollOff: number, count: number?): Sound
+	local own = bank(name, count or 3)
+	return {
+		ids = own.ids,
+		source = "GUNS",
+		files = own.files,
+		volume = volume,
+		pitch = 0.03,
+		rollOff = rollOff,
+	}
+end
+
+-- The same, with `standIn` played until it's imported.
+local function handling(name: string, volume: number, rollOff: number, standIn: Sound): Sound
+	local own = hands(name, volume, rollOff)
+	return if #own.ids > 0 then own else standIn
+end
+
 local Audio = {}
 
 Audio.SOUNDS = {
@@ -71,10 +258,10 @@ Audio.SOUNDS = {
 	Rifle_Fire = store({ 123769276894569 }, 0.85, 0.04, 900),
 	Pistol_Fire = store({ 125056142721072 }, 0.8, 0.05, 500),
 	Longrifle_Fire = store({ 9065317905 }, 1, 0.03, 1100),
-	Bolt_Cycle = store({ 9065320673 }, 0.7, 0.03, 45),
-	Bolt_Open = store({ 9065322213 }, 0.7, 0.03, 40),
-	Bolt_Insert = store({ 9065323671 }, 0.7, 0.03, 40),
-	Bolt_Close = store({ 9065325416 }, 0.7, 0.03, 40),
+	Bolt_Cycle = handling("K91_BoltCycle", 0.9, 45, store({ 9065320673 }, 0.7, 0.03, 45)),
+	Bolt_Open = handling("K91_BoltOpen", 0.9, 40, store({ 9065322213 }, 0.7, 0.03, 40)),
+	Bolt_Insert = handling("K91_Insert", 0.9, 40, store({ 9065323671 }, 0.7, 0.03, 40)),
+	Bolt_Close = handling("K91_BoltClose", 0.9, 40, store({ 9065325416 }, 0.7, 0.03, 40)),
 	-- whole reloads, started part way in and sped so their clicks land on the reload's beats
 	Rifle_Reload = store({ 5652257395 }, 0.7, 0, 45),
 	Pistol_Reload = store({ 138248399002834 }, 0.7, 0, 40),
@@ -91,6 +278,20 @@ Audio.SOUNDS = {
 	Mag_In = synth({ "Mag_In" }, 0.6, 0.03, 40),
 	Bolt_Rack = synth({ "Bolt_Rack" }, 0.6, 0.03, 40),
 	Dry_Click = synth({ "Dry_Click" }, 0.6, 0.02),
+	-- each gun's own hands: `<weapon>_<marker>` plays at that marker of its clips (Util/ClipSounds)
+	K91Rifle_Dry = handling("K91_Dry", 0.7, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	P9Sidearm_Dry = handling("P9_Dry", 0.65, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	P9Sidearm_MagOut = hands("P9_MagOut", 0.75, 40),
+	P9Sidearm_MagIn = hands("P9_MagIn", 0.8, 40), -- its slap home is in it
+	P9Sidearm_SlideBack = hands("P9_Rack", 0.8, 45), -- and the slide let go after
+	P9Sidearm_SlideLock = hands("P9_SlideLock", 0.8, 40, 2), -- held open on the last round
+	P9Sidearm_SlideHome = hands("P9_SlideHome", 0.8, 40, 2), -- dropped on the fresh magazine
+	R4Carbine_Dry = handling("R4_Dry", 0.7, 30, synth({ "Dry_Click" }, 0.6, 0.02)),
+	R4Carbine_MagOut = hands("R4_MagOut", 0.8, 45),
+	R4Carbine_MagIn = hands("R4_MagIn", 0.85, 45),
+	R4Carbine_BoltBack = hands("R4_Rack", 0.85, 50),
+	-- the magazine's spring and follower, heard on the last two rounds
+	Low_Round = hands("LowRound", 0.5, 20),
 	Draw = synth({ "Draw" }, 0.4, 0.05, 30),
 	Hitmarker = synth({ "Hitmarker" }, 0.28, 0.02),
 
@@ -106,6 +307,103 @@ Audio.SOUNDS = {
 	Step_Hard = store({ 81623756670923, 78754179999047, 79418255155423, 112240321395589 }, 1.2, 0.06, 60),
 	Step_Soft = store({ 128887017112229, 71610680142742, 75687267679546, 109995312794051 }, 1.1, 0.06, 50),
 } :: { [string]: Sound }
+
+-- Layered gunshots (docs/references/G2-gunsound, SoundController/Guns, Util/GunSound). A shot of
+-- your own is Mech (the action), Snap, Body (the report), Sub and, out of doors, Tail (the open
+-- air), all started on the same sample: their offsets and levels are in the files. Someone else's
+-- is Snap and Body up close, then Mid, then Far. A gun not here, or not imported yet, plays its one
+-- recording from SOUNDS. Keyed by weapon, or by an item's own model (Config/Items) where one
+-- weapon's action wears another gun: the scrap guns. `weapon` is that weapon. `bolt`: its case is
+-- thrown as the bolt is worked, not by the shot. `case`: how fast the case recordings play, a
+-- smaller case ringing higher and settling sooner.
+export type Gun = { weapon: string, layers: { [string]: Bank }, bolt: boolean, case: number }
+local CLOSE = { Mech = true, Snap = true, Body = true }
+-- `parent`: whose sub, open air and far versions it borrows; only the rest is its own.
+local function gun(weapon: string, prefix: string, case: number, parent: string?): Gun
+	local layers: { [string]: Bank } = {}
+	for _, layer in { "Mech", "Snap", "Body", "Sub", "Tail", "Mid", "Far" } do
+		local from = if parent and not CLOSE[layer] then parent else prefix
+		layers[layer] = bank(`{from}_{layer}`, if layer == "Body" then 4 else 3)
+	end
+	return { weapon = weapon, layers = layers, bolt = weapon == "K91Rifle", case = case }
+end
+Audio.GUNS = {
+	K91Rifle = gun("K91Rifle", "K91", 1),
+	P9Sidearm = gun("P9Sidearm", "P9", 1.5),
+	R4Carbine = gun("R4Carbine", "R4", 1.2),
+	ScrapPistol = gun("P9Sidearm", "ScrapPistol", 1.5, "P9"),
+	ScrapCarbine = gun("R4Carbine", "ScrapCarbine", 1.2, "R4"),
+} :: { [string]: Gun }
+
+-- A rifle case landing, by what's underfoot (Config/Effects surfaceOf).
+Audio.CASINGS = {
+	Concrete = bank("RifleCase_Concrete", 3),
+	Metal = bank("RifleCase_Metal", 3),
+	Wood = bank("RifleCase_Wood", 3),
+	Dirt = bank("RifleCase_Dirt", 3),
+} :: { [string]: Bank }
+
+Audio.GUN = table.freeze({
+	mid = 100, -- studs: the close version hands over to the mid one here
+	far = 500, -- and the mid one to the far
+	crossfade = 0.2, -- each handover's reach either side, as a share of its distance
+	-- how loud by distance: a shot carries across the map, as in Hunt: Showdown
+	loudness = {
+		{ at = 0, volume = 1 },
+		{ at = 12, volume = 1 },
+		{ at = 50, volume = 0.6 },
+		{ at = 100, volume = 0.4 },
+		{ at = 250, volume = 0.22 },
+		{ at = 500, volume = 0.12 },
+		{ at = 1000, volume = 0.05 },
+		{ at = 1200, volume = 0 },
+	},
+	soundSpeed = 1130, -- studs a second
+	delayFrom = 150, -- closer than this, a shot is heard as it's seen
+	pitch = 0.03, -- random spread either side, the same for all of a shot's layers
+	volume = 0.1, -- and how much quieter than full it may play (never louder)
+	ring = 0.8, -- how much of the report goes to the space's reverb (TAIL)
+	tail = table.freeze({ Enclosed = 0, Street = 0.6, Open = 1 }) :: { [string]: number },
+	-- one echo off the nearest wall this many studs from you
+	slap = table.freeze({ near = 10, reach = 35, volume = 0.22, voices = 2, high = -14, mid = -4 }), -- gains, dB
+	own = 10, -- voices for your own shots (slap.voices of them for slaps); with `world` and
+	world = 6, -- TAIL.pool, the 24 the game allows
+	-- seconds ahead every sound is scheduled: a little over the mixer's 1,024-sample block, so no
+	-- layer of a shot can miss the block the others start in
+	lead = 0.023,
+	-- which gives way first when full auto fills the voices: the action, then the open air
+	weight = table.freeze({
+		Mech = 0.25,
+		Tail = 0.35,
+		Snap = 0.5,
+		Sub = 0.6,
+		Body = 1,
+		Mid = 1,
+		Far = 1,
+		Casing = 0.02, -- under any shot, however far off
+	}) :: { [string]: number },
+	settle = 0.25, -- seconds a shot is heard before one as loud may take its voice
+	low = 2, -- the magazine is heard on this many last rounds
+	-- seconds a voice is kept for each layer: a little over its longest file
+	hold = table.freeze({
+		Mech = 0.2,
+		Snap = 0.1,
+		Body = 0.7,
+		Sub = 0.2,
+		Tail = 1.9,
+		Mid = 1.9,
+		Far = 2.6,
+		Casing = 0.8,
+	}) :: { [string]: number },
+	casing = table.freeze({
+		thrown = table.freeze({ BoltCycle = 0.22, BoltOpen = 0.18 }) :: { [string]: number },
+		fall = 0.42, -- seconds from thrown to landed, give or take `spread`
+		spread = 0.07,
+		volume = 0.45,
+		near = 6, -- full volume to here
+		reach = 45, -- studs to silence
+	}),
+})
 
 -- Melee (docs/references/melee-swings, SoundController/Blows): each weapon's own whoosh, and its own
 -- sound on a body, a head, wood, concrete and metal. SYNTH, from assets/audio/build_melee_audio.py:

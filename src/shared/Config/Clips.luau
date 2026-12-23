@@ -282,8 +282,7 @@ Clips.HOLSTER_TIME = table.freeze({
 -- the draw as the hand closes on the grip, the bolt as it's worked. Markers not
 -- here are silent: the cut (Strike; MeleeController starts each weapon's own whoosh ahead of it),
 -- the shot (Fire), the mask swap (Swap) and the crit's tell (Tell) sound on their
--- own events, and the reloads' MagOut, MagIn and Slap are carried by the whole recorded reload
--- (SoundController RELOADS) laid over the clip.
+-- own events, and a reload's MagOut, MagIn and the rest play the gun's own (HANDLED).
 Clips.MARKER_SOUNDS = table.freeze({
 	Grab = "Draw",
 	Seat = "Draw",
@@ -292,6 +291,14 @@ Clips.MARKER_SOUNDS = table.freeze({
 	BoltClose = "Bolt_Close",
 	BoltCycle = "Bolt_Cycle",
 } :: { [string]: string })
+
+-- The markers a gun's own handling sounds sit on (Config/Audio SOUNDS `<weapon>_<marker>`), in its
+-- reload and its jam clearing. Until they're all imported, the whole recorded reload
+-- (SoundController RELOADS) is laid over the clip instead.
+Clips.HANDLED = table.freeze({
+	P9Sidearm = table.freeze({ "MagOut", "MagIn", "SlideBack" }),
+	R4Carbine = table.freeze({ "MagOut", "MagIn", "BoltBack" }),
+} :: { [string]: { string } })
 
 -- Which of a weapon's event sounds its uploaded clips voice from their markers instead (Draw; Holster; Bolt: a bolt-action's bolt after the shot; Reload: the reload's steps). Only clips that carry the
 -- markers belong here, or the sound would go missing.
@@ -311,6 +318,12 @@ function Clips.clipNameOf(animationName: string): string?
 		return nil
 	end
 	return string.match(animationName, "_([%w]+)$")
+end
+
+-- Whose clip it is, from the same name: a weapon's id, or nil for the body's own.
+function Clips.weaponOf(animationName: string): string?
+	local set = string.match(animationName, `^{Clips.PREFIX}_(%w+)_%w+$`)
+	return if set and WEAPONS[set] then set else nil
 end
 
 -- Every clip's full name (AG_Clip_<set>_<clip>) by the asset number in its id.

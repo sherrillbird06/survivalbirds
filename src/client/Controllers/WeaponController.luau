@@ -2,11 +2,16 @@
 -- Local weapon handling: hotbar equip requests, the fire loop (spread, recoil,
 -- local raycast), reload, and predicted ammo that the server corrects through
 -- AmmoState. Which weapon is held comes from the server-set "Weapon" attribute
--- on the character, so the client never decides that on its own.
+-- on the character, so the client never decides that on its own. Each round also punches the view
+-- (CameraController.punch), rumbles a gamepad, and is stopped by anything between the muzzle and
+-- the aim point that the shoulder camera could see past (SHEET: GUNPLAY (TARKOV WEIGHT)).
+
+local HapticService = game:GetService("HapticService")
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Signal = require(ReplicatedStorage.Packages.Signal)
@@ -20,11 +25,13 @@ local GlassConfig = require(Shared.Config.Glass)
 local InputConfig = require(Shared.Config.Input)
 local Upkeep = require(Shared.Config.Upkeep)
 local Ballistics = require(Shared.Util.Ballistics)
+local GunFeel = require(Shared.Util.GunFeel)
 local SwingTiming = require(Shared.Util.SwingTiming)
 local CameraController = require(script.Parent.CameraController)
 local HitStopController = require(script.Parent.HitStopController)
 local InputController = require(script.Parent.InputController)
 local MovementController = require(script.Parent.MovementController)
+local ProfileController = require(script.Parent.ProfileController)
 local Notices = require(script.Parent.HudController.Notices)
 
 type WeaponDef = Weapons.WeaponDef
@@ -33,6 +40,10 @@ type Ammo = { mag: number, reserve: number, jammed: boolean?, condition: number?
 local RELOAD_TIMEOUT = 1.5 -- extra seconds before giving up on a reload the server never answered
 local FIRE_FACING_SECONDS = 1.2
 local SPRINT_BLOCK_SECONDS = 0.35
+-- How far past the muzzle a shot is checked for something the gun itself can't clear (a wall corner
+-- the shoulder camera sees around). Capped, so cover only partly in the way never eats a shot
+-- (gunplay-melee.md G3: about 7 m).
+local MUZZLE_CHECK = 23
 
 local player = Players.LocalPlayer
 local rng = Random.new()
@@ -181,7 +192,11 @@ local function setEquipped(weaponId: string?)
 			ammo[def.id] = { mag = 0, reserve = 0 } -- until the server's AmmoState for this draw arrives
 		end
 	end
-	CameraController.setAimEnabled(def ~= nil and not def.melee, if def then def.ads.fovScale else nil)
+	CameraController.setAimEnabled(
+		def ~= nil and not def.melee,
+		if def then def.ads.fovScale else nil,
+		if def then def.handling else nil
+	)
 	lastActivityAt = os.clock()
 	WeaponController.EquippedChanged:Fire(def)
 end
@@ -255,6 +270,58 @@ checkMagazine = function(def: WeaponDef)
 	WeaponController.Checked:Fire(def)
 end
 
+-- Where the gun in hand's muzzle is (its Muzzle attachment, Util/WeaponModel), if it has one.
+local function muzzlePosition(character: Model): Vector3?
+	local tool = character:FindFirstChildOfClass("Tool")
+	local handle = tool and tool:FindFirstChild("Handle")
+	local muzzle = handle and handle:FindFirstChild("Muzzle")
+	return if muzzle and muzzle:IsA("Attachment") then muzzle.WorldPosition else nil
+end
+
+-- A round's rumble on the gamepad in use, when the setting allows it: the motor for `seconds`,
+-- then the tail (a rifle's long shove), then off.
+local rumbleRun = 0
+local rumbling: { pad: Enum.UserInputType, motor: Enum.VibrationMotor }? = nil
+
+local function rumble(def: WeaponDef)
+	local shake = def.rumble
+	if shake == nil or not ProfileController.settings().vibration then
+		return
+	end
+	local pad = UserInputService:GetLastInputType()
+	if string.sub(pad.Name, 1, 7) ~= "Gamepad" then
+		return
+	end
+	local motor = if shake.large then Enum.VibrationMotor.Large else Enum.VibrationMotor.Small
+	if not HapticService:IsMotorSupported(pad, motor) then
+		return
+	end
+	rumbleRun += 1
+	local run = rumbleRun
+	local last = rumbling
+	if last and (last.pad ~= pad or last.motor ~= motor) then
+		HapticService:SetMotor(last.pad, last.motor, 0) -- the last round's motor would buzz on
+	end
+	rumbling = { pad = pad, motor = motor }
+	HapticService:SetMotor(pad, motor, shake.strength)
+	task.delay(shake.seconds, function()
+		if run ~= rumbleRun then
+			return -- the next round's rumble took over
+		end
+		local tail, tailSeconds = shake.tail, shake.tailSeconds
+		if tail and tailSeconds then
+			HapticService:SetMotor(pad, motor, tail)
+			task.delay(tailSeconds, function()
+				if run == rumbleRun then
+					HapticService:SetMotor(pad, motor, 0)
+				end
+			end)
+		else
+			HapticService:SetMotor(pad, motor, 0)
+		end
+	end)
+end
+
 local function fire(def: WeaponDef)
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
@@ -266,7 +333,7 @@ local function fire(def: WeaponDef)
 	-- Find what is under the crosshair, starting level with the eye so anything
 	-- between the shoulder camera and the character is ignored.
 	local eye = CameraController.getEyePosition()
-	local view = camera.CFrame
+	local view = CameraController.getAimCFrame() -- not the punched picture: the punch never moves the aim
 	local look = view.LookVector
 	local probeStart = view.Position + look * math.max(0, (eye - view.Position):Dot(look))
 	local probe = Workspace:Raycast(probeStart, look * def.range, shotParams)
@@ -291,6 +358,36 @@ local function fire(def: WeaponDef)
 		end
 	end
 	local endPoint = if result then result.Position else eye + direction * def.range
+	-- the gun must clear what the camera sees past: anything between the muzzle and the aim point,
+	-- close in, takes the round instead
+	local muzzle = if def.melee then nil else muzzlePosition(character)
+	if muzzle then
+		local toEnd = endPoint - muzzle
+		local reach = math.min(toEnd.Magnitude, MUZZLE_CHECK)
+		local blocked = if reach > 0.05
+			then Workspace:Raycast(muzzle, toEnd.Unit * reach, shotParams)
+			else nil
+		local struck = result and result.Instance
+		-- only cover blocks the round: a body the gun meets first is left to the eye's ray, or the
+		-- server's line-of-sight check would refuse it and a head hit could turn into a torso hit
+		local body = blocked and blocked.Instance:FindFirstAncestorWhichIsA("Model")
+		local isBody = body ~= nil
+			and (
+				body:FindFirstChildOfClass("Humanoid") ~= nil
+				or body:FindFirstChildOfClass("AnimationController") ~= nil
+			)
+		if
+			blocked
+			and not isBody
+			and blocked.Instance ~= struck
+			and (blocked.Position - endPoint).Magnitude > 0.5
+		then
+			result = blocked
+			endPoint = blocked.Position
+			local toWall = endPoint - eye
+			direction = if toWall.Magnitude > 1e-3 then toWall.Unit else direction
+		end
+	end
 
 	local current = ammo[def.id]
 	if not def.melee then
@@ -321,6 +418,13 @@ local function fire(def: WeaponDef)
 			math.rad(rng:NextNumber(-1, 1) * r.yaw + (r.drift or 0) * driftSide) * recoilScale,
 			r.keep
 		)
+		local punch = def.punch
+		if punch then
+			local scoped = def.ads.sight == "Scope"
+				and CameraController.getAimAlpha() > CameraController.FIRST_PERSON_THRESHOLD
+			CameraController.punch(punch, scoped)
+		end
+		rumble(def)
 	end
 	MovementController.holdAimFacing(FIRE_FACING_SECONDS)
 	lastActivityAt = os.clock()
@@ -395,6 +499,8 @@ local function step(dt: number)
 		return
 	end
 	local now = os.clock()
+	local breath, most = MovementController.getStamina()
+	CameraController.setStaminaShare(if most > 0 then breath / most else 1)
 	if MovementController.getState() == "Sprint" then
 		lastSprintAt = now
 	end
@@ -432,7 +538,7 @@ local function step(dt: number)
 			swing(def, now)
 		else
 			fire(def)
-			nextShotAt = now + 60 / def.rpm
+			nextShotAt = GunFeel.nextShot(nextShotAt, now, 60 / def.rpm)
 		end
 	end
 end
@@ -516,7 +622,76 @@ function WeaponController.init()
 	end)
 end
 
+-- Studio only, for the recoil captures: set the player's "QaFire" attribute to a round count (and
+-- "QaAim" true to aim first) and the held gun fires that many as fast as it can, trigger held for
+-- an automatic, pulled each time for the rest. Where each round ended up is written to "QaImpacts"
+-- ("x,y,z;x,y,z;..."), and "QaFire" goes back to 0 when it's done. Also measured: "QaAdsTime", the
+-- seconds from pressing aim to 95% aimed, and "QaPunch", the view punch's pitch (degrees) every
+-- frame for 0.4 s after the first round ("t:deg;...").
+local qaRunning = false
+local function startQaFire()
+	local wanted = player:GetAttribute("QaFire")
+	local def = equipped
+	if qaRunning or type(wanted) ~= "number" or wanted <= 0 or def == nil or def.melee then
+		return
+	end
+	qaRunning = true
+	local impacts: { string } = {}
+	local connection = WeaponController.Fired:Connect(function(_: WeaponDef, endPoint: Vector3)
+		table.insert(impacts, string.format("%.3f,%.3f,%.3f", endPoint.X, endPoint.Y, endPoint.Z))
+	end)
+	task.spawn(function()
+		if player:GetAttribute("QaAim") == true then
+			local pressedAt = os.clock()
+			InputController.press("Aim", true)
+			while CameraController.getAimAlpha() < 0.95 and os.clock() - pressedAt < 2 do
+				task.wait()
+			end
+			player:SetAttribute("QaAdsTime", os.clock() - pressedAt)
+			task.wait(0.6)
+		end
+		local camera = Workspace.CurrentCamera
+		local samples: { string } = {}
+		local firstAt: number? = nil
+		local sampler = RunService.RenderStepped:Connect(function()
+			if firstAt == nil and #impacts > 0 then
+				firstAt = os.clock()
+			end
+			if firstAt and camera and os.clock() - firstAt <= 0.4 then
+				local aimed = CameraController.getAimCFrame()
+				local seen = camera.CFrame
+				local up = math.deg(math.asin(seen.LookVector.Y) - math.asin(aimed.LookVector.Y))
+				table.insert(samples, string.format("%.4f:%.3f", os.clock() - firstAt, up))
+			end
+		end)
+		local deadline = os.clock() + 30
+		while #impacts < wanted and os.clock() < deadline and equipped == def do
+			InputController.press("Fire", true)
+			if def.fireMode == "Auto" then
+				task.wait()
+			else
+				task.wait(60 / def.rpm * 0.5)
+				InputController.press("Fire", false)
+				task.wait(60 / def.rpm * 0.5 + 0.02)
+			end
+		end
+		InputController.press("Fire", false)
+		connection:Disconnect()
+		task.wait(0.45)
+		sampler:Disconnect()
+		player:SetAttribute("QaPunch", table.concat(samples, ";"))
+		player:SetAttribute("QaImpacts", table.concat(impacts, ";"))
+		task.wait(0.5)
+		InputController.press("Aim", false)
+		qaRunning = false
+		player:SetAttribute("QaFire", 0)
+	end)
+end
+
 function WeaponController.start()
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal("QaFire"):Connect(startQaFire)
+	end
 	player.CharacterAdded:Connect(onCharacterAdded)
 	if player.Character then
 		task.spawn(onCharacterAdded, player.Character)

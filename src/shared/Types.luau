@@ -152,6 +152,8 @@ export type Settings = {
 	rightShoulder: boolean,
 	toggleAim: boolean,
 	toggleCrouch: boolean,
+	cameraShake: number, -- 0..1: the view punch, a shot's shake and other camera shake (never the aim)
+	vibration: boolean, -- gamepad rumble when firing
 }
 
 -- The places the world is split into (Config/Areas): the Undercroft hub and three surface areas.
@@ -321,8 +323,9 @@ export type TraderAction = {
 }
 
 -- Another combatant's shot (player or NPC), for tracers and impacts.
+-- Past Combat.SHOT_SIGHT_RANGE it's only heard: no shooter, no end point, and a rough origin.
 export type ShotReplication = {
-	shooter: Model,
+	shooter: Model?,
 	weaponId: string,
 	origin: Vector3,
 	endPoint: Vector3,

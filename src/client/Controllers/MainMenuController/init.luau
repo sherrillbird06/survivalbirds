@@ -52,9 +52,19 @@ local SETTING_LABELS: { [string]: string } = {
 	rightShoulder = "Right shoulder",
 	toggleAim = "Toggle aim",
 	toggleCrouch = "Toggle crouch",
+	cameraShake = "Camera shake",
+	vibration = "Vibration",
 }
-local SETTING_ORDER =
-	{ "mouseSensitivity", "aimSensitivity", "fieldOfView", "rightShoulder", "toggleAim", "toggleCrouch" }
+local SETTING_ORDER = {
+	"mouseSensitivity",
+	"aimSensitivity",
+	"fieldOfView",
+	"rightShoulder",
+	"toggleAim",
+	"toggleCrouch",
+	"cameraShake",
+	"vibration",
+}
 
 local player = Players.LocalPlayer
 
@@ -213,6 +223,7 @@ local function showOptions()
 			local value = current[key]
 			valueLabel.Text = if type(value) == "boolean"
 				then (if value then "ON" else "OFF")
+				elseif key == "cameraShake" then `{math.floor((value :: number) * 100 + 0.5)}%`
 				else string.format(if key == "fieldOfView" then "%d" else "%.1f", value :: number)
 		end
 		if rule.kind == "number" then
