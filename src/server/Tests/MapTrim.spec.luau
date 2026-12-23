@@ -37,6 +37,18 @@ return function(t: Spec.T)
 		map:Destroy()
 	end)
 
+	t.test("a live build that can't set RenderFidelity leaves the bushes to the bake", function()
+		local map = model(Instance.new("Folder"), "MapTrimSpec")
+		local leaf = mesh(model(map, "BushA"), "Leaf")
+		Build.fidelityWritable = false
+		local set = Build.lightenBushes(map)
+		Build.fidelityWritable = nil
+		t.equal(set, 0, "nothing set")
+		t.equal(leaf.RenderFidelity, Enum.RenderFidelity.Automatic, "the bush as it was")
+		t.equal(Build.canSetFidelity(), true, "the Edit DataModel can")
+		map:Destroy()
+	end)
+
 	t.test("a plain wrapper goes; its parts stay as they were, the mesh named after it", function()
 		local map = model(Instance.new("Folder"), "MapTrimSpec")
 		local district = Instance.new("Folder")

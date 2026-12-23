@@ -58,22 +58,42 @@ Build.INTERIORS = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
 -- the Suburbs first.
 Build.CLIENT_DRESSING = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
 
+-- RenderFidelity can only be set with plugin capability: the bake (scripts/studio/bake_map.luau) has
+-- it, a fresh Rojo build generating its map live does not, so there the trim leaves it to the bake.
+-- `fidelityWritable` caches the answer (a spec sets it to stand in for a live build).
+Build.fidelityWritable = nil :: boolean?
+
+function Build.canSetFidelity(): boolean
+	if Build.fidelityWritable == nil then
+		local probe = Instance.new("MeshPart")
+		Build.fidelityWritable = pcall(function()
+			probe.RenderFidelity = Enum.RenderFidelity.Performance
+		end)
+		probe:Destroy()
+	end
+	return Build.fidelityWritable == true
+end
+
 -- What CLAUDE.md's performance budget asks of a house's dressing: its foliage (ivy, the yard's
 -- bushes and ivy hedge) at RenderFidelity Performance, its furniture casting no shadow. Layout,
 -- colliders and every other mesh are left as they are. Returns how many foliage and furniture
 -- meshes it set.
 function Build.lightenHouse(house: Model): (number, number)
 	local foliage, furniture = 0, 0
+	local fidelity = Build.canSetFidelity()
 	for _, child in house:GetChildren() do
 		if child:IsA("MeshPart") then
 			if HouseInteriors.FOLIAGE[child.Name] then
+				if not fidelity then
+					continue
+				end
 				child.RenderFidelity = Enum.RenderFidelity.Performance
 				foliage += 1
 			elseif HouseInteriors.NAMES[child.Name] then
 				child.CastShadow = false
 				furniture += 1
 			end
-		elseif child:IsA("Model") and HouseInteriors.YARD_FOLIAGE[child.Name] then
+		elseif fidelity and child:IsA("Model") and HouseInteriors.YARD_FOLIAGE[child.Name] then
 			for _, part in child:GetDescendants() do
 				if part:IsA("MeshPart") then
 					part.RenderFidelity = Enum.RenderFidelity.Performance
@@ -121,6 +141,9 @@ Build.STREAM_RADIUS_DEFAULT = 640 -- default.project.json's StreamingTargetRadiu
 -- Performance. Returns how many meshes it set.
 function Build.lightenBushes(root: Instance): number
 	local set = 0
+	if not Build.canSetFidelity() then
+		return set
+	end
 	for i, descendant in root:GetDescendants() do
 		if descendant:IsA("Model") and HouseInteriors.BUSHES[descendant.Name] then
 			for _, part in descendant:GetDescendants() do

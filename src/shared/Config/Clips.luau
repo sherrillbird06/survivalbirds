@@ -48,7 +48,7 @@ Clips.PREFIX = "AG_Clip" -- Animation instances named this way own the regions C
 Clips.FADE_IN = 0.12
 Clips.FADE_OUT = 0.18
 Clips.FIRE_FADE = 0.04
-Clips.HIT_FADE = 0.06 -- a hit reaction and the guard's beats: in at once, so the blow reads on its frame
+Clips.HIT_FADE = 0.06 -- a hit reaction: in at once, so the blow reads on its frame
 Clips.PRIORITY = Enum.AnimationPriority.Action2
 
 local ARMS: { Region } = { "leftArm", "rightArm" }
