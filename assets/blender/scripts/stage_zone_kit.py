@@ -23,7 +23,7 @@ import numpy as np
 import render_zone_plot as plot
 import sheet_lib as S
 
-FILES = {"Halt_Platform": "halt/Halt_Platform", "Halt_Shelter": "halt/Halt_Shelter", "Halt_Track": "halt/Halt_Track", "Halt_Trim": "halt/Halt_Trim"}
+FILES = {"Halt_Platform": "halt/Halt_Platform", "Halt_Shelter": "halt/Halt_Shelter", "Halt_Track": "halt/Halt_Track", "Halt_Trim": "halt/Halt_Trim", "Halt_Low": "halt/Halt_Low", "Halt_Brick": "halt/Halt_Brick", "Halt_Tiled": "halt/Halt_Tiled", "Halt_Marks": "halt/Halt_Marks"}
 CHUNK = 180000  # characters; a StringValue holds 200,000
 PLOT = os.path.join(S.ROOT, "scripts", "studio", "build_zone_plot.luau")
 

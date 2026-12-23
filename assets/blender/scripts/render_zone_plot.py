@@ -52,7 +52,43 @@ def layout():
         ("Halt_Lamp_01", 20, EDGE + 13.4, 0, 0),
         ("Halt_KmPost_01", 34, -9.5, 0, 0),
     ]
-    return out
+    return out + rest()
+
+
+LOW = RAIL_HEAD + 0.7
+
+
+def rest():
+    """The other kind of halt, across the track and at the platform's end."""
+    out = [(f"Halt_Low_0{n}", -20 * n, -EDGE - 4, 0, 180) for n in (1, 2, 3)]
+    out += [("Halt_LowBack_01", -30, -EDGE - 12, 0, 180), ("Halt_LowRamp_01", -70, -EDGE - 4, 0, 180)]
+    out += [("Halt_DoorSteps_01", x, -EDGE - 0.05, LOW, 180) for x in (-25, -55)]
+    x, y = -31.3, -14.6  # the tiled shelter's front, looking at the track
+    half, deep, pier = 5.58, 5.4, 1.08
+    out += [
+        ("Shelter_Tile_Back_01", x, y - deep, LOW, 180),
+        ("Shelter_Tile_Side_01", x + half + pier, y, LOW, 180),
+        ("Shelter_Tile_Side_02", x - half, y, LOW, 180),
+        ("Shelter_Tile_Roof_01", x, y, LOW, 180),
+        ("Shelter_Bench_01", x, y - deep + 1.1, LOW, 180),
+    ]
+    x, back = 46, EDGE + 11  # the painted brick one, on the high platform
+    out += [
+        ("Shelter_Box_Side_01", x - 5.575, back - 2.77, HIGH, 0),
+        ("Shelter_Box_Side_02", x + 5.575, back - 2.77, HIGH, 0),
+        ("Shelter_Box_Back_01", x, back - 0.446, HIGH, 0),
+        ("Shelter_Box_Roof_01", x, back - 3.15, HIGH + 7.504, 0),
+        ("Shelter_Bench_02", x, back - 1.75, HIGH, 0),
+        ("Mark_Train_Ahead_01", x + 6.055, back - 2.77, HIGH + 4.6, 90),
+    ]
+    x, y = -86, 31
+    return out + [
+        ("Halt_Kassa_01", x, y, 0, 0),
+        ("Halt_KassaRoof_01", x, y, 0, 0),
+        ("Mark_Train_Ahead_02", x, y + 4.196, 5.6, 180),
+        ("Mark_Train_Right_02", x - 5.125, y, 5.4, -90),
+        ("Halt_Crossing_01", -90, 0, 0, 0),
+    ]
 
 
 def bulb_at():
@@ -120,7 +156,7 @@ def scene(night):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = os.path.join(S.ROOT, "assets", "blender")
     kit = {}
-    for file in ("Halt_Platform", "Halt_Shelter", "Halt_Track", "Halt_Trim"):
+    for file in ("Halt_Platform", "Halt_Shelter", "Halt_Track", "Halt_Trim", "Halt_Low", "Halt_Brick", "Halt_Tiled", "Halt_Marks"):
         with bpy.data.libraries.load(os.path.join(root, f"Zone_{file}.blend")) as (source, into):
             into.objects = list(source.objects)
         kit.update({o.name: o for o in into.objects if o and o.type == "MESH"})

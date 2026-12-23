@@ -22,17 +22,27 @@ local SITE = {
 	lines = {
 		{ kind = "Fence", from = Vector3.new(-70, 0, 17.4), to = Vector3.new(70, 0, 17.4), side = -1 },
 		{ kind = "Roof", from = Vector3.new(-70, 4.8, 5.3), to = Vector3.new(70, 4.8, 5.3), side = -1 },
-		-- the joint at the railing's foot, broken where the board and the shelter stand on it
-		{ kind = "Joint", from = Vector3.new(-70, 4.8, 15.9), to = Vector3.new(-9.5, 4.8, 15.9), side = 1 },
+		-- the joint at the railing's foot, broken where the board and the two shelters stand on it
+		{ kind = "Joint", from = Vector3.new(-70, 4.8, 15.9), to = Vector3.new(-53, 4.8, 15.9), side = 1 },
+		{ kind = "Joint", from = Vector3.new(-39, 4.8, 15.9), to = Vector3.new(-9.5, 4.8, 15.9), side = 1 },
 		{ kind = "Joint", from = Vector3.new(1.5, 4.8, 15.9), to = Vector3.new(14, 4.8, 15.9), side = 1 },
 		{ kind = "Joint", from = Vector3.new(30, 4.8, 15.9), to = Vector3.new(70, 4.8, 15.9), side = 1 },
-		{ kind = "Kerb", from = Vector3.new(-146, 0, -9), to = Vector3.new(146, 0, -9), side = 1 }, -- clear of the ballast, which ends at 8
+		-- clear of the ballast, which ends at 8, and round the back of the low platform
+		{ kind = "Kerb", from = Vector3.new(-146, 0, -9), to = Vector3.new(9.5, 0, -9), side = 1 },
+		{ kind = "Kerb", from = Vector3.new(97, 0, -9), to = Vector3.new(146, 0, -9), side = 1 },
+		{ kind = "Fence", from = Vector3.new(10, 0, -13.4), to = Vector3.new(19.6, 0, -13.4), side = 1 },
+		{ kind = "Fence", from = Vector3.new(40.4, 0, -13.4), to = Vector3.new(76, 0, -13.4), side = 1 },
+		{ kind = "Fence", from = Vector3.new(19.6, 0, -21.4), to = Vector3.new(40.4, 0, -21.4), side = 1 },
+		{ kind = "Fence", from = Vector3.new(80.4, 0, 35.8), to = Vector3.new(91.6, 0, 35.8), side = -1 }, -- behind the ticket office
 	},
 	paths = { -- from the steps out to the road
 		{ from = Vector2.new(84, 11), to = Vector2.new(104, 30), half = 2 },
 		{ from = Vector2.new(104, 30), to = Vector2.new(112, 146), half = 2 },
 		{ from = Vector2.new(-84, 11), to = Vector2.new(-98, 34), half = 1.5 },
 		{ from = Vector2.new(-98, 34), to = Vector2.new(-146, 60), half = 1.5 },
+		{ from = Vector2.new(95, 21), to = Vector2.new(88, 25), half = 2 }, -- to the ticket office
+		{ from = Vector2.new(85, 12), to = Vector2.new(90, 7), half = 2 }, -- to the crossing and the ramp
+		{ from = Vector2.new(90, -7), to = Vector2.new(78, -9), half = 2 },
 	},
 }
 

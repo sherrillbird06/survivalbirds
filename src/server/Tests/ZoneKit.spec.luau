@@ -29,12 +29,26 @@ return function(t: Spec.T)
 	t.test("nothing solid is left without a collider", function()
 		for name in Config.PIECES do
 			local solid = ZoneKit.collides(name) or Config.COLLIDERS[name] ~= nil
-			t.equal(solid, name ~= "Halt_Lamp_Bulb", name) -- nobody reaches the bulb
+			local loose = name == "Halt_Lamp_Bulb" or Config.CUT[Config.PIECES[name].sheet] == true
+			t.equal(solid, not loose, name) -- nobody reaches the bulb, and paint is only paint
+		end
+	end)
+	t.test("every collider lies on its own piece", function()
+		for name, boxes in Config.COLLIDERS do
+			local piece = Config.PIECES[name]
+			for i, box in boxes do
+				local over = (box.at - piece.middle):Abs() + box.size / 2 - piece.size / 2
+				local worst = math.max(over.X, over.Z)
+				t.truthy(worst < 0.35, `{name} box {i} sticks out {worst}`)
+			end
 		end
 	end)
 	t.test("the stair rail follows its slope; steps are exact; the rest are boxes", function()
 		t.equal(ZoneKit.fidelity("Halt_StairRail_01"), Enum.CollisionFidelity.Hull)
+		t.equal(ZoneKit.fidelity("Halt_LowRamp_01"), Enum.CollisionFidelity.Hull) -- as a box it is a ledge
 		t.equal(ZoneKit.fidelity("Halt_Steps_01"), Enum.CollisionFidelity.PreciseConvexDecomposition)
+		t.equal(ZoneKit.fidelity("Shelter_Tile_Side_01"), Enum.CollisionFidelity.PreciseConvexDecomposition)
+		t.equal(ZoneKit.fidelity("Shelter_Tile_Side_02"), Enum.CollisionFidelity.PreciseConvexDecomposition)
 		t.equal(ZoneKit.fidelity("Shelter_Wall_01"), Enum.CollisionFidelity.Box)
 	end)
 	t.test("a railing stops a player but not a shot", function()
@@ -213,6 +227,83 @@ return function(t: Spec.T)
 		local risers = math.ceil((track.doorSill - track.platformLow) / track.doorStep)
 		t.equal(risers, 5, "door steps down to a low platform")
 	end)
+	t.test("the low platform is 0.7 over the rail, and its door steps end a step under the sill", function()
+		local track = Config.TRACK
+		local kit = Instance.new("Folder")
+		for _, name in { "Halt_Low_01", "Halt_DoorSteps_01" } do
+			local piece = Instance.new("MeshPart")
+			piece.Name = name
+			piece.Size = Config.PIECES[name].size
+			piece.Parent = kit
+			ZoneKit.dress(piece, Content.none)
+		end
+		-- as they stand in a zone: the platform's edge and the steps' high end both face the track at z = 0
+		local platform =
+			ZoneKit.place(kit, "Halt_Low_01", CFrame.new(ALOFT + Vector3.new(0, 0, track.platformEdge + 4)))
+		local low = track.railHead + track.platformLow
+		local steps = ZoneKit.place(
+			kit,
+			"Halt_DoorSteps_01",
+			CFrame.new(ALOFT + Vector3.new(0, low, track.platformEdge + 0.05))
+		)
+		platform.Parent, steps.Parent = workspace, workspace
+		local params = RaycastParams.new()
+		params.RespectCanCollide = true
+		local function height(x: number, z: number): number
+			local hit = workspace:Raycast(ALOFT + Vector3.new(x, 9, z), Vector3.new(0, -9, 0), params)
+			return if hit then hit.Position.Y - ALOFT.Y else -1
+		end
+		local deck = height(6, track.platformEdge + 0.5)
+		local rises: { number } = {}
+		local last = deck
+		for i = 1, 4 do
+			local here = height(0, track.platformEdge + 0.05 + 3.6 - (i - 0.5) * 0.9)
+			table.insert(rises, here - last)
+			last = here
+		end
+		table.insert(rises, track.railHead + track.doorSill - last)
+		platform:Destroy()
+		steps:Destroy()
+		kit:Destroy()
+		t.near(deck, low, 0.005)
+		for i, rise in rises do
+			t.truthy(rise > 0.6 and rise <= track.doorStep, `step {i} rises {rise}`)
+		end
+	end)
+	t.test("the crossing lies level with the rails and leaves the wheels their gap", function()
+		local track = Config.TRACK
+		for _, name in { "Halt_Crossing_01", "Halt_Crossing_02" } do
+			for _, box in Config.COLLIDERS[name] do
+				local top, near, far =
+					box.at.Y + box.size.Y / 2,
+					math.abs(box.at.Z) - box.size.Z / 2,
+					math.abs(box.at.Z) + box.size.Z / 2
+				t.truthy(top <= track.railHead, `{name} stands over the rail`)
+				if box.at.Z == 0 then
+					t.truthy(track.gauge / 2 - far >= 0.3, "room for a flange inside each rail")
+				else
+					t.truthy(near >= track.gauge / 2 + 0.25, "outside the rail's head")
+				end
+			end
+			local piece = Config.PIECES[name]
+			t.truthy(
+				piece.middle.Y + piece.size.Y / 2 <= track.railHead + 0.06,
+				`{name}: a plank stands proud`
+			)
+		end
+	end)
+	t.test("painted marks blend at their edges and never stop anything", function()
+		local mark = Instance.new("MeshPart")
+		mark.Name = "Mark_Train_Right_01"
+		local skin = Instance.new("SurfaceAppearance")
+		skin.Parent = mark
+		ZoneKit.dress(mark, Content.none)
+		t.equal(skin.AlphaMode, Enum.AlphaMode.Transparency)
+		t.truthy(mark.Transparency > 0 and mark.Transparency < 0.05)
+		t.equal(mark.CanCollide, false)
+		t.equal(mark.CastShadow, false)
+		mark:Destroy()
+	end)
 	t.test("a piece with stand-in boxes never collides itself", function()
 		for name in Config.COLLIDERS do
 			t.equal(ZoneKit.collides(name), false, name)
@@ -250,6 +341,13 @@ return function(t: Spec.T)
 		t.near(box.Position.Y, 11, 1e-3)
 		t.equal(box.CanCollide, true)
 		t.equal(box.Transparency, 1)
+		local side = Config.COLLIDERS.Halt_Lamp_01[3] -- the battery's box, off the turning axis
+		local want = (CFrame.new(50, 2, 30) * CFrame.Angles(0, 1, 0)):PointToWorldSpace(side.at)
+		local found = false
+		for _, child in put:GetChildren() do
+			found = found or child:IsA("BasePart") and (child.Position - want).Magnitude < 1e-3
+		end
+		t.truthy(found, "the battery's box turned with the lamp")
 		put:Destroy()
 		kit:Destroy()
 	end)

@@ -2,7 +2,8 @@
 -- the 15 images in the Asset Manager under their file names, and the five FBX files with the 3D Importer
 -- at 1 stud a unit. Gives every piece its sheet's shared skin, checks its size, and keeps the kit in
 -- ServerStorage.ZonePlantKit. Safe to run again: a piece imported since replaces the one in the kit.
--- Asset Manager names belong to one experience: IDS wins over them, so fill it in for any other.
+-- Asset Manager names belong to one experience: IDS wins over them, so fill it in for any other. A
+-- local test place belongs to none: there IDS is a must.
 
 local IDS: { [string]: number } = {}
 
@@ -11,6 +12,11 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Pieces = require(Shared.Config.ZonePlantPieces)
 local ZonePlants = require(Shared.Util.ZonePlants)
+
+assert(
+	game.PlaceId ~= 0 or next(IDS),
+	"a local place can't see the Asset Manager's names: fill in IDS (image name = its asset id) first"
+)
 
 local used: { [string]: string } = {} -- uri -> the map's name
 local function image(name: string): Content
@@ -46,6 +52,10 @@ kit.Parent = ServerStorage
 local problems = {}
 for name, piece in Pieces do
 	local old, new = kit:FindFirstChild(name), arrived[name]
+	if new and (new.Size - piece.size).Magnitude > 0.05 then
+		table.insert(problems, `{name}: {new.Size}, should be {piece.size}; not taken`)
+		new = nil -- the one already in the kit stays
+	end
 	if old and new then
 		old:Destroy()
 	end
@@ -53,9 +63,6 @@ for name, piece in Pieces do
 	if not part then
 		table.insert(problems, `{name}: not imported`)
 		continue
-	end
-	if (part.Size - piece.size).Magnitude > 0.05 then
-		table.insert(problems, `{name}: {part.Size}, should be {piece.size}`)
 	end
 	part:ClearAllChildren()
 	local skin = Instance.new("SurfaceAppearance")

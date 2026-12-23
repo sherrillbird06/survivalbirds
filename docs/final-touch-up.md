@@ -58,3 +58,19 @@ Left over:
   break the asphalt up; check after the import.
 - `rbxgameasset://Images/<name>` in `setup_zone_kit.luau` is untested until the images are imported. If it
   fails, fill in IDS.
+
+## O0, rest of the zone kit (2026-12-22)
+
+- **Frame time: 60 fps is not met on the build laptop** (Radeon 840M, Studio at quality 21, another Studio
+  in play): median 35 ms with everything, 17 ms with the halt but no plants, 17 ms with neither, 20 ms at
+  quality 10. The cost is the plants. Trees alone 22 ms, weeds and saplings alone 30 ms, plant shadows
+  about 1 ms. Measure on a mid-range PC before spreading them.
+- **A bevel whose stored normal points away from its own face is lit by a sun behind the wall**: bright
+  lines along joints. `part_lib.square_up` corrects it on every part. Look there first for such lines.
+- Two parts with one name share one stored bake, and the second overwrites the first. `build_halt.part`
+  now refuses a name that is taken.
+- A shot at the ticket office's door or window marks the flat collider, up to half a stud in front.
+- The door steps' handrail has no collider. The crossing's colliders are small steps (0.31 at most).
+- White wall marks are for painted or dark walls; on pale brick use the black ones.
+- Models in the plot don't set `LevelOfDetail`; set SLIM when a zone is built from the kit.
+- The plot's ground preview leaves a few untextured cells on the ballast. The terrain itself is whole.

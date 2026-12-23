@@ -455,6 +455,30 @@ local ZonePlantPieces: { [string]: Piece } = {
 		size = Vector3.new(20.5010, 51.0758, 23.4152),
 		triangles = 2696,
 	},
+	Tree_Birch_03 = {
+		sheet = "Trees",
+		middle = Vector3.new(-2.1246, 19.7127, -1.9397),
+		size = Vector3.new(26.3775, 41.9173, 26.8682),
+		triangles = 15260,
+	},
+	Tree_Birch_03_Far = {
+		sheet = "Trees",
+		middle = Vector3.new(-2.6626, 19.7392, -2.6593),
+		size = Vector3.new(24.9983, 41.9704, 27.2148),
+		triangles = 2604,
+	},
+	Tree_Birch_04 = {
+		sheet = "Trees",
+		middle = Vector3.new(-0.8389, 27.1740, -1.9743),
+		size = Vector3.new(28.6554, 56.7985, 29.9578),
+		triangles = 15572,
+	},
+	Tree_Birch_04_Far = {
+		sheet = "Trees",
+		middle = Vector3.new(-2.0238, 27.0275, -1.2041),
+		size = Vector3.new(27.4236, 56.5054, 24.6181),
+		triangles = 2640,
+	},
 	Tree_Lime_01 = {
 		sheet = "Broadleaf",
 		middle = Vector3.new(0.6083, 30.6797, 3.1836),
@@ -478,6 +502,30 @@ local ZonePlantPieces: { [string]: Piece } = {
 		middle = Vector3.new(1.6630, 30.7664, -2.0494),
 		size = Vector3.new(57.4162, 64.2567, 57.2994),
 		triangles = 2174,
+	},
+	Tree_Lime_03 = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(2.7459, 30.9416, -3.2959),
+		size = Vector3.new(52.3628, 64.4404, 57.5347),
+		triangles = 13128,
+	},
+	Tree_Lime_03_Far = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(1.8995, 30.7585, -3.0086),
+		size = Vector3.new(54.9397, 64.0481, 59.9310),
+		triangles = 2148,
+	},
+	Tree_Lime_04 = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(-3.1163, 31.3051, -3.0490),
+		size = Vector3.new(55.3071, 65.4412, 59.9222),
+		triangles = 13084,
+	},
+	Tree_Lime_04_Far = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(-2.1444, 31.8674, -3.8335),
+		size = Vector3.new(54.2036, 66.5658, 59.3097),
+		triangles = 2122,
 	},
 	Tree_Pine_01 = {
 		sheet = "Trees",
@@ -503,6 +551,30 @@ local ZonePlantPieces: { [string]: Piece } = {
 		size = Vector3.new(23.2266, 59.2650, 20.1695),
 		triangles = 1114,
 	},
+	Tree_Pine_03 = {
+		sheet = "Trees",
+		middle = Vector3.new(-2.0340, 22.5363, -1.2925),
+		size = Vector3.new(17.9864, 47.6818, 20.1210),
+		triangles = 9428,
+	},
+	Tree_Pine_03_Far = {
+		sheet = "Trees",
+		middle = Vector3.new(-1.8624, 23.2363, -0.5470),
+		size = Vector3.new(18.8541, 49.0819, 20.8320),
+		triangles = 1158,
+	},
+	Tree_Pine_04 = {
+		sheet = "Trees",
+		middle = Vector3.new(1.5162, 30.4544, 0.0610),
+		size = Vector3.new(24.3086, 63.4334, 26.0402),
+		triangles = 9540,
+	},
+	Tree_Pine_04_Far = {
+		sheet = "Trees",
+		middle = Vector3.new(2.4276, 31.6665, 0.6392),
+		size = Vector3.new(26.1730, 65.8577, 25.6980),
+		triangles = 1158,
+	},
 	Tree_Poplar_01 = {
 		sheet = "Broadleaf",
 		middle = Vector3.new(3.8041, 40.1439, 3.2757),
@@ -526,6 +598,30 @@ local ZonePlantPieces: { [string]: Piece } = {
 		middle = Vector3.new(3.6374, 39.0049, -3.9272),
 		size = Vector3.new(49.1314, 80.7946, 50.0563),
 		triangles = 2208,
+	},
+	Tree_Poplar_03 = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(0.1855, 38.4950, 1.6793),
+		size = Vector3.new(52.4122, 79.7406, 49.7294),
+		triangles = 13276,
+	},
+	Tree_Poplar_03_Far = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(0.0776, 37.9175, 1.2087),
+		size = Vector3.new(49.3988, 78.5856, 47.6957),
+		triangles = 2162,
+	},
+	Tree_Poplar_04 = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(5.9828, 39.1951, -0.9671),
+		size = Vector3.new(51.4837, 80.9521, 49.6024),
+		triangles = 13540,
+	},
+	Tree_Poplar_04_Far = {
+		sheet = "Broadleaf",
+		middle = Vector3.new(7.1048, 38.3799, -1.0405),
+		size = Vector3.new(49.8562, 79.3216, 48.3644),
+		triangles = 2190,
 	},
 	WeedLine_4_01 = {
 		sheet = "Stalks",
@@ -587,6 +683,18 @@ local ZonePlantPieces: { [string]: Piece } = {
 		size = Vector3.new(4.8660, 5.9775, 4.0275),
 		triangles = 172,
 	},
+	Weed_Burdock_04 = {
+		sheet = "Weeds",
+		middle = Vector3.new(-0.2052, 2.0763, 0.0203),
+		size = Vector3.new(4.4470, 5.3216, 4.5082),
+		triangles = 4064,
+	},
+	Weed_Burdock_04_Far = {
+		sheet = "Weeds",
+		middle = Vector3.new(-0.1382, 2.0723, 0.0183),
+		size = Vector3.new(5.0984, 5.7509, 4.4313),
+		triangles = 532,
+	},
 	Weed_Goldenrod_01 = {
 		sheet = "Stalks",
 		middle = Vector3.new(-0.2779, 2.5726, -0.1201),
@@ -622,6 +730,18 @@ local ZonePlantPieces: { [string]: Piece } = {
 		middle = Vector3.new(-0.3235, 1.4457, 0.3722),
 		size = Vector3.new(2.8378, 5.2890, 2.8826),
 		triangles = 228,
+	},
+	Weed_Goldenrod_04 = {
+		sheet = "Stalks",
+		middle = Vector3.new(0.2571, 2.1056, 0.5024),
+		size = Vector3.new(4.4891, 5.5488, 4.5862),
+		triangles = 1864,
+	},
+	Weed_Goldenrod_04_Far = {
+		sheet = "Stalks",
+		middle = Vector3.new(0.4405, 1.9485, 0.5239),
+		size = Vector3.new(5.0412, 5.9271, 4.8763),
+		triangles = 336,
 	},
 	Weed_Mugwort_01 = {
 		sheet = "Stalks",
@@ -659,6 +779,18 @@ local ZonePlantPieces: { [string]: Piece } = {
 		size = Vector3.new(3.1401, 4.3579, 4.1700),
 		triangles = 226,
 	},
+	Weed_Mugwort_04 = {
+		sheet = "Stalks",
+		middle = Vector3.new(0.0069, 1.8951, -0.0063),
+		size = Vector3.new(3.7338, 4.9239, 3.5955),
+		triangles = 1976,
+	},
+	Weed_Mugwort_04_Far = {
+		sheet = "Stalks",
+		middle = Vector3.new(0.1233, 1.7337, -0.0490),
+		size = Vector3.new(4.9549, 5.3574, 4.5184),
+		triangles = 332,
+	},
 	Weed_Nettle_01 = {
 		sheet = "Weeds",
 		middle = Vector3.new(0.0560, 2.3437, 0.0379),
@@ -695,6 +827,18 @@ local ZonePlantPieces: { [string]: Piece } = {
 		size = Vector3.new(4.8451, 4.0713, 5.5617),
 		triangles = 440,
 	},
+	Weed_Nettle_04 = {
+		sheet = "Weeds",
+		middle = Vector3.new(0.1898, 2.1292, 0.0826),
+		size = Vector3.new(4.8349, 4.8611, 4.4653),
+		triangles = 2448,
+	},
+	Weed_Nettle_04_Far = {
+		sheet = "Weeds",
+		middle = Vector3.new(-0.2063, 2.1471, 0.0239),
+		size = Vector3.new(6.8278, 4.9714, 6.5374),
+		triangles = 660,
+	},
 	Weed_OatGrass_01 = {
 		sheet = "Weeds",
 		middle = Vector3.new(-0.0288, 1.7878, 0.2234),
@@ -730,6 +874,18 @@ local ZonePlantPieces: { [string]: Piece } = {
 		middle = Vector3.new(-0.6520, 1.7050, -0.2760),
 		size = Vector3.new(5.4137, 5.2247, 6.2769),
 		triangles = 200,
+	},
+	Weed_OatGrass_04 = {
+		sheet = "Weeds",
+		middle = Vector3.new(-0.2762, 1.9939, 0.1208),
+		size = Vector3.new(7.2893, 5.7044, 6.9253),
+		triangles = 4076,
+	},
+	Weed_OatGrass_04_Far = {
+		sheet = "Weeds",
+		middle = Vector3.new(-0.6505, 1.7592, 0.0126),
+		size = Vector3.new(6.8832, 5.7059, 6.4990),
+		triangles = 508,
 	},
 }
 

@@ -102,6 +102,29 @@ local LAYOUT = { -- piece, x, y, z, degrees
 	{ "Halt_Board_01", -4.000, 4.800, 15.650, 0 },
 	{ "Halt_Lamp_01", -20.000, 0.000, 18.450, 0 },
 	{ "Halt_KmPost_01", -34.000, 0.000, -9.500, 0 },
+	{ "Halt_Low_01", 20.000, 0.000, -9.050, 180 },
+	{ "Halt_Low_02", 40.000, 0.000, -9.050, 180 },
+	{ "Halt_Low_03", 60.000, 0.000, -9.050, 180 },
+	{ "Halt_LowBack_01", 30.000, 0.000, -17.050, 180 },
+	{ "Halt_LowRamp_01", 70.000, 0.000, -9.050, 180 },
+	{ "Halt_DoorSteps_01", 25.000, 1.600, -5.100, 180 },
+	{ "Halt_DoorSteps_01", 55.000, 1.600, -5.100, 180 },
+	{ "Shelter_Tile_Back_01", 31.300, 1.600, -20.000, 180 },
+	{ "Shelter_Tile_Side_01", 24.640, 1.600, -14.600, 180 },
+	{ "Shelter_Tile_Side_02", 36.880, 1.600, -14.600, 180 },
+	{ "Shelter_Tile_Roof_01", 31.300, 1.600, -14.600, 180 },
+	{ "Shelter_Bench_01", 31.300, 1.600, -18.900, 180 },
+	{ "Shelter_Box_Side_01", -40.425, 4.800, 13.280, 0 },
+	{ "Shelter_Box_Side_02", -51.575, 4.800, 13.280, 0 },
+	{ "Shelter_Box_Back_01", -46.000, 4.800, 15.604, 0 },
+	{ "Shelter_Box_Roof_01", -46.000, 12.304, 12.900, 0 },
+	{ "Shelter_Bench_02", -46.000, 4.800, 14.300, 0 },
+	{ "Mark_Train_Ahead_01", -52.055, 9.400, 13.280, 90 },
+	{ "Halt_Kassa_01", 86.000, 0.000, 31.000, 0 },
+	{ "Halt_KassaRoof_01", 86.000, 0.000, 31.000, 0 },
+	{ "Mark_Train_Ahead_02", 86.000, 5.600, 35.196, 180 },
+	{ "Mark_Train_Right_02", 91.125, 5.400, 31.000, 270 },
+	{ "Halt_Crossing_01", 90.000, 0.000, 0.000, 0 },
 	{ "Halt_Lamp_Bulb", -20.000, 16.800, 15.250, 0 },
 }
 -- </generated>
@@ -124,6 +147,9 @@ local WALKED = {
 	{ Vector2.new(104, 30), Vector2.new(112, 152) },
 	{ Vector2.new(-84, 11), Vector2.new(-98, 34) },
 	{ Vector2.new(-98, 34), Vector2.new(-152, 63) },
+	{ Vector2.new(95, 21), Vector2.new(88, 25) }, -- to the ticket office
+	{ Vector2.new(85, 12), Vector2.new(90, 7) }, -- to the crossing, over it, and up the ramp
+	{ Vector2.new(90, -7), Vector2.new(78, -9) },
 }
 local function walked(x: number, z: number): boolean
 	local spot = Vector2.new(x, z)
@@ -303,6 +329,9 @@ if kit:GetAttribute("Staged") then
 end
 plot.Parent = workspace
 
-local deck = workspace:Raycast(Vector3.new(42.5, 7, 8), Vector3.new(0, -7, 0)) -- what feet land on
-local top = if deck then deck.Position.Y else -1
-return `{#plot:GetChildren()} parts; deck {string.format("%.2f", top)}, {string.format("%.2f", top - 0.9)} above the rail head`
+local function deck(x: number, z: number): string -- what feet land on
+	local hit = workspace:Raycast(Vector3.new(x, 7, z), Vector3.new(0, -7, 0))
+	local top = if hit then hit.Position.Y else -1
+	return string.format("%.2f, %.2f above the rail head", top, top - 0.9)
+end
+return `{#plot:GetChildren()} parts; high deck {deck(42.5, 8)}; low deck {deck(42.5, -7)}`

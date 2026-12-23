@@ -59,15 +59,15 @@ ZonePlants.LITTER_CELL = 13 -- dead leaves lying in the open, under trees
 
 ZonePlants.KINDS = table.freeze({
 	Nettle = {
-		pieces = { Weed_Nettle_01 = 3, Weed_Nettle_02 = 2, Weed_Nettle_03 = 3 },
+		pieces = { Weed_Nettle_01 = 3, Weed_Nettle_02 = 2, Weed_Nettle_03 = 3, Weed_Nettle_04 = 2 },
 		scale = { 0.7, 1.05 },
 	},
 	Burdock = {
-		pieces = { Weed_Burdock_01 = 2, Weed_Burdock_02 = 3, Weed_Burdock_03 = 3 },
+		pieces = { Weed_Burdock_01 = 2, Weed_Burdock_02 = 3, Weed_Burdock_03 = 3, Weed_Burdock_04 = 1 },
 		scale = { 0.6, 1.1 },
 	},
 	OatGrass = {
-		pieces = { Weed_OatGrass_01 = 2, Weed_OatGrass_02 = 3, Weed_OatGrass_03 = 4 },
+		pieces = { Weed_OatGrass_01 = 2, Weed_OatGrass_02 = 3, Weed_OatGrass_03 = 4, Weed_OatGrass_04 = 2 },
 		scale = { 0.6, 1.1 },
 	},
 	LowGrass = {
@@ -75,11 +75,16 @@ ZonePlants.KINDS = table.freeze({
 		scale = { 0.28, 0.58 },
 	},
 	Mugwort = {
-		pieces = { Weed_Mugwort_01 = 3, Weed_Mugwort_02 = 1, Weed_Mugwort_03 = 3 },
+		pieces = { Weed_Mugwort_01 = 3, Weed_Mugwort_02 = 1, Weed_Mugwort_03 = 3, Weed_Mugwort_04 = 3 },
 		scale = { 0.7, 1.05 },
 	},
 	Goldenrod = {
-		pieces = { Weed_Goldenrod_01 = 3, Weed_Goldenrod_02 = 2, Weed_Goldenrod_03 = 3 },
+		pieces = {
+			Weed_Goldenrod_01 = 3,
+			Weed_Goldenrod_02 = 2,
+			Weed_Goldenrod_03 = 3,
+			Weed_Goldenrod_04 = 3,
+		},
 		scale = { 0.65, 1.0 },
 	},
 	Birch = {
@@ -130,10 +135,22 @@ ZonePlants.KINDS = table.freeze({
 		},
 		scale = { 0.8, 1.15 },
 	},
-	OldBirch = { pieces = { Tree_Birch_01 = 1, Tree_Birch_02 = 1 }, scale = { 0.85, 1.08 } },
-	OldPine = { pieces = { Tree_Pine_01 = 1, Tree_Pine_02 = 1 }, scale = { 0.85, 1.08 } },
-	OldLime = { pieces = { Tree_Lime_01 = 1, Tree_Lime_02 = 1 }, scale = { 0.8, 1.05 } },
-	OldPoplar = { pieces = { Tree_Poplar_01 = 1, Tree_Poplar_02 = 1 }, scale = { 0.8, 1.05 } },
+	OldBirch = {
+		pieces = { Tree_Birch_01 = 1, Tree_Birch_02 = 1, Tree_Birch_03 = 1, Tree_Birch_04 = 1 },
+		scale = { 0.85, 1.08 },
+	},
+	OldPine = {
+		pieces = { Tree_Pine_01 = 1, Tree_Pine_02 = 1, Tree_Pine_03 = 1, Tree_Pine_04 = 1 },
+		scale = { 0.85, 1.08 },
+	},
+	OldLime = {
+		pieces = { Tree_Lime_01 = 1, Tree_Lime_02 = 1, Tree_Lime_03 = 1, Tree_Lime_04 = 1 },
+		scale = { 0.8, 1.05 },
+	},
+	OldPoplar = {
+		pieces = { Tree_Poplar_01 = 1, Tree_Poplar_02 = 1, Tree_Poplar_03 = 1, Tree_Poplar_04 = 1 },
+		scale = { 0.8, 1.05 },
+	},
 } :: { [string]: Kind })
 
 -- Which weeds a ground suits: nettle and burdock where it is rich, mugwort and goldenrod on rubble and

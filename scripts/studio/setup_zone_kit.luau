@@ -1,9 +1,10 @@
 -- Studio step (Edit DataModel), once the owner has imported the zone kit (assets/export/Zone_Kit):
--- the images in the Asset Manager under their file names, and the four FBX files with the 3D
+-- the images in the Asset Manager under their file names, and the eight halt FBX files with the 3D
 -- Importer at 1 stud a unit. Makes the 24 ground MaterialVariants, gives every kit piece its shared
 -- skin, checks each piece's size, moves the kit to ServerStorage.ZoneKit and sets the terrain slots.
 -- Safe to run again: a piece imported since replaces the one in the kit. It leaves the water alone.
--- Asset Manager names belong to one experience: IDS wins over them, so fill it in for any other.
+-- Asset Manager names belong to one experience: IDS wins over them, so fill it in for any other. A
+-- local test place, which build_zone_plot.luau asks for, belongs to none: there IDS is a must.
 -- To reach a release, the result has to go in the repo: save ServerStorage.ZoneKit as
 -- assets/roblox/ZoneKit.rbxm and give the variants to default.project.json with their image ids.
 
@@ -19,6 +20,11 @@ local Palette = require(Shared.Util.TerrainPalette)
 local ZoneKit = require(Shared.Util.ZoneKit)
 require(game:GetService("ServerScriptService").Server.Util.CollisionGroups) -- so "Railing" exists when a piece is given it
 
+assert(
+	game.PlaceId ~= 0 or next(IDS),
+	"a local place can't see the Asset Manager's names: fill in IDS (image name = its asset id) first"
+)
+
 local used: { [string]: string } = {} -- uri -> the map's name
 local function image(name: string): Content
 	local id = IDS[name]
@@ -33,9 +39,12 @@ local function imported(name: string): MeshPart?
 		if child.Name == "Map" or child.Name == "ZonePlot" or child:IsA("Terrain") then
 			continue
 		end
-		local part = if child.Name == name then child else child:FindFirstChild(name)
-		if part and part:IsA("MeshPart") and not part:GetAttribute("ZoneKit") then
-			return part
+		local parts = child:GetDescendants()
+		table.insert(parts, child)
+		for _, part in parts do
+			if part.Name == name and part:IsA("MeshPart") and not part:GetAttribute("ZoneKit") then
+				return part
+			end
 		end
 	end
 	return nil
@@ -73,6 +82,10 @@ for _, old in kit:GetChildren() do
 end
 for name, piece in Kit.PIECES do
 	local old, new = kit:FindFirstChild(name), imported(name)
+	if new and (new.Size - piece.size).Magnitude > 0.05 then
+		table.insert(problems, `{name}: {new.Size}, should be {piece.size}; not taken`)
+		new = nil -- the one already in the kit stays
+	end
 	if old and new then
 		old:Destroy()
 	end
@@ -80,9 +93,6 @@ for name, piece in Kit.PIECES do
 	if not part then
 		table.insert(problems, `{name}: not imported`)
 		continue
-	end
-	if (part.Size - piece.size).Magnitude > 0.05 then
-		table.insert(problems, `{name}: {part.Size}, should be {piece.size}`)
 	end
 	part:ClearAllChildren()
 	local skin = Instance.new("SurfaceAppearance")

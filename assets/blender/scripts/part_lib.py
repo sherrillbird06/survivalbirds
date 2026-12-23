@@ -849,6 +849,83 @@ def save(name, low, charts, images):
     )
 
 
+SETTLED = {}  # part: how much of its colour the dirt on its small ledges leaves, or 0 to shade its upper bevels like the wall
+
+
+def facing(data):
+    """Each triangle's own normal, and its height on its longest side."""
+    p = data["co"][data["vert"]]
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    area = np.linalg.norm(n, axis=1)
+    edge = np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2).max(axis=1)
+    return n / (area[:, None] + 1e-12), area / (edge + 1e-9)
+
+
+def texels(data, which):
+    """A mask of the pixels those triangles cover."""
+    tall, wide = data["Normal"].shape[:2]
+    mask = np.zeros((tall, wide), bool)
+    for t in data["uv"].reshape(-1, 3, 2)[which]:
+        (x0, y0), (x1, y1) = np.maximum(np.floor(t.min(axis=0)).astype(int) - 1, 0), np.ceil(t.max(axis=0)).astype(int) + 1
+        x, y = np.meshgrid(np.arange(x0, min(x1, wide)) + 0.5, np.arange(y0, min(y1, tall)) + 0.5)
+        inside = np.ones(x.shape, bool)
+        turn = np.sign((t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[1, 1] - t[0, 1]) * (t[2, 0] - t[0, 0]))
+        for q, r in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):  # half a pixel over each side, so no edge is missed
+            along = r - q
+            inside &= turn * (along[0] * (y - q[1]) - along[1] * (x - q[0])) >= -0.6 * np.linalg.norm(along)
+        mask[(tall - 1 - np.floor(y).astype(int))[inside], np.floor(x).astype(int)[inside]] = True
+    return mask
+
+
+def shade_as(data, which, normal):
+    """These triangles take this normal, and a flat normal map to go with it."""
+    corners = data["normal"].reshape(-1, 3, 3).copy()
+    corners[which] = normal[which][:, None]
+    data["normal"] = corners.reshape(-1, 3)
+    data["Normal"] = np.where(texels(data, which)[..., None], (128, 128, 255), data["Normal"]).astype(np.uint8)
+
+
+def square_up(data, least=0.25):
+    """Smoothing across a sharp corner leaves some narrow bevels with a normal that points away from their own face, and
+    the game's sun then lights a side that is turned from it: a bright line along every joint and rail."""
+    n, _ = facing(data)
+    shade_as(data, np.einsum("ij,ikj->ik", n, data["normal"].reshape(-1, 3, 3)).min(axis=1) < least, n)
+
+
+def settle(data, left):
+    """The game's sun shadows are too coarse to reach a ledge this small, so near a sunlit corner a clean one shows as a
+    bright line. On a door dirt lies there and keeps it dark. On brick, dark ledges would read as clapboard: there the
+    upper bevels keep their shape and colour but take the light as the wall does."""
+    n, high = facing(data)
+    thin = high < 0.07
+    if left:
+        ledge = thin & ((n[:, 2] > 0.3) | (np.abs(n[:, 0]) > 0.98))
+        data["Color"] = np.where(texels(data, ledge)[..., None], data["Color"] * left, data["Color"]).astype(np.uint8)
+    else:
+        ledge = thin & (n[:, 2] > 0.3) & (n[:, 2] < 0.9)
+        shade_as(data, ledge, n * (1, 1, 0) / (np.linalg.norm(n[:, :2], axis=1)[:, None] + 1e-9))
+
+
+def flood(maps):
+    """Fill what no chart covers with the colours beside it. A bake leaves roughness 0 there, a mirror, and at a
+    distance the smaller mip levels mix that into every thin edge as a bright line."""
+    rough, color = maps["Roughness"], maps["Color"]
+    hole = (rough[..., 0] == 0) | ((rough[..., 0] == 220) & (color == 110).all(axis=2))
+    for name, sheet in maps.items():
+        levels = [(sheet.astype(np.float32) * ~hole[..., None], (~hole).astype(np.float32))]
+        while levels[-1][1].shape[0] > 1:
+            half = [x.reshape(x.shape[0] // 2, 2, x.shape[1] // 2, 2, -1).sum(axis=(1, 3)) for x in levels[-1]]
+            known = half[1][..., 0]
+            scale = 1 / np.maximum(known, 1)
+            levels.append((half[0] * scale[..., None], np.minimum(known, 1)))
+        under = levels[-1][0]
+        for total, known in reversed(levels[:-1]):
+            under = under.repeat(2, axis=0).repeat(2, axis=1)
+            under = np.where(known[..., None] > 0, total, under)
+        maps[name] = np.where(hole[..., None], np.round(np.clip(under, 0, 255)).astype(np.uint8), sheet)
+    return hole.mean()
+
+
 # --- The atlas and the pieces --------------------------------------------------------------------------
 
 
@@ -860,6 +937,9 @@ class Atlas:
         sizes, home = [], []
         for part in parts:
             data = dict(np.load(os.path.join(CACHE, part + ".npz")))
+            square_up(data)
+            if part in SETTLED:
+                settle(data, SETTLED[part])
             self.parts[part] = data
             for i, (_, _, w, h) in enumerate(data["boxes"]):
                 sizes.append((int(w), int(h)))
@@ -887,6 +967,7 @@ class Atlas:
             loops = data["loops"][data["cuts"][i - 1] if i else 0 : data["cuts"][i]]
             data["at"][loops] += (x - bx, y - by)
         self.fill = sum(w * h for w, h in sizes) / size**2
+        flood(self.maps)
 
     def save(self, folder, limit=0.34):
         color = np.clip(S.cap_saturation(self.maps["Color"] / 255, limit), 31 / 255, 234 / 255)

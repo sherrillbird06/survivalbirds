@@ -15,6 +15,21 @@ ZoneKit.PIECES = table.freeze({
 		middle = Vector3.new(0.0000, 4.6555, 0.0000),
 		size = Vector3.new(9.6200, 9.3110, 0.8400),
 	},
+	Halt_Crossing_01 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(0.0023, 0.1863, -0.0073),
+		size = Vector3.new(5.1423, 1.4024, 15.2242),
+	},
+	Halt_Crossing_02 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-0.0062, 0.1907, -0.0073),
+		size = Vector3.new(5.2482, 1.4112, 15.2242),
+	},
+	Halt_DoorSteps_01 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-0.0149, 2.8672, 1.8079),
+		size = Vector3.new(5.1421, 5.7345, 3.6000),
+	},
 	Halt_Fence_01 = {
 		sheet = "Halt_Trim",
 		middle = Vector3.new(0.1721, 1.9694, -0.0644),
@@ -35,6 +50,16 @@ ZoneKit.PIECES = table.freeze({
 		middle = Vector3.new(0.2382, 1.9694, 0.0897),
 		size = Vector3.new(20.2549, 4.7531, 0.8342),
 	},
+	Halt_KassaRoof_01 = {
+		sheet = "Halt_Brick",
+		middle = Vector3.new(0.0021, 10.0466, 0.0000),
+		size = Vector3.new(11.7841, 3.6628, 9.7050),
+	},
+	Halt_Kassa_01 = {
+		sheet = "Halt_Brick",
+		middle = Vector3.new(-0.0012, 5.2688, -0.7411),
+		size = Vector3.new(10.5079, 12.1383, 10.1300),
+	},
 	Halt_KmPost_01 = {
 		sheet = "Halt_Trim",
 		middle = Vector3.new(-0.1561, 3.5899, 0.0000),
@@ -49,6 +74,31 @@ ZoneKit.PIECES = table.freeze({
 		sheet = "Halt_Trim",
 		middle = Vector3.new(0.0000, -0.0150, 0.0000),
 		size = Vector3.new(0.4000, 0.5700, 0.3804),
+	},
+	Halt_LowBack_01 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-0.0584, 0.5961, 0.0004),
+		size = Vector3.new(20.0632, 2.0696, 8.0030),
+	},
+	Halt_LowRamp_01 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-3.2473, 0.5924, 0.0002),
+		size = Vector3.new(6.5054, 1.9853, 7.9607),
+	},
+	Halt_Low_01 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-0.0525, 0.6002, -0.0498),
+		size = Vector3.new(20.0749, 2.0633, 8.1028),
+	},
+	Halt_Low_02 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-0.0489, 0.5991, -0.0500),
+		size = Vector3.new(20.0822, 2.0654, 8.1024),
+	},
+	Halt_Low_03 = {
+		sheet = "Halt_Low",
+		middle = Vector3.new(-0.0576, 0.5952, -0.0490),
+		size = Vector3.new(20.0870, 2.0649, 8.1030),
 	},
 	Halt_Slab_01 = {
 		sheet = "Halt_Platform",
@@ -120,10 +170,75 @@ ZoneKit.PIECES = table.freeze({
 		middle = Vector3.new(0.0001, 1.3004, 0.0002),
 		size = Vector3.new(1.9003, 5.6009, 10.0001),
 	},
+	Mark_Arrow_01 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, -0.1250, 0.0000),
+		size = Vector3.new(3.5000, 1.7500, 0.0000),
+	},
+	Mark_Arrow_02 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(3.5000, 1.5000, 0.0000),
+	},
+	Mark_Train_Ahead_01 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(3.5000, 2.0000, 0.0000),
+	},
+	Mark_Train_Ahead_02 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(3.5000, 2.0000, 0.0000),
+	},
+	Mark_Train_Left_01 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(4.0000, 2.0000, 0.0000),
+	},
+	Mark_Train_Left_02 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(4.0000, 2.0000, 0.0000),
+	},
+	Mark_Train_Right_01 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(4.0000, 2.0000, 0.0000),
+	},
+	Mark_Train_Right_02 = {
+		sheet = "Halt_Marks",
+		middle = Vector3.new(0.0000, 0.0000, 0.0000),
+		size = Vector3.new(4.0000, 2.0000, 0.0000),
+	},
 	Shelter_Bench_01 = {
 		sheet = "Halt_Trim",
 		middle = Vector3.new(-0.0509, 0.8206, 0.0181),
 		size = Vector3.new(10.2923, 1.8409, 1.3954),
+	},
+	Shelter_Bench_02 = {
+		sheet = "Halt_Tiled",
+		middle = Vector3.new(-0.0078, 0.8829, 0.0000),
+		size = Vector3.new(8.0420, 1.7658, 1.1600),
+	},
+	Shelter_Box_Back_01 = {
+		sheet = "Halt_Brick",
+		middle = Vector3.new(0.0000, 3.7510, 0.0002),
+		size = Vector3.new(10.3150, 7.5020, 1.2075),
+	},
+	Shelter_Box_Roof_01 = {
+		sheet = "Halt_Brick",
+		middle = Vector3.new(0.0001, 0.2559, -0.0005),
+		size = Vector3.new(13.4013, 0.7289, 7.2013),
+	},
+	Shelter_Box_Side_01 = {
+		sheet = "Halt_Brick",
+		middle = Vector3.new(0.0000, 3.7520, 0.0000),
+		size = Vector3.new(0.8930, 7.5040, 5.5380),
+	},
+	Shelter_Box_Side_02 = {
+		sheet = "Halt_Brick",
+		middle = Vector3.new(0.0000, 3.7520, 0.0000),
+		size = Vector3.new(0.8930, 7.5040, 5.5380),
 	},
 	Shelter_Roof_01 = {
 		sheet = "Halt_Shelter",
@@ -139,6 +254,26 @@ ZoneKit.PIECES = table.freeze({
 		sheet = "Halt_Shelter",
 		middle = Vector3.new(0.0011, 3.8497, 0.0541),
 		size = Vector3.new(6.0079, 8.3055, 0.7718),
+	},
+	Shelter_Tile_Back_01 = {
+		sheet = "Halt_Tiled",
+		middle = Vector3.new(0.0000, 3.6000, 0.2250),
+		size = Vector3.new(11.1600, 7.2000, 0.4500),
+	},
+	Shelter_Tile_Roof_01 = {
+		sheet = "Halt_Tiled",
+		middle = Vector3.new(0.0000, 7.6529, 2.8034),
+		size = Vector3.new(15.5000, 2.3459, 6.1770),
+	},
+	Shelter_Tile_Side_01 = {
+		sheet = "Halt_Tiled",
+		middle = Vector3.new(1.7339, 4.1552, 2.9250),
+		size = Vector3.new(5.6277, 8.3183, 5.8500),
+	},
+	Shelter_Tile_Side_02 = {
+		sheet = "Halt_Tiled",
+		middle = Vector3.new(-1.4620, 4.1565, 2.9250),
+		size = Vector3.new(2.9241, 8.3158, 5.8500),
 	},
 	Shelter_Wall_01 = {
 		sheet = "Halt_Shelter",
@@ -191,7 +326,30 @@ ZoneKit.NO_COLLIDE = table.freeze({
 	Halt_Slab_05 = true,
 	Halt_Slab_06 = true,
 	Shelter_Bench_01 = true,
+	Shelter_Bench_02 = true,
+	Shelter_Box_Back_01 = true, -- open over its low wall
+	Shelter_Tile_Roof_01 = true,
+	Halt_Low_01 = true,
+	Halt_Low_02 = true,
+	Halt_Low_03 = true,
+	Halt_LowBack_01 = true,
+	Halt_DoorSteps_01 = true,
+	Halt_Crossing_01 = true, -- the wheels' gap beside each rail stays open
+	Halt_Crossing_02 = true,
+	Halt_Kassa_01 = true, -- shut up: nobody gets in
+	Halt_KassaRoof_01 = true,
+	Mark_Train_Right_01 = true, -- paint
+	Mark_Train_Left_01 = true,
+	Mark_Train_Ahead_01 = true,
+	Mark_Arrow_01 = true,
+	Mark_Train_Right_02 = true,
+	Mark_Train_Left_02 = true,
+	Mark_Train_Ahead_02 = true,
+	Mark_Arrow_02 = true,
 } :: { [string]: boolean })
+
+-- Sheets with holes in them: paint on a wall that shows through where it has worn off.
+ZoneKit.CUT = table.freeze({ Halt_Marks = true } :: { [string]: boolean })
 
 export type Collider = { size: Vector3, at: Vector3, material: Enum.Material? }
 
@@ -213,6 +371,20 @@ local RAILS: { Collider } = {
 	{ size = Vector3.new(20, 0.9, 0.25), at = Vector3.new(0, 0.45, 2.84), material = Enum.Material.Metal },
 	{ size = Vector3.new(20, 0.9, 0.25), at = Vector3.new(0, 0.45, -2.84), material = Enum.Material.Metal },
 	{ size = Vector3.new(20, 0.5, 11), at = Vector3.new(0, -0.05, 0), material = Enum.Material.Pebble },
+}
+
+-- The low platform is solid from the ground to its deck.
+local LOW: { Collider } = { { size = Vector3.new(20, 2, 8), at = Vector3.new(0, 0.6, 0) } }
+
+-- Planks between the rails, then down to the ground on each side in steps too small to feel.
+local PLANKS: { Collider } = {
+	{ size = Vector3.new(5, 0.3, 4.7), at = Vector3.new(0, 0.72, 0), material = Enum.Material.Wood },
+	{ size = Vector3.new(5, 0.6, 1.05), at = Vector3.new(0, 0.45, 3.5), material = Enum.Material.Wood },
+	{ size = Vector3.new(5, 0.6, 1.05), at = Vector3.new(0, 0.45, -3.5), material = Enum.Material.Wood },
+	{ size = Vector3.new(5, 0.6, 1), at = Vector3.new(0, 0.23, 4.5), material = Enum.Material.Wood },
+	{ size = Vector3.new(5, 0.6, 1), at = Vector3.new(0, 0.23, -4.5), material = Enum.Material.Wood },
+	{ size = Vector3.new(5, 0.6, 1), at = Vector3.new(0, 0.01, 5.5), material = Enum.Material.Wood },
+	{ size = Vector3.new(5, 0.6, 1), at = Vector3.new(0, 0.01, -5.5), material = Enum.Material.Wood },
 }
 
 -- Invisible boxes `place` puts down with a piece: size, middle from the point it was
@@ -257,6 +429,46 @@ ZoneKit.COLLIDERS = table.freeze({
 			material = Enum.Material.Wood,
 		},
 	},
+	Shelter_Bench_02 = {
+		{ size = Vector3.new(8, 1.72, 1.1), at = Vector3.new(0, 0.86, 0), material = Enum.Material.Wood },
+	},
+	Shelter_Box_Back_01 = {
+		{
+			size = Vector3.new(10.26, 5.3, 0.89),
+			at = Vector3.new(0, 2.65, 0),
+			material = Enum.Material.Brick,
+		},
+		{ size = Vector3.new(0.3, 2.3, 0.3), at = Vector3.new(3, 6.4, 0), material = Enum.Material.Metal },
+		{ size = Vector3.new(0.3, 2.3, 0.3), at = Vector3.new(-3.1, 6.4, 0), material = Enum.Material.Metal },
+	},
+	Shelter_Tile_Roof_01 = {
+		{ size = Vector3.new(11.16, 0.72, 0.72), at = Vector3.new(0, 6.84, 0.38) },
+		{ size = Vector3.new(13.3, 1.2, 0.2), at = Vector3.new(0, 7.8, 0.1), material = Enum.Material.Wood },
+		{ size = Vector3.new(15.3, 0.4, 3.1), at = Vector3.new(0, 8.38, 1.25) },
+		{ size = Vector3.new(15.3, 0.4, 3.1), at = Vector3.new(0, 7.8, 4.35) },
+	},
+	Halt_Low_01 = LOW,
+	Halt_Low_02 = LOW,
+	Halt_Low_03 = LOW,
+	Halt_LowBack_01 = LOW,
+	Halt_DoorSteps_01 = { -- four treads, 0.68 apart; the fifth step is the car's own sill
+		{ size = Vector3.new(5, 0.68, 0.9), at = Vector3.new(0, 0.34, 3.15), material = Enum.Material.Wood },
+		{ size = Vector3.new(5, 0.68, 0.9), at = Vector3.new(0, 1.02, 2.25), material = Enum.Material.Wood },
+		{ size = Vector3.new(5, 0.68, 0.9), at = Vector3.new(0, 1.7, 1.35), material = Enum.Material.Wood },
+		{ size = Vector3.new(5, 0.68, 0.9), at = Vector3.new(0, 2.38, 0.45), material = Enum.Material.Wood },
+	},
+	Halt_Crossing_01 = PLANKS,
+	Halt_Crossing_02 = PLANKS,
+	Halt_Kassa_01 = {
+		{ size = Vector3.new(10.18, 8.3, 8.32), at = Vector3.new(0, 4.5, 0), material = Enum.Material.Brick },
+		{ size = Vector3.new(10.5, 1.15, 8.65), at = Vector3.new(0, -0.225, 0) },
+		{ size = Vector3.new(3.6, 0.85, 1.5), at = Vector3.new(2.79, -0.055, -5) }, -- the doorstone
+	},
+	Halt_KassaRoof_01 = { -- in three tiers
+		{ size = Vector3.new(11.4, 0.6, 9.4), at = Vector3.new(0, 8.75, 0) },
+		{ size = Vector3.new(7.8, 1, 9.4), at = Vector3.new(0, 9.55, 0) },
+		{ size = Vector3.new(3.6, 1, 9.4), at = Vector3.new(0, 10.55, 0) },
+	},
 	Halt_Trestle_01 = TRESTLE,
 	Halt_Trestle_02 = TRESTLE,
 	Halt_Lamp_01 = {
@@ -283,17 +495,32 @@ ZoneKit.SEE_THROUGH = table.freeze({
 
 ZoneKit.NO_SHADOW = table.freeze({
 	Halt_Lamp_Bulb = true,
+	Shelter_Bench_01 = true, -- under two studs high, and under a roof
+	Shelter_Bench_02 = true,
+	Halt_Crossing_01 = true, -- all but level with the rails
+	Halt_Crossing_02 = true,
+	Mark_Train_Right_01 = true,
+	Mark_Train_Left_01 = true,
+	Mark_Train_Ahead_01 = true,
+	Mark_Arrow_01 = true,
+	Mark_Train_Right_02 = true,
+	Mark_Train_Left_02 = true,
+	Mark_Train_Ahead_02 = true,
+	Mark_Arrow_02 = true,
 } :: { [string]: boolean })
 
 -- Pieces a player stands on or walks into the hollow of; everything else is a plain box.
 ZoneKit.PRECISE = table.freeze({
 	Halt_Steps_01 = true,
 	Shelter_Side_01 = true,
+	Shelter_Tile_Side_01 = true, -- a wall with a raking wing beside it
+	Shelter_Tile_Side_02 = true,
 } :: { [string]: boolean })
 
 -- Leaning pieces, whose box would stop a player well clear of them.
 ZoneKit.HULL = table.freeze({
 	Halt_StairRail_01 = true,
+	Halt_LowRamp_01 = true,
 } :: { [string]: boolean })
 
 ZoneKit.LAMP = table.freeze({

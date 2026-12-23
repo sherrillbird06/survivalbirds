@@ -51,6 +51,8 @@ PARTS = {}
 
 
 def part(name, *a, **k):
+    if name in PARTS:
+        raise ValueError(f"{name}: two parts share this name, and so one stored bake")
     PARTS[name] = Part(name, *a, **k)
 
 

@@ -66,6 +66,14 @@ function ZoneKit.dress(part: MeshPart, glow: Content)
 		part.CollisionGroup = Config.RAILING
 	end
 	part.CastShadow = not Config.NO_SHADOW[part.Name]
+	local piece = Config.PIECES[part.Name]
+	if piece and Config.CUT[piece.sheet] then
+		local skin = part:FindFirstChildOfClass("SurfaceAppearance")
+		if skin then
+			skin.AlphaMode = Enum.AlphaMode.Transparency
+		end
+		part.Transparency = 0.02 -- at 0 the paint's edge is cut hard, not blended
+	end
 	if part.Name == "Halt_Lamp_Bulb" then
 		light(part, glow)
 	end
