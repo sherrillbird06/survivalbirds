@@ -399,9 +399,10 @@ Audio.GUN = table.freeze({
 		thrown = table.freeze({ BoltCycle = 0.22, BoltOpen = 0.18 }) :: { [string]: number },
 		fall = 0.42, -- seconds from thrown to landed, give or take `spread`
 		spread = 0.07,
-		volume = 0.45,
+		volume = 0.16, -- well under the shot and the hands: the file's ring carries
 		near = 6, -- full volume to here
 		reach = 45, -- studs to silence
+		gap = 0.35, -- seconds between landings heard, so full auto is a few cases, not a jingle
 	}),
 })
 

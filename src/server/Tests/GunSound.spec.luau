@@ -172,6 +172,27 @@ return function(t: Spec.T)
 		t.truthy(GunSound.voice(pool, "Body", 3.3, 3.3, 0.6) ~= nil, "a near shot gets in")
 	end)
 
+	t.test("on full auto only a few cases are heard, a bolt gun's every one", function()
+		local casing = Audio.GUN.casing
+		local def = Weapons.get("R4Carbine")
+		local gap = 60 / (if def then def.rpm else 750)
+		local last: number? = nil
+		local heard = 0
+		for shot = 1, 30 do
+			-- every other case falls as late as it can, the rest as early
+			local land = shot * gap + casing.fall + (if shot % 2 == 0 then casing.spread else -casing.spread)
+			if GunSound.caseDue(last, land) then
+				t.truthy(last == nil or math.abs(land - (last :: number)) >= casing.gap, `shot {shot} spaced`)
+				last = land
+				heard += 1
+			end
+		end
+		t.truthy(heard >= 4 and heard <= 8, `{heard} of 30 cases heard`)
+		t.truthy(GunSound.caseDue(10, 11.2), "a bolt gun's next case")
+		t.truthy(GunSound.caseDue(10, 9), "one landing well before the last")
+		t.truthy(casing.volume <= 0.2, "well under the shot and the hands")
+	end)
+
 	t.test("your own cases on full auto never keep out someone else's shot", function()
 		local pool: { GunSound.Slot } = {}
 		for index = 1, Audio.GUN.world do
