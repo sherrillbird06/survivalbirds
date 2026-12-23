@@ -8,6 +8,82 @@ animation work. Further notes are in docs/PROJECT_NOTES.md.
 with it, follow this file. Where two other docs disagree and this file says nothing, stop and ask the
 owner which is current. Never pick one yourself.
 
+## NEW RULES: the finish pass (owner, 2026-12-21 and 2026-12-22). Read these first.
+
+These are the owner's latest decisions. Where an older line anywhere in this file or the repo disagrees,
+this section wins. The work order is docs/finish-queue.md (one job per fresh session, each ending in
+STOP); the standards are the "### Finish pass (added 2026-12-21)" sheets in docs/reference-pack.md; the
+research behind them is in docs/research/finish/.
+
+**Quality and how work is done**
+- **The bar:** visual and model quality that rivals Deepwoken, CALAMITY (Sushi Deluxe Studios) and Clover
+  RPG (Thousandfold). Take their finish only, never their setting. Art direction: SHEET: ART DIRECTION.
+- **NO NEW ANIMATION WORK** until the owner says the look has reached that bar. Use existing clips.
+  Code-driven motion (springs, tweens, a train moving) is not animation; ask if unsure.
+- **Sculpt everything that can be sculpted in Blender** (by script, SHEET: SCULPT PIPELINE). Studio parts
+  only for invisible colliders, triggers and layout boxes.
+- **References first:** every job opens its listed references before building (videos with the
+  watch-video skill), saves them in docs/references/<folder>/ with a sources.md, and writes 3-5 lines on
+  what it took from each. No job skips this.
+- Test piece first, STOP for the owner's yes, then the rest. The owner judges from captures; no scored
+  look reviews. The code check (roblox-reviewer) runs before every commit.
+- The owner imports every model, texture, image and sound himself: hand him the files and steps.
+- PC and console first; mobile only stays playable. The only performance rule: a smooth 60 fps on a
+  mid-range PC.
+- Model and effort: Opus 5.5 high for building, sculpting and Undercroft jobs; Opus 5.5 medium for
+  systems and fixes; Sonnet 5.5 medium for small text, font and tip jobs; never xhigh or max.
+- **All names are placeholders** (the game, the Undercroft, factions, NPCs). Keep current names in code
+  until the owner picks new ones; never rename on your own.
+
+**The world**
+- The disaster happened **5 years ago**. Overgrowth is weeds and young trees (mostly 2-9 studs, at most
+  14), not forest; no closed canopy over streets.
+- **One big connected map** (plan first: job W0), with a **train station in every zone**.
+- Four human factions (names are placeholders): **bandits, the military remnant (the strongest),
+  cultists, scavengers**, plus mutants: radiation-changed animals, ghouls, mutated humans.
+  **Mutants spawn at night**, and loot is better at night. **A zone boss in every area.**
+- Radiation is slow damage you manage.
+- **PvP everywhere** outside the station. **Parties of up to 4.** Players can already be in a zone when
+  you arrive.
+- **The Undercroft** is one huge station, the last true safe place for settlers: 15-20 players, 3-4 minutes
+  to cross at a sprint, grand Soviet marble mixed with plain concrete and a scavenged settler layer, **a
+  warm light in the dark**. Fully safe, except a later takeover event (losing costs only the reward). A
+  peaceful faction runs it. NPC roles kept and redone (Mara Voss and Dr. Ilya Brandt come back), plus
+  wandering NPCs with variable fetch quests paying money, gear or ammo. A private room per player for
+  cosmetic collectibles. Some settlers live in parked train cars. The hermetic gate opens at dawn and
+  shuts at dusk each day, with a sound and an announcement. SHEET: UNDERCROFT REBUILD and the sheets after it.
+
+**Raids, death and progression**
+- **The train is the fast travel**: pick a stop on the map, ride (the loading screen is a train ride).
+- **Raids have no timer.** To leave, reach a train station out in the world and wait for the train; the
+  game announces each arrival. **Trains only: no helicopter.**
+- **Death loses everything** except a small secure pouch. A schematic or new piece of clothing found on a
+  raid counts only once you bring it home alive (only then can it be transmogged).
+- Players can drop only crafting materials for each other.
+- Progression: better gear, plus a perk system that changes how you play (later, ARC Raiders as the idea).
+  Later: a territory war where players push a faction back and hold an area for a day (Helldivers 2 as
+  the idea).
+- Workbench: upgrade gear and craft from schematics (filters too). **Ammo can never be crafted.**
+
+**Combat and gear**
+- **Gunplay like Escape from Tarkov:** heavy, slow, weighty. Ammo types with armour penetration and weapon
+  mods: yes. P9 = Makarov PM, 9 rounds, 9x18. R-4 = AKS-74U. K-91 = Mosin.
+- **Melee is simple swings.** Parry, block, posture and guard break are removed.
+- The base kit is Soviet and Russian. **Weapons from other cultures are rare loot** (a katana is a
+  legendary melee weapon).
+- **Worn gear has stats, plus transmog** (looks separate from stats). Sculpted 3D clothing is allowed
+  (this replaces the 2026-12-03 "no 3D clothing" rule).
+- **Faces stay as they are.** No new face work.
+
+**Screens, text and sound**
+- **HUD minimal, like Tarkov.**
+- **In-game text voice:** plain and simple, "do X to do Y". One short sentence, nothing that reads as
+  AI-written. Holds for tips, prompts, quests, NPC lines and menus.
+- Fonts: PT Sans for UI, Jura for numbers and the HUD, image lettering for the logo and titles. Not
+  Montserrat (old Gotham), Oswald, Roboto Condensed, Special Elite or Permanent Marker. Signs are baked
+  textures.
+- **Quiet ambience, no music**, except one settler playing a guitar in the Undercroft.
+
 ## Code
 
 - Luau strict, synced with Rojo:
@@ -78,7 +154,8 @@ silently. Marked "if installed": Superpowers and GameGene.
   plus rigid gear.
 - **Every model is built in Blender, where Blender is the right tool** (owner's rule, 2026-12-16:
   "everything model wise should be built in blender ... where it is applicable"). Catalog hair is
-  the only outside asset.
+  the only outside asset, apart from CC0 photo-scanned textures (owner's yes, 2026-12-17; see
+  "Blender build quality").
   - Built in Blender: buildings and every part you can see on them (walls, roofs, windows, doors,
     stairs, porches, fences, gates, pipes), props and furniture, weapons and attachments, foliage
     (trees, shrubs, grass clumps, vines), creatures, characters and clothing, vehicles and wrecks,
@@ -236,23 +313,24 @@ against the reference named, rerun the full gate, show one sheet and wait for th
 - WORLD_BUILD_PROMPT says the Undercroft is a script-built box; 0.19.0 rebuilt it as a station.
 - ART_DIRECTION's "no robes" line, for Cultists (see above).
 
-## Performance budget (every task)
+## Performance target (PC and console first, bob 2026-12-17)
 
-Measured on a baseline phone, not only in Studio: one 2-3 GB Android phone and one 2 GB iPhone, at
-Graphics Mode Manual, Quality 1 and Quality 10, for at least 20 minutes (phones slow up to 40% as
-they heat). Roblox says 2-4 GB devices are the core of its players. Never accept emulator memory.
+PC and console are the target. Mobile is not: the game can be played on phones, but no task spends
+time or usage optimizing, testing or reporting for phones. Don't measure on phones, don't add
+phone-only fixes, and don't cite phone memory or phone crashes as a reason to cut detail.
 
-- 16.7 ms frame time (60 fps) at the heaviest spot; aim for the static world under 11 ms. On the
-  baseline phone: hub median 16.7 ms or less, raid worst sustained 25 ms or less; any MicroProfiler
-  spike over 50 ms is a bug.
-- Per view (Shift+F2, "Draw (scene)"): aim for 500 draw calls and 500,000 triangles, hard limit
-  1,000 and 1,000,000. The static map takes at most 60% of that; players, creatures, loot and VFX
-  the rest. UI draw calls 150 or less.
-- Client memory 1.3 GB or less after a 20-minute raid on the baseline phone; flag it at 1.1 GB.
-  Never drive quality settings from the Stats memory functions (they return 0 on most Android).
-- Network: client receive 50 KB/s or less in a full fight (aim 40), send 10 KB/s or less. Server
-  heartbeat 55/s or more with a full server and every creature active; server frame 16 ms or less.
-- Join to control in 10 s or less on the baseline phone on 4G.
+- The one rule: smooth 60 fps (16.7 ms frame time) on a mid-range PC at the heaviest spot.
+- No triangle caps, draw-call budgets or budget reports in each step. Build to the quality bar first.
+- Optimize once, after the slice is done, in one pass, and only if it is actually slow on a
+  mid-range PC or console.
+- Every action still works on keyboard and mouse, gamepad and touch (see Input below); that's input,
+  not a performance target.
+
+Reference numbers for that one optimization pass (not per-task gates):
+- Per view (Shift+F2, "Draw (scene)"): around 1,000 draw calls and 1,000,000 triangles is a
+  comfortable PC/console range.
+- Network: client receive 50 KB/s or less in a full fight, send 10 KB/s or less. Server heartbeat
+  55/s or more with a full server; server frame 16 ms or less.
 - Under 420,000 instances per area. Today the Suburbs is at 701,898 and the SouthEast at 857,280.
   Test for leaks: instance count and Lua heap stay within 5% across 5 raids on one server.
 - 20,000 triangles max per mesh (the export script fails anything over 19,000); small props a few
@@ -322,6 +400,19 @@ owner decide. Numbers marked "start" are starting values to tune in playtests.
   about 150 studs.
 - Gate: a Studio screenshot under the game's lighting at 5, 25 and 100 studs; reject anything that
   reads flat (no bevel highlight, no roughness variation) or tiled (a repeat visible in one screen).
+
+### Blender build quality (2026-12-17, after the first log house "looked poorly built")
+- Before building any visible model, read the pack sheet "SHEET: BLENDER BUILD QUALITY" (and the
+  item's own sheet, e.g. "SHEET: LOG TERRACE HOUSE"). Its tests are part of the gate above.
+- Never judge or show a model from a Workbench, Solid or grey-background render. Proof is a lit
+  Cycles/EEVEE render with real materials from fixed cameras, beside the reference photo.
+- No flat colour, no raw primitive, no mirrored copies, no carving reduced to a zigzag.
+- Test piece first: one representative piece with full materials and wear, then STOP for the owner.
+- A separate reviewer subagent that never saw the builder's notes scores the renders against the
+  reference; the builder can't pass its own work.
+- Textures: CC0 photo-scanned materials from Poly Haven and ambientCG are allowed (owner's yes,
+  2026-12-17), each listed in docs/CREDITS.md; procedural Blender materials baked to images where
+  no scan fits. Never Textures.com or any licence that bans redistribution (the repo is public).
 
 ### Audio
 - New sound uses the Audio API (AudioPlayer, AudioEmitter, AudioListener, Wire). No new Sound
