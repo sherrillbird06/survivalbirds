@@ -1,9 +1,9 @@
 --!strict
 -- Shows a zone's plants in full near the camera (Util/ZonePlants, scripts/studio/place_zone_plants.luau).
--- The place holds each plant as its plain far version; within the plant's distance (weeds 30 studs,
--- saplings 80, trees 250) this hides that part and stands a full copy in its spot. Moss, leaves and weed
--- strips have one version and are hidden past their distance, and weeds thin out with theirs. All of it is
--- local to this client. A place without the templates (every place, until a zone's plants are in it) does nothing.
+-- The place holds each plant as its plain far version; within the plant's distance (Config.FAR) this hides
+-- that part and stands a full copy in its spot. Moss, leaves and weed strips have one version and are hidden
+-- past their distance, and weeds and saplings thin out with theirs. All of it is local to this client. A
+-- place without the templates (every place, until a zone's plants are in it) does nothing.
 --
 -- Each frame checks some of the plants (all of them within a second) and stands or takes away at most
 -- Config.SWAPS full copies, so arriving somewhere fills in over a moment instead of in one long frame.

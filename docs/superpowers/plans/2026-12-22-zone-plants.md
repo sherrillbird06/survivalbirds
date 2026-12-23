@@ -67,7 +67,7 @@ life size, so they hold up at 1024 px.
 
 - Swapping near for far is a new controller (`ZonePlantsController`): the place holds each plant as its far version, and
   the client stands a full copy near the camera. A render-fidelity swap can't drop leaf cards at a chosen distance.
-- Weeds also thin out from 60 to 160 studs, each at its own distance: far weeds were most of a view's triangles.
+- Weeds and saplings also thin out with distance (Config/ZonePlants THIN), each at its own: far weeds were most of a view's triangles.
 - The review found that plants could stay hidden after streaming out and back, that one unknown piece stopped the
   controller, that strips were laid across paths, and that wide plants could reach into walls. All four have a test: the
   first two were shown in a play test with the old and new code, the others in the spec.

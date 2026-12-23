@@ -61,10 +61,14 @@ Left over:
 
 ## O0, rest of the zone kit (2026-12-22)
 
-- **Frame time: 60 fps is not met on the build laptop** (Radeon 840M, Studio at quality 21, another Studio
-  in play): median 35 ms with everything, 17 ms with the halt but no plants, 17 ms with neither, 20 ms at
-  quality 10. The cost is the plants. Trees alone 22 ms, weeds and saplings alone 30 ms, plant shadows
-  about 1 ms. Measure on a mid-range PC before spreading them.
+- **Frame time: 60 fps is close but not held in the halt view on the build laptop** (Radeon 840M, plugged in,
+  nothing else running, Studio in Edit at quality 21, viewport 1641 x 726). Before and after the plants'
+  distances were cut (Config/ZonePlants FAR, GONE, THIN, CLOSE), alternating: with the textures as the test
+  place holds them, GPU 28.6 to 22.5 ms and mean frame 38.7 to 28.5; with far plants on 256 px maps, to stand
+  in for mipmaps, GPU 18.1 to 16.3 ms and mean frame 22.0 to 20.0, with 45% to 9% of frames over 20 ms.
+  Triangles 1,229k to 812k. The ticket office, path and wide views hold 16.7 ms on the 256 px maps.
+- **Textures staged in memory have no mipmaps**, so far plants cost more in the test place than they should
+  once imported. Time it again after the import, at 1080p, on a mid-range PC, before spreading the plants.
 - **A bevel whose stored normal points away from its own face is lit by a sun behind the wall**: bright
   lines along joints. `part_lib.square_up` corrects it on every part. Look there first for such lines.
 - Two parts with one name share one stored bake, and the second overwrites the first. `build_halt.part`

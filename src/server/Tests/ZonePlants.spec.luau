@@ -328,16 +328,18 @@ return function(t: Spec.T)
 		end
 	end)
 
-	t.test("a small plant swaps and goes sooner than a full-sized one, never under half as far", function()
+	t.test("a small plant changes and goes sooner than a full-sized one, but never close by", function()
 		local foot = Vector3.new(3, 0, 8)
-		local _, full = ZonePlants.far("Weed_OatGrass_03", 1)
-		local _, small = ZonePlants.far("Weed_OatGrass_03", 0.45)
-		local _, tiny = ZonePlants.far("Weed_OatGrass_03", 0.05)
-		t.equal(full, Config.FAR.Weed)
-		t.near(small :: number, Config.FAR.Weed * 0.75, 1e-6)
-		t.equal(tiny, Config.FAR.Weed / 2)
+		local half = Config.SMALL / 2
+		t.equal(select(2, ZonePlants.far("Tree_Birch_01", 1)), Config.FAR.Tree)
+		t.near(select(2, ZonePlants.far("Tree_Birch_01", half)) :: number, Config.FAR.Tree / 2, 1e-6)
+		for name in Pieces do
+			local _, reach = ZonePlants.far(name, 0.05)
+			t.truthy(not reach or reach >= Config.CLOSE, `{name} changes at {reach}`)
+		end
 		local whole = ZonePlants.limit("Weed_OatGrass_03", foot) :: number
-		t.near(ZonePlants.limit("Weed_OatGrass_03", foot, 0.45) :: number, whole * 0.75, 1e-6)
+		local small = ZonePlants.limit("Weed_OatGrass_03", foot, half) :: number
+		t.truthy(small < whole, `{small} against {whole}`)
 	end)
 
 	t.test("full growth stays under its ceiling", function()
@@ -421,9 +423,11 @@ return function(t: Spec.T)
 	t.test("weeds, saplings and trees each swap to their far version at their own distance", function()
 		local far, reach = ZonePlants.far("Weed_Nettle_01")
 		t.equal(far, "Weed_Nettle_01_Far")
-		t.equal(reach, 30)
-		t.equal(select(2, ZonePlants.far("Sapling_Birch_02")), 80)
-		t.equal(select(2, ZonePlants.far("Tree_Birch_01")), 250)
+		t.equal(reach, 30, "a nettle keeps its own distance")
+		t.equal(select(2, ZonePlants.far("Weed_Burdock_01")), 20)
+		t.equal(select(2, ZonePlants.far("Sapling_Birch_02")), 35)
+		t.equal(select(2, ZonePlants.far("Thicket_Willow_01")), 35)
+		t.equal(select(2, ZonePlants.far("Tree_Birch_01")), 60)
 		t.equal((ZonePlants.far("Moss_Edge_01")), nil, "moss has none")
 		for name in Pieces do
 			local low = ZonePlants.far(name)
@@ -448,19 +452,39 @@ return function(t: Spec.T)
 		end
 	)
 
-	t.test("weeds thin out with distance, each at its own", function()
-		local thin = Config.THIN
-		local near = 0
-		for i = 1, 400 do
-			local foot = Vector3.new(i * 3.71 % 90 - 45, 0, i * 7.13 % 110 - 55)
-			local limit = ZonePlants.limit("Weed_Nettle_01", foot) :: number
-			t.truthy(limit >= thin.from and limit <= thin.to, `limit {limit}`)
-			t.equal(ZonePlants.limit("Weed_Nettle_01", foot), limit, "the same every time")
-			if limit < (thin.from + thin.to) / 2 then
-				near += 1
+	t.test("weeds and saplings thin out with distance, each plant at its own", function()
+		for _, piece in { "Weed_Nettle_01", "Sapling_Birch_02" } do
+			local thin = Config.THIN[family(piece)]
+			local from = select(2, ZonePlants.far(piece)) :: number + thin.past
+			local near = 0
+			for i = 1, 400 do
+				local foot = Vector3.new(i * 3.71 % 90 - 45, 0, i * 7.13 % 110 - 55)
+				local limit = ZonePlants.limit(piece, foot) :: number
+				t.truthy(limit >= from and limit <= from + thin.spread, `{piece} limit {limit}`)
+				t.equal(ZonePlants.limit(piece, foot), limit, "the same every time")
+				if limit < from + thin.spread / 2 then
+					near += 1
+				end
+			end
+			local due = 400 * 0.5 ^ (1 / thin.power) -- the share of even dice whose power is under a half
+			t.near(near, due, 60, `{piece}: {near} of 400 gone half way`)
+		end
+		t.equal(ZonePlants.limit("Tree_Birch_01", Vector3.zero), nil, "a tree is never dropped")
+	end)
+
+	t.test("a plant shows as its far version for a while before it goes", function()
+		for name in Pieces do
+			for _, scale in { 0.2, 0.5, 1 } do
+				local _, reach = ZonePlants.far(name, scale)
+				for i = 1, 40 do
+					local limit = ZonePlants.limit(name, Vector3.new(i * 3.71, 0, i * 1.93), scale)
+					t.truthy(
+						not reach or not limit or limit >= reach + Config.HYSTERESIS,
+						`{name} at {scale}`
+					)
+				end
 			end
 		end
-		t.truthy(near > 140 and near < 260, `{near} of 400 gone half way`)
 	end)
 
 	t.test("every piece either has a far version or stops being drawn", function()

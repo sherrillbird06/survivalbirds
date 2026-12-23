@@ -209,14 +209,22 @@ ZonePlants.DRIPS = table.freeze({ "Moss_Drip_01", "Moss_Drip_02" })
 ZonePlants.LICHENS = table.freeze({ "Lichen_01", "Lichen_02", "Lichen_03" })
 ZonePlants.PER_WALL = table.freeze({ patch = 1 / 9, drip = 1 / 16, lichen = 1 / 11 }) -- on each stud of wall
 
--- Studs from the camera where a plant changes to its plain far version, by the first word of its name.
-ZonePlants.FAR = table.freeze({ Weed = 30, Sapling = 80, Thicket = 80, Tree = 250 } :: { [string]: number })
-ZonePlants.GONE =
-	table.freeze({ WeedLine = 120, Moss = 160, Lichen = 120, Litter = 120 } :: { [string]: number }) -- not drawn past this
--- Weeds thin out with distance: each has its own limit between these, so a field gets sparser instead of
--- ending at a line. Far weeds are most of a view's triangles.
-ZonePlants.THIN = table.freeze({ from = 60, to = 160 })
-ZonePlants.SMALL = 0.6 -- a plant under this scale swaps and goes sooner, down to half the distance
+-- Studs from the camera where a plant changes to its plain far version, by the first word of its name, or the
+-- first two where one kind needs its own: a nettle's far version is the one that shows from nearer. Leaves are
+-- most of what a view costs to draw, so these are as near as they can be without plants close by looking different.
+ZonePlants.FAR = table.freeze(
+	{ Weed = 20, Weed_Nettle = 30, Sapling = 35, Thicket = 35, Tree = 60 } :: { [string]: number }
+)
+ZonePlants.GONE = table.freeze({ WeedLine = 60, Moss = 80, Lichen = 60, Litter = 60 } :: { [string]: number }) -- not drawn past this
+-- Weeds and saplings thin out with distance: each goes `past` studs beyond its own change to the far version
+-- and up to `spread` more, so a field gets sparser instead of ending at a line. `power` over 1 has more of
+-- them go early.
+ZonePlants.THIN = table.freeze({
+	Weed = { past = 6, spread = 84, power = 2 },
+	Sapling = { past = 45, spread = 100, power = 1 },
+} :: { [string]: { past: number, spread: number, power: number } })
+ZonePlants.SMALL = 0.7 -- a plant under this scale changes and goes sooner, in step with its size
+ZonePlants.CLOSE = 20 -- but none changes nearer than this many studs, so most weeds only go sooner
 ZonePlants.HYSTERESIS = 6 -- studs of slack, so nothing flickers at the line
 ZonePlants.STEP = 400 -- plants a client checks each frame, at least
 ZonePlants.SWAPS = 12 -- full copies a client stands or takes away each frame, at most

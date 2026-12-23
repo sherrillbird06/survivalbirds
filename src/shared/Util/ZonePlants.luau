@@ -460,18 +460,19 @@ function ZonePlants.plan(site: Site): { Placement }
 end
 
 local function nearer(scale: number?): number
-	return if scale then math.clamp(scale / Config.SMALL, 0.5, 1) else 1
+	return if scale then math.min(scale / Config.SMALL, 1) else 1
 end
 
 -- The plain version a piece changes to and the studs from the camera where it does; nil for moss, leaves
 -- and weed strips, which only have the one, and for a piece the kit doesn't know. A small one, by its
--- `scale`, looks as plain from nearer and changes sooner.
+-- `scale`, looks as plain from nearer and changes sooner, though never within CLOSE studs.
 function ZonePlants.far(piece: string, scale: number?): (string?, number?)
-	local reach = Config.FAR[string.match(piece, "^%a+") or ""]
+	local reach = Config.FAR[string.match(piece, "^%a+_%a+") or ""]
+		or Config.FAR[string.match(piece, "^%a+") or ""]
 	if reach == nil or Pieces[piece] == nil or Pieces[piece .. "_Far"] == nil then
 		return nil, nil
 	end
-	return piece .. "_Far", reach * nearer(scale)
+	return piece .. "_Far", math.max(reach * nearer(scale), Config.CLOSE)
 end
 
 -- The size and place of a piece's part. A mesh part sits on its middle, a plant on its foot.
@@ -482,17 +483,18 @@ end
 
 export type Level = "full" | "held" | "none" -- held: the part the place holds (a far version, or cover)
 
--- How far away a piece is drawn at all: cover to one distance, each weed to its own; nil for the rest
+-- How far away a piece is drawn at all: cover to one distance, each weed and sapling to its own; nil for the rest
 -- and for a piece the kit doesn't know.
 function ZonePlants.limit(piece: string, foot: Vector3, scale: number?): number?
 	if Pieces[piece] == nil then
 		return nil
 	end
 	local kind = string.match(piece, "^%a+") or ""
-	if kind == "Weed" then
-		local thin = Config.THIN
-		local share = (foot.X * 12.9898 + foot.Z * 78.233) % 1
-		return (thin.from + (thin.to - thin.from) * share) * nearer(scale)
+	local thin = Config.THIN[kind]
+	local _, reach = ZonePlants.far(piece, scale)
+	if thin and reach then
+		local share = ((foot.X * 12.9898 + foot.Z * 78.233) % 1) ^ thin.power
+		return reach + thin.past + thin.spread * share * nearer(scale)
 	end
 	return Config.GONE[kind]
 end
