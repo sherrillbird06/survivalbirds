@@ -159,12 +159,24 @@ class Coat(E.Layers):
         self.link(m.outputs[0], tex.inputs["Vector"])
         return tex.outputs["Color"]
 
-    def cells(self, scale, feature="F1"):
-        """Broken stone in concrete: -> distance, colour"""
+    def cells(self, scale, feature="F1", warp=0.0):
+        """Broken stone in concrete: -> distance, colour. `warp` studs of noise bend the cells."""
         v = node(self.tree, "ShaderNodeTexVoronoi")
         v.feature = feature
         v.inputs["Scale"].default_value = scale
-        self.link(self.coords, v.inputs["Vector"])
+        at = self.coords
+        if warp:
+            wave = node(self.tree, "ShaderNodeTexNoise")
+            wave.inputs["Scale"].default_value = scale * 0.8
+            wave.inputs["Detail"].default_value = 3.0
+            self.link(at, wave.inputs["Vector"])
+            push = node(self.tree, "ShaderNodeVectorMath")
+            push.operation = "MULTIPLY_ADD"
+            self.link(wave.outputs["Color"], push.inputs[0])
+            push.inputs[1].default_value = (2 * warp,) * 3
+            self.link(at, push.inputs[2])
+            at = push.outputs[0]
+        self.link(at, v.inputs["Vector"])
         return v.outputs["Distance"], v.outputs.get("Color")
 
     def grey(self, color):
@@ -238,10 +250,41 @@ def coat_of_paint(k, under, color, level, seed, stain="#5E4A38", halo=0.4, grain
     return k.mix(keep, under, coat), keep
 
 
-def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=None, dark="#57524A", lumps=1.0, grain=1.5):
+def asphalt(k, laid):
+    """Sixty-year-old asphalt: the binder has gone grey, feet have bared the stone, frost has crazed
+    it. Raises its own relief where `laid`; gives its colour."""
+    worn, craze, _, patch, _ = k.attribute("Deck")
+    scan, height = k.scan("asphalt_02", "diff", 4.0, "1k"), k.grey(k.scan("asphalt_02", "disp", 4.0, "1k"))
+    color = k.mix(0.35, k.hsv(scan, 0.55, 1.0), hexes("#6A645A")[0])
+    color = k.mix(1.0, color, k.ramp(k.noise(0.55, 8), 0.3, 0.7, 0.80, 1.14), "MULTIPLY")
+    new = k.ramp(k.add(patch, k.mul(k.math("SUBTRACT", k.noise(4, 6), 0.5), 0.2)), 0.47, 0.53)
+    color = k.mix(new, color, k.mix(1.0, color, hexes("#D2CEC8")[0], "MULTIPLY"))
+    # the stone in it, two sizes, bare where people walk
+    bare = k.ramp(k.add(worn, k.mul(k.math("SUBTRACT", k.noise(1.8, 8), 0.5), 0.9)), 0.30, 0.75)
+    for size, share, lift in ((15.0, 0.52, 0.014), (24.0, 0.50, 0.009)):
+        rim = k.cells(size, "DISTANCE_TO_EDGE", 0.02)[0]
+        pick = k.grey(k.cells(size, "F1", 0.02)[1])
+        stone = k.mul(k.ramp(rim, 0.05, 0.13), k.ramp(pick, share, share + 0.04), k.ramp(bare, 0.0, 1.0, 0.15, 1.0))
+        color = k.mix(k.mul(stone, 0.60), color, k.mix(k.ramp(pick, share, 0.75), hexes("#5C564D")[0], hexes("#8F877A")[0]))
+        k.raise_by(k.mul(laid, stone, k.ramp(rim, 0.05, 0.30)), lift)
+    # a net of hair cracks where the ground of it gave
+    net = k.cells(2.1, "DISTANCE_TO_EDGE", 0.09)[0]
+    fine = k.cells(4.6, "DISTANCE_TO_EDGE", 0.05)[0]
+    weak = k.ramp(k.add(craze, k.mul(k.math("SUBTRACT", k.noise(1.4, 6), 0.5), 0.9)), 0.45, 0.80)
+    line = k.math("MAXIMUM", k.ramp(net, 0.045, 0.008), k.mul(k.ramp(fine, 0.060, 0.012), k.ramp(weak, 0.7, 1.0)))
+    line = k.mul(line, weak)
+    color = k.mix(k.mul(line, 0.70), color, hexes("#2F2B25")[0])
+    k.raise_by(k.mul(laid, line), -0.022)
+    k.raise_by(k.mul(laid, height), 0.030)
+    k.raise_by(k.mul(laid, new), 0.018)
+    return color
+
+
+def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=None, dark="#57524A", lumps=1.0, grain=1.5, topping=False):
     """Cast concrete. Attributes: Wear = ridge, cavity, damp, moss; Paint = first coat, second coat,
     third coat, screed; Hurt = broken, crack, rust, soot. `lumps` scales the skin's unevenness: thin
-    castings came out of steel moulds and lie flatter than slabs."""
+    castings came out of steel moulds and lie flatter than slabs. With `topping` the screed is old
+    asphalt, and a fourth attribute, Deck, says where it is worn, crazed, silted and patched."""
     k = Coat(name, seed)
     ridge, cavity, damp, moss, _ = k.attribute("Wear")
     p1, p2, p3, screed, _ = k.attribute("Paint")
@@ -261,7 +304,9 @@ def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=Non
     top = k.mix(k.mul(k.grey(gritc), k.ramp(k.noise(1.6, 6), 0.35, 0.65, 0.25, 0.8)), tone[1], hexes("#746D61")[0])
     top = k.mix(1.0, top, k.ramp(k.noise(0.7, 9), 0.3, 0.7, 0.66, 1.18), "MULTIPLY")
     top = k.mix(k.mul(k.ramp(k.noise(2.6, 9), 0.54, 0.66), 0.45), top, hexes("#7D7566")[0])  # dust and silt
-    laid = k.ramp(k.add(screed, k.mul(k.math("SUBTRACT", k.noise(5, 6), 0.5), 0.35)), 0.49, 0.51)
+    laid = k.ramp(k.add(screed, k.mul(k.math("SUBTRACT", k.noise(5, 6), 0.5), 0.15 if topping else 0.35)), 0.49, 0.51)
+    if topping:
+        top = asphalt(k, laid)
     skin = k.mix(laid, skin, top)
     skin = k.mix(k.mul(ridge, 0.45), skin, tone[2])
     # where it broke: gravel in a paler, sandy matrix
@@ -276,7 +321,14 @@ def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=Non
     k.raise_by(disp, 0.036 * lumps)
     k.raise_by(k.noise(30, 4), 0.010 * lumps)
     k.raise_by(holes, -0.03 * lumps)
-    k.raise_by(k.mul(laid, k.ramp(grit, 0.5, 0.0)), 0.016)
+    if topping:
+        silt = k.attribute("Deck")[2]
+        drift = k.ramp(k.add(silt, k.mul(k.math("SUBTRACT", k.noise(3.4, 8), 0.5), 0.8)), 0.42, 0.62)
+        sand = k.mix(k.ramp(k.noise(34, 3), 0.35, 0.65), hexes("#5E5546")[0], hexes("#857A66")[0])
+        color = k.mix(k.mul(drift, 0.85), color, sand)
+        k.raise_by(k.mul(drift, k.noise(28, 4)), 0.022)
+    else:
+        k.raise_by(k.mul(laid, k.ramp(grit, 0.5, 0.0)), 0.016)
     k.raise_by(k.mul(laid, whole), 0.03)
     k.raise_by(k.mul(torn, pebble, k.ramp(stone, 0.42, 0.0)), 0.07)
     k.raise_by(k.mul(torn, k.noise(13, 6)), 0.05)
@@ -452,13 +504,16 @@ class Part:
     voxel   None: the base is used as it is (thin steel); base(bm, cell) is then called twice, with
             cell None for the game mesh and a fine one for the sculpt
     cuts    [(centre, radii)] broken out; warp(co) -> co bends the whole part
-    grooves [(path, half width, depth)] cracks and splits pressed into the surface
+    grooves [(path, half width, depth)] cracks and splits pressed into the surface; into the top, with `deep`
     relief(co, n) -> height added to the sculpt only; paint(co, n) -> dict of attribute channels
+    deep(co, fine) -> studs the shape is sunk by; the game mesh asks with fine False, for what it can hold
+    deck(co, n) -> four channels (worn, crazed, silted, patched) for a concrete with a topping
+    hidden  {side: share of `texels`} for sides nobody sees: 0 -x, 1 +x, 2 -y, 3 +y, 4 below, 5 above
     extras  [(base(bm, cell), coat)] bars, bolts and loops fixed into it
     """
 
     def __init__(self, name, coat, base, tris=600, voxel=0.03, arris=0.04, cuts=(), warp=None, grooves=(), relief=None,
-                 paint=None, extras=(), texels=128, seed=0, cell=0.05, moss=None, bevel=0.0, faceted=False):
+                 paint=None, extras=(), texels=128, seed=0, cell=0.05, moss=None, bevel=0.0, faceted=False, deep=None, deck=None, hidden=None):
         self.__dict__.update(locals())
         self.seed = seed or sum(map(ord, name))
 
@@ -491,6 +546,12 @@ class Part:
             obj.data.materials.pop(index=1)
         return obj
 
+    def sink(self, obj, fine):
+        if self.deep:
+            co = E.get_co(obj.data)
+            co[:, 2] -= self.deep(co, fine)
+            E.set_co(obj.data, co)
+
     def game_mesh(self, form):
         if self.voxel is None:
             low = to_object(self.name + "_Low", lambda bm: self.base(bm, None))
@@ -501,6 +562,7 @@ class Part:
             low = form.copy()
             low.data = form.data.copy()
             bpy.context.scene.collection.objects.link(low)
+            self.sink(low, False)
             d = low.modifiers.new("Few", "DECIMATE")
             d.ratio, d.use_collapse_triangulate = min(1.0, self.tris / triangles(form)), True
         apply_modifiers(low)
@@ -517,7 +579,11 @@ class Part:
         co, n = E.get_co(mesh), E.get_normals(mesh)
         crack = np.zeros(len(co))
         for path, half, depth in self.grooves:
-            d = path_distance(co, path) * (1 + 0.5 * soft(co, 6.0, self.seed, 2))
+            if self.deep:  # the top has sunk away from the path: follow it from above
+                d = np.where(n[:, 2] > 0.3, path_distance(co * (1, 1, 0), np.asarray(path) * (1, 1, 0)), 9.0)
+            else:
+                d = path_distance(co, path)
+            d = d * (1 + 0.5 * soft(co, 6.0, self.seed, 2))
             dip = 1 - step(half * 0.25, half * 1.3, d)
             crack = np.maximum(crack, dip)
             co = co - n * (dip * depth)[:, None]
@@ -540,6 +606,8 @@ class Part:
         E.set_color(mesh, "Wear", np.stack([ridge, cavity, made["damp"], moss], axis=1))
         E.set_color(mesh, "Paint", np.stack([made["one"], made["two"], made["three"], made["four"]], axis=1))
         E.set_color(mesh, "Hurt", np.stack([made["broken"], crack, made["rust"], made["soot"]], axis=1))
+        if self.deck:
+            E.set_color(mesh, "Deck", np.clip(np.stack(self.deck(co, n), axis=1), 0, 1))
 
     # -- the whole run
 
@@ -549,6 +617,7 @@ class Part:
             coat = self.coat(self.name + "_Coat", self.seed)
             high = self.form(coat)
             low = self.game_mesh(high)
+            self.sink(high, True)
             self.sculpt(high)
             self.bend(high)
             self.bend(low)
@@ -571,7 +640,7 @@ class Part:
                 else:
                     bpy.ops.object.shade_smooth()
             clean(low)
-            charts, (w, h) = unwrap(low, self.texels)
+            charts, (w, h) = unwrap(low, self.texels, self.hidden or {})
             images = bake(high, low, w, h)
             save(self.name, low, charts, images)
             print(f"[part] {self.name}: sculpt {triangles(high):,} triangles, game mesh {triangles(low):,}, {len(charts)} charts, {w} x {h} px at {self.texels} px a stud", flush=True)
@@ -613,7 +682,7 @@ def clean(low):
     apply_modifiers(low)
 
 
-def unwrap(low, texels):
+def unwrap(low, texels, hidden={}):
     """One chart for each side a shape turns to, small scraps given to a neighbour, each at its true
     scale. -> [(loops, x, y, w, h)] in pixels and the tile's size; the UVs are left in pixels."""
     mesh = low.data
@@ -683,7 +752,7 @@ def unwrap(low, texels):
             local = local * (-1, 1)
         a, b = (local.reshape(-1, 3, 2)[:, i] - local.reshape(-1, 3, 2)[:, 0] for i in (1, 2))
         seen = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2
-        local = local * texels * min(1.25, math.sqrt(area[polys].sum() / max(seen, 1e-9)))
+        local = local * texels * hidden.get(int(side), 1) * min(1.25, math.sqrt(area[polys].sum() / max(seen, 1e-9)))
         if np.ptp(local[:, 1]) > np.ptp(local[:, 0]):
             local = np.stack([-local[:, 1], local[:, 0]], axis=1)
         local -= local.min(axis=0)

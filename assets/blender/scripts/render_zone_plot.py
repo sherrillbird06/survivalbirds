@@ -25,10 +25,11 @@ def layout():
     for i in range(-7, 8):
         out.append((f"Halt_Track_0{(1, 3, 2, 4)[i % 4]}", i * 20, 0, 0, 180 * (i // 4 % 2)))
     middle = EDGE + 6
-    order = "4132131231213231231213213124"  # the striped slab marks each end; no two alike side by side
+    order = "4152631256135216351265316254"  # the striped slab marks each end; no two alike side by side
     for i in range(SEGMENTS * 4):
         x = -long / 2 + 2.5 + i * 5
-        out.append((f"Halt_Slab_0{order[i]}", x, middle, HIGH - DECK, 0))
+        heaved = (0, 0.03, 0.01, 0.045, 0.02, 0, 0.035)[i % 7]  # none sits quite level with the next
+        out.append((f"Halt_Slab_0{order[i]}", x, middle, HIGH - DECK + heaved, 0))
     for i in range(SEGMENTS * 2):
         out.append((f"Halt_Trestle_0{(1, 2, 2, 1, 2, 1, 1)[i % 7]}", -long / 2 + 5 + i * 10, middle, 0, 180 * (i % 2)))
     for i in range(SEGMENTS):

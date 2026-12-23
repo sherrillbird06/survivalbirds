@@ -92,6 +92,17 @@ return function(t: Spec.T)
 		t.truthy(between == nil, "between the columns")
 		t.truthy(column ~= nil, "at a column")
 	end)
+	t.test("every slab has the same plain deck to walk on, not its broken mesh", function()
+		local count = 0
+		for name in Config.PIECES do
+			if string.match(name, "^Halt_Slab_") then
+				count += 1
+				t.truthy(Config.NO_COLLIDE[name], `{name}'s mesh collides`)
+				t.equal(Config.COLLIDERS[name], Config.COLLIDERS.Halt_Slab_01, name)
+			end
+		end
+		t.equal(count, 6)
+	end)
 	t.test("the deck is flat at 0.7 over its bearing, joints and all", function()
 		local kit = Instance.new("Folder")
 		local slab = Instance.new("MeshPart")

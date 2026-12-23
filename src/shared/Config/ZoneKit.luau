@@ -52,23 +52,33 @@ ZoneKit.PIECES = table.freeze({
 	},
 	Halt_Slab_01 = {
 		sheet = "Halt_Platform",
-		middle = Vector3.new(-0.0016, 0.1268, -0.0006),
-		size = Vector3.new(4.9294, 1.2548, 12.0012),
+		middle = Vector3.new(-0.0634, 0.1144, -0.0011),
+		size = Vector3.new(5.0532, 1.2302, 12.0022),
 	},
 	Halt_Slab_02 = {
 		sheet = "Halt_Platform",
-		middle = Vector3.new(-0.0006, 0.1264, -0.0491),
-		size = Vector3.new(4.9276, 1.2531, 12.1050),
+		middle = Vector3.new(-0.0632, 0.1138, -0.0500),
+		size = Vector3.new(5.0536, 1.2289, 12.1032),
 	},
 	Halt_Slab_03 = {
 		sheet = "Halt_Platform",
-		middle = Vector3.new(-0.0007, 0.1254, 0.0000),
-		size = Vector3.new(4.9275, 1.2522, 12.0000),
+		middle = Vector3.new(-0.0632, 0.1134, 0.0001),
+		size = Vector3.new(5.0536, 1.2269, 12.0009),
 	},
 	Halt_Slab_04 = {
 		sheet = "Halt_Platform",
-		middle = Vector3.new(-0.0007, 0.1259, -0.0010),
-		size = Vector3.new(4.9275, 1.2557, 12.0021),
+		middle = Vector3.new(-0.0007, 0.1144, -0.0003),
+		size = Vector3.new(4.9275, 1.2295, 12.0026),
+	},
+	Halt_Slab_05 = {
+		sheet = "Halt_Platform",
+		middle = Vector3.new(-0.0635, 0.1146, -0.0007),
+		size = Vector3.new(5.0531, 1.2304, 12.0022),
+	},
+	Halt_Slab_06 = {
+		sheet = "Halt_Platform",
+		middle = Vector3.new(-0.0634, 0.1146, -0.0018),
+		size = Vector3.new(5.0533, 1.2306, 12.0036),
 	},
 	Halt_StairRail_01 = {
 		sheet = "Halt_Trim",
@@ -178,6 +188,8 @@ ZoneKit.NO_COLLIDE = table.freeze({
 	Halt_Slab_02 = true,
 	Halt_Slab_03 = true,
 	Halt_Slab_04 = true,
+	Halt_Slab_05 = true,
+	Halt_Slab_06 = true,
 	Shelter_Bench_01 = true,
 } :: { [string]: boolean })
 
@@ -236,6 +248,8 @@ ZoneKit.COLLIDERS = table.freeze({
 	Halt_Slab_02 = SLAB,
 	Halt_Slab_03 = SLAB,
 	Halt_Slab_04 = SLAB,
+	Halt_Slab_05 = SLAB,
+	Halt_Slab_06 = SLAB,
 	Shelter_Bench_01 = {
 		{
 			size = Vector3.new(10.2, 1.8, 1.3),

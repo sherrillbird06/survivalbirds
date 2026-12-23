@@ -36,33 +36,33 @@ local LAYOUT = { -- piece, x, y, z, degrees
 	{ "Halt_Track_02", -120.000, 0.000, 0.000, 180 },
 	{ "Halt_Track_04", -140.000, 0.000, 0.000, 180 },
 	{ "Halt_Slab_04", 67.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", 62.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", 57.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_02", 52.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", 47.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_01", 62.500, 4.130, 11.050, 0 },
+	{ "Halt_Slab_05", 57.500, 4.110, 11.050, 0 },
+	{ "Halt_Slab_02", 52.500, 4.145, 11.050, 0 },
+	{ "Halt_Slab_06", 47.500, 4.120, 11.050, 0 },
 	{ "Halt_Slab_03", 42.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", 37.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_01", 37.500, 4.135, 11.050, 0 },
 	{ "Halt_Slab_02", 32.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", 27.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", 22.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_02", 17.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", 12.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", 7.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_02", 2.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", -2.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", -7.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_02", -12.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", -17.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", -22.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_05", 27.500, 4.130, 11.050, 0 },
+	{ "Halt_Slab_06", 22.500, 4.110, 11.050, 0 },
+	{ "Halt_Slab_01", 17.500, 4.145, 11.050, 0 },
+	{ "Halt_Slab_03", 12.500, 4.120, 11.050, 0 },
+	{ "Halt_Slab_05", 7.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_02", 2.500, 4.135, 11.050, 0 },
+	{ "Halt_Slab_01", -2.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_06", -7.500, 4.130, 11.050, 0 },
+	{ "Halt_Slab_03", -12.500, 4.110, 11.050, 0 },
+	{ "Halt_Slab_05", -17.500, 4.145, 11.050, 0 },
+	{ "Halt_Slab_01", -22.500, 4.120, 11.050, 0 },
 	{ "Halt_Slab_02", -27.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", -32.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", -37.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_02", -42.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", -47.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_03", -52.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_01", -57.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_02", -62.500, 4.100, 11.050, 0 },
-	{ "Halt_Slab_04", -67.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_06", -32.500, 4.135, 11.050, 0 },
+	{ "Halt_Slab_05", -37.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_03", -42.500, 4.130, 11.050, 0 },
+	{ "Halt_Slab_01", -47.500, 4.110, 11.050, 0 },
+	{ "Halt_Slab_06", -52.500, 4.145, 11.050, 0 },
+	{ "Halt_Slab_02", -57.500, 4.120, 11.050, 0 },
+	{ "Halt_Slab_05", -62.500, 4.100, 11.050, 0 },
+	{ "Halt_Slab_04", -67.500, 4.135, 11.050, 0 },
 	{ "Halt_Trestle_01", 65.000, 0.000, 11.050, 0 },
 	{ "Halt_Trestle_02", 55.000, 0.000, 11.050, 180 },
 	{ "Halt_Trestle_02", 45.000, 0.000, 11.050, 0 },
@@ -201,7 +201,7 @@ for _, row in LAYOUT do
 end
 if kit:GetAttribute("Staged") then
 	-- Preview only: a material shows no maps that are held in memory, so lay the same maps and tint
-	-- as one flat mesh a material, just over the terrain. The terrain's own blades come through.
+	-- as one flat mesh a material, just over the terrain.
 	local AssetService = game:GetService("AssetService")
 	local meshes, bases = {}, {}
 	for _, entry in Palette.plan() do
@@ -278,6 +278,6 @@ if kit:GetAttribute("Staged") then
 end
 plot.Parent = workspace
 
-local deck = workspace:Raycast(Vector3.new(40, 7, 8), Vector3.new(0, -7, 0)) -- what feet land on
+local deck = workspace:Raycast(Vector3.new(42.5, 7, 8), Vector3.new(0, -7, 0)) -- what feet land on
 local top = if deck then deck.Position.Y else -1
 return `{#plot:GetChildren()} parts; deck {string.format("%.2f", top)}, {string.format("%.2f", top - 0.9)} above the rail head`

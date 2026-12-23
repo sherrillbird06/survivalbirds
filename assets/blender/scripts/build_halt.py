@@ -145,13 +145,76 @@ def slab_base(bm):
         box(bm, (x, -5.5, 0.0), (x + 0.36, 5.5, 0.4))
 
 
-def slab_paint(seed, hazard=False, bars=()):
+def topping(co, seed, lost, fine=True):
+    """How far inside the asphalt's edge a point lies, in studs; below 0 it has broken away. It goes
+    where water stands and frost works: round the lifting eyes, along the joints and at the back.
+    Without `fine`, only the large holes: a game mesh frays into splinters on the rest."""
+    x, y, _ = co.T
+    flat = co * (1, 1, 0)
+    inside = np.full(len(co), 9.0)
+    for cx, cy, rx, ry in lost:
+        inside = np.minimum(inside, (np.hypot((x - cx) / rx, (y - cy) / ry) - 1) * min(rx, ry))
+    inside = inside + 0.34 * soft(flat, 1.3, seed, 5 if fine else 2)
+    if not fine:
+        return inside
+    ragged = soft(flat, 1.5, seed + 21, 4)
+    inside = np.minimum(inside, 2.46 - np.abs(x) - np.clip(0.06 + 0.42 * ragged, 0.0, 0.45))
+    inside = np.minimum(inside, 6.0 - y - np.clip(0.10 + 0.5 * ragged, 0.0, 0.6))
+    return np.minimum(inside, y + 4.88 - np.clip(0.02 + 0.10 * ragged, 0, 0.12)) + 0.05 * soft(flat, 6.5, seed + 3, 3)
+
+
+def slab_deep(seed, lost):
+    """The asphalt's own thickness, 2 cm, and the shallow dish feet wore down the middle."""
+
+    def deep(co, fine):
+        y, z = co[:, 1], co[:, 2]
+        gone = 1 - (step(-0.03, 0.05, topping(co, seed, lost)) if fine else step(-0.10, 0.10, topping(co, seed, lost, False)))
+        walked = np.exp(-(((y + 1.2) / 2.4) ** 2)) * (0.6 + 0.8 * soft(co * (1, 1, 0), 0.4, seed + 7, 2))
+        return (gone * 0.075 * step(-4.98, -4.86, y) + 0.03 * np.clip(walked, 0, 1)) * step(0.32, 0.56, z)  # rims and all
+
+    return deep
+
+
+def slab_deck(seed, lost, patch):
+    def deck(co, n):
+        x, y, _ = co.T
+        up, flat = n[:, 2] > 0.4, co * (1, 1, 0)
+        inside = topping(co, seed, lost)
+        worn = np.exp(-(((y + 1.4) / 2.6) ** 2)) * 0.75 + 0.15
+        craze = 0.80 * (1 - step(0.05, 0.60, inside)) * step(-0.25, 0.25, soft(flat, 0.5, seed + 29, 3)) + 0.8 * step(0.18, 0.50, soft(flat, 0.42, seed + 31, 3))
+        silt = np.where(inside < 0.03, 0.75 * step(-0.40, 0.0, inside) + 0.15, 0.0)
+        silt = np.maximum(silt, 0.55 * edge_of(x, 2.46, 0.28))
+        silt = np.maximum(silt, 0.62 * step(4.6, 5.9, y)) * step(-5.0, -4.7, y)
+        mend = np.zeros(len(co))
+        if patch:
+            x0, y0, x1, y1 = patch
+            within = np.minimum(np.minimum(x - x0, x1 - x), np.minimum(y - y0, y1 - y)) + 0.16 * soft(flat, 1.1, seed + 53, 4)
+            mend = np.clip(0.5 + 5 * within, 0, 1)  # raked out by hand: no straight edges
+        return worn * (1 - 0.45 * mend) * up, craze * up * (1 - mend), silt * up, mend * up
+
+    return deck
+
+
+def slab_relief(seed, lost):
+    """Sculpt only: the asphalt rolls a little, and crumbs of it lie where it broke."""
+
+    def relief(co, n):
+        up, flat = np.clip(n[:, 2], 0, 1), co * (1, 1, 0)
+        gone = 1 - step(-0.06, 0.02, topping(co, seed, lost))
+        crumbs = step(0.22, 0.40, soft(flat, 6.0, seed + 41, 2)) * step(0.0, 0.25, soft(flat, 1.2, seed + 43, 3))
+        return up * (0.012 * soft(flat, 1.6, seed + 47, 3) + 0.045 * gone * crumbs * step(-4.8, -4.6, co[:, 1]))
+
+    return relief
+
+
+def slab_paint(seed, lost, hazard=False, bars=()):
     def paint(co, n):
         x, y, z = co.T
         up, face = n[:, 2] > 0.55, n[:, 1] < -0.55
+        inside = topping(co, seed, lost)
         worn = 0.16 * soft(co, 0.55, seed, 3)
         band = np.minimum(y + 4.62, -3.96 - y)
-        two = np.where(up, np.clip(0.5 + band * 14, 0, 1) * (0.56 + worn * 1.6), 0)
+        two = np.where(up, np.clip(0.5 + band * 14, 0, 1) * (0.55 + worn * 2.0), 0) * step(-0.02, 0.05, inside)
         nose = np.where(face | (up & (y < -5.35)), np.where(up, np.clip(0.5 + (-5.52 - y) * 14, 0, 1) * 0.45, 0.60 + worn), 0)
         three = np.zeros(len(co))
         if hazard:
@@ -159,16 +222,50 @@ def slab_paint(seed, hazard=False, bars=()):
             nose = np.where(face, 0, nose)
             two = np.where(face, 0.78 + worn, two)
             three = np.where(face, np.clip(0.5 + phase * 12, 0, 1) * 0.85, 0)
-        screed = np.where(up, np.clip(0.5 + (y + 4.9) * 10, 0, 1) * np.clip(0.95 - 0.55 * step(0.12, 0.5, soft(co, 0.42, seed + 9, 4)) - 0.35 * edge_of(x, 2.46, 0.35), 0, 1), 0)
-        pool = step(0.0, 0.45, soft(co, 0.35, seed + 4, 4)) * up * 0.6
-        damp = np.clip(runs(co, n) + pool + 0.45 * up * edge_of(x, 2.46, 0.5) + 0.35 * face * step(0.1, -0.5, z), 0, 1)
+        screed = np.where(n[:, 2] > 0.2, np.clip(0.5 + inside * 2.2, 0, 1), 0)
+        stands = step(0.16, 0.34, soft(co * (1, 1, 0), 0.42, seed + 4, 4)) * up * 0.42  # where rain stands longest
+        damp = np.clip(runs(co, n) + stands + 0.30 * up * edge_of(x, 2.46, 0.4) + 0.35 * face * step(0.1, -0.5, z), 0, 1)
         # the narrow faces inside a joint hold years of black dirt; bare, they shine as a white line
-        joint = step(0.35, 0.65, np.abs(n[:, 0])) * step(2.30, 2.42, np.abs(x)) * step(-0.5, 0.2, z)
+        joint = step(0.35, 0.65, np.abs(n[:, 0])) * step(2.30, 2.42, np.abs(x)) * (step(0.35, 0.50, z) if hazard else step(-0.5, 0.2, z))  # slab 4 shows an end
         nose, two, three = nose * (1 - joint), two * (1 - joint), three * (1 - joint)
         screed, damp = np.maximum(screed, 0.95 * joint), np.maximum(damp, joint)
         return dict(one=nose, two=two, three=three, four=screed, damp=damp, rust=spots(co, bars, 1.3))
 
     return paint
+
+
+def dirt(name, seed):
+    """Soil, grit and dead moss trodden into a joint."""
+    k = L.Coat(name, seed)
+    for attribute in ("Wear", "Paint", "Hurt"):
+        k.attribute(attribute)
+    away, tint = k.cells(13.0)
+    color = k.mix(k.ramp(k.noise(5, 7), 0.35, 0.65), *L.hexes("#3A3228", "#5F5545"))
+    pebble = k.mul(k.ramp(away, 0.42, 0.30), k.ramp(k.grey(tint), 0.55, 0.60))
+    color = k.mix(pebble, color, L.hexes("#8A8072")[0])
+    green = k.ramp(k.noise(1.6, 8), 0.54, 0.64)
+    color = k.mix(k.mul(green, 0.8), color, k.mix(k.noise(21, 4), *L.hexes("#3F4629", "#666B42")))
+    k.raise_by(k.noise(17, 6), 0.05)
+    k.raise_by(k.mul(pebble, k.ramp(away, 0.42, 0.0)), 0.03)
+    return k.finish(color, 0.95)
+
+
+def packed(seed):
+    """What fills the joint on a slab's +x side: a strip of trodden dirt just under the deck, heaped
+    here and washed out there. Both its long edges are buried in the slabs."""
+
+    def base(bm, cell):
+        along, across = (30, 4) if cell is None else (420, 10)
+        y, x = (a.ravel() for a in np.meshgrid(np.linspace(-4.8, 5.85, along), np.linspace(2.41, 2.59, across), indexing="ij"))
+        at = np.stack([x, y, 0 * x], axis=1)
+        z = 0.625 - 0.09 * ((x - 2.5) / 0.09) ** 4 + 0.07 * soft(at, 0.9, seed + 61, 3) + 0.03 * soft(at, 4.0, seed + 67, 2)
+        verts = [bm.verts.new(p) for p in np.stack([x, y, z], axis=1).tolist()]
+        for i in range(along - 1):
+            for j in range(across - 1):
+                k = i * across + j
+                bm.faces.new([verts[k], verts[k + 1], verts[k + across + 1], verts[k + across]])
+
+    return base
 
 
 def slab_moss(co, n):
@@ -179,30 +276,42 @@ def slab_moss(co, n):
 
 
 def loop(x, y):
-    """A lifting eye hammered flat into its pocket."""
-    return bar([(x - 0.17, y, 0.60), (x - 0.15, y + 0.04, 0.70), (x, y + 0.13, 0.725), (x + 0.15, y + 0.04, 0.70), (x + 0.17, y, 0.60)], 0.03, 5)
+    """A lifting eye hammered flat into its pocket, its legs cast into the slab."""
+    return bar([(x - 0.17, y, 0.46), (x - 0.15, y + 0.04, 0.67), (x, y + 0.13, 0.70), (x + 0.15, y + 0.04, 0.67), (x + 0.17, y, 0.46)], 0.03, 5)
 
 
+# lost: where the asphalt has gone (x, y, reach, reach); patch: a square of newer asphalt (x0, y0, x1, y1)
 SLABS = {
-    # broken edges, cracks, bars showing
-    1: dict(cuts=[((-2.55, -6.0, 0.80), (0.75, 0.42, 0.42)), ((2.5, 1.9, 0.76), (0.20, 0.85, 0.16)), ((0.9, -6.08, -0.42), (0.8, 0.22, 0.28))],
+    1: dict(cuts=[((-2.55, -6.0, 0.80), (0.75, 0.42, 0.42)), ((0.9, -6.08, -0.42), (0.8, 0.22, 0.28))],
+            lost=[(-2.2, 1.3, 1.0, 1.5), (1.7, 4.4, 0.55, 0.45)], patch=None,
             grooves=[(wander((-2.4, 2.6, 0.7), (1.1, 6.0, 0.7), 3), 0.022, 0.07)], bars=[(0.9, -6.0, -0.3)],
             steel=[bar([(0.1, -5.9, -0.37), (1.7, -5.9, -0.37)])]),
-    2: dict(cuts=[((0.6, -6.06, 0.74), (1.15, 0.30, 0.40)), ((-2.52, -1.6, 0.76), (0.22, 0.6, 0.18)), ((2.5, 5.9, 0.7), (0.6, 0.55, 0.5)), ((-1.0, 3.0, 0.80), (0.7, 0.9, 0.17))],
+    2: dict(cuts=[((0.6, -6.06, 0.74), (1.15, 0.30, 0.40)), ((2.5, 5.9, 0.7), (0.6, 0.55, 0.5))],
+            lost=[(1.5, -3.0, 0.95, 0.7), (-0.9, 3.3, 1.1, 1.0)], patch=None,
             grooves=[(wander((0.4, -5.9, 0.7), (-0.6, -1.0, 0.7), 5, 0.16), 0.02, 0.06)], bars=[(0.3, -6.0, 0.35), (1.1, -6.0, 0.35)],
             steel=[bar([(-0.4, -5.9, 0.42), (1.6, -5.9, 0.42)]), bar([(0.4, -5.95, 0.42), (0.4, -5.3, 0.42)]), bar([(1.05, -6.1, 0.38), (1.05, -5.3, 0.42)])]),
-    3: dict(cuts=[((2.55, -5.2, 0.78), (0.30, 0.85, 0.34)), ((-2.52, 3.6, 0.76), (0.2, 1.1, 0.16)), ((1.2, 0.4, 0.82), (0.95, 0.65, 0.18)), ((-1.6, -6.05, 0.75), (0.32, 0.18, 0.2))],
+    3: dict(cuts=[((2.55, -5.2, 0.78), (0.30, 0.85, 0.34)), ((-1.6, -6.05, 0.75), (0.32, 0.18, 0.2))],
+            lost=[(2.4, 2.9, 0.8, 1.7), (-1.7, 4.4, 0.45, 0.45)], patch=(-2.6, -1.3, -0.2, 1.5),
             grooves=[(wander((-2.4, -2.0, 0.7), (2.4, -3.1, 0.7), 8, 0.14), 0.024, 0.08)], bars=[], steel=[]),
-    4: dict(cuts=[((-2.5, -6.02, 0.74), (0.55, 0.35, 0.35)), ((1.5, -6.06, -0.45), (0.6, 0.25, 0.3)), ((2.52, 3.2, 0.77), (0.2, 0.7, 0.18))],
+    4: dict(cuts=[((-2.5, -6.02, 0.74), (0.55, 0.35, 0.35)), ((1.5, -6.06, -0.45), (0.6, 0.25, 0.3))],
+            lost=[(-0.3, 1.8, 1.4, 0.75), (1.7, -3.2, 0.5, 0.4)], patch=None,
             grooves=[(wander((2.4, 0.3, 0.7), (0.2, 6.0, 0.7), 12, 0.15), 0.02, 0.06)], bars=[(1.5, -6.0, -0.3)], steel=[bar([(0.9, -5.9, -0.38), (2.2, -5.9, -0.38)])]),
+    5: dict(cuts=[((-0.9, -6.08, 0.76), (0.45, 0.20, 0.24))],
+            lost=[(-1.7, 4.4, 0.5, 0.42)], patch=None,
+            grooves=[(wander((-2.4, -3.6, 0.7), (2.4, 1.4, 0.7), 17, 0.16), 0.022, 0.07), (wander((0.3, -1.0, 0.7), (-0.8, 5.9, 0.7), 19, 0.15), 0.018, 0.05)], bars=[], steel=[]),
+    6: dict(cuts=[((2.5, -6.0, 0.78), (0.42, 0.30, 0.34)), ((-1.9, -6.07, -0.44), (0.5, 0.22, 0.26))],
+            lost=[(2.4, -1.4, 0.7, 2.0), (-1.3, 5.6, 1.3, 0.7)], patch=(0.1, 2.0, 2.6, 4.1),
+            grooves=[(wander((-2.4, 0.9, 0.7), (0.1, 2.6, 0.7), 23, 0.14), 0.02, 0.06)], bars=[(-1.9, -6.0, -0.3)], steel=[bar([(-2.3, -5.9, -0.38), (-1.3, -5.9, -0.38)])]),
 }
 for i, s in SLABS.items():
     pockets = [((x, y, 0.76), (0.27, 0.22, 0.17)) for x, y in ((-1.7, 4.4), (1.7, 4.4), (1.7, -3.2))]
-    part(f"Slab{i}", concrete(one="#A39D8E", two="#957B3C", coat3="#33322E"), slab_base, tris=2200, voxel=0.036, arris=0.035,
+    part(f"Slab{i}", concrete(one="#A39D8E", two="#8E7B4C", coat3="#33322E", topping=True), slab_base, tris=2600, voxel=0.036, arris=0.035,
          cuts=s["cuts"] + pockets, grooves=[([(-2.5, -4.9, 0.7), (2.5, -4.9, 0.7)], 0.035, 0.05)] + s["grooves"],
          warp=lambda co, i=i: co - np.stack([0 * co[:, 0]] * 2 + [0.035 * np.exp(-((co[:, 1] - (i - 2)) / 2.6) ** 2) * (co[:, 2] > 0.5)], axis=1),
-         paint=slab_paint(i, i == 4, s["bars"]), moss=slab_moss, texels=104,
-         extras=[(several(*[loop(x, y) for x, y in ((-1.7, 4.4), (1.7, 4.4), (1.7, -3.2))], *s["steel"]), RUST)])
+         deep=slab_deep(i, s["lost"]), deck=slab_deck(i, s["lost"], s["patch"]), relief=slab_relief(i, s["lost"]),
+         paint=slab_paint(i, s["lost"], i == 4, s["bars"]), moss=slab_moss, texels=104,
+         hidden={4: 0.62} if i == 4 else {4: 0.62, 0: 0.35, 1: 0.35},  # the inside of a joint; slab 4 shows its ends
+         extras=[(several(*[loop(x, y) for x, y in ((-1.7, 4.4), (1.7, 4.4), (1.7, -3.2))], *s["steel"]), RUST)] + ([(packed(i), dirt)] if i != 4 else []))
 
 
 def trestle_base(bm):
