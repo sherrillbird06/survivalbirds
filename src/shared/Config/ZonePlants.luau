@@ -43,7 +43,11 @@ ZonePlants.DRIFT = 22 -- studs across a drift of one kind of weed
 
 ZonePlants.CELL = 3.3 -- studs between places tried for a weed
 ZonePlants.GAP = 0.9 -- least studs between any two standing plants
-ZonePlants.MOST_WEEDS = 480 -- on 100 x 100 studs of the richest ground
+ZonePlants.MOST_WEEDS = 2400 -- on 100 x 100 studs of the richest ground, low grass and all
+-- Low grass between the weeds: the share of places, SWARD_CELL studs apart, where it comes up on ground that
+-- is growing at its best. Bare patches keep some of it, and walked ground none.
+ZonePlants.SWARD = table.freeze({ RuderalMeadow = 0.9, DryMeadow = 1 } :: { [string]: number })
+ZonePlants.SWARD_CELL = 1.9
 ZonePlants.SAPLING_CELL = 9
 ZonePlants.SAPLINGS = 0.42 -- chance of one in a cell at full growth
 ZonePlants.THICKET_CELL = 15
@@ -65,6 +69,10 @@ ZonePlants.KINDS = table.freeze({
 	OatGrass = {
 		pieces = { Weed_OatGrass_01 = 2, Weed_OatGrass_02 = 3, Weed_OatGrass_03 = 4 },
 		scale = { 0.6, 1.1 },
+	},
+	LowGrass = {
+		pieces = { Weed_OatGrass_03 = 5, Weed_OatGrass_02 = 1 },
+		scale = { 0.28, 0.58 },
 	},
 	Mugwort = {
 		pieces = { Weed_Mugwort_01 = 3, Weed_Mugwort_02 = 1, Weed_Mugwort_03 = 3 },
@@ -191,6 +199,7 @@ ZonePlants.GONE =
 -- Weeds thin out with distance: each has its own limit between these, so a field gets sparser instead of
 -- ending at a line. Far weeds are most of a view's triangles.
 ZonePlants.THIN = table.freeze({ from = 60, to = 160 })
+ZonePlants.SMALL = 0.6 -- a plant under this scale swaps and goes sooner, down to half the distance
 ZonePlants.HYSTERESIS = 6 -- studs of slack, so nothing flickers at the line
 ZonePlants.STEP = 400 -- plants a client checks each frame, at least
 ZonePlants.SWAPS = 12 -- full copies a client stands or takes away each frame, at most

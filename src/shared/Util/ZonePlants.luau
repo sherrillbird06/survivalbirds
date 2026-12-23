@@ -25,6 +25,7 @@ export type Site = {
 	ground: (x: number, z: number) -> Ground?, -- nil where something is built
 	lines: { Line },
 	paths: { Path },
+	sward: boolean?, -- false leaves out the low grass between the weeds
 }
 export type Placement = { piece: string, frame: CFrame, scale: number } -- frame: at the piece's foot
 
@@ -111,6 +112,20 @@ local function rooted(site: Site, x: number, z: number): Ground?
 		end
 	end
 	return here
+end
+
+-- Whether a small plant reaching `half` studs from its stem stays over soil and off the paths.
+local function within(site: Site, x: number, z: number, half: number): boolean
+	if fromPath(site, x, z) < half then
+		return false
+	end
+	for _, step in { Vector2.xAxis, -Vector2.xAxis, Vector2.yAxis, -Vector2.yAxis } do
+		local under = site.ground(x + step.X * half, z + step.Y * half)
+		if under == nil or (Config.SOIL[under.name] or 0) <= 0 then
+			return false
+		end
+	end
+	return true
 end
 
 -- How much grows at a spot, 0 to 1, and how damp and sheltered an edge keeps it, 0 to 1.
@@ -415,17 +430,48 @@ function ZonePlants.plan(site: Site): { Placement }
 	for _, line in site.lines do
 		alongLine(site, plan, line, rng)
 	end
+
+	if site.sward == false then
+		return plan
+	end
+	-- low grass fills in last, from its own dice, so it never moves what is already standing
+	local dice = Random.new(site.seed + 1)
+	eachCell(site, Config.SWARD_CELL, dice, function(x, z)
+		local ground = rooted(site, x, z)
+		local share = if ground then Config.SWARD[ground.name] else nil
+		if ground == nil or share == nil then
+			return
+		end
+		local clear = math.clamp(fromPath(site, x, z) / Config.TREAD, 0, 1)
+		local growth = ZonePlants.growth(site, ground, x, z)
+		if
+			dice:NextNumber() > share * clear * (0.45 + 0.55 * growth) or not field.free(x, z, Config.GAP, 9)
+		then
+			return
+		end
+		local piece, scale = sized(Config.KINDS.LowGrass, dice)
+		if not within(site, x, z, ZonePlants.half(piece, scale)) then
+			return
+		end
+		place(plan, piece, x, ground.y, z, dice, scale)
+		field.add(x, z, Config.GAP)
+	end)
 	return plan
 end
 
+local function nearer(scale: number?): number
+	return if scale then math.clamp(scale / Config.SMALL, 0.5, 1) else 1
+end
+
 -- The plain version a piece changes to and the studs from the camera where it does; nil for moss, leaves
--- and weed strips, which only have the one, and for a piece the kit doesn't know.
-function ZonePlants.far(piece: string): (string?, number?)
+-- and weed strips, which only have the one, and for a piece the kit doesn't know. A small one, by its
+-- `scale`, looks as plain from nearer and changes sooner.
+function ZonePlants.far(piece: string, scale: number?): (string?, number?)
 	local reach = Config.FAR[string.match(piece, "^%a+") or ""]
 	if reach == nil or Pieces[piece] == nil or Pieces[piece .. "_Far"] == nil then
 		return nil, nil
 	end
-	return piece .. "_Far", reach
+	return piece .. "_Far", reach * nearer(scale)
 end
 
 -- The size and place of a piece's part. A mesh part sits on its middle, a plant on its foot.
@@ -438,7 +484,7 @@ export type Level = "full" | "held" | "none" -- held: the part the place holds (
 
 -- How far away a piece is drawn at all: cover to one distance, each weed to its own; nil for the rest
 -- and for a piece the kit doesn't know.
-function ZonePlants.limit(piece: string, foot: Vector3): number?
+function ZonePlants.limit(piece: string, foot: Vector3, scale: number?): number?
 	if Pieces[piece] == nil then
 		return nil
 	end
@@ -446,7 +492,7 @@ function ZonePlants.limit(piece: string, foot: Vector3): number?
 	if kind == "Weed" then
 		local thin = Config.THIN
 		local share = (foot.X * 12.9898 + foot.Z * 78.233) % 1
-		return thin.from + (thin.to - thin.from) * share
+		return (thin.from + (thin.to - thin.from) * share) * nearer(scale)
 	end
 	return Config.GONE[kind]
 end

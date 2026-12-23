@@ -24,11 +24,12 @@ TerrainPalette.LAST_SLOT = 63 -- the engine's limit
 TerrainPalette.ZONE_EXTRAS = 3 -- materials one zone may add after the palette
 TerrainPalette.STUDS_PER_TILE = 12
 
--- Blades grow only on the two Grass-based meadows. They take the slot's tint, so the meadow maps are
--- pale and the tint is what makes them olive or straw.
+-- No ground is based on Grass, the one material the engine grows its own blades on (owner, 2026-12-22:
+-- off, the plant kit covers the ground instead). LeafyGrass keeps the meadows' footsteps. The meadow maps
+-- are pale and the tint is what makes them olive or straw.
 TerrainPalette.GROUNDS = table.freeze({
-	{ name = "RuderalMeadow", base = M.Grass, tint = Color3.fromRGB(140, 136, 93), puddles = true },
-	{ name = "DryMeadow", base = M.Grass, tint = Color3.fromRGB(170, 162, 111), puddles = true },
+	{ name = "RuderalMeadow", base = M.LeafyGrass, tint = Color3.fromRGB(140, 136, 93), puddles = true },
+	{ name = "DryMeadow", base = M.LeafyGrass, tint = Color3.fromRGB(170, 162, 111), puddles = true },
 	{ name = "Trampled", base = M.Ground, tint = WHITE, puddles = true },
 	{ name = "WetMud", base = M.Mud, tint = WHITE, puddles = true },
 	{ name = "SiltBank", base = M.Mud, tint = WHITE, puddles = true },

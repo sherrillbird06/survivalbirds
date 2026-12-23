@@ -1,5 +1,5 @@
 --!strict
--- TerrainPalette: every ground has a wet twin in a free slot, blades grow only on the meadows, and a
+-- TerrainPalette: every ground has a wet twin in a free slot, the engine's grass grows on none, and a
 -- missing variant is reported instead of painting the ground purple.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,10 +38,11 @@ return function(t: Spec.T)
 		t.truthy(last + Config.ZONE_EXTRAS * 2 <= Config.LAST_SLOT)
 	end)
 
-	t.test("blades grow on the two meadows only", function()
+	t.test("the engine's grass blades grow on no ground, and the meadows still sound like grass", function()
 		for _, ground in Config.GROUNDS do
 			local meadow = ground.name == "RuderalMeadow" or ground.name == "DryMeadow"
-			t.equal(ground.base == Enum.Material.Grass, meadow, ground.name)
+			t.truthy(ground.base ~= Enum.Material.Grass, ground.name)
+			t.equal(ground.base == Enum.Material.LeafyGrass, meadow, ground.name)
 			t.truthy(ground.base ~= Enum.Material.Brick, ground.name)
 		end
 	end)

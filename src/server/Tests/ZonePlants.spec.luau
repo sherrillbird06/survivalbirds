@@ -251,19 +251,101 @@ return function(t: Spec.T)
 		for i, a in list do
 			for j = i + 1, #list do
 				local gap = (a.frame.Position - list[j].frame.Position).Magnitude
-				local both = family(a.piece) == "Sapling" and family(list[j].piece) == "Sapling"
-				local least = if both then 3 else Config.GAP
-				t.truthy(gap >= least, `{a.piece} and {list[j].piece} are {gap} apart`)
+				if gap < 3 then -- the widest any two must keep
+					local both = family(a.piece) == "Sapling" and family(list[j].piece) == "Sapling"
+					local least = if both then 3 else Config.GAP
+					t.truthy(gap >= least, `{a.piece} and {list[j].piece} are {gap} apart`)
+				end
 			end
 		end
 	end)
 
-	t.test("full growth stays under the density that was timed", function()
+	-- a site's low grass, and everything that stood there before it
+	local function swardOf(ground: (x: number, z: number) -> (string?, boolean?), more: any?)
+		local whole = site(ground, more)
+		local bare = table.clone(whole)
+		bare.sward = false
+		local plan, before = ZonePlants.plan(whole), ZonePlants.plan(bare)
+		return table.move(plan, #before + 1, #plan, 1, {}), before, plan
+	end
+
+	-- the share of spots 2 studs apart, x from 12 to 56, that some weed's leaves hang over
+	local function cover(plan: { ZonePlants.Placement }): number
+		local list: { { number } } = {}
+		for _, item in plan do
+			if family(item.piece) == "Weed" then
+				local foot = item.frame.Position
+				table.insert(list, { foot.X, foot.Z, ZonePlants.half(item.piece, item.scale) ^ 2 })
+			end
+		end
+		local covered, tried = 0, 0
+		for x = 12, 56, 2 do
+			for z = -56, 56, 2 do
+				tried += 1
+				for _, weed in list do
+					if (weed[1] - x) ^ 2 + (weed[2] - z) ^ 2 < weed[3] then
+						covered += 1
+						break
+					end
+				end
+			end
+		end
+		return covered / tried
+	end
+
+	t.test("low grass covers the meadows where the engine's blades were", function()
+		for _, name in { "RuderalMeadow", "DryMeadow" } do
+			local _, before, plan = swardOf(all(name))
+			local without, with = cover(before), cover(plan)
+			t.truthy(with > 0.7, `{name}: {with} covered`)
+			t.truthy(with > without + 0.1, `{name}: {without} covered without it, {with} with`)
+		end
+		t.equal(#(swardOf(all("Trampled"))), 0, "none on trodden ground")
+	end)
+
+	t.test("low grass keeps its leaves off paths and ballast", function()
+		local path = { from = Vector2.new(0, -80), to = Vector2.new(0, 80), half = 2 }
+		local sward = swardOf(function(_, z)
+			return if z < -20 then "Ballast" else "RuderalMeadow"
+		end, { paths = { path } })
+		t.truthy(#sward > 100, `{#sward} pieces`)
+		for _, item in sward do
+			local foot, half = item.frame.Position, ZonePlants.half(item.piece, item.scale)
+			t.truthy(math.abs(foot.X) - path.half >= half - 1e-3, "over the path")
+			t.truthy(foot.Z + 20 >= half - 1e-3, "over the ballast")
+		end
+	end)
+
+	t.test("low grass never moves what already stands", function()
+		local _, before, plan = swardOf(all("RuderalMeadow"))
+		t.truthy(#before > 100, "plants before it")
+		for i, item in before do
+			local now = plan[i]
+			t.truthy(
+				now.piece == item.piece and now.frame == item.frame and now.scale == item.scale,
+				item.piece
+			)
+		end
+	end)
+
+	t.test("a small plant swaps and goes sooner than a full-sized one, never under half as far", function()
+		local foot = Vector3.new(3, 0, 8)
+		local _, full = ZonePlants.far("Weed_OatGrass_03", 1)
+		local _, small = ZonePlants.far("Weed_OatGrass_03", 0.45)
+		local _, tiny = ZonePlants.far("Weed_OatGrass_03", 0.05)
+		t.equal(full, Config.FAR.Weed)
+		t.near(small :: number, Config.FAR.Weed * 0.75, 1e-6)
+		t.equal(tiny, Config.FAR.Weed / 2)
+		local whole = ZonePlants.limit("Weed_OatGrass_03", foot) :: number
+		t.near(ZonePlants.limit("Weed_OatGrass_03", foot, 0.45) :: number, whole * 0.75, 1e-6)
+	end)
+
+	t.test("full growth stays under its ceiling", function()
 		local plan = ZonePlants.plan(site(all("RuderalMeadow")))
 		local each = count(plan, function(item)
 			return family(item.piece) == "Weed"
 		end) / 1.44
-		t.truthy(each > 150 and each <= Config.MOST_WEEDS, `{each} weeds on 100 x 100 studs`)
+		t.truthy(each > 500 and each <= Config.MOST_WEEDS, `{each} weeds on 100 x 100 studs`)
 	end)
 
 	t.test("weed strips run along a joint, inside its ends", function()

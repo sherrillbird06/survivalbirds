@@ -160,7 +160,7 @@ local GROUNDS = { -- name, wet, x0, z0, x1, z1
 	{ "", false, -50, 24, 10, 36 }, -- the building
 }
 local PAINT = {
-	RuderalMeadow = Enum.Material.Grass,
+	RuderalMeadow = Enum.Material.LeafyGrass,
 	DryMeadow = Enum.Material.Ground,
 	Ballast = Enum.Material.Slate,
 	OldAsphalt = Enum.Material.Asphalt,
@@ -171,7 +171,7 @@ local PAINT = {
 	SiltBank = Enum.Material.Sand,
 }
 local TINTS = {
-	Grass = Color3.fromRGB(140, 136, 93),
+	LeafyGrass = Color3.fromRGB(140, 136, 93),
 	Ground = Color3.fromRGB(122, 112, 84),
 	Slate = Color3.fromRGB(84, 80, 75),
 	Asphalt = Color3.fromRGB(72, 72, 71),
@@ -304,8 +304,9 @@ function StagePlants.lod(eye: Vector3): string
 		local piece = part:GetAttribute("Piece") :: string
 		local foot = part:GetAttribute("Foot") :: CFrame
 		local away = ((foot.Position - eye) * Vector3.new(1, 0, 1)).Magnitude
-		local _, reach = ZonePlants.far(piece)
-		local level = ZonePlants.level(away, reach, ZonePlants.limit(piece, foot.Position), "held")
+		local scale = part:GetAttribute("Scale") :: number
+		local _, reach = ZonePlants.far(piece, scale)
+		local level = ZonePlants.level(away, reach, ZonePlants.limit(piece, foot.Position, scale), "held")
 		local show = level == "held"
 		if level == "full" then
 			local near = ServerStorage.ZonePlantKit[piece]:Clone()

@@ -30,7 +30,7 @@ type Plant = {
 	full: MeshPart?,
 }
 
-local POOL_CAP = 24 -- spare full copies kept for each piece
+local POOL_CAP = 64 -- spare full copies kept for each piece
 
 local plants: { Plant } = {}
 local at: { [BasePart]: number } = {} -- where each part's plant is in the list
@@ -102,8 +102,8 @@ local function track(part: Instance)
 	if typeof(piece) ~= "string" or typeof(foot) ~= "CFrame" or typeof(scale) ~= "number" then
 		return
 	end
-	local _, reach = ZonePlants.far(piece)
-	local limit = ZonePlants.limit(piece, foot.Position)
+	local _, reach = ZonePlants.far(piece, scale)
+	local limit = ZonePlants.limit(piece, foot.Position, scale)
 	if reach == nil and limit == nil then
 		if not unknown[piece] then
 			unknown[piece] = true
