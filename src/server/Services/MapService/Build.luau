@@ -131,8 +131,8 @@ end
 Build.TRIM = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
 
 -- How far an area's place streams its map to a client, in studs; the bake sets it
--- (scripts/studio/bake_map.luau: no game script can). Drawing out to 640 was a third of the frame;
--- at 512 the clear midday air (Config/Sky's CLEAR_NOON, the clearest) is thick enough to hide the edge.
+-- (scripts/studio/bake_map.luau: no game script can). At 512 the Suburbs' midday fog (the
+-- clearest) has taken about two thirds of a thing, and drawing out to 640 was a third of the frame.
 -- Areas not listed use STREAM_RADIUS_DEFAULT.
 Build.STREAM_RADIUS = table.freeze({ Suburbs = 512 } :: { [Areas.AreaId]: number })
 Build.STREAM_RADIUS_DEFAULT = 640 -- default.project.json's StreamingTargetRadius
