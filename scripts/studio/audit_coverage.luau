@@ -19,6 +19,8 @@ local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local Config = require(ReplicatedStorage.Shared.Config.Coverage)
 local Coverage = require(ReplicatedStorage.Shared.Util.Coverage)
 local Map = require(ReplicatedStorage.Shared.Config.Map)
+local DressingConfig = require(ReplicatedStorage.Shared.Config.Dressing)
+local Dressing = require(ReplicatedStorage.Shared.Util.Dressing)
 
 local area = Map.AREA
 local rect = Areas.LIST[area] and Areas.LIST[area].rect
@@ -35,30 +37,25 @@ local subCols, subRows = cols * PER, rows * PER
 local covered: { [number]: true } = {}
 
 -- the name a part goes by: its own, or its nearest model's when that's ground
-local function ground(part: BasePart): boolean
-	if Coverage.ignored(part.Name) then
-		return true
-	end
-	local model = part:FindFirstAncestorWhichIsA("Model")
-	return model ~= nil and model ~= map and Coverage.ignored(model.Name)
+local function ground(name: string, modelName: string?): boolean
+	return Coverage.ignored(name) or (modelName ~= nil and Coverage.ignored(modelName))
 end
 
 local parts, marked = 0, 0
-for i, item in map:GetDescendants() do
-	if i % 20000 == 0 then
-		task.wait()
-	end
-	if not item:IsA("BasePart") or item.Transparency >= 0.99 or item.Size.Y <= 0.5 then
-		continue
-	end
-	if ground(item) then
-		continue
+-- marks the subcells under one visible part (a map part or a client-drawn piece's record)
+local function mark(name: string, modelName: string?, transparency: number, cf: CFrame, size: Vector3)
+	if transparency >= 0.99 or size.Y <= 0.5 or ground(name, modelName) then
+		return
 	end
 	parts += 1
 	-- the XZ bounding box of the part as it's turned
-	local cf, half = item.CFrame, item.Size / 2
-	local ex = math.abs(cf.XVector.X) * half.X + math.abs(cf.YVector.X) * half.Y + math.abs(cf.ZVector.X) * half.Z
-	local ez = math.abs(cf.XVector.Z) * half.X + math.abs(cf.YVector.Z) * half.Y + math.abs(cf.ZVector.Z) * half.Z
+	local half = size / 2
+	local ex = math.abs(cf.XVector.X) * half.X
+		+ math.abs(cf.YVector.X) * half.Y
+		+ math.abs(cf.ZVector.X) * half.Z
+	local ez = math.abs(cf.XVector.Z) * half.X
+		+ math.abs(cf.YVector.Z) * half.Y
+		+ math.abs(cf.ZVector.Z) * half.Z
 	local p = cf.Position
 	local a0, a1 = Coverage.centres(p.X - ex, p.X + ex, rect.x0, SUB)
 	local b0, b1 = Coverage.centres(p.Z - ez, p.Z + ez, rect.z0, SUB)
@@ -81,6 +78,55 @@ for i, item in map:GetDescendants() do
 			end
 			covered[key] = true
 			marked += 1
+		end
+	end
+end
+
+for i, item in map:GetDescendants() do
+	if i % 20000 == 0 then
+		task.wait()
+	end
+	if item:IsA("BasePart") and item.Parent ~= map:FindFirstChild(DressingConfig.FOLDER) then
+		local model = item:FindFirstAncestorWhichIsA("Model")
+		local modelName = if model ~= nil and model ~= map then model.Name else nil
+		mark(item.Name, modelName, item.Transparency, item.CFrame, item.Size)
+	end
+end
+
+-- the pieces the clients draw (MapService/Capture): judged from their records and templates
+local templates = ReplicatedStorage:FindFirstChild(DressingConfig.TEMPLATES)
+local cellsFolder = map:FindFirstChild(DressingConfig.FOLDER)
+if templates and cellsFolder then
+	local byId: { [number]: BasePart } = {}
+	for _, template in templates:GetChildren() do
+		local id = template:GetAttribute("Id")
+		if template:IsA("BasePart") and typeof(id) == "number" then
+			byId[id] = template
+		end
+	end
+	for i, anchor in cellsFolder:GetChildren() do
+		if i % 200 == 0 then
+			task.wait()
+		end
+		local chunks = {}
+		for n = 1, #anchor:GetChildren() do
+			local value = anchor:FindFirstChild(`R{n}`)
+			if value and value:IsA("StringValue") then
+				table.insert(chunks, value.Value)
+			end
+		end
+		for _, record in Dressing.decode(table.concat(chunks)) do
+			local template = byId[record.template]
+			if template then
+				local modelName = template:GetAttribute("Model")
+				mark(
+					template.Name,
+					if typeof(modelName) == "string" and modelName ~= "" then modelName else nil,
+					template.Transparency,
+					record.cframe,
+					record.size
+				)
+			end
 		end
 	end
 end

@@ -13,6 +13,7 @@ local Props = require(ReplicatedStorage.Shared.Config.Props)
 local Roads = require(ReplicatedStorage.Shared.Config.Roads)
 local WorldLook = require(ReplicatedStorage.Shared.Config.WorldLook)
 local KerbLayout = require(ReplicatedStorage.Shared.Util.KerbLayout)
+local NightLight = require(ReplicatedStorage.Shared.Util.NightLight)
 local RoadCondition = require(ReplicatedStorage.Shared.Util.RoadCondition)
 local Buildings = require(script.Parent.Buildings)
 local CityDressing = require(script.Parent.CityDressing)
@@ -569,7 +570,7 @@ local function furniture(parent: Instance, inner: Rect)
 end
 
 -- Street furniture along a block's north and west kerbs (clear of the
--- crossings): lamps, a few still burning on the roads of `class` and `age`, a dumpster, barrels,
+-- crossings): lamps, a few still burning near a settlement on the roads of `class` and `age`, a dumpster, barrels,
 -- and grass breaking through.
 local function kerbs(parent: Instance, inner: Rect, overgrowth: number, class: Roads.Class, age: number)
 	local tuning = Props.DRESSING
@@ -581,6 +582,7 @@ local function kerbs(parent: Instance, inner: Rect, overgrowth: number, class: R
 		if
 			model
 			and not fallen
+			and NightLight.inSettlement(at.X, at.Z)
 			and RoadCondition.lampBurns(at.X, at.Z, class, RoadCondition.at(at.X, at.Z, age))
 		then
 			RoadDressing.burn(model)

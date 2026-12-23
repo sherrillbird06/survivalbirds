@@ -7,6 +7,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local GlassConfig = require(ReplicatedStorage.Shared.Config.Glass)
+local ZoneKitConfig = require(ReplicatedStorage.Shared.Config.ZoneKit)
 
 local CHARACTERS = "Characters"
 local CREATURES = "Creatures"
@@ -39,6 +40,14 @@ if not PhysicsService:IsCollisionGroupRegistered(CORPSES) then
 end
 for _, group in { CHARACTERS, CREATURES, GlassConfig.GROUP, GlassConfig.SHARDS, GlassConfig.RAY } do
 	PhysicsService:CollisionGroupSetCollidable(CORPSES, group, false)
+end
+
+-- Railings (Config/ZoneKit) stop bodies, but rounds and sight pass between the pickets.
+if not PhysicsService:IsCollisionGroupRegistered(ZoneKitConfig.RAILING) then
+	PhysicsService:RegisterCollisionGroup(ZoneKitConfig.RAILING)
+end
+for _, group in { GlassConfig.BULLETS, GlassConfig.RAY } do
+	PhysicsService:CollisionGroupSetCollidable(ZoneKitConfig.RAILING, group, false)
 end
 
 local CollisionGroups = { CORPSES = CORPSES }

@@ -12,10 +12,10 @@
 -- Down in the clean air of the Undercroft there's nothing at all.
 
 local Players = game:GetService("Players")
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ActionController = require(script.Parent.Parent.ActionController)
+local PlayerGrade = require(script.Parent.Parent.PlayerGrade)
 local Masks = require(ReplicatedStorage.Shared.Config.Masks)
 
 local player = Players.LocalPlayer
@@ -101,15 +101,7 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		table.insert(strips, { frame = frame, gradient = gradient })
 	end
 
-	-- the sickness
-	local tint = Instance.new("ColorCorrectionEffect")
-	tint.Name = "AG_Radiation"
-	tint.Parent = Lighting
-
-	-- the hot air: a cast over the light (no specks in the air: the owner's call, 2026-12-09)
-	local haze = Instance.new("ColorCorrectionEffect")
-	haze.Name = "AG_RadHaze"
-	haze.Parent = Lighting
+	-- the hot air: a cast over your sight (no specks in the air: the owner's call, 2026-12-09)
 	local hot = 0 -- eases between districts
 
 	local masked = 0 -- eases the glass in and out as the mask goes on and off
@@ -120,9 +112,8 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if character == nil or humanoid == nil or humanoid.Health <= 0 then
 			visor.Enabled = false
-			tint.TintColor = Color3.new(1, 1, 1)
-			tint.Saturation = 0
-			haze.Enabled = false
+			PlayerGrade.set("Radiation", nil)
+			PlayerGrade.set("RadHaze", nil)
 			return
 		end
 		visor.Enabled = true
@@ -164,15 +155,23 @@ function Radiation.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		end
 
 		local sick = math.clamp((share - 0.15) / 0.85, 0, 1) * (0.85 + 0.15 * math.sin(pulse * 0.5))
-		tint.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(200, 235, 150), sick)
-		tint.Saturation = -0.35 * sick
+		PlayerGrade.set("Radiation", {
+			tint = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(200, 235, 150), sick),
+			saturation = -0.35 * sick,
+		})
 
 		-- the district's air: none in clean air, more with each level
 		hot += ((if clean then 0 else math.clamp(level, 0, 4)) - hot) * math.min(1, dt * 0.8)
-		haze.Enabled = hot > 0.02
-		haze.TintColor = Color3.new(1, 1, 1):Lerp(HAZE_TINT, math.min(1, hot * HAZE_PER_LEVEL.tint))
-		haze.Saturation = hot * HAZE_PER_LEVEL.saturation
-		haze.Contrast = hot * HAZE_PER_LEVEL.contrast
+		PlayerGrade.set(
+			"RadHaze",
+			if hot > 0.02
+				then {
+					tint = Color3.new(1, 1, 1):Lerp(HAZE_TINT, math.min(1, hot * HAZE_PER_LEVEL.tint)),
+					saturation = hot * HAZE_PER_LEVEL.saturation,
+					contrast = hot * HAZE_PER_LEVEL.contrast,
+				}
+				else nil
+		)
 	end
 end
 

@@ -19,6 +19,7 @@ local WildSection = require(script.Parent.WildSection)
 local Sites = require(script.Parent.Sites)
 local Fill = require(script.Parent.Fill)
 local Edges = require(script.Parent.Edges)
+local Capture = require(script.Parent.Capture)
 local Areas = require(ReplicatedStorage.Shared.Config.Areas)
 local HouseInteriors = require(ReplicatedStorage.Shared.Config.HouseInteriors)
 
@@ -51,6 +52,11 @@ end
 -- (InteriorController, Config/HouseInteriors): furniture nobody sees from the street was about a
 -- sixth of the Suburbs' draw calls (docs/superpowers/plans/2026-12-17-suburbs-house-drawing.md).
 Build.INTERIORS = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
+
+-- Areas whose plants, litter, road dressing and wall grime are drawn by the clients, not held by
+-- the server (MapService/Capture, Config/Dressing; the one-map plan, job W0.2). Zone by zone,
+-- the Suburbs first.
+Build.CLIENT_DRESSING = table.freeze({ Suburbs = true } :: { [Areas.AreaId]: true })
 
 -- What CLAUDE.md's performance budget asks of a house's dressing: its foliage (ivy, the yard's
 -- bushes and ivy hedge) at RenderFidelity Performance, its furniture casting no shadow. Layout,
@@ -201,6 +207,29 @@ function Build.run(area: Areas.AreaId): string
 		timed("Interiors", function()
 			Build.tagHouses(map)
 		end)
+	end
+	if Build.CLIENT_DRESSING[area] then
+		timed("Dressing", function()
+			local report = Capture.run(map)
+			table.insert(
+				timings,
+				string.format(
+					"%d pieces to %d cells (fullest %d), %d kinds, %d emptied, %d unreadable kept",
+					report.pieces,
+					report.cells,
+					report.largest,
+					report.templates,
+					report.emptied,
+					report.unreadable
+				)
+			)
+		end)
+	else
+		-- an area that keeps its dressing must not ship an earlier bake's templates
+		local stale = ReplicatedStorage:FindFirstChild(Capture.TEMPLATES)
+		if stale then
+			stale:Destroy()
+		end
 	end
 	map:SetAttribute("Area", area)
 	local parts = 0
