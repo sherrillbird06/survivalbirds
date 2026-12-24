@@ -8,6 +8,8 @@ listed here with its page and licence.
 |---|---|---|---|---|---|
 | Raw Plank Wall | P1 test plank: one weathered board's colour, roughness and displacement | `raw_plank_wall/raw_plank_wall_{diff,rough}_2k.jpg`, `_disp_2k.png` | https://polyhaven.com/a/raw_plank_wall | Dimitrios Savva | CC0 1.0 |
 | Damaged Plaster | P1 test corner: the plaster's colour, roughness and displacement, and the brick colours | `damaged_plaster/damaged_plaster_{diff,rough}_2k.jpg`, `_disp_2k.png` | https://polyhaven.com/a/damaged_plaster | Amal Kumar | CC0 1.0 |
+| Weathered Brown Planks | P2 plank trim: grain, colour, roughness and displacement | `weathered_brown_planks/weathered_brown_planks_{diff,rough}_2k.jpg`, `_disp_2k.png` | https://polyhaven.com/a/weathered_brown_planks | Dimitrios Savva, Rico Cilliers | CC0 1.0 |
+| Marble 012 | P2 marble: veins, roughness and displacement | `Marble012/Marble012_2K-JPG_{Color,Roughness,Displacement}.jpg` | https://ambientcg.com/a/Marble012 | ambientCG | CC0 1.0 |
 | Kloofendal Overcast (Pure Sky) | check-render lighting only (Blender), not shipped to Roblox | `hdri/kloofendal_overcast_puresky_1k.hdr` | https://polyhaven.com/a/kloofendal_overcast_puresky | Greg Zaal | CC0 1.0 |
 | Grass Ground | O0 zone kit: ruderal meadow ground | `grass_ground/` (grass_ground_diff_1k.jpg, grass_ground_disp_1k.jpg, grass_ground_nor_gl_1k.jpg, grass_ground_rough_1k.jpg) | https://polyhaven.com/a/grass_ground | Charlotte Baglioni | CC0 1.0 |
 | Withered Grass | O0 zone kit: dry meadow ground | `withered_grass/` (withered_grass_diff_1k.jpg, withered_grass_disp_1k.jpg, withered_grass_nor_gl_1k.jpg, withered_grass_rough_1k.jpg) | https://polyhaven.com/a/withered_grass | Charlotte Baglioni | CC0 1.0 |
