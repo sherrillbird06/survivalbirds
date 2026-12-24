@@ -2,13 +2,12 @@
 -- Layered gunshots (Config/Audio GUNS, Util/GunSound) on the Audio API. A shot of your own plays
 -- its layers straight to the speakers, with one slap off a wall close by; anyone else's comes from
 -- an emitter where it was fired, in the version its distance calls for and as late as sound is.
--- Cases land where they're thrown. Everything is scheduled on the mixer's clock, so layers line up
+-- Everything is scheduled on the mixer's clock, so layers line up
 -- to the sample at any frame rate. Built once: two pools of players, one listener on the camera,
 -- and an equalizer that muffles it all while the gas mask is in use.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
-local Workspace = game:GetService("Workspace")
 
 local Audio = require(ReplicatedStorage.Shared.Config.Audio)
 local GunSound = require(ReplicatedStorage.Shared.Util.GunSound)
@@ -35,8 +34,6 @@ local own: { Voice } = {}
 local slaps: { Voice } = {}
 local world: { Voice } = {}
 local last: { [Audio.Bank]: number } = {}
--- when the last case heard landed, on the mixer's clock: your own (true) and everyone else's
-local lastCase: { [boolean]: number } = {}
 local equalizer: AudioEqualizer? = nil
 local host: Part? = nil
 local listener: AudioListener? = nil
@@ -45,12 +42,6 @@ local shotCurve: { [number]: number } = {}
 for _, point in Audio.GUN.loudness do
 	shotCurve[point.at] = point.volume
 end
-local casingCurve: { [number]: number } = {
-	[0] = 1,
-	[Audio.GUN.casing.near] = 1,
-	[Audio.GUN.casing.reach * 0.5] = 0.3,
-	[Audio.GUN.casing.reach] = 0,
-}
 
 local function wire(source: Instance, target: Instance)
 	local link = Instance.new("Wire")
@@ -109,6 +100,7 @@ function Guns.init(muffle: Gains)
 		attachment.Parent = part
 		local emitter = Instance.new("AudioEmitter")
 		emitter.AudioInteractionGroup = GROUP
+		emitter:SetDistanceAttenuation(shotCurve)
 		emitter.Parent = attachment
 		local made = voice(`World{index}`, attachment, emitter)
 		made.attachment, made.emitter = attachment, emitter
@@ -147,9 +139,6 @@ function Guns.start(camera: Camera)
 		for _, layer in gun.layers do
 			hold(layer.ids)
 		end
-	end
-	for _, casing in Audio.CASINGS do
-		hold(casing.ids)
 	end
 	for _, sound in Audio.SOUNDS do
 		if sound.source == "GUNS" then
@@ -215,16 +204,13 @@ local function playOwn(pool: { Voice }, id: string, weight: number, how: Take)
 end
 
 -- `loud` is about how loud it reaches the camera, to rank it against the rest.
-local function playAt(id: string, at: Vector3, curve: { [number]: number }, loud: number, how: Take): boolean
+local function playAt(id: string, at: Vector3, loud: number, how: Take)
 	local chosen = take(world, id, how, loud)
 	local attachment, emitter = chosen and chosen.attachment, chosen and chosen.emitter
 	if chosen and attachment and emitter then
 		attachment.WorldPosition = at
-		emitter:SetDistanceAttenuation(curve)
 		play(chosen, id, loud, how)
-		return true
 	end
-	return false
 end
 
 local function vary(): (number, number)
@@ -289,7 +275,7 @@ function Guns.remote(gunId: string, at: Vector3, distance: number): (string?, nu
 	for name, share in shares do
 		local id = if share > 0.01 then pick(layers[name]) else nil
 		if id then
-			playAt(id, at, shotCurve, heard * share * weight[name], {
+			playAt(id, at, heard * share * weight[name], {
 				volume = volume * share,
 				speed = speed,
 				now = now,
@@ -302,36 +288,6 @@ function Guns.remote(gunId: string, at: Vector3, distance: number): (string?, nu
 		end
 	end
 	return report, speed
-end
-
--- A case landing at `at` on this surface (Config/Effects), `wait` seconds from now, played at `size`
--- (Audio.Gun `case`). `mine`: thrown by your own gun.
-function Guns.casing(surface: string, at: Vector3, wait: number, size: number, mine: boolean)
-	local now = SoundService:GetMixerTime()
-	if not GunSound.caseDue(lastCase[mine], now + wait) then
-		return
-	end
-	local bank = Audio.CASINGS[surface]
-	local id = bank and pick(bank)
-	if id then
-		local speed, volume = vary()
-		local reach = Audio.GUN.casing.reach
-		local camera = Workspace.CurrentCamera
-		local distance = if camera then (at - camera.CFrame.Position).Magnitude else 0
-		if distance >= reach then
-			return -- silent from here, so it takes no one's place
-		end
-		local heard = playAt(id, at, casingCurve, Audio.GUN.weight.Casing * (1 - distance / reach), {
-			volume = Audio.GUN.casing.volume * volume,
-			speed = speed * size,
-			now = now,
-			wait = wait,
-			hold = Audio.GUN.hold.Casing / size,
-		})
-		if heard then
-			lastCase[mine] = now + wait
-		end
-	end
 end
 
 function Guns.setMuffled(on: boolean)

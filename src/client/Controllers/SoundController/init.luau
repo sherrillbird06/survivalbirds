@@ -1,6 +1,6 @@
 --!strict
 -- Plays Config/Audio on game events, so nothing is timed by guesswork: shots when a shot
--- happens (in layers, for the guns that have them: Guns), the case landing after it's thrown, a weapon's reload laid over its reload
+-- happens (in layers, for the guns that have them: Guns), a weapon's reload laid over its reload
 -- time, a melee weapon's own whoosh and blows (Blows, from MeleeController), a step per stride walked on what's underfoot, a growl when a
 -- creature winds up. Being hit makes no sound of its own, and nor does dying (owner, 2026-12-10).
 -- World sounds come from a pool of positioned emitters, your own from the camera.
@@ -25,7 +25,6 @@ local Audio = require(Shared.Config.Audio)
 local Map = require(Shared.Config.Map)
 local CombatConfig = require(Shared.Config.Combat)
 local Clips = require(Shared.Config.Clips)
-local Effects = require(Shared.Config.Effects)
 local ClipSounds = require(Shared.Util.ClipSounds)
 local Weapons = require(Shared.Config.Weapons)
 local WeaponController = require(script.Parent.WeaponController)
@@ -85,8 +84,6 @@ local nextEmitter = 1
 local localSounds: { [string]: Sound } = {}
 local walkers: { [Model]: Walker } = setmetatable({}, { __mode = "k" }) :: any
 local tracked: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
--- bodies whose bolt gun still holds the case of the round it fired
-local spent: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local slideBack: { [string]: string } = {} -- your guns held open on an empty magazine, by their look (lookOf)
 local lastPick: { [Audio.Sound]: number } = {}
 local reloadStep = 1
@@ -237,57 +234,11 @@ local function layeredShot(gunId: string, at: Vector3?)
 	end
 end
 
--- A case thrown `thrown` seconds from now: it lands beside the body a moment later, by what's
--- underfoot. `size` is how it rings (Audio.Gun `case`).
-local anyCases = false
-for _, bank in Audio.CASINGS do
-	anyCases = anyCases or #bank.ids > 0
-end
-local function throwCase(model: Model, thrown: number, size: number)
-	if not anyCases then
-		return
-	end
-	local casing = Audio.GUN.casing
-	local root = model:FindFirstChild("HumanoidRootPart")
-	local camera = Workspace.CurrentCamera
-	if root == nil or not root:IsA("BasePart") or camera == nil then
-		return
-	end
-	if (root.Position - camera.CFrame.Position).Magnitude > casing.reach then
-		return
-	end
-	local from = root.Position + root.CFrame.RightVector * 2
-	wallParams.FilterDescendantsInstances = CollectionService:GetTagged(CombatConfig.COMBATANT_TAG)
-	local floor = Workspace:Raycast(from, -Vector3.yAxis * 12, wallParams)
-	if floor then
-		local fall = casing.fall + rng:NextNumber(-casing.spread, casing.spread)
-		local surface = Effects.surfaceOf(floor.Material)
-		local mine = model == Players.LocalPlayer.Character
-		Guns.casing(surface, floor.Position, thrown + fall, size, mine)
-	end
-end
-
--- A bolt gun's bolt throws the last shot's case (a clip's BoltCycle or BoltOpen marker).
-local function boltThrows(model: Model, marker: string)
-	local thrown = Audio.GUN.casing.thrown[marker]
-	if thrown and spent[model] then
-		spent[model] = nil
-		throwCase(model, thrown, 1)
-	end
-end
-
 -- A shot, with its tail in the space you're in (Tail), and for a bolt-action, the bolt worked a
 -- moment after.
 local function shotSounds(def: Weapons.WeaponDef, at: Vector3?, shooter: Model?)
-	local gun = Audio.GUNS[def.id]
-	if gun and gun.bolt and shooter then
-		spent[shooter] = true
-	end
 	if Guns.has(def.id) then
 		layeredShot(gunOf(def.id, shooter), at)
-		if gun and not gun.bolt and shooter then
-			throwCase(shooter, 0, gun.case) -- after the shot, so it never takes a voice from it
-		end
 		return
 	end
 	local function play(name: string): (string?, number)
@@ -348,7 +299,6 @@ local function voice(model: Model, animationTrack: AnimationTrack)
 			connections,
 			animationTrack:GetMarkerReachedSignal(marker):Connect(function()
 				local sound = ClipSounds.soundFor(marker, weaponId)
-				boltThrows(model, marker)
 				if weaponId and model == player.Character then
 					if marker == "MagIn" then
 						dropSlide(weaponId)

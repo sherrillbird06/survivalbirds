@@ -54,12 +54,6 @@ function GunSound.farHit(distance: number): boolean
 	return distance > Audio.FAR_HIT.from
 end
 
--- Whether a case landing at `land` is heard, `last` being when the one before it landed: none within
--- GUN.casing.gap of it.
-function GunSound.caseDue(last: number?, land: number): boolean
-	return last == nil or math.abs(land - last) >= Audio.GUN.casing.gap
-end
-
 -- Which voice of a pool plays a sound this loud that will be heard from `start` (a far shot is on its
 -- way for a while): a free one, one already holding its recording if it can. With none free the
 -- quietest gives way (of equals, the one done soonest) if it's clearly quieter, or about as loud and

@@ -19,7 +19,6 @@ local Effects = {}
 
 Effects.TEXTURES = table.freeze({
 	smoke = "rbxassetid://139360461374937",
-	flash = "rbxassetid://130311624639039",
 	spark = "rbxassetid://76337206025453",
 	chip = "rbxassetid://104674780971487",
 	blood1 = "rbxassetid://105486446760439",
@@ -99,13 +98,20 @@ Effects.BLOOD = table.freeze({
 	fleck = NumberRange.new(0.4, 1.1),
 	scatter = 1.6, -- studs
 })
--- The muzzle flash (Config/Weapons flash scales it): a white burst with a sideways streak through it.
+-- The muzzle flash (Config/Weapons flash scales it): burning gas, not a star. A hot core, torn puffs of
+-- flame and a soft glow round both.
 Effects.FLASH = table.freeze({
-	color = rgb(255, 244, 214),
-	burst = 0.85, -- studs across at size 1
-	streak = 1.25,
+	hot = rgb(255, 232, 190),
+	gas = rgb(255, 205, 140),
+	flame = rgb(255, 150, 62),
+	ember = rgb(255, 120, 40), -- a spark going out
+	light = rgb(255, 184, 112),
+	-- studs across at size 1
+	core = 0.5,
+	tongue = 0.55,
+	glow = 2.1,
 	lightRange = 14,
-	lightBrightness = 3,
+	lightBrightness = 1.8,
 	lightSeconds = 0.05,
 	default = table.freeze({ size = 1, sparks = 7, smoke = 1 }),
 })

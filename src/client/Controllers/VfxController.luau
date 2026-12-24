@@ -122,10 +122,12 @@ end
 
 local function muzzleFlash(position: Vector3, direction: Vector3, flash: Weapons.Flash)
 	local rig = rigAt(muzzles, position, direction)
-	rig.emitters.Flash.Size = pulse(FLASH.burst * flash.size)
-	rig.emitters.Streak.Size = pulse(FLASH.streak * flash.size)
-	emit(rig, "Flash", 1)
-	emit(rig, "Streak", 1)
+	rig.emitters.Core.Size = pulse(FLASH.core * flash.size)
+	rig.emitters.Tongue.Size = pulse(FLASH.tongue * flash.size)
+	rig.emitters.Glow.Size = pulse(FLASH.glow * flash.size)
+	emit(rig, "Glow", 1)
+	emit(rig, "Core", 2)
+	emit(rig, "Tongue", 3)
 	emit(rig, "Sparks", flash.sparks)
 	emit(rig, "Smoke", flash.smoke)
 	local glow = rig.light
@@ -412,7 +414,7 @@ end
 local function muzzleRig(base: BasePart)
 	local rig = newRig(muzzles, base)
 	local glow = Instance.new("PointLight")
-	glow.Color = Color3.fromRGB(255, 214, 150)
+	glow.Color = FLASH.light
 	glow.Brightness = FLASH.lightBrightness
 	glow.Range = FLASH.lightRange
 	glow.Shadows = false
@@ -420,41 +422,53 @@ local function muzzleRig(base: BasePart)
 	glow.Parent = rig.at
 	rig.light = glow
 
-	emitter(rig, "Flash", TEX.flash, {
-		Lifetime = range(0.04, 0.06),
+	-- light caught in the gas and dust round the muzzle
+	emitter(rig, "Glow", TEX.smoke, {
+		Lifetime = range(0.05, 0.07),
 		Speed = range(0, 0),
-		Color = ColorSequence.new(FLASH.color),
+		Color = ColorSequence.new(FLASH.flame),
+		Transparency = NumberSequence.new(0.8, 1),
 		LightEmission = 1,
 		LightInfluence = 0,
-		Brightness = 5,
 	})
-	-- the same burst pulled flat across the screen, as a lens smears a bright point
-	emitter(rig, "Streak", TEX.flash, {
+	-- burning gas in torn, tumbling puffs, so no two flashes have the same shape
+	emitter(rig, "Tongue", TEX.smoke, {
+		Lifetime = range(0.03, 0.07),
+		Speed = range(4, 22),
+		SpreadAngle = Vector2.new(35, 35),
+		RotSpeed = range(-200, 200),
+		Squash = NumberSequence.new(0.5),
+		Color = ColorSequence.new(FLASH.gas, FLASH.flame),
+		Transparency = NumberSequence.new(0.3, 1),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 1.8,
+	})
+	emitter(rig, "Core", TEX.smoke, {
 		Lifetime = range(0.03, 0.05),
-		Speed = range(0, 0),
-		Rotation = range(0, 0),
-		RotSpeed = range(0, 0),
-		Squash = NumberSequence.new(-2.2),
-		Color = ColorSequence.new(FLASH.color),
+		Speed = range(0, 6),
+		SpreadAngle = Vector2.new(20, 20),
+		Squash = NumberSequence.new(0.25),
+		Color = ColorSequence.new(FLASH.hot, FLASH.flame),
+		Transparency = NumberSequence.new(0.2, 0.7),
 		LightEmission = 1,
 		LightInfluence = 0,
-		Brightness = 2,
-		Transparency = NumberSequence.new(0.35),
+		Brightness = 1.7,
 	})
-	-- burning grains fanned ahead of the muzzle, slowed by the air so they hang a moment
+	-- fine burning grains thrown ahead of the muzzle, slowed by the air
 	emitter(rig, "Sparks", TEX.spark, {
-		Lifetime = range(0.12, 0.26),
-		Speed = range(9, 24),
+		Lifetime = range(0.06, 0.2),
+		Speed = range(16, 46),
 		Drag = 6,
-		SpreadAngle = Vector2.new(38, 38),
+		SpreadAngle = Vector2.new(22, 22),
 		Acceleration = -Vector3.yAxis * 14,
-		Size = NumberSequence.new(0.2, 0.04),
-		Squash = NumberSequence.new(1.8),
+		Size = NumberSequence.new(0.045, 0.01),
+		Squash = NumberSequence.new(1),
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
-		Color = ColorSequence.new(FLASH.color),
+		Color = ColorSequence.new(FLASH.flame, FLASH.ember),
 		LightEmission = 1,
 		LightInfluence = 0,
-		Brightness = 5,
+		Brightness = 4,
 		Rotation = range(0, 0),
 		RotSpeed = range(0, 0),
 	})
@@ -463,8 +477,8 @@ local function muzzleRig(base: BasePart)
 		Speed = range(0.8, 2.2),
 		Drag = 3,
 		Acceleration = Vector3.yAxis * 1.4,
-		Size = NumberSequence.new(0.25, 1.5),
-		Transparency = NumberSequence.new(0.78, 1),
+		Size = NumberSequence.new(0.25, 1.7),
+		Transparency = NumberSequence.new(0.7, 1),
 		Color = ColorSequence.new(Color3.fromRGB(190, 190, 186)),
 	})
 end

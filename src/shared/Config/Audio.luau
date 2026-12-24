@@ -15,7 +15,7 @@
 --          bolt are cut from a real Mosin Nagant: "Gunshot Sounds" by Tabasco,
 --          https://opengameart.org/content/gunshot-sounds. The page says CC0; the text file in its
 --          zip says "Copyright (c) 2009 Vincent Sevedge", CC BY 3.0, so credit him to be safe.
---          Its snap, sub and casings are SYNTH. The P9's shot is a real .380 and the R-4's a real
+--          Its snap and sub are SYNTH. The P9's shot is a real .380 and the R-4's a real
 --          AK-74 over an AK-47; "duesto" and "dwightsabeast" on Freesound (both CC BY 3.0) must be
 --          credited for the R-4's. Every page and licence: docs/references/G2-gunsound/sources.md.
 
@@ -92,18 +92,6 @@ local UPLOADED: { [string]: number } = {
 	K91_Dry1 = 75949666269989,
 	K91_Dry2 = 138894272933643,
 	K91_Dry3 = 140551590491129,
-	RifleCase_Concrete1 = 84372161300486,
-	RifleCase_Concrete2 = 97870484051282,
-	RifleCase_Concrete3 = 134116475032104,
-	RifleCase_Metal1 = 88758250295512,
-	RifleCase_Metal2 = 86747577266238,
-	RifleCase_Metal3 = 102576866247530,
-	RifleCase_Wood1 = 134977543885235,
-	RifleCase_Wood2 = 81215566647828,
-	RifleCase_Wood3 = 84579294308660,
-	RifleCase_Dirt1 = 84825653390618,
-	RifleCase_Dirt2 = 99558689959583,
-	RifleCase_Dirt3 = 106047394496936,
 	P9_Mech1 = 87103635917479,
 	P9_Mech2 = 131847574972432,
 	P9_Mech3 = 111239594541164,
@@ -322,35 +310,26 @@ Audio.SOUNDS = {
 -- air), all started on the same sample: their offsets and levels are in the files. Someone else's
 -- is Snap and Body up close, then Mid, then Far. A gun not here, or not imported yet, plays its one
 -- recording from SOUNDS. Keyed by weapon, or by an item's own model (Config/Items) where one
--- weapon's action wears another gun: the scrap guns. `weapon` is that weapon. `bolt`: its case is
--- thrown as the bolt is worked, not by the shot. `case`: how fast the case recordings play, a
--- smaller case ringing higher and settling sooner.
-export type Gun = { weapon: string, layers: { [string]: Bank }, bolt: boolean, case: number }
+-- weapon's action wears another gun: the scrap guns. `weapon` is that weapon. `bolt`: worked by hand
+-- after each shot.
+export type Gun = { weapon: string, layers: { [string]: Bank }, bolt: boolean }
 local CLOSE = { Mech = true, Snap = true, Body = true }
 -- `parent`: whose sub, open air and far versions it borrows; only the rest is its own.
-local function gun(weapon: string, prefix: string, case: number, parent: string?): Gun
+local function gun(weapon: string, prefix: string, parent: string?): Gun
 	local layers: { [string]: Bank } = {}
 	for _, layer in { "Mech", "Snap", "Body", "Sub", "Tail", "Mid", "Far" } do
 		local from = if parent and not CLOSE[layer] then parent else prefix
 		layers[layer] = bank(`{from}_{layer}`, if layer == "Body" then 4 else 3)
 	end
-	return { weapon = weapon, layers = layers, bolt = weapon == "K91Rifle", case = case }
+	return { weapon = weapon, layers = layers, bolt = weapon == "K91Rifle" }
 end
 Audio.GUNS = {
-	K91Rifle = gun("K91Rifle", "K91", 1),
-	P9Sidearm = gun("P9Sidearm", "P9", 1.5),
-	R4Carbine = gun("R4Carbine", "R4", 1.2),
-	ScrapPistol = gun("P9Sidearm", "ScrapPistol", 1.5, "P9"),
-	ScrapCarbine = gun("R4Carbine", "ScrapCarbine", 1.2, "R4"),
+	K91Rifle = gun("K91Rifle", "K91"),
+	P9Sidearm = gun("P9Sidearm", "P9"),
+	R4Carbine = gun("R4Carbine", "R4"),
+	ScrapPistol = gun("P9Sidearm", "ScrapPistol", "P9"),
+	ScrapCarbine = gun("R4Carbine", "ScrapCarbine", "R4"),
 } :: { [string]: Gun }
-
--- A rifle case landing, by what's underfoot (Config/Effects surfaceOf).
-Audio.CASINGS = {
-	Concrete = bank("RifleCase_Concrete", 3),
-	Metal = bank("RifleCase_Metal", 3),
-	Wood = bank("RifleCase_Wood", 3),
-	Dirt = bank("RifleCase_Dirt", 3),
-} :: { [string]: Bank }
 
 Audio.GUN = table.freeze({
 	mid = 100, -- studs: the close version hands over to the mid one here
@@ -389,7 +368,6 @@ Audio.GUN = table.freeze({
 		Body = 1,
 		Mid = 1,
 		Far = 1,
-		Casing = 0.02, -- under any shot, however far off
 	}) :: { [string]: number },
 	settle = 0.25, -- seconds a shot is heard before one as loud may take its voice
 	low = 2, -- the magazine is heard on this many last rounds
@@ -402,17 +380,7 @@ Audio.GUN = table.freeze({
 		Tail = 1.9,
 		Mid = 1.9,
 		Far = 2.6,
-		Casing = 0.8,
 	}) :: { [string]: number },
-	casing = table.freeze({
-		thrown = table.freeze({ BoltCycle = 0.22, BoltOpen = 0.18 }) :: { [string]: number },
-		fall = 0.42, -- seconds from thrown to landed, give or take `spread`
-		spread = 0.07,
-		volume = 0.16, -- well under the shot and the hands: the file's ring carries
-		near = 6, -- full volume to here
-		reach = 45, -- studs to silence
-		gap = 0.35, -- seconds between landings heard, so full auto is a few cases, not a jingle
-	}),
 })
 
 -- Melee (docs/references/melee-swings, SoundController/Blows): each weapon's own whoosh, and its own

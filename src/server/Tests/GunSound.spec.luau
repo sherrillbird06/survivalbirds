@@ -76,9 +76,6 @@ return function(t: Spec.T)
 			end
 			t.truthy(#gun.layers.Body.files >= 4, `{id} has 4+ reports`)
 		end
-		for floor, sound in Audio.CASINGS do
-			t.truthy(#sound.files >= 3, `a casing on {floor} has 3+ variants`)
-		end
 	end)
 
 	t.test("at most 24 gunshot voices, and every layer holds its own long enough", function()
@@ -181,48 +178,5 @@ return function(t: Spec.T)
 		t.truthy(played >= 16, `{played} of 40 heard`)
 		-- a shot close by still takes one that's on its way
 		t.truthy(GunSound.voice(pool, "Body", 3.3, 3.3, 0.6) ~= nil, "a near shot gets in")
-	end)
-
-	t.test("on full auto only a few cases are heard, a bolt gun's every one", function()
-		local casing = Audio.GUN.casing
-		local def = Weapons.get("R4Carbine")
-		local gap = 60 / (if def then def.rpm else 750)
-		local last: number? = nil
-		local heard = 0
-		for shot = 1, 30 do
-			-- every other case falls as late as it can, the rest as early
-			local land = shot * gap + casing.fall + (if shot % 2 == 0 then casing.spread else -casing.spread)
-			if GunSound.caseDue(last, land) then
-				t.truthy(last == nil or math.abs(land - (last :: number)) >= casing.gap, `shot {shot} spaced`)
-				last = land
-				heard += 1
-			end
-		end
-		t.truthy(heard >= 4 and heard <= 8, `{heard} of 30 cases heard`)
-		t.truthy(GunSound.caseDue(10, 11.2), "a bolt gun's next case")
-		t.truthy(GunSound.caseDue(10, 9), "one landing well before the last")
-		t.truthy(casing.volume <= 0.2, "well under the shot and the hands")
-	end)
-
-	t.test("your own cases on full auto never keep out someone else's shot", function()
-		local pool: { GunSound.Slot } = {}
-		for index = 1, Audio.GUN.world do
-			pool[index] = { id = "", busyUntil = 0, since = 0, loud = 0 }
-		end
-		local gun = Audio.GUN
-		for shot = 1, 40 do
-			local now = shot * 0.08
-			local start = now + gun.casing.fall
-			local index = GunSound.voice(pool, "Case", now, start, gun.weight.Casing)
-			if index then
-				local busyUntil = start + gun.hold.Casing / 1.2
-				pool[index] = { id = "Case", busyUntil = busyUntil, since = start, loud = gun.weight.Casing }
-			end
-			for _, distance in { 10, 200, 450, 900 } do
-				local loud = GunSound.loudness(distance) * gun.weight.Snap
-				local at = now + GunSound.delay(distance)
-				t.truthy(GunSound.voice(pool, "Shot", now, at, loud) ~= nil, `{distance} studs, shot {shot}`)
-			end
-		end
 	end)
 end

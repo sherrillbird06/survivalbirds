@@ -68,7 +68,7 @@ research behind them is in docs/research/finish/.
 **Combat and gear**
 - **Gunplay like Escape from Tarkov:** heavy, slow, weighty. Ammo types with armour penetration and weapon
   mods: yes. P9 = Makarov PM, 9 rounds, 9x18. R-4 = AKS-74U. K-91 = Mosin.
-- **Melee is simple swings.** Parry, block, posture and guard break are removed.
+- **Melee is simple swings and a simple block.** Parry, posture and guard break are removed.
 - The base kit is Soviet and Russian. **Weapons from other cultures are rare loot** (a katana is a
   legendary melee weapon).
 - **Worn gear has stats, plus transmog** (looks separate from stats). Sculpted 3D clothing is allowed

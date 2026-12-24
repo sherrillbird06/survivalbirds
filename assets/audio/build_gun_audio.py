@@ -300,6 +300,8 @@ FLOORS = {
 }
 
 
+# Not used by the game any more (owner, 2026-12-24): don't import these. Still built because every later
+# sound draws from the same random stream, so taking this out would change them.
 def casings():
     for floor, p in FLOORS.items():
         for i in range(3):
