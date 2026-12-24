@@ -6,7 +6,7 @@
 -- East (x 100..200): an AI arena with tall and low cover, a Scavenger squad
 -- (one of each role) camped at its far end, and a patrolling rusher.
 -- South-west (around -130, -120): an Ashjaw pack, spawned regardless of time of day.
--- West of spawn: a safehouse corner with a stash locker and ammo resupply; supply
+-- West of spawn: a safehouse corner with a stash locker. Supply
 -- crates by the safehouse, in the Scavenger camp and near the Ashjaw den.
 -- Quest sites (M5): the Quartermaster in the safehouse, Dr. Brandt's clinic
 -- (-85, 90), a radio tower (-150, 40), the water purifier (60, -130), the rail
@@ -316,14 +316,11 @@ function DevRangeService.init()
 		CollectionService:AddTag(part, "CoverObject")
 	end
 
-	-- Safehouse corner (west of spawn): stash locker and ammo resupply.
+	-- Safehouse corner (west of spawn): stash locker and workbench.
 	block(range, "SafehouseWall", Vector3.new(1.5, 9, 24), Vector3.new(-46, 4.5, 30), CONCRETE)
 	local stash = block(range, "StashLocker", Vector3.new(2, 6, 4), Vector3.new(-44, 3, 24), STEEL)
 	stash.Material = Enum.Material.DiamondPlate
 	CollectionService:AddTag(stash, "StashStation")
-	local ammo = block(range, "AmmoCrate", Vector3.new(4, 2.5, 3), Vector3.new(-43, 1.25, 36), OLIVE)
-	ammo.Material = Enum.Material.Wood
-	CollectionService:AddTag(ammo, "AmmoStation")
 	local bench = block(range, "Workbench", Vector3.new(5, 3, 2.4), Vector3.new(-43, 1.5, 42), OLIVE)
 	bench.Material = Enum.Material.WoodPlanks
 	CollectionService:AddTag(bench, "Workbench")

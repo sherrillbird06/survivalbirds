@@ -1,4 +1,4 @@
--- Edit mode, in a baked surface place: can a player walk to every loot crate and extraction point?
+-- Edit mode, in a baked surface place: can a player walk to every loot crate?
 -- (docs/superpowers/plans/2026-12-09-roads-m0-m1.md, Task 15; spec §7 "the roads leave nothing a
 -- player can't reach"). A walk grid flood-filled by raycasts from the area's shelter, gates and
 -- spawns at the game's own heights: a walk steps up STEP studs (Config/Movement's MIN_HEIGHT), a
@@ -10,7 +10,7 @@
 -- railings, ramps and doorways the coarse grid steps over. When that misses too, the fine pass runs
 -- again with the road furniture in that patch ignored (beds, marks, kerbs, walks, signs, stops,
 -- signals): a target only that run reaches is one the roads cut off. Returns the counts, then "ok" or the
--- problems: every extraction point must be reached, and no target may be cut off by the roads.
+-- problems: no target may be cut off by the roads.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -272,7 +272,7 @@ end
 
 local function targets(): { { kind: string, at: Vector3, target: Instance } }
 	local list = {}
-	for _, kind in { "ExtractionPoint", "LootCrate" } do
+	for _, kind in { "LootCrate" } do
 		for _, t in CollectionService:GetTagged(kind) do
 			if t:IsDescendantOf(workspace) then
 				local at = if t:IsA("BasePart")
@@ -304,8 +304,8 @@ end
 local t0 = os.clock()
 local coarse, cells = fill({}, COARSE, bounds, seeds)
 local missed = {}
-local counts = { ExtractionPoint = 0, LootCrate = 0 }
-local totals = { ExtractionPoint = 0, LootCrate = 0 }
+local counts = { LootCrate = 0 }
+local totals = { LootCrate = 0 }
 for _, t in targets() do
 	totals[t.kind] += 1
 	if check({}, coarse, t.at, t.target) then
@@ -316,14 +316,12 @@ for _, t in targets() do
 end
 local lines = {
 	string.format(
-		"area %s: %d cells walked (grid %d, fine %d round misses) in %.0fs; extraction %d/%d, loot %d/%d",
+		"area %s: %d cells walked (grid %d, fine %d round misses) in %.0fs; loot %d/%d",
 		Map.AREA,
 		cells,
 		COARSE,
 		FINE,
 		os.clock() - t0,
-		counts.ExtractionPoint,
-		totals.ExtractionPoint,
 		counts.LootCrate,
 		totals.LootCrate
 	),
@@ -351,9 +349,6 @@ if #missed > 0 then
 			byRoads += 1
 			table.insert(problems, where .. " cut off by the roads")
 		else
-			if t.kind == "ExtractionPoint" then
-				table.insert(problems, where .. " unreached")
-			end
 			if #lines < 40 then
 				table.insert(lines, "unreached " .. where .. ", not by the roads")
 			end

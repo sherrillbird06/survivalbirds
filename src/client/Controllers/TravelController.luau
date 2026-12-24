@@ -206,6 +206,11 @@ function TravelController.start()
 			text.Visible = false
 			return
 		end
+		if state.home then -- the train itself says when it goes
+			text.Visible = true
+			text.Text = `TRAIN TO {state.label} · {state.riders} ABOARD`
+			return
+		end
 		local left = math.max(0, math.ceil(state.leavesAt - Workspace:GetServerTimeNow()))
 		text.Visible = true
 		text.Text = if left > 0

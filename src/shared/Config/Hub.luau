@@ -2,7 +2,8 @@
 -- The Undercroft (owner's call, 2026-11-16): the one place with clean air, an old metro station
 -- far under the Haven safehouse turned into a market. Everyone spawns here; nobody can be hurt
 -- here; traders sell ammo, filters and supplies and buy loot; townsfolk hand out fetch jobs;
--- players trade with each other. A hatch at Haven goes down, the stairwell comes back up.
+-- players trade with each other. Trains bring you home; a train or the
+-- stairwell to Haven takes you out.
 -- HubService builds it at server start.
 
 export type Spot = { id: string, at: Vector3, facing: Vector3 } -- `at` is relative to ORIGIN

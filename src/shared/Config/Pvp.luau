@@ -3,7 +3,7 @@
 -- world, attacking a player who isn't rogue makes you Rogue: marked for every
 -- player, a bounty on your head, part of your loot dropped on death. Inside
 -- the Contested Zone PvP is always on, and gear found there is contaminated
--- until it is extracted by helicopter. Studs and seconds.
+-- until it is home: a train to the Undercroft (Config/Trains). Studs and seconds.
 
 return table.freeze({
 	SAFE_ZONES = table.freeze({ "Safehouse", "Clinic", "Shelter", "Undercroft" }), -- zone ids (Services/MapService/Sites)
@@ -21,17 +21,5 @@ return table.freeze({
 	CONTAMINATED = {
 		limit = 6, -- contaminated items one player can carry
 		dropLifetime = 180, -- dropped contaminated / rogue loot stays this long for anyone to take
-	},
-
-	EXTRACTION = {
-		callTime = 90, -- helicopter inbound after the flare
-		window = 20, -- the rope hangs this long; attach before it leaves
-		cooldown = 60, -- before the same landing can be called again
-		radius = 20, -- from the pad center to attach loot (the pad is 34 studs across)
-		alertRange = 900, -- players this close (or anywhere in the zone) see it called
-		wave = { "Rusher", "Flanker", "Suppressor" }, -- squad the flare draws in
-		waveFaction = "Scavengers",
-		waveDelay = 30, -- seconds after the call
-		waveDistance = 80, -- how far from the pad the squad appears
 	},
 })

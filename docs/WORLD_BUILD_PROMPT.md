@@ -221,13 +221,13 @@ For each district, build its identity, its landmarks and its loot places. The ti
 | **Flooded Downtown** | 2 | Streets under knee-deep water, shopfronts, the fallen tower | The **Collapsed** skyscraper lying across the river (0, 800; r 260), a crossing you can walk. Flooded streets with crowd barriers, graffiti and fog (ref 5). |
 | **Industrial & Fuel Depot** | 2 | Factories, tank farms, chimneys, chain-link | The **Fuel Depot** control point (4300, −200; r 190), a Scavenger camp that players can capture. The **Stadium** (6100, −500; r 320), a Skyharrow roost: open bowl, collapsed stands. |
 | **Hospital Complex** | 1 | A big hospital and its annex, ambulances, triage tents | The **Hospital** and its annex (−1000, 5000; r 230): multi-floor, wards, a pharmacy, an operating theatre. Its containers roll medical supplies. It's a quest site. |
-| **Contested Zone** | 3 | A walled military quarantine zone. **PvP is always on here** | A continuous wall with a few gates. Two **helicopter landings**: West (1700, 5000) and East (4400, 4300), each about 60 r, open pads with cover around them, because people get ambushed while waiting for the rope. **Vault 7's entrance** (section 5) at 3300, 6250, south of the landings. Military kit everywhere. |
+| **Contested Zone** | 3 | A walled military quarantine zone. **PvP is always on here** | A continuous wall with a few gates. Two **checkpoints**: West (1700, 5000) and East (4400, 4300), each about 60 r, open ground with cover around it. **Vault 7's entrance** (section 5) at 3300, 6250, south of the checkpoints. Military kit everywhere. |
 | **Container Port** | 2 | Cranes, stacked containers, warehouses, the sea | The **Raider Den**, Nightjar's den (5700, 5300; r 150), a night-only raider stronghold. Containers as crates and as maze-like cover. |
 
 **Safehouses (safe zones, clean air, no damage):**
-- **Haven** (−3500, 260; r 120): the main safehouse and player spawn on the surface. It has the hatch down to the Undercroft (section 6). Build a fortified compound: walls, a gate, lights, a few locals.
+- **Haven** (−3500, 260; r 120): the main safehouse and player spawn on the surface. It has the hatch at the top of the Undercroft's stairwell (section 6), which only lets you out. Build a fortified compound: walls, a gate, lights, a few locals.
 - **Clinic** (−1700, 1700; r 80): Dr. Brandt's small safehouse.
-- Both need a stash locker, an ammo crate, a workbench and a wardrobe (section 8 tags).
+- Both need a stash locker, a workbench and a wardrobe (section 8 tags).
 
 **Roads and travel:**
 - Connected roads between districts, bridges over the river, and the metro as the safe-ish fast route.
@@ -317,7 +317,7 @@ It should be the place that creates server-wide stories: a race across the zone,
 | Hall | 180 long (X) × 56 wide (Z) × 26 high |
 | Platform floor centre | −3500, −400, 260 (directly under Haven) |
 | Sunken track bed | 16 wide, 4 deep, down the middle |
-| Way down | a hatch at Haven, (30, 0, −40) from the hall centre on the surface |
+| Way up from the stairwell (out only; home is by train) | a hatch at Haven, (30, 0, −40) from the hall centre on the surface |
 | Way out | the stairwell at the hall's east end |
 | Player spawn | (70, 0, −18) from the hall centre |
 
@@ -361,12 +361,10 @@ Gameplay finds the world through **CollectionService tags** and **attributes**. 
 | `LootCrate` | every searchable container | `LootTable` = `House`, `HouseWardrobe`, `HouseMedicine`, `Office`, `Shop`, `Crate` or `Bunker`; optional `ObjectText` (the prompt's name) | loot. The district picks the local pool and tier automatically |
 | `Zone` | invisible box parts | `ZoneId`, for example `Undercroft`, `Safehouse`, `Clinic`, `Bunker`, `Contested`, `RadioTower`, `Purifier`, `ScavCamp`, `RustYard`, `HospitalAnnex` | safe zones, radiation, PvP rules, quest "reach" goals |
 | `StashStation` | stash lockers | | storage |
-| `AmmoStation` | safehouse ammo crates | | a small resupply |
-| `Workbench` | workbenches | | crafting (ammo, servicing) |
+| `Workbench` | workbenches | | crafting (gear, filters, servicing; never ammo) |
 | `WardrobeStation` | wardrobes | | character look |
 | `TraderStation` | the part a trader stands on | `TraderId` = `Supplier`, `Gunsmith` or `Fence` | trading (the NPC is spawned on it) |
 | `QuestGiver` | the spot a job giver stands on | `GiverId` = `Tinker`, `Medic`, `Warden`, `Quartermaster`, … | jobs |
-| `ExtractionPoint` | the helicopter pad | landing id | extraction |
 | `NpcSpawn` | invisible markers | `Faction`, `Roles` (e.g. "Rusher,Sniper"), `Patrol` (radius), `Respawn` (s), `Time` ("Day"/"Night") | human enemies |
 | `CreatureSpawn` | invisible markers | `Creature`, `Respawn`, `Time` | creatures |
 | `NamedSpawn`, `ActivityStart`, `QuestInteract` (`InteractId`), `QuestPickup` | quest sites | as in the existing sites | quests and events |

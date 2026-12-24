@@ -19,7 +19,7 @@ export type ItemInstance = {
 	rolls: { [string]: number }, -- stat id -> value
 	talent: string?,
 	count: number?,
-	contaminated: boolean?, -- found in the Contested Zone; unusable until extracted (Config/Pvp)
+	contaminated: boolean?, -- found in the Contested Zone; unusable until brought home (Config/Pvp)
 	loaded: number?, -- a gun's rounds in its magazine: they stay in it, saved, and left with it on death
 	condition: number?, -- wear on a gun or a mask, 0..1 (nil: new) (Config/Upkeep)
 	jammed: boolean?, -- a gun that jammed and hasn't been cleared
@@ -171,7 +171,8 @@ export type TravelRecord = { area: AreaId, gate: string?, at: number }
 export type BoardRequest = { area: AreaId, gate: string? }
 
 -- server -> riders: a train or gate group waiting to leave (`leavesAt` in server time; 0 clears it).
-export type DepartureState = { label: string, leavesAt: number, riders: number }
+-- `home`: a train back from a zone, which shows no clock.
+export type DepartureState = { label: string, leavesAt: number, riders: number, home: boolean? }
 
 -- Where an expedition stands between sessions (Config/Expedition, ExpeditionService).
 export type Expedition = {
@@ -269,15 +270,6 @@ export type PvpState = {
 	safe: boolean, -- inside a safe zone
 	contaminated: number, -- contaminated items carried
 	contaminatedLimit: number,
-}
-
--- One extraction landing, sent to every player whenever any landing changes.
-export type ExtractionState = {
-	id: string,
-	name: string,
-	position: Vector3,
-	state: "Idle" | "Inbound" | "Waiting" | "Cooldown",
-	endsAt: number, -- Workspace:GetServerTimeNow() when the current state ends (0 when idle)
 }
 
 -- Look pitch and lean, so other clients can pose this character's upper body.

@@ -359,13 +359,13 @@ local LIST: { Quest } = {
 	{
 		id = "Airlift",
 		giver = "Researcher",
-		title = "Airlift",
-		summary = "Anything worth studying comes out of the contested zone contaminated. Get it out on a helicopter.",
+		title = "Bring It Home",
+		summary = "Anything worth studying comes out of the contested zone contaminated. Bring it home on the train.",
 		objectives = {
 			{
 				type = "Interact",
-				text = "Extract contaminated loot",
-				target = "Extraction",
+				text = "Bring contaminated loot home by train",
+				target = "TrainHome",
 				zone = "Contested",
 			},
 		},

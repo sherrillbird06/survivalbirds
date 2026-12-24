@@ -1,8 +1,10 @@
 --!strict
 -- The expedition loop between deaths and sessions (Config/Expedition):
 --   * after a death, once you're back on your feet, you're told where your pack lies;
---   * leaving the game on the surface keeps your place there: you come back where you left;
---   * leaving within moments of a fight drops your pack where you stood, as a death would.
+--   * leaving the game on the surface keeps your place there, safehouses too: you come back where
+--     you left;
+--   * leaving within moments of a fight drops your pack where you stood, as a death would;
+--   * coming home on a train turns the contaminated loot you carried clean, and stashes it.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +23,7 @@ local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
 local LootService = require(script.Parent.LootService)
+local QuestService = require(script.Parent.QuestService)
 local ZoneService = require(script.Parent.ZoneService)
 local TravelService = require(script.Parent.TravelService)
 local Arrival = require(script.Parent.Parent.Util.Arrival)
@@ -92,6 +95,21 @@ function ExpeditionService.place(player: Player, character: Model, arrival: Trav
 	InventoryService.notify(player, `{headline} · {placeName(spot)}`, "Info")
 end
 
+-- Off the train in the Undercroft: only now is what came out of the Contested Zone yours to use.
+local function onHome(player: Player)
+	local moved = InventoryService.extract(player)
+	if moved == 0 then
+		return
+	end
+	QuestService.emit(player, { type = "Interacted", fields = { target = "TrainHome" } })
+	task.delay(NOTICE_DELAY, function()
+		if player.Parent == Players then
+			local items = if moved == 1 then "ITEM" else "ITEMS"
+			InventoryService.notify(player, `{moved} CONTAMINATED {items} CLEANED · IN YOUR STASH`, "Loot")
+		end
+	end)
+end
+
 local function onSpawned(player: Player, character: Model)
 	local profile = DataService.get(player)
 	if profile == nil then
@@ -112,9 +130,13 @@ local function onSpawned(player: Player, character: Model)
 		local logout = expedition.logout :: Types.Logout
 		arrival = { kind = "Logout", at = Vector3.new(logout.x, logout.y, logout.z) }
 	end
+	local home = first and Travel.cameHome(area, expedition.travel)
 	if first then
 		expedition.travel = nil
 		expedition.logout = nil
+	end
+	if home then
+		onHome(player)
 	end
 	if arrival then
 		local headline = if arrival.kind == "Logout"
@@ -182,12 +204,14 @@ local function onLeaving(player: Player)
 	if profile == nil or position == nil or not alive then
 		return
 	end
-	if isSafe(position) then
+	local area: Areas.AreaId? = if Map.WORLD == "Greybox" then Areas.current() else nil
+	local safe = isSafe(position)
+	if not Travel.quitKeepsPlace(area, safe) then
 		profile.expedition.logout = nil
 		return
 	end
 	local fought = lastCombatAt[player]
-	if fought and os.clock() - fought < Expedition.COMBAT_LOG_SECONDS then
+	if not safe and fought and os.clock() - fought < Expedition.COMBAT_LOG_SECONDS then
 		-- the pack stays behind, but only for a real exit: a server shutting down removes everyone
 		-- before it says so, so this waits a moment first (DataService.holdLeave)
 		DataService.holdLeave(player, Expedition.COMBAT_LOG_GRACE, function()
@@ -207,7 +231,7 @@ local function onLeaving(player: Player)
 		x = position.X,
 		y = position.Y,
 		z = position.Z,
-		area = if Map.WORLD == "Greybox" then Areas.current() else nil,
+		area = area,
 	}
 end
 

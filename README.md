@@ -24,9 +24,10 @@ body and only accessories standing off it.
 Safehouses are safe. Out in the world, shooting another player who isn't rogue makes you Rogue:
 everyone sees you, there's a bounty on you, and you drop part of your loot if you die. Inside the
 walled Contested Zone PvP is always on and the loot is better, but gear found there is
-contaminated: call the helicopter at a helipad flare stand, hold the landing for 90 seconds, then
-hold F on the pad while the rope is down to send it to your stash. Rules live in
-`src/shared/Config/Pvp.luau`.
+contaminated until you take it home. The only way out is by train: reach a station, wait for its
+train (everyone hears the horn and gets a line of text as it comes in), hold F on the platform to
+board and stay there until it leaves. Rules live in `src/shared/Config/Pvp.luau` and
+`src/shared/Config/Trains.luau`.
 
 ## Factions and the manhunt
 

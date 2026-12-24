@@ -580,7 +580,7 @@ BUILD (each rule has its reason):
 - A door per player along an Undercroft service tunnel. Inside, the player's own Den is built from their saved upgrade levels. Other players see a closed door.
 - Stations, each with 3 levels, paid for with scrip plus parts found only on raids (wire, pipe, filters, cloth, electronics), and a real-time build timer ([30 min] to [8 h]):
   - Shelves: stash 200, then 260, then 320.
-  - Workbench: repairs gun wear, then crafts better ammo, then weapon parts.
+  - Workbench: repairs gun wear, then filters, then weapon parts (never ammo).
   - Filter bench: makes [1] mask filter every [6] hours from salvaged charcoal and cloth.
   - Cot and stove: faster recovery between raids.
   - Radio: hears the week's rotation and season intel early.
@@ -1490,8 +1490,7 @@ The run, in order:
   3 One fight: one enemy group from the Suburbs' own encounters (1-2 Scavengers or Ferals), gun or
     melee, timed to the MELEE sheet
   4 Loot the body (the death drop)
-  5 Get out: walk back to the Haven gate (station "Haven" or "Haven hatch"); the Suburbs has no
-    helicopter, that is only the Contested Zone
+  5 Get out: reach Haven station and wait for the train (trains only; the hatch doesn't go down)
   6 The loot shows in the stash in the Undercroft
 Empty buildings (R6): at least 2 houses on the street hold nothing hostile and nothing scripted. The
   fight happens in one place only, so the empty houses keep the player unsure.

@@ -9,7 +9,7 @@ model (OFL Cyrillic font or painted strokes, with wear), and its `boardText`/`la
 | HAVEN CROSS (station name boards, 8) | HubService |
 | NO WAY THROUGH | HubService, west barricade |
 | STAIRS UP TO HAVEN | HubService, stairwell plate |
-| UNDERCROFT · DOWN | HubService, Haven hatch shed |
+| SHUT · TAKE THE TRAIN | HubService, Haven hatch shed |
 | Trader stall signs (one per stall) | HubService, greybox stall |
 | ВЫХОД · EXIT and the other bunker signs | BunkerService `label` calls |
 | CONTESTED ZONE · NO SAFE PASSAGE BEYOND THIS POINT | MapService/Landmarks, gantry |

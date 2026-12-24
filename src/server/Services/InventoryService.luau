@@ -5,7 +5,7 @@
 -- so nothing can be duplicated. Equipped gear sets armor and max health; ammo
 -- is an inventory item that CombatService draws on for reloads. Gear found in
 -- the Contested Zone is contaminated (Config/Pvp): capped in number, it can't
--- be equipped or stashed until extracted, which moves it clean to the stash.
+-- be equipped or stashed until taken home by train, which moves it clean to the stash.
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -35,10 +35,7 @@ type Item = Types.ItemInstance
 
 local BASE_HEALTH = 100
 local STASH_TAG = "StashStation"
-local AMMO_TAG = "AmmoStation"
 local STATION_RANGE = 14 -- studs from a station to use it
--- a safehouse ammo box only tops you up to a magazine or so: rounds are scarce
-local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 12, Ammo762 = 5 }
 local KNIFE = "Knife"
 -- the issued kit is old and tired: rolled at a low gear score
 local ISSUED_LEVEL = 60
@@ -405,7 +402,7 @@ function InventoryService.removeIssued(player: Player): number
 	return removed
 end
 
--- Extraction: every contaminated item carried moves to the stash, clean.
+-- Home from a zone (ExpeditionService): every contaminated item carried moves to the stash, clean.
 -- Returns how many moved.
 function InventoryService.extract(player: Player): number
 	local profile = DataService.get(player)
@@ -722,7 +719,7 @@ local function handleAction(player: Player, request: Types.InventoryAction)
 	end
 
 	if item.contaminated and (action == "Equip" or action == "Store") then
-		InventoryService.notify(player, "CONTAMINATED: EXTRACT IT FIRST", "Warning")
+		InventoryService.notify(player, "CONTAMINATED: TAKE IT HOME FIRST", "Warning")
 	elseif action == "Equip" and template.slot then
 		wear(profile, item, template)
 		refreshStats(player, false)
@@ -872,28 +869,6 @@ local function promptOn(
 	prompt.Triggered:Connect(onTriggered)
 end
 
-local function resupply(player: Player)
-	local profile = DataService.get(player)
-	if profile == nil then
-		return
-	end
-	local rolls = {}
-	for itemId, target in RESUPPLY do
-		local template = Items.get(itemId)
-		local have = if template and template.caliber
-			then InventoryService.countAmmo(player, template.caliber)
-			else 0
-		if template and have < target then
-			table.insert(rolls, ItemRoll.stack(template, target - have))
-		end
-	end
-	if #rolls == 0 then
-		InventoryService.notify(player, "AMMO FULL", "Info")
-		return
-	end
-	InventoryService.grant(player, rolls, true)
-end
-
 function InventoryService.init()
 	Net.InventoryAction:onServer(validateAction, handleAction)
 end
@@ -941,14 +916,6 @@ function InventoryService.start()
 	CollectionService:GetInstanceAddedSignal(STASH_TAG):Connect(stashStation)
 	for _, station in CollectionService:GetTagged(STASH_TAG) do
 		stashStation(station)
-	end
-
-	local function ammoStation(station: Instance)
-		promptOn(station, "Resupply", "Ammo", resupply)
-	end
-	CollectionService:GetInstanceAddedSignal(AMMO_TAG):Connect(ammoStation)
-	for _, station in CollectionService:GetTagged(AMMO_TAG) do
-		ammoStation(station)
 	end
 end
 

@@ -2,7 +2,7 @@
 -- The world split into places (docs/superpowers/specs/2026-11-27-world-split-design.md): one game,
 -- four places sharing one save. The Undercroft is the hub everyone joins; the surface is cut into
 -- three areas along the district edges, each its own place, small enough for one server. Trains
--- from the hub's platform go up to an area's gates; any gate comes back down.
+-- from the hub's platform go up to an area's gates; only a train from a station comes back.
 --   gates    the ways between the hub and an area: metro stations (Map.METRO) and hatches; the
 --            first is the area's main station, where anyone with nowhere better to be arrives
 --   shelter  where you come round after a death in the area, in the same server

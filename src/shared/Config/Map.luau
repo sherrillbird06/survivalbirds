@@ -283,8 +283,8 @@ Map.SITES = {
 	Mall = { position = Vector3.new(-1500, 0, -2900), radius = 110 }, -- the overgrown mall atrium (Financial)
 	CultShrine = { position = Vector3.new(-4300, 0, -5300), radius = 140 }, -- the Lantern Mother's pyre (Ridge)
 	RaiderDen = { position = Vector3.new(5700, 0, 5300), radius = 150 }, -- Nightjar's den (Port)
-	ExtractWest = { position = Vector3.new(1700, 0, 5000), radius = 60 }, -- Contested Zone helipads
-	ExtractEast = { position = Vector3.new(4400, 0, 4300), radius = 60 },
+	CheckpointWest = { position = Vector3.new(1700, 0, 5000), radius = 60 }, -- old army checkpoints in the Contested Zone
+	CheckpointEast = { position = Vector3.new(4400, 0, 4300), radius = 60 },
 	-- Vault 7's clearing (Config/Bunker.ENTRANCE; BunkerService builds it): kept free of city lots so
 	-- its approach routes, cover and fence fit round the door
 	Vault7 = { position = Vector3.new(3300, 0, 6250), radius = 120 },
@@ -302,12 +302,6 @@ Map.APEX_ROOSTS = {
 } :: { Vector3 }
 Map.APEX_FIRST_SPAWN = 60 -- seconds after the server starts
 Map.APEX_RESPAWN = 1200 -- seconds after it's killed
-
--- Helicopter extraction landings in the Contested Zone (brief §6); `site` is a SITES key.
-Map.EXTRACTIONS = {
-	{ id = "ExtractWest", name = "West Landing", site = "ExtractWest" },
-	{ id = "ExtractEast", name = "East Landing", site = "ExtractEast" },
-} :: { { id: string, name: string, site: string } }
 
 -- Enemy spawns (brief §8: spawn zones are tagged parts the server reads as data).
 -- Squads: human faction groups, optionally patrolling a loop of `patrol` studs.

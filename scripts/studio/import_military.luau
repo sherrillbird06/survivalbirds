@@ -4,7 +4,7 @@
 -- ReplicatedStorage.Assets.Military pivoted on its origin, names each part after its look and
 -- dresses it. Nothing in the kit collides: the walk-in buildings' colliders come from
 -- Config/MilitaryLayout (MapService/Buildings), the rest from the code that places them
--- (Landmarks.contestedWall, Sites.extractions, BunkerService). Then serialize to
+-- (Landmarks.contestedWall, Sites.checkpoints, BunkerService). Then serialize to
 -- assets/roblox/Military.rbxm.
 
 local M = Enum.Material

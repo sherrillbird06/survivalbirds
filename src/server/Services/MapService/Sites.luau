@@ -1,9 +1,9 @@
 --!strict
 -- Hand-placed sites on the generated map, built from tagged parts the game's
--- systems already read (brief §8): the two safehouses (spawn, stash, ammo,
+-- systems already read (brief §8): the two safehouses (spawn, stash,
 -- quest givers), the radio tower, the water purifier activity, the Fuel Depot
 -- control point, Rust's yard, the hospital and its annex, the Contested Zone
--- helipads, every zone volume (districts, sites, metro), and the enemy spawn
+-- checkpoints, every zone volume (districts, sites, metro), and the enemy spawn
 -- markers from Config.Map.SPAWNS.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -82,16 +82,6 @@ local function stations(
 		Enum.Material.DiamondPlate
 	)
 	Kit.tag(stash, "StashStation")
-	local ammo = Kit.box(
-		parent,
-		"AmmoCrate",
-		Vector3.new(4, 2.5, 3),
-		center.X - 40,
-		center.Z + 30,
-		Kit.OLIVE,
-		Enum.Material.Wood
-	)
-	Kit.tag(ammo, "AmmoStation")
 	local bench = Kit.box(
 		parent,
 		"Workbench",
@@ -855,55 +845,16 @@ local function raiderDen(parent: Instance, zones: Instance, rng: Random)
 	zone(zones, "RaiderDen", center + Vector3.yAxis * 15, Vector3.new(180, 50, 180))
 end
 
--- Helicopter landings in the Contested Zone (ExtractionService): a pad with an
--- H, the flare stand tagged ExtractionPoint, and low barriers for cover.
-local function extractions(parent: Instance)
-	local yellow = Color3.fromRGB(220, 180, 40)
-	for _, landing in Map.EXTRACTIONS do
-		local center = Map.SITES[landing.site].position
-		local helipad = Kit.box(
-			parent,
-			"Helipad",
-			Vector3.new(34, 0.4, 34),
-			center.X,
-			center.Z,
-			Kit.CONCRETE,
-			Enum.Material.Concrete
-		)
-		for _, dx in { -5, 5 } do
-			Kit.box(
-				parent,
-				"HelipadMark",
-				Vector3.new(2, 0.1, 14),
-				center.X + dx,
-				center.Z,
-				yellow,
-				Enum.Material.SmoothPlastic,
-				0,
-				0.4
-			)
-		end
-		Kit.box(
-			parent,
-			"HelipadMark",
-			Vector3.new(8, 0.1, 2),
-			center.X,
-			center.Z,
-			yellow,
-			Enum.Material.SmoothPlastic,
-			0,
-			0.4
-		)
-		-- the modelled pad (the greybox stays as its collider) and cover in rings round it: Hesco
-		-- walls close in, sandbag nests and a wreck further out, a container stack, a floodlight
-		if Kit.military(parent, "Helipad", CFrame.new(center.X, 0, center.Z)) then
-			for _, child in parent:GetChildren() do
-				if child.Name == "HelipadMark" and child:IsA("BasePart") then
-					child:Destroy()
-				end
-			end
-			helipad.Transparency = 1
-			local turn = (#landing.id * 0.7) % (math.pi / 2)
+-- Old army checkpoints in the Contested Zone: open ground ringed with cover.
+local function checkpoints(parent: Instance)
+	local layout = 11 -- both are laid out alike, from this seed
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	for _, id in { "CheckpointWest", "CheckpointEast" } do
+		local center = Map.SITES[id].position
+		-- cover in rings, where the military kit is in: Hesco walls close in, sandbag nests and a wreck
+		-- further out, a container stack, a floodlight
+		if assets and assets:FindFirstChild("Military") then
+			local turn = (layout * 0.7) % (math.pi / 2)
 			for k = 0, 4 do
 				local angle = turn + k * math.pi * 2 / 5
 				local at = Vector3.new(center.X + math.cos(angle) * 42, 0, center.Z + math.sin(angle) * 42)
@@ -918,7 +869,7 @@ local function extractions(parent: Instance)
 					-angle + math.pi / 2
 				)
 			end
-			local rng = Random.new(#landing.id * 97)
+			local rng = Random.new(layout * 97)
 			local far = turn + math.pi * 0.9
 			Kit.container(parent, center.X + math.cos(far) * 78, center.Z + math.sin(far) * 78, -far, rng)
 			Kit.container(
@@ -941,17 +892,6 @@ local function extractions(parent: Instance)
 				Vector3.new(center.X, 0, center.Z)
 			)
 		end
-		local stand = Kit.box(
-			parent,
-			"ExtractionFlare",
-			Vector3.new(1.4, 4, 1.4),
-			center.X + 19,
-			center.Z,
-			Kit.STEEL,
-			Enum.Material.Metal
-		)
-		stand:SetAttribute("ExtractionId", landing.id)
-		Kit.tag(stand, "ExtractionPoint")
 		for _, corner in
 			{ Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) }
 		do
@@ -1038,7 +978,7 @@ function Sites.build(
 	cultShrine(parent, zones)
 	mallAtrium(parent)
 	raiderDen(parent, zones, rng)
-	extractions(parent)
+	checkpoints(parent)
 	spawnMarkers(parent, halls)
 end
 

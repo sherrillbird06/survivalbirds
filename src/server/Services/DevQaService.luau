@@ -24,7 +24,6 @@
 --   "rogue", on?               -> makes the player rogue (true, default) or clears it (false)
 --   "pvp"                      -> rogue status, bounty, scrip and contaminated count
 --   "dirty", count?            -> adds contaminated gear, as if found in the Contested Zone
---   "extract", landingId       -> fires the flare at a landing as the player
 --   "season"                   -> season week and progress keys
 --   "week", n                  -> pretends week n is the latest unlocked one
 --   "hour", h                  -> sets the time of day (19.5+ is night)
@@ -43,7 +42,8 @@
 --   "swipe" / "enter"          -> Vault 7: swipe a card at the reader / go in through the open door
 --   "board", area, gate?       -> boards the platform's train as the board would (stand by it first)
 --   "climb"                    -> takes the Undercroft's stairwell up
---   "down", gateId             -> takes a gate down to the Undercroft
+--   "train", gateId            -> brings that station's next train in now
+--   "home", gateId             -> boards the train standing at that station (be on the platform)
 --   "travelling"               -> whether the player is on their way to another place
 --   "logout", area             -> sets a logout spot at that area's main station
 --   "teleports", on?           -> lets Studio really attempt teleports (they fail), to test failures
@@ -72,7 +72,6 @@ local QuestService = require(script.Parent.QuestService)
 local ActivityService = require(script.Parent.ActivityService)
 local SessionService = require(script.Parent.SessionService)
 local PvpService = require(script.Parent.PvpService)
-local ExtractionService = require(script.Parent.ExtractionService)
 local SeasonService = require(script.Parent.SeasonService)
 local WorldClockService = require(script.Parent.WorldClockService)
 local ApexService = require(script.Parent.ApexService)
@@ -350,8 +349,6 @@ local function invoke(command: string, ...: any): any
 		end
 		local overflow = InventoryService.grant(player, rolls, true)
 		return `granted {#rolls - #overflow}, refused {#overflow}`
-	elseif command == "extract" then
-		return if ExtractionService.call(args[1], player) then "called" else "not idle / unknown"
 	elseif command == "season" then
 		local profile = DataService.get(player)
 		local keys = {}
@@ -472,14 +469,12 @@ local function invoke(command: string, ...: any): any
 	elseif command == "climb" then
 		TravelService.climb(player)
 		return "climbing"
-	elseif command == "down" then
-		for _, gate in Areas.LIST[Areas.current()].gates do
-			if gate.id == args[1] then
-				TravelService.goDown(player, gate)
-				return "going down"
-			end
-		end
-		return "no such gate here"
+	elseif command == "train" then
+		return if TravelService.callTrain(tostring(args[1]))
+			then "coming in"
+			else "no such station here, or one is in"
+	elseif command == "home" then
+		return if TravelService.boardHome(player, tostring(args[1])) then "aboard" else "no train, or too far"
 	elseif command == "travelling" then
 		return tostring(TravelService.isTravelling(player))
 	elseif command == "logout" then

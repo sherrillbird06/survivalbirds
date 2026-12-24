@@ -225,7 +225,7 @@ The weapon agent owns reload, jam-clear and fire animations, and the knife's mov
 
 These are gameplay stations: they must be readable at a glance and keep their tags (see `docs/WORLD_BUILD_PROMPT.md` section 8).
 
-- **Stash locker**, **ammo crate**, **workbench** (vice, press, scattered tools), **wardrobe**, **trader counters** (one per trader, dressed to their trade).
+- **Stash locker**, **workbench** (vice, press, scattered tools), **wardrobe**, **trader counters** (one per trader, dressed to their trade).
 - **Loot containers by type:** house drawers, wardrobe, bathroom medicine cabinet, shop counter and stockroom shelves, office desk and filing cabinet, outdoor crate, boxcar, shipping container. They need open and closed states, or a clear "searched" look, because searched containers stay empty for 15–25 minutes and players should see that one's been done.
 - **Vault 7:**
   - the blast door, two leaves that slide;
@@ -233,10 +233,8 @@ These are gameplay stations: they must be readable at a glance and keep their ta
   - 8 lockers (weapons, supply, an ammo crate, a medical cabinet);
   - the exit hatch ladder.
 - **Extraction:**
-  - a helipad with lights;
-  - a flare, with smoke and a lit stick;
-  - a helicopter with a hanging rope (it hovers 20 s);
-  - something visible from far off when a flare is lit.
+  - by train only, at the metro stations (no helicopter, helipads or flares);
+  - a train that rolls in from the tunnel, stands at the platform and leaves.
 - **Quest and world props:**
   - the radio tower's generator;
   - the purifier's pumps and valves;
@@ -248,7 +246,7 @@ These are gameplay stations: they must be readable at a glance and keep their ta
 
 - **Radiation:** a heat-shimmer or haze look for hot districts, from a slight tint at tier 1 to a sickly haze at tier 3. Vault 7 inside should feel poisonous: a green-grey cast, flickering lamps, dust.
 - **Mask:** the visor overlays in section 4, plus a breath-fog puff in cold air (a small particle).
-- **Fire and smoke** for barrel fires, camps, the flare and burning wrecks.
+- **Fire and smoke** for barrel fires, camps and burning wrecks.
 - **Light:**
   - dust motes in light shafts, flickering bulbs, emergency lamps (the vault corridor);
   - flashlight beams that look good through dust and fog.

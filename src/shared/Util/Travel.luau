@@ -1,6 +1,6 @@
 --!strict
 -- Travel between the places (pure): where an arriving player is put, who leaves together, the
--- nearest gate down (docs/superpowers/specs/2026-11-27-world-split-design.md). TravelService and the
+-- nearest station (docs/superpowers/specs/2026-11-27-world-split-design.md). TravelService and the
 -- arriving server act on these.
 
 local Areas = require(script.Parent.Parent.Config.Areas)
@@ -71,6 +71,11 @@ function Travel.depart(
 	return groups
 end
 
+-- Whether a player spawning in `area` with this travel record has just come home on a train.
+function Travel.cameHome(area: AreaId, record: Types.TravelRecord?): boolean
+	return area == "Hub" and record ~= nil and record.area == "Hub"
+end
+
 -- What a player leaving the server is doing: travelling (a train or a gate) is never a combat-log.
 function Travel.leaveKind(travelling: boolean, inCombat: boolean): "Travel" | "CombatLog" | "Quit"
 	if travelling then
@@ -122,7 +127,7 @@ function Travel.validBoard(area: string, gate: string?): boolean
 end
 
 -- Where a marker for `target` points from `me` in `current`, and what it says: straight at it in
--- the same area; else the train board (from the Undercroft) or the nearest gate down (from an area),
+-- the same area; else the train board (from the Undercroft) or the nearest station (from an area),
 -- naming where it leads. `targetArea` when the target's area isn't its position's (a giver: the hub).
 function Travel.waypoint(
 	current: AreaId,
@@ -138,11 +143,11 @@ function Travel.waypoint(
 	if current == "Hub" then
 		return Hub.ORIGIN + Hub.BOARD, `TRAIN TO {name}`
 	end
-	local gate = Travel.nearestGate(current, me)
+	local gate = Travel.nearestStation(current, me)
 	if gate == nil then
 		return target, nil
 	end
-	local via = if area == "Hub" then `DOWN TO {name}` else `VIA THE UNDERCROFT TO {name}`
+	local via = if area == "Hub" then `TRAIN TO {name}` else `VIA THE UNDERCROFT TO {name}`
 	return gate.at, `{string.upper(gate.name)} · {via}`
 end
 
@@ -171,11 +176,15 @@ function Travel.zoneTarget(zone: string): Vector3?
 	return nil
 end
 
--- The gate down closest to `position` in `area` (along the ground), or nil for the hub.
-function Travel.nearestGate(area: AreaId, position: Vector3): Areas.Gate?
+-- The station closest to `position` in `area` (along the ground), or nil for the hub. Hatches bring
+-- players in, but only a station has a train home.
+function Travel.nearestStation(area: AreaId, position: Vector3): Areas.Gate?
 	local best: Areas.Gate? = nil
 	local bestDistance = math.huge
 	for _, gate in Areas.LIST[area].gates do
+		if gate.kind ~= "Station" then
+			continue
+		end
 		local offset = gate.at - position
 		local distance = offset.X * offset.X + offset.Z * offset.Z
 		if distance < bestDistance then
@@ -183,6 +192,12 @@ function Travel.nearestGate(area: AreaId, position: Vector3): Areas.Gate?
 		end
 	end
 	return best
+end
+
+-- Whether quitting keeps your place out there. Only the Undercroft lets go of it: a safehouse in a
+-- zone is still in the zone, or quitting inside one would be a free way home (trains only).
+function Travel.quitKeepsPlace(area: AreaId?, safe: boolean): boolean
+	return not safe or (area ~= nil and area ~= "Hub")
 end
 
 return table.freeze(Travel)

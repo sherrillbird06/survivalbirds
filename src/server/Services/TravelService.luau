@@ -1,8 +1,11 @@
 --!strict
 -- Travel between the game's places (docs/superpowers/specs/2026-11-27-world-split-design.md):
--- trains up from the Undercroft's platform, the stairwell up to Haven, and the gates in every area
--- back down. Riders who board the same train (or take the same gate) within its countdown leave
--- together, to one server. Before a teleport the server writes where each rider is going into
+-- trains up from the Undercroft's platform, the stairwell up to Haven, and the trains home. Riders who
+-- board the same train within its countdown leave together, to one server.
+-- Going home (owner, 2026-12-22: "trains only"): each station in the area has a train come in on a
+-- timetable (Config/Trains, Util/TrainSchedule). Everyone here is told; whoever boards while it stands
+-- at the platform, and is still there when it goes, rides it. Hatches only ever let you in.
+-- Before a teleport the server writes where each rider is going into
 -- their profile (expedition.travel); the server they arrive in reads it (ExpeditionService,
 -- Util/Travel.arrival). Nothing about a trip comes from the client but the board's choice, which
 -- is checked. A Studio test of one of the game's published places teleports like a live server
@@ -21,6 +24,8 @@ local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Travel = require(Shared.Util.Travel)
 local Areas = require(Shared.Config.Areas)
+local Trains = require(Shared.Config.Trains)
+local TrainSchedule = require(Shared.Util.TrainSchedule)
 local Map = require(Shared.Config.Map)
 local DataService = require(script.Parent.DataService)
 local InventoryService = require(script.Parent.InventoryService)
@@ -34,6 +39,17 @@ type Departure = {
 	riders: { [Player]: string | false }, -- the station each rider picked (false: the main one)
 	anchor: Vector3, -- riders must still be this close when it leaves
 	range: number,
+	home: boolean, -- a train back from a zone
+}
+
+-- A station in this area, and what its train is doing.
+type Platform = {
+	gate: Areas.Gate,
+	index: number, -- its turn among the area's stations
+	at: Vector3,
+	prompt: ProximityPrompt,
+	cover: Part, -- stops bullets and sight while the train stands (clients draw the train itself)
+	phase: TrainSchedule.Phase,
 }
 
 -- One trip: everyone sent together, and how it's going.
@@ -50,7 +66,7 @@ type Trip = {
 
 local TICK = 0.5
 local RETRIES = 3
-local TRIP_TIMEOUT = 30 -- a rider still here this long after leaving never went
+local TRIP_TIMEOUT = 90 -- a rider still here this long after leaving never went (a cold server is slow)
 local PLATFORM_RANGE = 70 -- the platform and the train car
 local GATE_RANGE = 24
 local BOARD_REACH = 24 -- how close to the board a choice is accepted from
@@ -61,6 +77,8 @@ local departures: { [string]: Departure } = {}
 local travelling: { [Player]: Trip } = {}
 local studioTeleports = false -- QA: let Studio really try (they fail there), to test failures
 local platform: Vector3? = nil -- the board on the Undercroft's platform (HubService)
+local platforms: { Platform } = {} -- this area's stations
+local trainsFrom = 0 -- server time the trains started running
 local stairwell: Vector3? = nil -- the foot of the Undercroft's stairwell (HubService)
 
 local function rootOf(player: Player): BasePart?
@@ -219,7 +237,12 @@ local function stateOf(departure: Departure): Types.DepartureState
 	for _ in departure.riders do
 		riders += 1
 	end
-	return { label = departure.label, leavesAt = departure.leavesAt, riders = riders }
+	return {
+		label = departure.label,
+		leavesAt = departure.leavesAt,
+		riders = riders,
+		home = if departure.home then true else nil,
+	}
 end
 
 local function tell(departure: Departure)
@@ -241,7 +264,8 @@ local function join(
 	gate: string?,
 	seconds: number,
 	anchor: Vector3,
-	range: number
+	range: number,
+	home: boolean?
 )
 	if travelling[player] or not alive(player) then
 		return
@@ -263,6 +287,7 @@ local function join(
 			riders = {},
 			anchor = anchor,
 			range = range,
+			home = home == true,
 		}
 		departures[key] = departure
 	end
@@ -331,9 +356,93 @@ function TravelService.climb(player: Player)
 	end
 end
 
--- A gate in an area: back down to the Undercroft.
-function TravelService.goDown(player: Player, gate: Areas.Gate)
-	join(player, `Down@{gate.id}`, "Hub", nil, Travel.GATE_SECONDS, gate.at, GATE_RANGE * 3)
+local function trainAt(station: Platform): (TrainSchedule.Phase, number)
+	return TrainSchedule.at(Workspace:GetServerTimeNow() - trainsFrom, station.index, #platforms)
+end
+
+local function platformOf(gateId: string): Platform?
+	for _, station in platforms do
+		if station.gate.id == gateId then
+			return station
+		end
+	end
+	return nil
+end
+
+-- Boards the train standing at a station, home to the Undercroft. False when there is none, or the
+-- player isn't on the platform (a client can fire a prompt from anywhere).
+function TravelService.boardHome(player: Player, gateId: string): boolean
+	local station = platformOf(gateId)
+	local root = rootOf(player)
+	if station == nil or root == nil or (root.Position - station.at).Magnitude > Trains.NEAR then
+		return false
+	end
+	local phase, into = trainAt(station)
+	if phase ~= "Stopped" then
+		return false
+	end
+	local key = `Home@{gateId}`
+	join(player, key, "Hub", nil, Trains.STOP - into, station.at, Trains.NEAR, true)
+	local departure = departures[key]
+	return departure ~= nil and departure.riders[player] ~= nil
+end
+
+-- What each station's train is doing: tells everyone here as one comes in, opens boarding while it stands.
+local function runTrains()
+	for _, station in platforms do
+		local phase: TrainSchedule.Phase = trainAt(station)
+		if phase == station.phase then
+			continue
+		end
+		station.phase = phase
+		station.prompt.Enabled = phase == "Stopped"
+		station.cover.CanQuery = phase == "Stopped"
+		if phase == "Arriving" then
+			for _, player in Players:GetPlayers() do
+				InventoryService.notify(player, `Train arriving at {station.gate.name}.`, "Info")
+			end
+		end
+	end
+end
+
+-- Riders who died or walked off the platform are off the train: they and the rest are told.
+local function checkRiders(departure: Departure)
+	local changed = false
+	for player in departure.riders do
+		local root = rootOf(player)
+		if
+			not alive(player)
+			or root == nil
+			or (root.Position - departure.anchor).Magnitude > departure.range
+		then
+			departure.riders[player] = nil
+			clear(player)
+			changed = true
+		end
+	end
+	if changed then
+		tell(departure)
+	end
+end
+
+-- QA: brings a station's next train in now (its area's other trains move up with it).
+function TravelService.callTrain(gateId: string): boolean
+	local station = platformOf(gateId)
+	if station == nil or trainAt(station) ~= "Away" then
+		return false
+	end
+	for key, departure in departures do -- whoever is boarding elsewhere would miss theirs
+		if departure.home then
+			departures[key] = nil
+			for rider in departure.riders do
+				clear(rider)
+			end
+		end
+	end
+	local elapsed = Workspace:GetServerTimeNow() - trainsFrom
+	trainsFrom -= TrainSchedule.untilNext(elapsed, station.index, #platforms)
+	Workspace:SetAttribute("TrainsFrom", trainsFrom)
+	return true
 end
 
 -- QA: let Studio really attempt teleports (they fail there) to test the failure handling.
@@ -372,7 +481,12 @@ function TravelService.resume(player: Player, spawnHere: (Player) -> ()): boolea
 end
 
 -- the gates of this place's area: stations (the platform under each) and hatches
-local function promptAt(at: Vector3, action: string, object: string, triggered: (Player) -> ())
+local function promptAt(
+	at: Vector3,
+	action: string,
+	object: string,
+	triggered: (Player) -> ()
+): (Part, ProximityPrompt)
 	local anchor = Instance.new("Part")
 	anchor.Name = "Gate"
 	anchor.Anchored = true
@@ -393,7 +507,7 @@ local function promptAt(at: Vector3, action: string, object: string, triggered: 
 	p.RequiresLineOfSight = false
 	p.Parent = anchor
 	p.Triggered:Connect(triggered)
-	return anchor
+	return anchor, p
 end
 
 local function hatch(parent: Instance, at: Vector3)
@@ -428,36 +542,43 @@ local function buildGates()
 	local ground = { Workspace.Terrain, Workspace:FindFirstChild("Map") :: Instance? }
 	params.FilterDescendantsInstances = ground :: { Instance }
 	for _, gate in def.gates do
-		if gate.id == "HavenHatch" then
-			continue -- HubService builds Haven's hatch and its shed
-		end
-		if gate.kind == "Station" then
-			-- down on the station's platform, where the trains stop
-			local at = Vector3.new(gate.at.X, Map.METRO.floorY + 3, gate.at.Z)
-			promptAt(at, "Take the train down", `{gate.id} station`, function(player: Player)
-				TravelService.goDown(player, gate)
-			end).Parent =
-				folder
-		else
+		local track = if gate.kind == "Station" then TrainSchedule.track(gate.id) else nil
+		if track then
+			local anchor, prompt = promptAt(
+				track.platform,
+				"Board the train",
+				"To the Undercroft",
+				function(player: Player)
+					TravelService.boardHome(player, gate.id)
+				end
+			)
+			prompt.Enabled = false -- until one is in
+			anchor.Parent = folder
+			local cover = Instance.new("Part")
+			cover.Name = "TrainCover"
+			cover.Anchored = true
+			cover.CanCollide = false -- each client's own is solid (TrainController)
+			cover.CanTouch = false
+			cover.CanQuery = false
+			cover.CastShadow = false
+			cover.Transparency = 1
+			cover.Size = Trains.CAR
+			cover.CFrame = track.stop * CFrame.new(0, Trains.CAR.Y / 2, 0)
+			cover.Parent = folder
+			table.insert(platforms, {
+				gate = gate,
+				index = #platforms + 1,
+				at = track.platform,
+				prompt = prompt,
+				cover = cover,
+				phase = "Away" :: TrainSchedule.Phase,
+			})
+		elseif gate.kind == "Hatch" and gate.id ~= "HavenHatch" then -- HubService builds Haven's
 			local hit = Workspace:Raycast(gate.at + Vector3.yAxis * 600, Vector3.yAxis * -1200, params)
-			local at = if hit then hit.Position else gate.at
-			hatch(folder, at)
-			promptAt(at + Vector3.yAxis * 2, "Go down", "The Undercroft", function(player: Player)
-				TravelService.goDown(player, gate)
-			end).Parent =
-				folder
+			hatch(folder, if hit then hit.Position else gate.at)
 		end
 	end
 	folder.Parent = Workspace
-end
-
--- The Haven hatch (HubService builds it in the Suburbs' place).
-function TravelService.havenHatch(player: Player)
-	for _, gate in Areas.LIST.Suburbs.gates do
-		if gate.id == "HavenHatch" then
-			TravelService.goDown(player, gate)
-		end
-	end
 end
 
 function TravelService.init()
@@ -487,13 +608,18 @@ end
 function TravelService.start()
 	if Map.WORLD == "Greybox" then
 		buildGates()
+		trainsFrom = Workspace:GetServerTimeNow()
+		Workspace:SetAttribute("TrainsFrom", trainsFrom) -- TrainController keeps the same timetable
 	end
 	task.spawn(function()
 		while true do
 			local now = Workspace:GetServerTimeNow()
+			runTrains()
 			for _, departure in departures do
 				if now >= departure.leavesAt then
 					leave(departure)
+				elseif departure.home then
+					checkRiders(departure)
 				end
 			end
 			-- a rider who should have left long ago and is still here never went

@@ -146,7 +146,7 @@ local function dropFor(
 	local position = groundAt(center + Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius))
 	if template.maxStack == nil and not roll.contaminated and contested(position) then
 		roll = table.clone(roll)
-		roll.contaminated = true -- gear found in the Contested Zone must be extracted
+		roll.contaminated = true -- gear found in the Contested Zone must be taken home first
 	end
 	local id = HttpService:GenerateGUID(false)
 	local payload: Types.LootDrop = {

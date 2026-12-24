@@ -88,17 +88,17 @@ return function(t: Spec.T)
 		t.truthy(not Travel.validBoard("Atlantis", nil))
 	end)
 
-	t.test("a target in another area points at a gate", function()
+	t.test("a target in another area points at a station", function()
 		local Hub = require(ReplicatedStorage.Shared.Config.Hub)
 		local radioTower = Map.SITES.RadioTower.position
 		-- in the same area: straight at it
 		local at, note = Travel.waypoint("North", Vector3.new(-1500, 0, -3000), radioTower)
 		t.equal(at, radioTower)
 		t.equal(note, nil)
-		-- from the South-east: the nearest gate down, saying where it's for
+		-- from the South-east: the nearest station, saying where it's for
 		local fromClinic = Map.SITES.Clinic.position
 		local gateAt, gateNote = Travel.waypoint("SouthEast", fromClinic, radioTower)
-		t.equal(gateAt, (Travel.nearestGate("SouthEast", fromClinic) :: any).at)
+		t.equal(gateAt, (Travel.nearestStation("SouthEast", fromClinic) :: any).at)
 		t.truthy(gateNote and string.find(gateNote, "NORTH") ~= nil, "it names the area")
 		-- from the Undercroft: the platform's board
 		local boardAt, boardNote = Travel.waypoint("Hub", Hub.ORIGIN, radioTower)
@@ -147,11 +147,31 @@ return function(t: Spec.T)
 		t.equal(Travel.zoneTarget("Nowhere"), nil)
 	end)
 
-	t.test("the nearest gate is the closest one in the area", function()
-		local nearRail = Travel.nearestGate("North", Vector3.new(5100, 0, -3500))
-		t.equal(nearRail and nearRail.id, "RailYardHatch")
-		local nearUptown = Travel.nearestGate("North", Vector3.new(-1500, 0, -3000))
-		t.equal(nearUptown and nearUptown.id, "Uptown")
-		t.equal(Travel.nearestGate("Hub", Vector3.zero), nil, "the hub has no gates")
+	-- owner, 2026-12-22: trains are the only way home, so a hatch is never the way back
+	t.test("the way home is the closest station, never a hatch", function()
+		local byRailYardHatch = Travel.nearestStation("North", Vector3.new(5100, 0, -3500))
+		t.equal(byRailYardHatch and byRailYardHatch.id, "Uptown")
+		local nearMedical = Travel.nearestStation("SouthEast", Vector3.new(-1500, 0, 5000))
+		t.equal(nearMedical and nearMedical.id, "Medical")
+		for _, area in Areas.SURFACE do
+			local shelter = Areas.LIST[area].shelter :: Vector3
+			local station = Travel.nearestStation(area, shelter)
+			t.equal(station and station.kind, "Station", `{area} has a station to leave from`)
+		end
+		t.equal(Travel.nearestStation("Hub", Vector3.zero), nil, "the hub has none")
+	end)
+
+	t.test("only a trip to the Undercroft counts as coming home", function()
+		t.equal(Travel.cameHome("Hub", { area = "Hub", at = NOW }), true)
+		t.equal(Travel.cameHome("Hub", nil), false, "joined the game there")
+		t.equal(Travel.cameHome("Hub", { area = "North", at = NOW }), false, "a trip that never left")
+		t.equal(Travel.cameHome("North", { area = "North", at = NOW }), false, "a trip out")
+	end)
+
+	t.test("quitting in a zone's safehouse keeps your place: only the Undercroft is home", function()
+		t.equal(Travel.quitKeepsPlace("Suburbs", true), true, "Haven's compound")
+		t.equal(Travel.quitKeepsPlace("Suburbs", false), true)
+		t.equal(Travel.quitKeepsPlace("Hub", true), false)
+		t.equal(Travel.quitKeepsPlace(nil, true), false, "the test range has no areas")
 	end)
 end

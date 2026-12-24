@@ -10,6 +10,18 @@ local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
 local Upkeep = require(ReplicatedStorage.Shared.Config.Upkeep)
 
 return function(t: Spec.T)
+	-- owner, 2026-12-22: ammo comes from raids and traders only
+	t.test("no recipe makes ammo", function()
+		for _, recipe in Crafting.RECIPES do
+			local output = if recipe.output then Items.get(recipe.output) else nil
+			t.truthy(output == nil or output.kind ~= "Ammo", `{recipe.id} doesn't make ammo`)
+		end
+		for _, template in Items.ofKind("Ammo") do
+			t.equal(Crafting.get(template.id), nil, template.id)
+		end
+		t.truthy(Crafting.get("Filter") ~= nil, "filters are still made")
+	end)
+
 	t.test("makeshift guns are bench-made, worn and rough", function()
 		for _, id in { "ScrapPistol", "ScrapCarbine" } do
 			local recipe = Crafting.get(id)

@@ -4,8 +4,8 @@
 -- track bed with a dead train car, platform stalls of planks and tin with traders behind their
 -- counters, townsfolk with jobs, the stash and the wardrobe, barrel fires, fluorescent strips down
 -- the hall and its two tunnels (Util/HubLayout gives every position).
--- It's the spawn, a safe zone with clean air (zone "Undercroft"), and it's reached by a hatch at
--- Haven and left by the stairwell at its east end.
+-- It's the spawn, a safe zone with clean air (zone "Undercroft"), reached by the trains home
+-- and left by train or the stairwell at its east end.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -948,7 +948,8 @@ local function build()
 	end
 end
 
--- The way down at Haven, in the Suburbs' place: the hatch and its shed (a gate, TravelService).
+-- The top of the stairwell at Haven, in the Suburbs' place: the hatch and its shed. It only lets you
+-- out: the way home is the train (TravelService).
 local function buildHatch()
 	folder = Instance.new("Folder")
 	folder.Name = "HavenHatch"
@@ -971,9 +972,6 @@ local function buildHatch()
 	frame.Color = RUST
 	frame.Material = Enum.Material.CorrodedMetal
 	frame.Parent = folder
-	prompt(hatch, "Go down", "The Undercroft", function(player: Player)
-		TravelService.havenHatch(player)
-	end)
 	-- the shed over it, open toward the compound's middle, with its lamp and board
 	local haven = Map.SITES.Haven.position
 	local shedAt = CFrame.lookAt(hatchAt.Position, Vector3.new(haven.X, hatchAt.Y, haven.Z))
@@ -1010,7 +1008,7 @@ local function buildHatch()
 		boardText(
 			CFrame.lookAt(sign, sign + shedAt.LookVector),
 			Vector2.new(5.8, 1.3),
-			"UNDERCROFT · DOWN",
+			"SHUT · TAKE THE TRAIN",
 			Color3.fromRGB(230, 214, 180)
 		)
 	end

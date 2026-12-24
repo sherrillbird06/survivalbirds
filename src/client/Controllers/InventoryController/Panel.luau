@@ -452,7 +452,7 @@ local function details(container: GuiObject, model: ViewModel)
 	if item.contaminated then
 		line(
 			container,
-			"CONTAMINATED  ·  CAN'T BE EQUIPPED OR STASHED UNTIL EXTRACTED FROM THE CONTESTED ZONE",
+			"CONTAMINATED  ·  CAN'T BE EQUIPPED OR STASHED UNTIL YOU TAKE IT HOME BY TRAIN",
 			12,
 			Theme.HAZARD,
 			true
