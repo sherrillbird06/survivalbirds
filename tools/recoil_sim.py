@@ -21,7 +21,7 @@ WEAPONS = {
     "R4": dict(rpm=750, mag=30, ads=0.7, pitch=0.52, yaw=0.2, climb=0.06, climbMax=2.4, drift=0.25,
                first=0.6, reset=0.28, keep=0.45, spread_ads=0.22, spread_hip=2.6, perShot=0.1,
                maxBloom=1.4, recovery=6, breath=0.08),
-    "P9": dict(rpm=400, mag=12, ads=0.75, pitch=1.3, yaw=0.45, climb=0.05, climbMax=1.3, drift=0,
+    "P9": dict(rpm=400, mag=9, ads=0.75, pitch=1.3, yaw=0.45, climb=0.05, climbMax=1.3, drift=0,
                first=1.2, reset=0.22, keep=0.25, spread_ads=0.32, spread_hip=1.0, perShot=0.55,
                maxBloom=2.0, recovery=8, breath=0.1),
     "K91": dict(rpm=46, mag=5, ads=0.55, pitch=4.5, yaw=0.8, climb=0, climbMax=1, drift=0,

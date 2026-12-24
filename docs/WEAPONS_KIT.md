@@ -117,7 +117,7 @@ that is +X (the right hand side). The sling and the AK's side rail are on the le
 
 - Not yet seen in Studio's lighting or on the real rig. The scale is matched to the placeholders
   and docs/RIG_PROPORTIONS.md. Check first-person and third-person views after import.
-- The AK replaces the R-4's look but not its stats. Config still calls it a 5.56 carbine with a
+- The AK replaces the R-4's look but not its stats. Config has it as a 5.45 carbine with a
   red dot (`ads.sight = "RedDot"`), and the AK has iron sights.
 - The K-91 is parked at the owner's request. `build_weapon_k91.py` still builds a scoped
   bolt-action, but nothing from it is exported.

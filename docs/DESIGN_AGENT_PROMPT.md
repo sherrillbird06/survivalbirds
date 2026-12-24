@@ -218,7 +218,7 @@ The weapon agent owns reload, jam-clear and fire animations, and the knife's mov
 | Bone Shard | a pale splinter |
 | Skyharrow Talon | a huge curved claw, a trophy |
 | Vault Keycard | a military key card on a lanyard, stamped "7". It must look rare |
-| 9mm, 5.56 and 7.62 ammo | a box or stripper clips each, with a different colour per calibre |
+| 9mm, 5.45 and 7.62 ammo | a box or stripper clips each, with a different colour per calibre |
 | Medical Supplies (quest) | a sealed crate with medical markings |
 
 ## 9. Props for things players use

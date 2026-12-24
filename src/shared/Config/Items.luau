@@ -215,14 +215,14 @@ local TEMPLATES: { ItemTemplate } = {
 		model = "ScrapCarbine", -- on the R-4's points (assets/blender/scripts/build_weapon_scrap_carbine.py)
 	},
 	{
-		id = "Ammo556",
-		displayName = "5.56 Rounds",
+		id = "Ammo556", -- saved in profiles, so the id stays: the R-4 is 5.45
+		displayName = "5.45 Rounds",
 		kind = "Ammo",
 		description = "Rifle ammunition.",
-		icon = "556",
+		icon = "545",
 		weight = 0.01,
 		maxStack = 600,
-		caliber = "5.56x45mm",
+		caliber = "5.45x39mm",
 	},
 	{
 		id = "Ammo762",
@@ -236,13 +236,13 @@ local TEMPLATES: { ItemTemplate } = {
 	},
 	{
 		id = "Ammo9mm",
-		displayName = "9mm Rounds",
+		displayName = "9x18 Rounds",
 		kind = "Ammo",
 		description = "Pistol ammunition.",
 		icon = "9MM",
 		weight = 0.01,
 		maxStack = 300,
-		caliber = "9x19mm",
+		caliber = "9x18mm",
 	},
 	{
 		id = "Scrap",

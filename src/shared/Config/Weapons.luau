@@ -151,7 +151,7 @@ local DEFS: { WeaponDef } = {
 		id = "R4Carbine",
 		displayName = "R-4 Carbine",
 		class = "Rifle",
-		caliber = "5.56x45mm",
+		caliber = "5.45x39mm",
 		fireMode = "Auto",
 		rpm = 750,
 		damage = 26,
@@ -264,7 +264,7 @@ local DEFS: { WeaponDef } = {
 		id = "P9Sidearm",
 		displayName = "P9 Sidearm",
 		class = "Pistol",
-		caliber = "9x19mm",
+		caliber = "9x18mm",
 		fireMode = "Semi",
 		rpm = 400,
 		damage = 30,
@@ -273,13 +273,13 @@ local DEFS: { WeaponDef } = {
 		falloffStart = 25,
 		falloffEnd = 70,
 		minDamageScale = 0.5,
-		magSize = 12,
+		magSize = 9,
 		reserveMax = 72,
 		reloadTime = 2.0, -- matches its reload recording (Config/Audio Pistol_Reload)
 		-- the close-quarters tool: the steadiest from the hip and on the move, a sharp kick that
 		-- settles fast, so paced shots land and mashed ones scatter. tools/recoil_sim.py, chest
-		-- target: paced 100% (hip at 12 studs, aimed at 25 and 50); mashed 54% from the hip at 12,
-		-- 31% aimed at 25 (Tarkov weight, G1; it was 65% / 39% before, 48% / 29% first). Range is handled by damage falloff (25-70 studs).
+		-- target: paced 100% (hip at 12 studs, aimed at 25 and 50); mashed 72% from the hip at 12,
+		-- 41% aimed at 25 (nine rounds; the old twelve gave 54% / 31%). Range is handled by damage falloff (25-70 studs).
 		spread = {
 			hip = 1.0,
 			ads = 0.32,

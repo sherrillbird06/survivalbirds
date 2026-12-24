@@ -30,7 +30,7 @@ upload's turn). Markings are geometry: raised crosses, bands, stencilled text.
 | HarrowTalon | Skyharrow Talon | a big curved claw, pale at the point, a leather tie at the root | ~1.1k |
 | Keycard | Vault Keycard | military card with a red band, a big stamped 7, a chip and a red lanyard | ~2.1k |
 | AmmoNine | 9mm | cardboard box with a blue band, three loose rounds | ~4.3k |
-| AmmoFive | 5.56 | olive ammo can with a yellow band, a stripper clip of rounds | ~5.6k |
+| AmmoFive | 5.45 | olive ammo can with a yellow band, a stripper clip of rounds | ~5.6k |
 | AmmoSeven | 7.62 | cardboard box with a red band, a stripper clip of longer rounds | ~6.2k |
 | MedicalSupplies | Medical Supplies (quest) | a banded wooden crate with red-cross panels and rope handles | ~4.3k |
 | Gloves | any brand's gloves | a pair of leather gloves with canvas cuffs | ~3.0k |

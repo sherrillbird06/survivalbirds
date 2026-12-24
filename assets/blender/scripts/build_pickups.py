@@ -503,7 +503,7 @@ def ammo_nine(I):
 
 
 def ammo_five(I):
-    ammo_box(I, "Yellow", "5.56", can=True, rounds=0)
+    ammo_box(I, "Yellow", "5.45", can=True, rounds=0)
     box(I, "Steel", (0.012, 0.3, 0.02), (0.3, 0, 0.02), bevel=0.002)
     for k in range(8):
         cartridge(I, "Brass", 0.3, -0.13 + k * 0.037, 0.03, (0, math.pi / 2, 0), length=0.1, r=0.013)

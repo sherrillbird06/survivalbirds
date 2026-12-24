@@ -1,5 +1,5 @@
 --!strict
--- Pickup and status toasts on the right edge ("+24 5.56 ROUNDS", "INVENTORY
+-- Pickup and status toasts on the right edge ("+24 5.45 ROUNDS", "INVENTORY
 -- FULL"). Newest at the bottom; each slides in, holds, then fades.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

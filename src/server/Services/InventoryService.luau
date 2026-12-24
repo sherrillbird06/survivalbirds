@@ -38,7 +38,7 @@ local STASH_TAG = "StashStation"
 local AMMO_TAG = "AmmoStation"
 local STATION_RANGE = 14 -- studs from a station to use it
 -- a safehouse ammo box only tops you up to a magazine or so: rounds are scarce
-local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 12, Ammo762 = 5 }
+local RESUPPLY: { [string]: number } = { Ammo556 = 30, Ammo9mm = 9, Ammo762 = 5 }
 local KNIFE = "Knife"
 -- the issued kit is old and tired: rolled at a low gear score
 local ISSUED_LEVEL = 60

@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
 local Items = require(ReplicatedStorage.Shared.Config.Items)
+local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
 
 return function(t: Spec.T)
 	t.test("slotsOf defaults to the single slot", function()
@@ -29,6 +30,24 @@ return function(t: Spec.T)
 		t.equal(#slots, 2)
 		t.equal(slots[1], "Top")
 		t.equal(slots[2], "Bottom")
+	end)
+
+	t.test("the guns take the owner's rounds, and every gun has a round in the game", function()
+		local want: { [string]: { caliber: string, mag: number } } = {
+			P9Sidearm = { caliber = "9x18mm", mag = 9 }, -- a Makarov PM
+			R4Carbine = { caliber = "5.45x39mm", mag = 30 }, -- an AKS-74U
+			K91Rifle = { caliber = "7.62x54mmR", mag = 5 }, -- a Mosin
+		}
+		for id, gun in want do
+			local def = Weapons.get(id) :: Weapons.WeaponDef
+			t.equal(def.caliber, gun.caliber, id)
+			t.equal(def.magSize, gun.mag, id)
+		end
+		for _, def in Weapons.all() do
+			if not def.melee then
+				t.truthy(Items.ammoFor(def.caliber), `{def.id} has rounds`)
+			end
+		end
 	end)
 
 	t.test("clothingIn filters by pool", function()

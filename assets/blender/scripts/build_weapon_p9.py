@@ -1,4 +1,4 @@
-"""P9 Sidearm: a worn post-war steel service pistol (9x19, 13 rounds), for AFTERGROWTH.
+"""P9 Sidearm: a worn post-war steel service pistol (9x18, 9 rounds in game), for AFTERGROWTH.
 
     blender -b --factory-startup --python assets/blender/scripts/build_weapon_p9.py -- . [geo|mat|full]
 
