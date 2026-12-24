@@ -150,8 +150,8 @@ silently. Marked "if installed": Superpowers and GameGene.
 - No Creator Store models. Never copy another game's art, icons or exact UI.
 - Push or merge only with the owner's go-ahead.
 - Show the owner only finished, in-game-ready work, judged in game lighting.
-- Blocky R15 avatars, 5.1 studs tall. No 3D layered clothing: clothing is flat PBR on the body parts,
-  plus rigid gear.
+- Blocky R15 avatars, 5.1 studs tall. Clothing and gear are sculpted 3D meshes, one piece per R15 body
+  part, welded; Roblox layered clothing (WrapLayer) is not used.
 - **Every model is built in Blender, where Blender is the right tool** (owner's rule, 2026-12-16:
   "everything model wise should be built in blender ... where it is applicable"). Catalog hair is
   the only outside asset, apart from CC0 photo-scanned textures (owner's yes, 2026-12-17; see
