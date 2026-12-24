@@ -1,0 +1,107 @@
+{
+ "Beams": {
+  "tris": 792,
+  "set": "LH_Logs",
+  "map_px": 4096,
+  "texel_px_per_stud": 123.6,
+  "texel_p10": 61.0,
+  "texel_p90": 166.6
+ },
+ "Casing": {
+  "tris": 2844,
+  "set": "LH_Roof",
+  "map_px": 2048,
+  "texel_px_per_stud": 124.2,
+  "texel_p10": 122.9,
+  "texel_p90": 128.0
+ },
+ "Downpipe": {
+  "tris": 1152,
+  "set": "LH_Metal",
+  "map_px": 512,
+  "texel_px_per_stud": 54.7,
+  "texel_p10": 51.3,
+  "texel_p90": 57.3
+ },
+ "Eave": {
+  "tris": 9864,
+  "set": "LH_Roof",
+  "map_px": 2048,
+  "texel_px_per_stud": 83.6,
+  "texel_p10": 5.8,
+  "texel_p90": 128.0
+ },
+ "Glass": {
+  "tris": 288,
+  "set": "LH_Glass",
+  "map_px": 1024,
+  "texel_px_per_stud": 43.6,
+  "texel_p10": 43.6,
+  "texel_p90": 43.6
+ },
+ "Logs_Front": {
+  "tris": 9494,
+  "set": "LH_Logs",
+  "map_px": 4096,
+  "texel_px_per_stud": 132.6,
+  "texel_p10": 119.4,
+  "texel_p90": 133.9
+ },
+ "Logs_Side": {
+  "tris": 9768,
+  "set": "LH_Logs",
+  "map_px": 4096,
+  "texel_px_per_stud": 130.5,
+  "texel_p10": 121.7,
+  "texel_p90": 135.8
+ },
+ "Plinth": {
+  "tris": 738,
+  "set": "LH_Plinth",
+  "map_px": 1024,
+  "texel_px_per_stud": 73.7,
+  "texel_p10": 72.9,
+  "texel_p90": 74.3
+ },
+ "RoofIron": {
+  "tris": 2656,
+  "set": "LH_Roof",
+  "map_px": 2048,
+  "texel_px_per_stud": 162.4,
+  "texel_p10": 126.6,
+  "texel_p90": 209.1
+ },
+ "Surround": {
+  "tris": 5728,
+  "set": "LH_Trim",
+  "map_px": 2048,
+  "texel_px_per_stud": 99.3,
+  "texel_p10": 96.9,
+  "texel_p90": 102.2
+ },
+ "Tow": {
+  "tris": 3613,
+  "set": "LH_Logs",
+  "map_px": 4096,
+  "texel_px_per_stud": 550.0,
+  "texel_p10": 453.8,
+  "texel_p90": 649.3
+ },
+ "WindowFrames": {
+  "tris": 3216,
+  "set": "LH_Trim",
+  "map_px": 2048,
+  "texel_px_per_stud": 99.2,
+  "texel_p10": 99.3,
+  "texel_p90": 99.9
+ },
+ "WindowInside": {
+  "tris": 1095,
+  "set": "LH_Glass",
+  "map_px": 1024,
+  "texel_px_per_stud": 43.6,
+  "texel_p10": 43.6,
+  "texel_p90": 43.6
+ },
+ "_total_tris": 51248
+}
