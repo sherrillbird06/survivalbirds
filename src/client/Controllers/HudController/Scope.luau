@@ -86,7 +86,8 @@ function Scope.mount(_gui: ScreenGui): ((dt: number) -> ())?
 		local def = WeaponController.getEquipped()
 		local alpha = 0
 		if camera and def and not def.melee and def.ads.sight == "Scope" then
-			alpha = ScopeMath.alpha(CameraController.getAimAlpha(), CameraController.FIRST_PERSON_THRESHOLD)
+			alpha =
+				ScopeMath.alpha(CameraController.getSightsAlpha(), CameraController.FIRST_PERSON_THRESHOLD)
 		end
 		if camera and camera.ViewportSize ~= sized then
 			sized = camera.ViewportSize

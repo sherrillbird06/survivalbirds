@@ -32,9 +32,9 @@ Effects.SURFACES = table.freeze({
 	Concrete = {
 		dust = 4,
 		color = rgb(176, 170, 158),
-		chips = 4,
+		chips = 6,
 		chipColor = rgb(120, 116, 108),
-		sparks = 0,
+		sparks = 5,
 		markSize = 0.75,
 	},
 	Metal = {
@@ -42,7 +42,7 @@ Effects.SURFACES = table.freeze({
 		color = rgb(120, 118, 114),
 		chips = 0,
 		chipColor = rgb(80, 80, 80),
-		sparks = 7,
+		sparks = 14,
 		markSize = 0.5,
 	},
 	Wood = {
@@ -84,18 +84,40 @@ function Effects.surfaceOf(material: Enum.Material?): SurfaceName
 end
 
 Effects.BLOOD_MIST = rgb(92, 10, 10)
-Effects.BLOOD_WALL_REACH = 7 -- studs behind a body hit that a wall still gets marked
+Effects.BLOOD_WALL_REACH = 10 -- studs behind a body hit that a wall still gets marked
 Effects.HOLE_POOL = 60
-Effects.BLOOD_POOL = 24
+Effects.BLOOD_POOL = 200
+-- One round through a body: drops and mist where it went in, a thrown spray out of the far side, and
+-- marks this wide (studs) on the floor under it and the wall behind it.
+Effects.BLOOD = table.freeze({
+	mist = 7,
+	drops = 8,
+	spray = 14,
+	floor = NumberRange.new(1.8, 3.4),
+	wall = NumberRange.new(2.8, 4.8),
+	flecks = 3, -- small marks scattered round the big one
+	fleck = NumberRange.new(0.4, 1.1),
+	scatter = 1.6, -- studs
+})
+-- The muzzle flash (Config/Weapons flash scales it): a white burst with a sideways streak through it.
+Effects.FLASH = table.freeze({
+	color = rgb(255, 244, 214),
+	burst = 0.85, -- studs across at size 1
+	streak = 1.25,
+	lightRange = 14,
+	lightBrightness = 3,
+	lightSeconds = 0.05,
+	default = table.freeze({ size = 1, sparks = 7, smoke = 1 }),
+})
 
 Effects.TRACER = table.freeze({
 	speed = 1100, -- studs per second
-	length = 7,
-	width = 0.035,
-	transparency = 0.4,
+	length = 14,
+	width = 0.055,
+	transparency = 0.15,
 	color = rgb(255, 232, 186),
-	minDistance = 24,
-	startAhead = 8, -- it appears this far from the muzzle, past the camera
+	minDistance = 10,
+	startAhead = 1.5, -- it appears this far from the muzzle, just clear of the flash
 	pool = 24,
 })
 

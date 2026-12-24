@@ -31,6 +31,7 @@ local POSE_DISTANCE = 300 -- rigs farther than this from the camera are left unp
 local SEND_INTERVAL = 0.1
 local SEND_THRESHOLD = 0.03
 local LOCAL_FLINCH = 0.55 -- your own body moves less: the camera and screen carry most of it
+local AIMED_FLINCH = 0.18 -- and less again over the shoulder, where your head would swing across the view
 
 local SPRINT_SPEED = 15
 
@@ -146,6 +147,7 @@ local function inputFor(model: Model): Pose.Input
 			lean = CameraController.getLean(),
 			armed = WeaponController.getEquipped() ~= nil,
 			aiming = CameraController.isAiming(),
+			drift = CameraController.getDrift(),
 			sprinting = MovementController.getState() == "Sprint",
 			reload = WeaponController.getReloadProgress(),
 			block = BlockController.isRaised(),
@@ -202,7 +204,10 @@ local function track(instance: Instance)
 				local direction = instance:GetAttribute("HitDir")
 				local power = instance:GetAttribute("HitPower")
 				if typeof(direction) == "Vector3" and type(power) == "number" then
-					local scale = if instance == player.Character then LOCAL_FLINCH else 1
+					local scale = 1
+					if instance == player.Character then
+						scale = if CameraController.isAiming() then AIMED_FLINCH else LOCAL_FLINCH
+					end
 					poser:hit(direction, power * scale, instance:GetAttribute("HitHead") == true)
 				end
 			end)

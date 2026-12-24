@@ -98,15 +98,9 @@ local function addArms(built: Model, handle: BasePart, def: WeaponDef)
 	end
 end
 
--- The look of the gun in hand: the item's own (CombatService sets WeaponModel), else the gun's.
+-- The look of the gun in hand: the item's own, else the gun's.
 local function lookInHand(def: WeaponDef?): string?
-	local character = Players.LocalPlayer.Character
-	-- only the look of the gun the server says is in hand (the two attributes land one at a time)
-	if character == nil or def == nil or character:GetAttribute("Weapon") ~= def.id then
-		return nil
-	end
-	local look = character:GetAttribute("WeaponModel")
-	return if type(look) == "string" then look else nil
+	return if def then WeaponModel.lookOf(Players.LocalPlayer.Character, def.id) else nil
 end
 
 local function rebuild(def: WeaponDef?)
@@ -143,7 +137,7 @@ local function render(dt: number)
 	end
 	local current = model
 	local threshold = CameraController.FIRST_PERSON_THRESHOLD
-	local alpha = CameraController.getAimAlpha()
+	local alpha = CameraController.getSightsAlpha()
 	-- a scoped sight shows the scope's view instead of the gun (HudController/Scope)
 	local scoped = def ~= nil and def.ads.sight == "Scope"
 	-- the kick settles whether or not the gun is on screen, so shots from the hip don't pile up
@@ -180,7 +174,7 @@ local function render(dt: number)
 	local swayFrame = if drifts
 		then CFrame.identity
 		else CFrame.Angles(sway.position.X, sway.position.Y, sway.position.Y * 0.6)
-	local felt = def.kick
+	local felt = Weapons.feel(def, builtLook).kick
 	local back = if felt then felt.back else 0.1
 	local climb = if felt then math.rad(felt.pitch) * AIMED_CLIMB else 0.04
 	local kickFrame = CFrame.new(0, 0, kick.position * back)
@@ -193,7 +187,7 @@ end
 function ViewmodelController.init()
 	WeaponController.EquippedChanged:Connect(rebuild)
 	WeaponController.Fired:Connect(function(def: WeaponDef)
-		local felt = def.kick
+		local felt = Weapons.feel(def, builtLook).kick
 		if felt then
 			kick.frequency, kick.damping = felt.frequency, felt.damping
 			kick.velocity += GunFeel.impulseForPeak(1, felt.frequency, felt.damping)

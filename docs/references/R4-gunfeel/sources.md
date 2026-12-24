@@ -18,7 +18,7 @@ WCYG05mQZ38, and the maker's devlogs 9wrQftR0rRQ, ZleEEXihhxY, kbK3RgG_hpI; fact
 - Its devlogs also show shells and dropped magazines, a reload per stance, and a different far gunshot.
 - Taken: firing unaimed closes the camera in behind the R-4 (`handling.close`). Our jams, sights aim,
   recoil and sway stay.
-- Not taken yet: aiming over the shoulder. That is the owner's call.
+- Taken in job 2 (owner's yes, 2026-12-23): aiming over the shoulder, except the K-91, which keeps its scope.
 
 **Escape from Tarkov, AKS-74U** (youtube OPKjut9exoI; tarkov_aks74u_burst.jpg)
 - In a burst the gun jumps back and up and rolls in the hands while the world barely moves.

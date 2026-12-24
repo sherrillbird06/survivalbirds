@@ -19,6 +19,7 @@ local GunFeel = require(script.Parent.GunFeel)
 local Movement = require(script.Parent.Parent.Config.Movement)
 local WeaponHolds = require(script.Parent.Parent.Config.WeaponHolds)
 local Weapons = require(script.Parent.Parent.Config.Weapons)
+local WeaponModel = require(script.Parent.WeaponModel)
 local MeleeConfig = require(script.Parent.Parent.Config.Melee)
 local Actions = require(script.Parent.Parent.Config.Actions)
 local Clips = require(script.Parent.Parent.Config.Clips)
@@ -29,6 +30,7 @@ export type Input = {
 	lean: number, -- -1 (left) .. 1 (right)
 	armed: boolean,
 	aiming: boolean?,
+	drift: Vector2?, -- how far the gun has swung off the aim (radians: x yaw, y pitch), your own only
 	sprinting: boolean?,
 	reload: number?, -- 0..1 through a reload, nil when not reloading
 	block: boolean?, -- blocking: the blade across the chest, or forearms up bare-handed
@@ -50,6 +52,10 @@ export type Poser = {
 	-- The weapon in hand fired.
 	fired: (self: Poser) -> (),
 }
+
+local DRAW_CUT = 0.06 -- seconds a draw takes to let go once a round is fired
+local JOLT = 20 -- degrees the shoulders rock back per stud a gun kicks back
+local SWING_TIP = 1.5 -- a gun swung sideways tips over, this many times its sideways drift
 
 local JOINT_NAMES = {
 	"Root",
@@ -247,6 +253,8 @@ function Pose.new(rig: Model): Poser?
 	local blockedNow = 0
 	local supportHand = Spring.new(1, 12, 1)
 	local recoil = Spring.new(0, 26, 0.6)
+	local tipped = Spring.new(0, 26, 0.6) -- how far the rounds have tipped the gun sideways, degrees
+	local cycle: { joint: Joint, travel: Weapons.Cycle, at: number }? = nil -- the slide or bolt running
 	-- x: bent back (+) or forward (-) by the hit, y: twisted, z: leaning sideways
 	local flinch = Spring.vector(Vector3.zero, 13, 0.5)
 	-- a headshot throws the head back (degrees)
@@ -380,6 +388,7 @@ function Pose.new(rig: Model): Poser?
 	end
 	local watchPhase = 0 -- seconds into the raise, 0 = down
 	local watchClock = 0
+	local sinceFired = math.huge -- seconds since the last round
 
 	-- Two-bone reach, in the upper torso's space. Returns the upper and lower arm rotations.
 	local function solveArm(side: string, wrist: Vector3, pole: Vector3): (CFrame?, CFrame?)
@@ -465,17 +474,19 @@ function Pose.new(rig: Model): Poser?
 		-- blade by its hold
 		local kick = recoil.position * ownRight
 		local gun = Weapons.get(tool.Name)
-		local felt = gun and gun.kick
+		local felt = gun and Weapons.feel(gun, WeaponModel.lookOf(rig, gun.id)).kick
 		local back = if felt then felt.back else hold.kick
 		local climb = if felt then felt.pitch else hold.kickPitch
-		grip *= CFrame.new(0, 0, kick * back) * CFrame.Angles(rad(kick * climb), 0, 0)
+		local tip = tipped.position * ownRight
+		grip *= CFrame.new(0, 0, kick * back) * CFrame.Angles(rad(kick * climb), 0, rad(tip))
 		grip = CFrame.new(0, -0.8 * (1 - a), 0.25 * (1 - a)) * grip
 
-		-- the weapon follows the aim up and down, pivoting at the chest
+		-- the weapon follows the aim up and down, pivoting at the chest, and leads a swing of it
+		local swung = input.drift or Vector2.zero
 		local aimFrame = CFrame.new(upperTorso.Position)
 			* root.CFrame.Rotation
 			* CFrame.new(0, 0.5, 0)
-			* CFrame.Angles(look * (1 - s), 0, 0)
+			* CFrame.Angles(look * (1 - s) + swung.Y, swung.X, -swung.X * SWING_TIP)
 			* CFrame.Angles(rad(flinchNow.X * 0.6), rad(flinchNow.Y * 0.9), rad(-14 * leanNow))
 			* CFrame.new(0, -0.5, 0)
 		local weapon = upperTorso:Inverse() * aimFrame * grip
@@ -594,13 +605,26 @@ function Pose.new(rig: Model): Poser?
 	function poser.fired(_self: Poser)
 		local tool = rig:FindFirstChildOfClass("Tool")
 		local gun = if tool then Weapons.get(tool.Name) else nil
-		local felt = gun and gun.kick
+		local felt = gun and Weapons.feel(gun, WeaponModel.lookOf(rig, gun.id)).kick
 		if felt then
 			-- the spring peaks at 1: the gun's kick in full, by its own spring
 			recoil.frequency, recoil.damping = felt.frequency, felt.damping
 			recoil.velocity += GunFeel.impulseForPeak(1, felt.frequency, felt.damping)
+			local side = if math.random() < 0.5 then -1 else 1
+			tipped.frequency, tipped.damping = felt.frequency, felt.damping
+			tipped.velocity += side * GunFeel.impulseForPeak(felt.roll or 0, felt.frequency, felt.damping)
 		else
 			recoil.velocity += 24
+		end
+		local travel = gun and gun.cycle
+		sinceFired = 0
+		if tool and travel then
+			for _, joint in tool:GetDescendants() do
+				if joint:IsA("Motor6D") and joint.Name == travel.part then
+					cycle = { joint = joint :: any, travel = travel, at = 0 }
+					break
+				end
+			end
 		end
 	end
 
@@ -611,6 +635,8 @@ function Pose.new(rig: Model): Poser?
 		if tool ~= heldTool then
 			heldTool = tool
 			armed:reset(0) -- every weapon is drawn up from low
+			tipped:reset(0)
+			cycle = nil
 		end
 
 		crouch.target = if input.stance == "Crouch" then 1 else 0
@@ -630,6 +656,7 @@ function Pose.new(rig: Model): Poser?
 			then math.min(WATCH_HOLD, watchPhase + dt)
 			else math.max(0, watchPhase - dt * WATCH_LOWER_RATE)
 		watchClock += dt
+		sinceFired += dt
 		recoil.target = 0
 		if hold then
 			if not (def and def.kick) then
@@ -648,6 +675,18 @@ function Pose.new(rig: Model): Poser?
 		reloading:step(dt)
 		supportHand:step(dt)
 		recoil:step(dt)
+		tipped:step(dt)
+		if cycle then
+			cycle.at += dt
+			local back = GunFeel.cycled(cycle.at, cycle.travel.open, cycle.travel.shut) * cycle.travel.back
+			if back > 0 then
+				local slid = CFrame.new(0, 0, back)
+				cycle.joint.Transform *= slid
+				applied[cycle.joint] = slid
+			else
+				cycle = nil
+			end
+		end
 		local f = flinch:step(dt)
 		local snapped = neckSnap:step(dt)
 		local k = math.max(0, buckle:step(dt))
@@ -734,6 +773,9 @@ function Pose.new(rig: Model): Poser?
 		local shoulders = twist * 0.5 * (1 - 0.7 * a) -- a weapon up steadies the shoulders
 		-- with nothing to aim, the head does most of the looking; while a clip owns the arms the
 		-- whole upper body carries the aim, so the gun in the clip's hands follows the crosshair
+		-- a round shoves the shoulders back, as far as the gun kicks
+		local felt = def and Weapons.feel(def, WeaponModel.lookOf(rig, def.id)).kick
+		local jolt = if felt then recoil.position * felt.back * JOLT * a else 0
 		local lookBody = 0.2 + 0.35 * a + 0.45 * a * owned.rightArm
 		set(
 			"Root",
@@ -761,7 +803,7 @@ function Pose.new(rig: Model): Poser?
 			CFrame.Angles(0, rad(turn * (hipsTurned - (1 - owned.waist))), 0)
 				* CFrame.Angles(look * lookBody, 0, 0)
 				* CFrame.Angles(
-					rad(f.X - 5 * c),
+					rad(f.X - 5 * c + jolt),
 					rad(-shoulderYaw + f.Y + turn - pelvis - shoulders),
 					rad(-24 * l - f.Z * 0.8)
 				):Lerp(CFrame.identity, owned.waist)
@@ -894,6 +936,10 @@ function Pose.new(rig: Model): Poser?
 			local t = acting.t
 			local weight = math.clamp(math.min(t / clip.blendIn, (clip.duration - t) / clip.blendOut), 0, 1)
 			weight = weight * weight * (3 - 2 * weight)
+			-- a round fired mid-draw ends the draw: the hand goes to the gun, not back to the holster
+			if string.sub(acting.id, 1, 4) == "Draw" and t >= sinceFired then
+				weight *= math.max(0, 1 - sinceFired / DRAW_CUT)
+			end
 			local sample = Actions.sample(clip, t)
 			for _, side in clip.arms do
 				local target = if side == "Left" then sample.left else sample.right

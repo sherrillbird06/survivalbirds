@@ -1,7 +1,7 @@
 --!strict
 -- Over-the-shoulder camera (brief §3.1): spring-smoothed shoulder swap,
 -- spherecast wall collision, lean/peek, stance eye height, sprint FOV kick,
--- ADS that pushes into first person, weapon recoil, and a trauma-based shake API.
+-- aiming from behind the shoulder (or, down a scope, in first person), weapon recoil, and a trauma-based shake API.
 -- A gun's weight (SHEET: GUNPLAY (TARKOV WEIGHT), Util/GunFeel): each gun aims in its own time,
 -- turns no faster than its weight lets while aimed, its sights drift the way it swings and come back
 -- (Config/Weapons drift; guns without it trail the mouse a little instead), it sways with the breath
@@ -49,7 +49,7 @@ local nudged = Vector2.zero -- a melee hit's jolt, degrees (x right, y up), and 
 local nudgedAt = -math.huge
 local gamepadLook = Vector2.zero
 local pendingLook = Vector2.zero -- touch swipes, radians
-local characterHidden = false
+local bodyFade = 0 -- how see-through your own body is on this screen, 1 hidden
 local eyePosition = Vector3.zero
 local recoilTarget = Vector3.zero -- x = pitch, y = yaw (radians), decays back to zero
 local menuOpen = false -- free cursor, no look input
@@ -69,6 +69,7 @@ local SWEEP_SHORT = 0.97 -- stops short of a wall, since a cast can't see what i
 local closeBehind = CameraConfig.SHOULDER_OFFSET.Z -- studs behind, for the last gun that closes in
 local shoulder = newSpring(if rightShoulder then 1 else -1, CameraConfig.SHOULDER_SPRING)
 local aim = newSpring(0, CameraConfig.AIM_SPRING)
+local sights = newSpring(0, CameraConfig.AIM_SPRING) -- the part of the aim that is first person
 local lean = newSpring(0, CameraConfig.LEAN_SPRING)
 local height = newSpring(0, CameraConfig.HEIGHT_SPRING)
 local fov = newSpring(ProfileController.settings().fieldOfView, CameraConfig.FOV_SPRING)
@@ -89,7 +90,7 @@ castParams.RespectCanCollide = true -- foliage and decals (CanCollide off) never
 
 local CameraController = {
 	priority = 20,
-	-- Aim alpha past which the view is first person and the character is hidden.
+	-- Sights alpha past which the view is first person and the character is hidden.
 	FIRST_PERSON_THRESHOLD = 0.85,
 }
 
@@ -101,9 +102,18 @@ function CameraController.isAiming(): boolean
 	return isAiming()
 end
 
--- 0 = shoulder view, 1 = fully aimed down sights (spring-smoothed).
+-- 0 = not aiming, 1 = fully aimed, over the shoulder or down the sight (spring-smoothed).
 function CameraController.getAimAlpha(): number
 	return math.clamp(aim.position, 0, 1)
+end
+
+-- 0 = seen from behind the shoulder, 1 = down the sight in first person. A gun that aims over the
+-- shoulder keeps it at 0.
+function CameraController.getSightsAlpha(): number
+	if handling and handling.overShoulder then
+		return 0 -- even while the last gun's scope is still coming down
+	end
+	return math.clamp(sights.position, 0, 1)
 end
 
 function CameraController.isRightShoulder(): boolean
@@ -159,6 +169,7 @@ function CameraController.setAimEnabled(enabled: boolean, fovScale: number?, wei
 	aim.frequency = if handling
 		then GunFeel.adsFrequency(handling.adsTime)
 		else CameraConfig.AIM_SPRING.frequency
+	sights.frequency = aim.frequency
 	if not enabled then
 		aimRequested = false
 	end
@@ -302,12 +313,17 @@ local function hideHead(character: Model, now: number)
 	end
 end
 
-local function setCharacterHidden(character: Model, hidden: boolean)
-	characterHidden = hidden
-	local modifier = if hidden then 1 else 0
+-- A body only faded keeps its gun solid.
+local function fadePart(part: BasePart)
+	local held = bodyFade < 1 and part:FindFirstAncestorOfClass("Tool") ~= nil
+	part.LocalTransparencyModifier = if held then 0 else bodyFade
+end
+
+local function setBodyFade(character: Model, fade: number)
+	bodyFade = fade
 	for _, descendant in character:GetDescendants() do
 		if descendant:IsA("BasePart") then
-			descendant.LocalTransparencyModifier = modifier
+			fadePart(descendant)
 		end
 	end
 end
@@ -427,7 +443,9 @@ local function update(dt: number)
 
 	local aiming = isAiming()
 	shoulder.target = if rightShoulder then 1 else -1
+	local overShoulder = handling ~= nil and handling.overShoulder == true
 	aim.target = if aiming then 1 else 0
+	sights.target = if aiming and not overShoulder then 1 else 0
 	lean.target = (if leanRight then 1 else 0) - (if leanLeft then 1 else 0)
 	local close = if handling and not aiming and not sprinting then handling.close else nil
 	local closing = close ~= nil and os.clock() - lastRoundAt < CameraConfig.CLOSE_HOLD
@@ -440,6 +458,7 @@ local function update(dt: number)
 		else settings.fieldOfView
 	shoulder:step(dt)
 	aim:step(dt)
+	sights:step(dt)
 	lean:step(dt)
 	height:step(dt)
 	fov:step(dt)
@@ -465,21 +484,23 @@ local function update(dt: number)
 	local pivot = sweep(eye, eye + rotation.RightVector * lean.position * CameraConfig.LEAN_OFFSET)
 	eyePosition = pivot
 
-	local thirdPerson = if CameraConfig.FIRST_PERSON then 0 else 1 - aim.position
+	local thirdPerson = if CameraConfig.FIRST_PERSON then 0 else 1 - sights.position
 	local offset = CameraConfig.SHOULDER_OFFSET
 	if close then
 		closeBehind = close
 	end
 	local behind = offset.Z + (closeBehind - offset.Z) * closed.position
+	local aimed = Vector3.new(offset.X, offset.Y, behind)
+		:Lerp(CameraConfig.AIM_OFFSET, math.clamp(aim.position - sights.position, 0, 1))
 	-- out to the shoulder first, then straight back along the aim: a wall behind only shortens the
 	-- second step, so closing in never moves the shot sideways
 	local out =
-		rotation:VectorToWorldSpace(Vector3.new(offset.X * shoulder.position, offset.Y, 0) * thirdPerson)
+		rotation:VectorToWorldSpace(Vector3.new(aimed.X * shoulder.position, aimed.Y, 0) * thirdPerson)
 	local side = sweep(pivot, pivot + out)
 	if (side - pivot).Magnitude < out.Magnitude - 1e-3 then
 		side = pivot + (side - pivot) * SWEEP_SHORT
 	end
-	local position = sweep(side, side - rotation.LookVector * behind * thirdPerson)
+	local position = sweep(side, side - rotation.LookVector * aimed.Z * thirdPerson)
 
 	local view = CFrame.new(position)
 		* rotation
@@ -503,11 +524,20 @@ local function update(dt: number)
 		camera.FieldOfView = fov.position + (60 - fov.position) * t
 	end
 
-	local shouldHide = aim.position > CameraController.FIRST_PERSON_THRESHOLD
-	if shouldHide ~= characterHidden then
-		setCharacterHidden(character, shouldHide)
+	local wantedFade = 0
+	local head = character:FindFirstChild("Head")
+	if sights.position > CameraController.FIRST_PERSON_THRESHOLD then
+		wantedFade = 1
+	elseif not CameraConfig.FIRST_PERSON and closeLook <= 0.001 and head and head:IsA("BasePart") then
+		wantedFade = GunFeel.bodyFade(head.Position - position, rotation.LookVector, bodyFade == 1)
 	end
-	if CameraConfig.FIRST_PERSON and not shouldHide then
+	if wantedFade ~= bodyFade then
+		-- gone at once when the camera is about to pass through it, otherwise eased
+		local step = CameraConfig.BODY_FADE_RATE * dt
+		local eased = bodyFade + math.clamp(wantedFade - bodyFade, -step, step)
+		setBodyFade(character, if wantedFade == 1 then 1 else eased)
+	end
+	if CameraConfig.FIRST_PERSON and wantedFade < 1 then
 		hideHead(character, os.clock())
 	end
 end
@@ -519,7 +549,7 @@ local function onCharacterAdded(character: Model)
 	pitch = 0
 	wantedYaw, wantedPitch = yaw, pitch
 	aimRequested = false
-	characterHidden = false
+	bodyFade = 0
 	recoilTarget = Vector3.zero
 	recoil:reset(Vector3.zero)
 	punch:reset(Vector3.zero)
@@ -527,13 +557,14 @@ local function onCharacterAdded(character: Model)
 	drift:reset(Vector3.zero)
 	height:reset(0)
 	aim:reset(0)
+	sights:reset(0)
 	closed:reset(0)
 	lastRoundAt = -math.huge
 
 	-- Parts added while in first person (e.g. an equipped tool) must be hidden too.
 	character.DescendantAdded:Connect(function(descendant: Instance)
-		if characterHidden and descendant:IsA("BasePart") then
-			descendant.LocalTransparencyModifier = 1
+		if bodyFade > 0 and descendant:IsA("BasePart") then
+			fadePart(descendant)
 		end
 	end)
 end

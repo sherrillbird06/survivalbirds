@@ -385,6 +385,15 @@ function ClipController.start()
 	end)
 	WeaponController.Fired:Connect(function(def: WeaponDef)
 		load(def)
+		local handling = def.handling
+		if handling and handling.overShoulder then
+			-- seen from behind, each gun's own kick moves the body and its slide (Util/Pose), not a
+			-- clip; a draw still playing lets go of the arms, or the gun would fire from the holster
+			for _, playing in tracks do
+				playing:Stop(Clips.FIRE_FADE)
+			end
+			return
+		end
 		if CameraController.isAiming() then
 			play("FireAim", Clips.FIRE_FADE, nil)
 		else

@@ -39,6 +39,7 @@ export type Kick = { pitch: number, back: number, roll: number?, frequency: numb
 -- you swing by `gain` seconds of the turn, up to `most` degrees off, and come back by the spring (a
 -- heavier gun drifts farther and comes back slower). Rounds go where the sights point.
 -- `close`: how far behind the shoulder the view sits while the gun fires unaimed (Config/Camera CLOSE_HOLD).
+-- `overShoulder`: it aims from behind the shoulder, as Factions: Rearmed does; without it, down its sight.
 export type Drift = { gain: number, most: number, frequency: number, damping: number }
 export type Handling = {
 	adsTime: number,
@@ -47,7 +48,13 @@ export type Handling = {
 	breath: number,
 	drift: Drift?,
 	close: number?,
+	overShoulder: boolean?,
 }
+-- What leaves the muzzle (VfxController): the flash's size, how many sparks fan out and puffs of smoke.
+export type Flash = { size: number, sparks: number, smoke: number }
+-- The slide or bolt running as a round fires: the joint, how far back (studs), and the seconds it is
+-- fully open and shut again at.
+export type Cycle = { part: string, back: number, open: number, shut: number }
 -- Gamepad rumble per round: the motor, its strength and seconds, then an optional tail.
 export type Rumble =
 	{ large: boolean, strength: number, seconds: number, tail: number?, tailSeconds: number? }
@@ -100,6 +107,8 @@ export type WeaponDef = {
 	kick: Kick?,
 	handling: Handling?,
 	rumble: Rumble?,
+	flash: Flash?,
+	cycle: Cycle?, -- run by Util/Pose for a gun whose shots play no clip
 	ads: {
 		fovScale: number,
 		sight: SightKind,
@@ -187,8 +196,11 @@ local DEFS: { WeaponDef } = {
 			breath = 0.08,
 			drift = { gain = 0.016, most = 3, frequency = 14, damping = 0.8 },
 			close = 2.5,
+			overShoulder = true,
 		},
 		rumble = { large = false, strength = 0.35, seconds = 0.04 },
+		cycle = { part = "Bolt", back = 0.28, open = 0.03, shut = 0.075 },
+		flash = { size = 1.15, sparks = 9, smoke = 1 }, -- a very short barrel
 		ads = { fovScale = 0.8, sight = "RedDot", eyeDistance = 1.15 },
 		grip = CFrame.new(0, -0.1, 0.05),
 		model = {
@@ -288,9 +300,20 @@ local DEFS: { WeaponDef } = {
 			keep = 0.25,
 		},
 		punch = { pitch = 0.65, roll = 1.04, fov = -1.3, frequency = 32, damping = 0.6, trauma = 0.03 },
-		kick = { pitch = 10, back = 0.05, frequency = 30, damping = 0.55 },
-		handling = { adsTime = 0.18, turnRate = 600, turnLag = 0.015, breath = 0.1 },
+		-- snappy: it jumps high and is back at once
+		kick = { pitch = 12, back = 0.09, roll = 3, frequency = 36, damping = 0.62 },
+		handling = {
+			adsTime = 0.18,
+			turnRate = 600,
+			turnLag = 0,
+			breath = 0.1,
+			drift = { gain = 0.008, most = 1.5, frequency = 22, damping = 0.85 },
+			close = 2.6,
+			overShoulder = true,
+		},
 		rumble = { large = false, strength = 0.35, seconds = 0.04 },
+		cycle = { part = "Slide", back = 0.17, open = 0.02, shut = 0.07 },
+		flash = { size = 0.8, sparks = 5, smoke = 1 },
 		ads = { fovScale = 0.9, sight = "Iron", eyeDistance = 1.5 },
 		grip = CFrame.new(0, -0.05, 0),
 		model = {
@@ -356,8 +379,10 @@ table.insert(DEFS, {
 		scopedPitch = 1.04,
 		scopedRoll = 1.3,
 	},
-	kick = { pitch = 12, back = 0.14, frequency = 18, damping = 0.55 },
-	handling = { adsTime = 0.45, turnRate = 170, turnLag = 0.07, breath = 0.12 },
+	-- one big slow shove. Its scope is drawn at the centre of the view, so its sights don't drift.
+	kick = { pitch = 14, back = 0.22, roll = 4, frequency = 14, damping = 0.55 },
+	handling = { adsTime = 0.45, turnRate = 170, turnLag = 0.07, breath = 0.12, close = 2.4 },
+	flash = { size = 1.5, sparks = 14, smoke = 3 },
 	rumble = { large = true, strength = 0.8, seconds = 0.09, tail = 0.3, tailSeconds = 0.06 },
 	ads = { fovScale = 0.2, sight = "Scope", eyeDistance = 1.0 },
 	grip = CFrame.new(0, -0.1, 0.05),
@@ -618,7 +643,45 @@ for _, def in DEFS do
 	byId[def.id] = def
 end
 
+-- The scrap guns are another item on a found gun's action (Config/Items `model`): the same rounds and
+-- recoil, but loose, rattling and dirty in the hands.
+export type Feel = { kick: Kick?, handling: Handling?, flash: Flash? }
+local ROUGH: { [string]: Feel } = {
+	ScrapPistol = {
+		kick = { pitch = 12, back = 0.12, roll = 8, frequency = 27, damping = 0.42 },
+		handling = {
+			adsTime = 0.24,
+			turnRate = 480,
+			turnLag = 0,
+			breath = 0.14,
+			drift = { gain = 0.012, most = 2.5, frequency = 15, damping = 0.55 },
+			close = 2.6,
+			overShoulder = true,
+		},
+		flash = { size = 1.1, sparks = 12, smoke = 3 },
+	},
+	ScrapCarbine = {
+		kick = { pitch = 5, back = 0.1, roll = 5, frequency = 42, damping = 0.5 },
+		handling = {
+			adsTime = 0.4,
+			turnRate = 220,
+			turnLag = 0,
+			breath = 0.12,
+			drift = { gain = 0.02, most = 4, frequency = 11, damping = 0.55 },
+			close = 2.5,
+			overShoulder = true,
+		},
+		flash = { size = 1.45, sparks = 16, smoke = 2 },
+	},
+}
+
 local Weapons = {}
+
+-- How a gun handles in the hands: its own, unless the item wearing it (`look`) is a rough one.
+function Weapons.feel(def: WeaponDef, look: string?): Feel
+	local rough = if look then ROUGH[look] else nil
+	return rough or def
+end
 
 function Weapons.get(id: string): WeaponDef?
 	return byId[id]

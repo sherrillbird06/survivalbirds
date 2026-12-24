@@ -10,6 +10,8 @@ local CameraConfig = require(ReplicatedStorage.Shared.Config.Camera)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
 local Spring = require(ReplicatedStorage.Shared.Util.Spring)
 local GunFeel = require(ReplicatedStorage.Shared.Util.GunFeel)
+local Items = require(ReplicatedStorage.Shared.Config.Items)
+local WeaponModel = require(ReplicatedStorage.Shared.Util.WeaponModel)
 
 local GUNS = { "P9Sidearm", "R4Carbine", "K91Rifle" }
 
@@ -29,6 +31,40 @@ local function def(id: string): Weapons.WeaponDef
 end
 
 return function(t: Spec.T)
+	t.test("each gun has its own personality, and a scrap gun is rougher than the gun it copies", function()
+		local p9, r4, k91 = def("P9Sidearm"), def("R4Carbine"), def("K91Rifle")
+		local function kick(gun: Weapons.WeaponDef, look: string?): Weapons.Kick
+			return Weapons.feel(gun, look).kick :: Weapons.Kick
+		end
+		t.truthy(kick(p9).frequency > kick(k91).frequency * 2, "the P9 snaps back, the K-91 takes its time")
+		t.truthy(kick(k91).back > kick(p9).back and kick(k91).back > kick(r4).back, "the K-91 shoves hardest")
+		local copies: { [string]: Weapons.WeaponDef } = { ScrapPistol = p9, ScrapCarbine = r4 }
+		for look, gun in copies do
+			local rough, own = Weapons.feel(gun, look), Weapons.feel(gun)
+			t.truthy((kick(gun, look).roll or 0) > (kick(gun).roll or 0), `{look} twists more`)
+			local a, b = rough.handling :: Weapons.Handling, own.handling :: Weapons.Handling
+			t.truthy(a.adsTime > b.adsTime and a.turnRate < b.turnRate, `{look} comes up and turns slower`)
+			t.truthy(
+				(rough.flash :: Weapons.Flash).size > (own.flash :: Weapons.Flash).size,
+				`{look} flashes bigger`
+			)
+			t.truthy(
+				GunFeel.settledShare(kick(gun, look).frequency, kick(gun, look).damping, 60 / gun.rpm) >= 0.8,
+				`{look} settles before its next round`
+			)
+		end
+		t.equal(Weapons.feel(r4, "NoSuchLook").kick, r4.kick, "an unknown look keeps the gun's own")
+	end)
+
+	t.test("the R-4 and P9 aim over the shoulder; the K-91 looks down its scope", function()
+		for _, id in GUNS do
+			local gun = def(id)
+			local over = (gun.handling :: Weapons.Handling).overShoulder == true
+			t.equal(over, gun.ads.sight ~= "Scope", id)
+		end
+		t.truthy(CameraConfig.AIM_OFFSET.Z < CameraConfig.SHOULDER_OFFSET.Z, "aiming closes in")
+	end)
+
 	t.test("an impulse peaks at the asked angle, the same at 60 and 240 fps", function()
 		for _, tuning in { { 32, 0.6 }, { 40, 0.65 }, { 20, 0.6 }, { 30, 0.55 } } do
 			local f, d = tuning[1], tuning[2]
@@ -236,5 +272,54 @@ return function(t: Spec.T)
 		local fast = peak(240)
 		t.near(peak(60), fast, 0.02 * fast, "60 against 240")
 		t.near(peak(30), fast, 0.03 * fast, "30 against 240")
+	end)
+
+	t.test("a slide opens fully, shuts before the next round, and rests outside a shot", function()
+		for _, id in { "P9Sidearm", "R4Carbine" } do
+			local gun = def(id)
+			local c = gun.cycle :: Weapons.Cycle
+			t.near(GunFeel.cycled(c.open, c.open, c.shut), 1, 1e-6, `{id} fully open`)
+			t.equal(GunFeel.cycled(c.shut, c.open, c.shut), 0, `{id} shut again`)
+			t.truthy(c.shut < 60 / gun.rpm, `{id} is ready for the next round`)
+			t.truthy((gun.handling :: Weapons.Handling).overShoulder == true, `{id} plays no fire clip`)
+		end
+		t.equal(def("K91Rifle").cycle, nil, "the K-91's bolt is worked by its clip")
+	end)
+
+	t.test("your own body fades only when it covers the aim or the camera is up against it", function()
+		local look = -Vector3.zAxis
+		local aim = CameraConfig.AIM_OFFSET
+		t.equal(GunFeel.bodyFade(Vector3.new(-aim.X, -aim.Y, -aim.Z), look), 0, "aiming in the open")
+		local beside = GunFeel.bodyFade(Vector3.new(-0.3, -0.3, -2.3), look)
+		t.truthy(beside > 0.5 and beside < 1, "a wall at the shoulder: see-through")
+		t.equal(GunFeel.bodyFade(Vector3.new(-0.5, 0, -1), look), 1, "up against the head: gone")
+		t.equal(GunFeel.bodyFade(Vector3.new(0, 0, 3), look), 0, "behind the camera")
+		local edge = Vector3.new(-1.5, 0, -1.5) -- 2.1 studs off
+		t.equal(GunFeel.bodyFade(edge, look, false), 0, "at the edge, still shown")
+		t.equal(GunFeel.bodyFade(edge, look, true), 1, "at the edge, still hidden")
+	end)
+
+	t.test("a held gun's look counts only for the gun said to be in hand", function()
+		local body = Instance.new("Folder")
+		t.equal(WeaponModel.lookOf(nil, "P9Sidearm"), nil, "nobody")
+		body:SetAttribute("Weapon", "P9Sidearm")
+		body:SetAttribute("WeaponModel", "ScrapPistol")
+		t.equal(WeaponModel.lookOf(body, "P9Sidearm"), "ScrapPistol")
+		t.equal(WeaponModel.lookOf(body, "R4Carbine"), nil, "another gun")
+		body:SetAttribute("WeaponModel", 3)
+		t.equal(WeaponModel.lookOf(body, "P9Sidearm"), nil, "not a look")
+		body:Destroy()
+	end)
+
+	t.test("every gun built from scrap in Config/Items has its own rough feel", function()
+		local found = 0
+		for _, item in Items.weapons() do
+			local gun = if item.weaponId then Weapons.get(item.weaponId) else nil
+			if item.crafted and item.model and gun and not gun.melee then
+				found += 1
+				t.truthy(Weapons.feel(gun, item.model).kick ~= gun.kick, item.id)
+			end
+		end
+		t.equal(found, 2, "the scrap pistol and carbine")
 	end)
 end

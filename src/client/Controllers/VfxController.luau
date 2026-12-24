@@ -3,9 +3,11 @@
 -- flash and smoke, a short streak of tracer, and an impact that depends on what was hit
 -- (Config/Effects): dust and chips, sparks, splinters or dirt, with a mark left on the
 -- surface. Bodies spray and leave blood on the floor and on any wall behind them.
--- Particles come from one hidden part; marks and streaks are pooled client-only parts
+-- Particles come from small pools of emitter sets, so a shot's flash stays at the muzzle while its
+-- impact plays where it landed (emitting takes the attachment's place at the end of the frame); marks and streaks are pooled client-only parts
 -- under the camera, so they never replicate or block rays.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,30 +16,36 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
+local CombatConfig = require(Shared.Config.Combat)
 local Effects = require(Shared.Config.Effects)
 local Weapons = require(Shared.Config.Weapons)
 local MeleeFeel = require(Shared.Util.MeleeFeel)
+local WeaponModel = require(Shared.Util.WeaponModel)
 local CameraController = require(script.Parent.CameraController)
 local SoundController = require(script.Parent.SoundController)
 local ViewmodelController = require(script.Parent.ViewmodelController)
 local WeaponController = require(script.Parent.WeaponController)
 
 type Streak = { part: BasePart, position: Vector3, direction: Vector3, left: number }
+type Rig = { at: Attachment, emitters: { [string]: ParticleEmitter }, light: PointLight?, offAt: number }
+type Rigs = { list: { Rig }, next: number }
 type Pool = { parts: { BasePart }, next: number }
 
 local TEX = Effects.TEXTURES
 local TRACER = Effects.TRACER
-local FLASH_LIGHT_TIME = 0.05
+local FLASH = Effects.FLASH
+local BLOOD = Effects.BLOOD
+local OWN_BODY = 3.5 -- studs: a body hit this near your middle is your own
+local MUZZLES = 6 -- shots whose flashes can be on screen at once
+local IMPACTS = 16 -- enough that dust still in the air is never recoloured by a later hit
 
 local player = Players.LocalPlayer
 local folder = Instance.new("Folder")
 folder.Name = "AG_Vfx"
 
 local rng = Random.new()
-local anchor: Attachment? = nil
-local emitters: { [string]: ParticleEmitter } = {}
-local light: PointLight? = nil
-local lightOffAt = 0
+local muzzles: Rigs = { list = {}, next = 1 }
+local impacts: Rigs = { list = {}, next = 1 }
 local streaks: { Streak } = {}
 local tracerPool: Pool = { parts = {}, next = 1 }
 local holes: Pool = { parts = {}, next = 1 }
@@ -58,7 +66,7 @@ local function range(low: number, high: number): NumberRange
 	return NumberRange.new(low, high)
 end
 
-local function emitter(name: string, texture: string, properties: { [string]: any }): ParticleEmitter
+local function emitter(rig: Rig, name: string, texture: string, properties: { [string]: any })
 	local made = Instance.new("ParticleEmitter")
 	made.Name = name
 	made.Texture = texture
@@ -70,27 +78,26 @@ local function emitter(name: string, texture: string, properties: { [string]: an
 	for key, value in properties do
 		(made :: any)[key] = value
 	end
-	made.Parent = anchor
-	emitters[name] = made
-	return made
+	made.Parent = rig.at
+	rig.emitters[name] = made
 end
 
-local function emit(name: string, count: number, color: Color3?)
-	local made = emitters[name]
+local function emit(rig: Rig, name: string, count: number, color: Color3?)
+	local made = rig.emitters[name]
 	if color then
 		made.Color = ColorSequence.new(color)
 	end
 	made:Emit(count)
 end
 
--- Points the emitters' +Y along `normal` at `position`.
-local function aimAt(position: Vector3, normal: Vector3)
-	local a = anchor
-	if a then
-		local side = if math.abs(normal.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis
-		local right = side:Cross(normal).Unit
-		a.WorldCFrame = CFrame.fromMatrix(position, right, normal, right:Cross(normal))
-	end
+-- The next emitter set, its +Y along `normal` at `position`.
+local function rigAt(rigs: Rigs, position: Vector3, normal: Vector3): Rig
+	local rig = rigs.list[rigs.next]
+	rigs.next = rigs.next % #rigs.list + 1
+	local side = if math.abs(normal.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis
+	local right = side:Cross(normal).Unit
+	rig.at.WorldCFrame = CFrame.fromMatrix(position, right, normal, right:Cross(normal))
+	return rig
 end
 
 local function isCharacterPart(part: Instance): boolean
@@ -105,21 +112,33 @@ local function toolMuzzle(character: Model?): Vector3?
 	return if attachment and attachment:IsA("Attachment") then attachment.WorldPosition else nil
 end
 
-local function muzzleFlash(position: Vector3, direction: Vector3, scale: number)
-	aimAt(position, direction)
-	emitters.Flash.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.5 * scale),
-		NumberSequenceKeypoint.new(0.5, 1.2 * scale),
-		NumberSequenceKeypoint.new(1, 0.2 * scale),
+local function pulse(size: number): NumberSequence
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.7),
+		NumberSequenceKeypoint.new(0.4, size),
+		NumberSequenceKeypoint.new(1, size * 0.2),
 	})
-	emit("Flash", 1)
-	emit("Smoke", 1)
-	local glow = light
-	local a = anchor
-	if glow and a then
+end
+
+local function muzzleFlash(position: Vector3, direction: Vector3, flash: Weapons.Flash)
+	local rig = rigAt(muzzles, position, direction)
+	rig.emitters.Flash.Size = pulse(FLASH.burst * flash.size)
+	rig.emitters.Streak.Size = pulse(FLASH.streak * flash.size)
+	emit(rig, "Flash", 1)
+	emit(rig, "Streak", 1)
+	emit(rig, "Sparks", flash.sparks)
+	emit(rig, "Smoke", flash.smoke)
+	local glow = rig.light
+	if glow then
 		glow.Enabled = true
-		lightOffAt = os.clock() + FLASH_LIGHT_TIME
+		rig.offAt = os.clock() + FLASH.lightSeconds
 	end
+end
+
+-- What this gun throws from its muzzle in these hands (a scrap gun's is dirtier).
+local function flashOf(def: Weapons.WeaponDef?, shooter: Model?): Weapons.Flash
+	local flash = def and Weapons.feel(def, WeaponModel.lookOf(shooter, def.id)).flash
+	return flash or FLASH.default
 end
 
 -- A short bright streak that flies to where the round went, instead of a beam that
@@ -155,8 +174,11 @@ local function updateStreaks(dt: number)
 			streak.part.CFrame = CFrame.lookAlong(streak.position, streak.direction)
 		end
 	end
-	if light and light.Enabled and os.clock() > lightOffAt then
-		light.Enabled = false
+	local now = os.clock()
+	for _, rig in muzzles.list do
+		if rig.light and rig.light.Enabled and now > rig.offAt then
+			rig.light.Enabled = false
+		end
 	end
 end
 
@@ -186,17 +208,40 @@ local function bloodAt(position: Vector3, normal: Vector3, size: number)
 	mark(bloods, position, normal, size, texture)
 end
 
+-- One big mark with small flecks scattered round it.
+local function splash(hit: RaycastResult, size: NumberRange)
+	if not canMark(hit.Instance) or isCharacterPart(hit.Instance) then
+		return
+	end
+	bloodAt(hit.Position, hit.Normal, rng:NextNumber(size.Min, size.Max))
+	for _ = 1, BLOOD.flecks do
+		local off = rng:NextUnitVector() * rng:NextNumber(0.5, 1) * BLOOD.scatter
+		local over = hit.Position + off - hit.Normal * off:Dot(hit.Normal) + hit.Normal * 0.5
+		-- only where the surface goes on: never floating past an edge
+		local under = Workspace:Raycast(over, -hit.Normal, normalParams)
+		if under and canMark(under.Instance) and not isCharacterPart(under.Instance) then
+			bloodAt(under.Position, under.Normal, rng:NextNumber(BLOOD.fleck.Min, BLOOD.fleck.Max))
+		end
+	end
+end
+
 -- Blood from a body hit: on the floor beneath it and, if one's close, the wall behind it.
+-- Nobody's body counts as a surface: the rays would stop on the one that was hit.
 local function bloodSpatter(position: Vector3, direction: Vector3)
-	local camera = Workspace.CurrentCamera
-	normalParams.FilterDescendantsInstances = { folder, camera :: Instance, player.Character :: Instance }
+	local ignored: { Instance } = CollectionService:GetTagged(CombatConfig.COMBATANT_TAG)
+	table.insert(ignored, folder)
+	table.insert(ignored, Workspace.CurrentCamera :: Instance)
+	if player.Character then
+		table.insert(ignored, player.Character)
+	end
+	normalParams.FilterDescendantsInstances = ignored
 	local floor = Workspace:Raycast(position, -Vector3.yAxis * 8, normalParams)
-	if floor and canMark(floor.Instance) and not isCharacterPart(floor.Instance) then
-		bloodAt(floor.Position, floor.Normal, rng:NextNumber(1.6, 3))
+	if floor then
+		splash(floor, BLOOD.floor)
 	end
 	local wall = Workspace:Raycast(position, direction * Effects.BLOOD_WALL_REACH, normalParams)
-	if wall and canMark(wall.Instance) and not isCharacterPart(wall.Instance) then
-		bloodAt(wall.Position, wall.Normal, rng:NextNumber(1.8, 3.4))
+	if wall then
+		splash(wall, BLOOD.wall)
 	end
 end
 
@@ -208,23 +253,29 @@ local function impact(
 	hitPart: Instance?,
 	hitCharacter: boolean
 )
-	aimAt(position, normal)
+	local own = player.Character
+	if hitCharacter and own and (own:GetPivot().Position - position).Magnitude < OWN_BODY then
+		bloodSpatter(position, direction) -- your own wound: no spray across the camera behind you
+		return
+	end
+	local rig = rigAt(impacts, position, if hitCharacter then direction else normal)
 	if hitCharacter then
-		emit("Dust", 4, Effects.BLOOD_MIST)
-		emit("Chips", 5, Effects.BLOOD_MIST)
+		emit(rig, "Dust", BLOOD.mist, Effects.BLOOD_MIST)
+		emit(rig, "Chips", BLOOD.drops, Effects.BLOOD_MIST)
+		emit(rig, "Spray", BLOOD.spray)
 		bloodSpatter(position, direction)
 		return
 	end
 	local surface = Effects.surfaceOf(material)
 	local look = Effects.SURFACES[surface]
 	if look.dust > 0 then
-		emit("Dust", look.dust, look.color)
+		emit(rig, "Dust", look.dust, look.color)
 	end
 	if look.chips > 0 then
-		emit("Chips", look.chips, look.chipColor)
+		emit(rig, "Chips", look.chips, look.chipColor)
 	end
 	if look.sparks > 0 then
-		emit("Sparks", look.sparks)
+		emit(rig, "Sparks", look.sparks)
 	end
 	if hitPart and canMark(hitPart) then
 		mark(holes, position, normal, look.markSize, if surface == "Metal" then TEX.holeMetal else TEX.hole)
@@ -245,22 +296,22 @@ function VfxController.blow(
 )
 	if hitBody then
 		local along = sweep + normal * 0.5
-		aimAt(position, if along.Magnitude > 0.1 then along.Unit else normal)
-		emit("Dust", 1, Effects.BLOOD_MIST)
-		emit("Chips", MeleeFeel.drops(hitStop), Effects.BLOOD_MIST)
+		local struck = rigAt(impacts, position, if along.Magnitude > 0.1 then along.Unit else normal)
+		emit(struck, "Dust", 1, Effects.BLOOD_MIST)
+		emit(struck, "Chips", MeleeFeel.drops(hitStop), Effects.BLOOD_MIST)
 		bloodSpatter(position, sweep)
 		return
 	end
-	aimAt(position, normal)
+	local rig = rigAt(impacts, position, normal)
 	local look = Effects.SURFACES[Effects.surfaceOf(material)]
 	if look.dust > 0 then
-		emit("Dust", look.dust, look.color)
+		emit(rig, "Dust", look.dust, look.color)
 	end
 	if look.chips > 0 then
-		emit("Chips", look.chips, look.chipColor)
+		emit(rig, "Chips", look.chips, look.chipColor)
 	end
 	if look.sparks > 0 then
-		emit("Sparks", MeleeFeel.sparks(hitStop))
+		emit(rig, "Sparks", MeleeFeel.sparks(hitStop))
 	end
 end
 
@@ -282,9 +333,10 @@ local function onLocalShot(def: Weapons.WeaponDef, endPoint: Vector3, result: Ra
 	local muzzle = ViewmodelController.getMuzzlePosition()
 		or toolMuzzle(player.Character)
 		or CameraController.getEyePosition()
-	local offset = endPoint - muzzle
+	-- the way the round went, from the eye: a muzzle poking past something close would point back
+	local offset = endPoint - CameraController.getEyePosition()
 	local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.zAxis
-	muzzleFlash(muzzle, direction, if def.class == "Pistol" then 0.75 else 1)
+	muzzleFlash(muzzle, direction, flashOf(def, player.Character))
 	tracer(muzzle, endPoint)
 	if result then
 		impact(
@@ -309,7 +361,7 @@ local function onRemoteShot(shot: Types.ShotReplication)
 		return
 	end
 	local direction = offset.Unit
-	muzzleFlash(muzzle, direction, if def and def.class == "Pistol" then 0.75 else 1)
+	muzzleFlash(muzzle, direction, flashOf(def, shot.shooter))
 	tracer(muzzle, shot.endPoint)
 
 	local probe = VfxController.probe(shot)
@@ -349,31 +401,64 @@ local function markPool(pool: Pool, name: string, count: number, texture: string
 	end
 end
 
-function VfxController.init()
-	local base = hiddenPart("Host", Color3.new(), Enum.Material.SmoothPlastic)
-	base.Size = Vector3.one * 0.1
-	base.CFrame = CFrame.new(0, -500, 0)
+local function newRig(rigs: Rigs, base: BasePart): Rig
 	local at = Instance.new("Attachment")
 	at.Parent = base
-	anchor = at
+	local rig: Rig = { at = at, emitters = {}, light = nil, offAt = 0 }
+	table.insert(rigs.list, rig)
+	return rig
+end
 
+local function muzzleRig(base: BasePart)
+	local rig = newRig(muzzles, base)
 	local glow = Instance.new("PointLight")
-	glow.Color = Color3.fromRGB(255, 196, 110)
-	glow.Brightness = 1.8
-	glow.Range = 9
+	glow.Color = Color3.fromRGB(255, 214, 150)
+	glow.Brightness = FLASH.lightBrightness
+	glow.Range = FLASH.lightRange
 	glow.Shadows = false
 	glow.Enabled = false
-	glow.Parent = at
-	light = glow
+	glow.Parent = rig.at
+	rig.light = glow
 
-	emitter("Flash", TEX.flash, {
+	emitter(rig, "Flash", TEX.flash, {
 		Lifetime = range(0.04, 0.06),
 		Speed = range(0, 0),
+		Color = ColorSequence.new(FLASH.color),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 5,
+	})
+	-- the same burst pulled flat across the screen, as a lens smears a bright point
+	emitter(rig, "Streak", TEX.flash, {
+		Lifetime = range(0.03, 0.05),
+		Speed = range(0, 0),
+		Rotation = range(0, 0),
+		RotSpeed = range(0, 0),
+		Squash = NumberSequence.new(-2.2),
+		Color = ColorSequence.new(FLASH.color),
 		LightEmission = 1,
 		LightInfluence = 0,
 		Brightness = 2,
+		Transparency = NumberSequence.new(0.35),
 	})
-	emitter("Smoke", TEX.smoke, {
+	-- burning grains fanned ahead of the muzzle, slowed by the air so they hang a moment
+	emitter(rig, "Sparks", TEX.spark, {
+		Lifetime = range(0.12, 0.26),
+		Speed = range(9, 24),
+		Drag = 6,
+		SpreadAngle = Vector2.new(38, 38),
+		Acceleration = -Vector3.yAxis * 14,
+		Size = NumberSequence.new(0.2, 0.04),
+		Squash = NumberSequence.new(1.8),
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+		Color = ColorSequence.new(FLASH.color),
+		LightEmission = 1,
+		LightInfluence = 0,
+		Brightness = 5,
+		Rotation = range(0, 0),
+		RotSpeed = range(0, 0),
+	})
+	emitter(rig, "Smoke", TEX.smoke, {
 		Lifetime = range(0.5, 0.9),
 		Speed = range(0.8, 2.2),
 		Drag = 3,
@@ -382,7 +467,11 @@ function VfxController.init()
 		Transparency = NumberSequence.new(0.78, 1),
 		Color = ColorSequence.new(Color3.fromRGB(190, 190, 186)),
 	})
-	emitter("Dust", TEX.smoke, {
+end
+
+local function impactRig(base: BasePart)
+	local rig = newRig(impacts, base)
+	emitter(rig, "Dust", TEX.smoke, {
 		Lifetime = range(0.3, 0.65),
 		Speed = range(3, 8),
 		Drag = 7,
@@ -391,7 +480,7 @@ function VfxController.init()
 		Size = NumberSequence.new(0.2, 1.3),
 		Transparency = NumberSequence.new(0.35, 1),
 	})
-	emitter("Chips", TEX.chip, {
+	emitter(rig, "Chips", TEX.chip, {
 		Lifetime = range(0.25, 0.55),
 		Speed = range(10, 22),
 		SpreadAngle = Vector2.new(42, 42),
@@ -399,19 +488,46 @@ function VfxController.init()
 		Size = NumberSequence.new(0.1),
 		RotSpeed = range(-500, 500),
 	})
-	emitter("Sparks", TEX.spark, {
-		Lifetime = range(0.08, 0.22),
-		Speed = range(18, 40),
-		SpreadAngle = Vector2.new(48, 48),
+	emitter(rig, "Sparks", TEX.spark, {
+		Lifetime = range(0.08, 0.24),
+		Speed = range(18, 44),
+		SpreadAngle = Vector2.new(52, 52),
 		Acceleration = -Vector3.yAxis * 70,
-		Size = NumberSequence.new(0.09, 0),
+		Size = NumberSequence.new(0.12, 0),
+		Squash = NumberSequence.new(1.2),
 		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		LightEmission = 1,
 		LightInfluence = 0,
-		Brightness = 3,
+		Brightness = 4,
 		Rotation = range(0, 0),
 		RotSpeed = range(0, 0),
 	})
+	-- thrown on out of the body the way the round was going
+	emitter(rig, "Spray", TEX.chip, {
+		Lifetime = range(0.2, 0.5),
+		Speed = range(9, 26),
+		SpreadAngle = Vector2.new(20, 20),
+		Drag = 2,
+		Acceleration = -Vector3.yAxis * 45,
+		Size = NumberSequence.new(0.16, 0.05),
+		Squash = NumberSequence.new(1),
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+		Color = ColorSequence.new(Effects.BLOOD_MIST),
+		Rotation = range(0, 0),
+		RotSpeed = range(0, 0),
+	})
+end
+
+function VfxController.init()
+	local base = hiddenPart("Host", Color3.new(), Enum.Material.SmoothPlastic)
+	base.Size = Vector3.one * 0.1
+	base.CFrame = CFrame.new(0, -500, 0)
+	for _ = 1, MUZZLES do
+		muzzleRig(base)
+	end
+	for _ = 1, IMPACTS do
+		impactRig(base)
+	end
 
 	for index = 1, TRACER.pool do
 		local part = hiddenPart("Tracer", TRACER.color, Enum.Material.Neon)

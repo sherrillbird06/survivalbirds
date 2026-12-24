@@ -42,12 +42,13 @@ local Holds: { [string]: Hold } = {
 	Pistol = {
 		-- out to the right of the body, where the shoulder camera can see it
 		hip = { grip = CFrame.new(0.45, 0.12, -1.35), yaw = 14 },
-		aim = { grip = CFrame.new(0.1, 0.34, -1.6), yaw = 4 },
+		-- arm straight out past the right shoulder, so the slide and flash clear your own head
+		aim = { grip = CFrame.new(1.1, 0.45, -1.8), yaw = -10 },
 		sprint = {
 			grip = CFrame.new(1.2, -1.3, -0.5) * CFrame.Angles(rad(-58), 0, 0),
 			yaw = 0,
 		},
-		support = Vector3.new(-0.08, -0.12, 0.1),
+		support = Vector3.new(-0.15, -0.7, 0.1), -- cupped under the grip, not over the slide
 		sprintSupport = false,
 		reloadTilt = CFrame.new(0, 0.15, 0.25) * CFrame.Angles(rad(38), 0, rad(-12)),
 		magazine = Vector3.new(0, -0.3, 0.02),

@@ -12,6 +12,10 @@ local GunFeel = {}
 local ADS_SETTLED = 4.74
 local BREATH_PERIOD = 4 -- seconds for one breath, in and out
 local SPENT_WIDTH = 4 -- the sway this many times wider with no stamina left
+local HEAD_CLOSE = 2 -- studs
+local HEAD_CLEAR = 2.25 -- once hidden, how far off the camera must get: no blinking at the edge
+local HEAD_WIDE = 0.95 -- half a helmeted head, with a little to spare
+local FADED = 0.75
 local SLICE = 1 / 240 -- the longest step the aim recoil is worked out in
 
 local Spring = require(script.Parent.Spring)
@@ -125,6 +129,28 @@ end
 function GunFeel.nextShot(scheduled: number, now: number, interval: number): number
 	local from = if scheduled < now - interval then now else scheduled
 	return from + interval
+end
+
+-- How far back a gun's slide or bolt is, 0 shut to 1 fully open, `seconds` after a round.
+function GunFeel.cycled(seconds: number, open: number, shut: number): number
+	if seconds < 0 or seconds >= shut then
+		return 0
+	elseif seconds < open then
+		return seconds / open
+	end
+	local closing = (seconds - open) / (shut - open)
+	return 1 - closing * closing
+end
+
+-- How faded your own body is so it never covers the aim: `toHead` from the camera, `look` where it
+-- faces. 1 with the camera up against the head (going into a scope, or a wall behind), FADED with
+-- the head in front of the crosshair (a wall beside the shoulder), else 0.
+function GunFeel.bodyFade(toHead: Vector3, look: Vector3, hidden: boolean?): number
+	if toHead.Magnitude < (if hidden then HEAD_CLEAR else HEAD_CLOSE) then
+		return 1
+	end
+	local ahead = toHead:Dot(look)
+	return if ahead > 0 and (toHead - look * ahead).Magnitude < HEAD_WIDE then FADED else 0
 end
 
 return table.freeze(GunFeel)

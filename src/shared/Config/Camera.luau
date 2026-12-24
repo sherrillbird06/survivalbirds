@@ -19,6 +19,9 @@ return table.freeze({
 	CLOSE_HOLD = 1.4,
 	CLOSE_FOV = 0.9,
 	CLOSE_SPRING = table.freeze({ frequency = 11, damping = 1 }),
+	-- Aiming a gun with handling.overShoulder: level with the head and tight behind it, so the head fills
+	-- the left third (measured on Factions: Rearmed, docs/references/R4-gunfeel/factions_firefight.jpg).
+	AIM_OFFSET = Vector3.new(1.55, 0.3, 2.3),
 	PITCH_MIN = math.rad(-75),
 	PITCH_MAX = math.rad(70),
 
@@ -29,6 +32,7 @@ return table.freeze({
 	AIM_FOV_SCALE = 0.72, -- ADS field of view = settings.fieldOfView * this (sights override in M2)
 	SPRINT_FOV_BONUS = 6,
 
+	BODY_FADE_RATE = 8, -- how fast your own body fades when it covers the aim, shares a second
 	LEAN_OFFSET = 1.4, -- sideways peek distance
 	LEAN_ROLL = math.rad(9),
 

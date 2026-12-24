@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local Types = require(Shared.Types)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Config.Weapons)
+local WeaponModel = require(Shared.Util.WeaponModel)
 local MeleeConfig = require(Shared.Config.Melee)
 local GlassConfig = require(Shared.Config.Glass)
 local InputConfig = require(Shared.Config.Input)
@@ -184,6 +185,17 @@ function WeaponController.getSpread(): number
 	return if def then currentSpread(def) else 0
 end
 
+-- Hands the camera the held gun's weight. The item's look can land after the draw, so it is told
+-- again then (a scrap gun handles its own way).
+local function weigh()
+	local def = equipped
+	CameraController.setAimEnabled(
+		def ~= nil and not def.melee,
+		if def then def.ads.fovScale else nil,
+		if def then Weapons.feel(def, WeaponModel.lookOf(player.Character, def.id)).handling else nil
+	)
+end
+
 local function setEquipped(weaponId: string?)
 	local def = if weaponId then Weapons.get(weaponId) else nil
 	if def == equipped then
@@ -199,11 +211,7 @@ local function setEquipped(weaponId: string?)
 			ammo[def.id] = { mag = 0, reserve = 0 } -- until the server's AmmoState for this draw arrives
 		end
 	end
-	CameraController.setAimEnabled(
-		def ~= nil and not def.melee,
-		if def then def.ads.fovScale else nil,
-		if def then def.handling else nil
-	)
+	weigh()
 	lastActivityAt = os.clock()
 	WeaponController.EquippedChanged:Fire(def)
 end
@@ -434,7 +442,7 @@ local function fire(def: WeaponDef)
 		local punch = def.punch
 		if punch then
 			local scoped = def.ads.sight == "Scope"
-				and CameraController.getAimAlpha() > CameraController.FIRST_PERSON_THRESHOLD
+				and CameraController.getSightsAlpha() > CameraController.FIRST_PERSON_THRESHOLD
 			CameraController.punch(punch, scoped)
 		end
 		rumble(def)
@@ -559,6 +567,7 @@ end
 local function onCharacterAdded(character: Model)
 	ammo = {} -- the server resends ammo on every draw
 	setEquipped(nil)
+	character:GetAttributeChangedSignal("WeaponModel"):Connect(weigh)
 	character:GetAttributeChangedSignal("Weapon"):Connect(function()
 		local weaponId = character:GetAttribute("Weapon")
 		setEquipped(if type(weaponId) == "string" then weaponId else nil)

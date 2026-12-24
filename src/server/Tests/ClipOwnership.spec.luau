@@ -648,4 +648,36 @@ return function(t: Spec.T)
 			`the right arm holds ({angleBetween(alone, watching)})`
 		)
 	end)
+
+	t.test("a round fired mid-draw takes the hand off the holster and onto the gun", function()
+		-- the right shoulder a sixth of a second into the draw, or with none under way
+		local function shoulder(drawing: boolean, fires: boolean): CFrame
+			local at = CFrame.identity
+			withRig("P9Sidearm", function(model)
+				local poser = Pose.new(model) :: Pose.Poser
+				for frame = 1, 70 do
+					local into = (frame - 60) / 60
+					poser:remove()
+					if fires and frame == 62 then
+						poser:fired()
+					end
+					poser:apply(1 / 60, {
+						stance = "Stand",
+						pitch = 0,
+						lean = 0,
+						armed = true,
+						action = if drawing and into >= 0 then { id = "DrawHip", t = into } else nil,
+					})
+				end
+				at = joint(model, "RightShoulder").Transform
+				poser:remove()
+			end)
+			return at
+		end
+		local holding = shoulder(false, true)
+		local cut, drawn =
+			angleBetween(holding, shoulder(true, true)), angleBetween(holding, shoulder(true, false))
+		t.truthy(cut < math.rad(8), `on the gun ({math.deg(cut)} degrees off)`)
+		t.truthy(drawn > cut * 3, `unlike a draw left to play ({math.deg(drawn)})`)
+	end)
 end

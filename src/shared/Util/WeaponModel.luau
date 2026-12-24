@@ -13,6 +13,16 @@ type WeaponDef = Weapons.WeaponDef
 
 local WeaponModel = {}
 
+-- The look of the gun a body holds: the item's own (CombatService sets WeaponModel), or nil for the
+-- gun's. The two attributes land one at a time, so it only counts for the gun said to be in hand.
+function WeaponModel.lookOf(character: Instance?, weaponId: string): string?
+	if character == nil or character:GetAttribute("Weapon") ~= weaponId then
+		return nil
+	end
+	local look = character:GetAttribute("WeaponModel")
+	return if type(look) == "string" then look else nil
+end
+
 local function prepare(part: BasePart)
 	part.CanCollide = false
 	part.CanQuery = false
