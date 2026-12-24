@@ -292,7 +292,9 @@ Notes, links and frames: docs/references/slice/animation-video-notes.md.
 - The six new sky pictures (assets/textures/sky) are made but not uploaded: Config/Sky SKYBOX still names the old ones.
 - Cinder and ballast stand on base materials with 0.8-stud lumps; the garages' floors use old asphalt for that.
 - The plant kit has no fruit trees; the yards and dachas need them.
-- The UAZ and the Moskvich in the layout have no model yet; only the Lada is built.
+- The farm's tractor in the layout has no model yet.
+- The shop is dark away from its windows at midday; judge it again once the real shadows are in.
+- The cooperative's alleys look bare beyond 40 studs: more weeds at the feet of the walls.
 - The staged test place shows the ground as a mesh stand-in, because terrain can't show a map held in
   memory. Check the real ground once the twelve maps are imported.
 - Weeds along the garage doors are thinner than in the reference photo (coop_alley_tula_summer).

@@ -4,6 +4,8 @@
 
 local Zone = require(script.Parent.Parent.Config.SuburbsZone)
 
+export type Path = Zone.Path
+
 export type Lot = {
 	name: string,
 	kind: string, -- Log | Dacha
@@ -227,7 +229,7 @@ local function clear(at: Vector2, half: number, lane: string): boolean
 end
 
 -- The houses down each lane, in the order you pass them. Two in three can be entered.
-function ZoneLayout.lots(): { Lot }
+local function layLots(): { Lot }
 	local lots: { Lot } = {}
 	for _, plan in Zone.PLOTS do
 		local lane = ZoneLayout.path(plan.lane)
@@ -253,6 +255,14 @@ function ZoneLayout.lots(): { Lot }
 				for _, other in lots do
 					fits = fits and (other.at - house).Magnitude > 48
 				end
+				local low, high = math.huge, -math.huge
+				for turn = 0, 3 do -- nobody builds on the side of the railway's bank
+					local x, y = if turn % 2 == 0 then 0.5 else -0.5, if turn < 2 then 0.5 else -0.5
+					local corner = house + way * size.X * x + out * size.Z * y
+					local lie = ZoneLayout.height(corner.X, corner.Y)
+					low, high = math.min(low, lie), math.max(high, lie)
+				end
+				fits = fits and high - low < 3.5
 				if fits then
 					n += 1
 					table.insert(lots, {
@@ -270,6 +280,13 @@ function ZoneLayout.lots(): { Lot }
 			end
 		end
 	end
+	return lots
+end
+
+local laidLots: { Lot }?
+function ZoneLayout.lots(): { Lot } -- worked out once
+	local lots = laidLots or table.freeze(layLots())
+	laidLots = lots
 	return lots
 end
 
@@ -305,7 +322,7 @@ function ZoneLayout.trees(): { { at: Vector2, height: number } }
 end
 
 -- Every garage. About one in eight stands open; the burned row's middle is a gap.
-function ZoneLayout.cells(): { Cell }
+local function layCells(): { Cell }
 	local cells: { Cell } = {}
 	local cell = Zone.CELL
 	local random = Random.new(29)
@@ -337,6 +354,13 @@ function ZoneLayout.cells(): { Cell }
 			end
 		end
 	end
+	return cells
+end
+
+local laidCells: { Cell }?
+function ZoneLayout.cells(): { Cell } -- worked out once
+	local cells = laidCells or table.freeze(layCells())
+	laidCells = cells
 	return cells
 end
 

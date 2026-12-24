@@ -43,7 +43,10 @@ local POOL_CAP = 64 -- spare copies kept for each piece
 local TRIES = 60 -- looks for ground that has not loaded, about one a second
 local MEADOWS: { [string]: () -> ZoneMeadow.Field } = {
 	Suburbs = function()
-		return require(ReplicatedStorage.Shared.Util.SuburbsPiece).meadow()
+		debug.profilebegin("ZonePlants.field")
+		local field = require(ReplicatedStorage.Shared.Util.SuburbsMeadow).field()
+		debug.profileend()
+		return field
 	end,
 }
 

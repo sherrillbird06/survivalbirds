@@ -246,6 +246,17 @@ class Brickwork(Part):
                     if u0 <= (a + b) / 2 <= u1:
                         spans = [s for lo, hi in spans for s in ((lo, min(hi, k0)), (max(lo, k1), hi)) if s[1] > s[0]]
                 steps = np.linspace(a, b, max(1, math.ceil((b - a) / 1.0)) + 1)
+                if face.clip:  # up a gable: course by course from where the slope starts
+                    for lo, hi in spans:
+                        full = [k for k in range(lo, hi) if face.clip((k + 1) * COURSE) == (0.0, face.long)]
+                        cut = full[-1] + 1 if full else lo
+                        for k in range(cut, hi):
+                            (l0, r0), (l1, r1) = face.clip(k * COURSE), face.clip((k + 1) * COURSE)
+                            low = [(max(a, l0), k), (min(b, r0), k), (min(b, r1), k + 1), (max(a, l1), k + 1)]
+                            if low[1][0] - low[0][0] > 0.05 and low[2][0] - low[3][0] > 0.05:
+                                quad([face.at(u, RAKED, z * COURSE) for u, z in low], out(face))
+                    spans = [(lo, min([hi, *(k for k in range(lo, hi) if face.clip((k + 1) * COURSE) != (0.0, face.long))])) for lo, hi in spans]
+                    spans = [s for s in spans if s[1] > s[0]]
                 for lo, hi in spans:
                     for p, q in zip(steps, steps[1:]):
                         quad([face.at(u, RAKED, z * COURSE) for u, z in ((p, lo), (q, lo), (q, hi), (p, hi))], out(face))

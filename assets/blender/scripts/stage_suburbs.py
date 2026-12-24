@@ -25,41 +25,29 @@ CONFIG = os.path.join(S.ROOT, "src", "shared", "Config", "SuburbsKit.luau")
 # Collision: only what a player walks on, in or against is exact; furniture is a box; the rest is passed through.
 # The first kit's houses, and a plain garage front and tower foot, stay only as what stops feet and bullets inside
 # the sculpted ones: no look, so no maps.
-COLLIDERS = [f"House_{k}_{p}" for k in "ABC" for p in ("Walls", "Inside", "Base")] + ["Garage_FrontStop_01"] + [f"Tower_Ring_0{i}" for i in range(1, 9)]
-RULES = """-- Never seen: they stand inside the sculpted walls for feet and bullets.
-SuburbsKit.COLLIDER = table.freeze({
-	House_A_Walls = true, House_B_Walls = true, House_C_Walls = true,
-	House_A_Inside = true, House_B_Inside = true, House_C_Inside = true,
-	House_A_Base = true, House_B_Base = true, House_C_Base = true,
-	Garage_FrontStop_01 = true,
-	Tower_Ring_01 = true, Tower_Ring_02 = true, Tower_Ring_03 = true, Tower_Ring_04 = true, Tower_Ring_05 = true, Tower_Ring_06 = true, Tower_Ring_07 = true, Tower_Ring_08 = true,
-} :: { [string]: boolean })
--- Exact collision: what a player walks on, in or against. Each hole in them is one you can shoot or step through.
-SuburbsKit.PRECISE = table.freeze({
-	House_A_Walls = true, House_B_Walls = true, House_C_Walls = true,
-	House_A_Inside = true, House_B_Inside = true, House_C_Inside = true,
-	House_A_Base = true, House_B_Base = true, House_C_Base = true,
-	Garage_FrontStop_01 = true,
-	Tower_Ring_01 = true, Tower_Ring_02 = true, Tower_Ring_03 = true, Tower_Ring_04 = true, Tower_Ring_05 = true, Tower_Ring_06 = true, Tower_Ring_07 = true, Tower_Ring_08 = true,
-	Tower_House_01 = true, Tower_Floor_01 = true, Tower_Stair_01 = true,
-	Garage_Inside_01 = true,
-	Gate_Frame_01 = true, Yard_Shed_01 = true, Wreck_Lada_01 = true, Room_Stove_01 = true,
-} :: { [string]: boolean })
--- A box round the whole piece is close enough.
-SuburbsKit.SOLID = table.freeze({
-	Izba_Door_01 = true, Gate_Wall_01 = true, Gate_Leaf_01 = true, Garage_Roof_01 = true, Garage_Roof_02 = true, Garage_Roof_03 = true,
-	Garage_Side_01 = true, Garage_Side_02 = true, Garage_Leaf_01 = true, Garage_Leaf_02 = true, Garage_Door_01 = true, Garage_Door_02 = true, Garage_Door_03 = true, Garage_Door_04 = true, Garage_Door_05 = true,
-	Garage_Door_06 = true, Garage_Door_07 = true, Garage_Door_08 = true, Garage_Door_09 = true, Garage_Door_10 = true,
-	Yard_Fence_01 = true, Yard_Fence_02 = true, Yard_Fence_03 = true, Yard_Fence_04 = true, Yard_Fence_05 = true, Yard_Fence_06 = true, Yard_Gate_01 = true, Yard_Gate_02 = true, Yard_GatePost_01 = true,
-	Yard_Woodpile_01 = true, Yard_Bench_01 = true, Gas_House_01 = true, Room_Table_01 = true, Room_Table_02 = true, Room_Bench_01 = true,
-	Room_Bed_01 = true, Room_Wardrobe_01 = true, Room_Commode_01 = true, Room_Chest_01 = true, Room_Crate_01 = true,
-} :: { [string]: boolean })
--- Small or flat things cast none.
-SuburbsKit.NO_SHADOW = table.freeze({
-	Room_Runner_01 = true, Room_Kilim_01 = true, Room_Carpet_01 = true, Room_Glass_01 = true, Room_Plates_01 = true, Room_Books_01 = true, Room_Lamp_01 = true, Room_Photos_01 = true,
-	Room_Icon_01 = true, Room_Clock_01 = true, Room_Boots_01 = true, Room_Jars_01 = true, Room_Pots_01 = true, Room_Bucket_01 = true, Room_Radio_01 = true, Room_Samovar_01 = true, Room_Board_01 = true,
-} :: { [string]: boolean })
-"""
+n = lambda stem, last: [f"{stem}_0{i}" if i < 10 else f"{stem}_{i}" for i in range(1, last + 1)]  # noqa: E731
+COLLIDERS = [f"House_{k}_{p}" for k in "ABCDEFGH" for p in ("Walls", "Inside", "Base")] + ["Garage_FrontStop_01", "Work_FrontStop_01", "Shop_Stop_01", "Burned_Stop_01"] + n("Tower_Ring", 8)
+PRECISE = COLLIDERS + """Tower_House_01 Tower_Floor_01 Tower_Stair_01 Garage_Inside_01 Gate_Frame_01 Yard_Shed_01 Wreck_Lada_01 Wreck_Uaz_01 Wreck_Moskvich_01 Wreck_Truck_01 Wreck_TruckBed_01 Room_Stove_01
+    Tin_Open_01 Work_Inside_01 Burn_Inside_01 Burn_Inside_02 Burn_Inside_03 Burn_Roof_01 Burn_Roof_02 Burn_Roof_03 Coop_Tyres_01 Coop_WallHole_01 Coop_WallDown_01""".split()
+SOLID = [
+    *"""Izba_Door_01 Gate_Wall_01 Gate_Leaf_01 Garage_Side_01 Garage_Side_02 Garage_Leaf_01 Garage_Leaf_02 Yard_Gate_01 Yard_Gate_02 Yard_GatePost_01
+    Yard_Woodpile_01 Yard_Bench_01 Gas_House_01 Room_Table_01 Room_Table_02 Room_Bench_01 Room_Bed_01 Room_Wardrobe_01 Room_Commode_01 Room_Chest_01 Room_Crate_01
+    Work_Back_01 Work_Side_01 Work_Side_02 Work_Leaf_01 Work_Leaf_02 Tin_Leaf_01 Tin_Leaf_02 Burn_Leaf_01 Burn_Leaf_02
+    Coop_Drum_01 Coop_Drum_02 Coop_Sofa_01 Coop_Fridge_01 Coop_Engine_01 Coop_Bench_01 Coop_Rack_01 Coop_Post_01 Wreck_Jack_01 Camp_ChopBlock_01 Camp_Stack_01 Camp_FireDrum_01 Camp_CarParts_01""".split(),
+    *n("Garage_Roof", 3), *n("Garage_Door", 10), *n("Yard_Fence", 6), *n("Work_Door", 4), *n("Tin_Shut", 5),
+]
+NO_SHADOW = """Room_Runner_01 Room_Kilim_01 Room_Carpet_01 Room_Glass_01 Room_Plates_01 Room_Books_01 Room_Lamp_01 Room_Photos_01
+    Room_Icon_01 Room_Clock_01 Room_Boots_01 Room_Jars_01 Room_Pots_01 Room_Bucket_01 Camp_Coals_01 Room_Radio_01 Room_Samovar_01 Room_Board_01""".split()
+TABLES = (
+    ("COLLIDER", COLLIDERS, "Never seen: they stand inside the sculpted walls for feet and bullets."),
+    ("PRECISE", PRECISE, "Exact collision: what a player walks on, in or against. Each hole in them is one you can shoot or step through."),
+    ("LOOSE", ["Burn_Roof_02"], "Of the exact ones, those Studio can't work out exactly (loose rafters): import these with Default collision."),
+    ("SOLID", SOLID, "A box round the whole piece is close enough."),
+    ("NO_SHADOW", NO_SHADOW, "Small or flat things cast none."),
+)
+RULES = "".join(f"-- {about}\nSuburbsKit.{name} = table.freeze({{\n" + "".join(f"\t{piece} = true,\n" for piece in names) + "} :: { [string]: boolean })\n" for name, names, about in TABLES)
+# Groups made of the same parts as another, packed the same way: they wear its maps, which need importing only once.
+SAME = {"Izba2_Logs": "Izba_Logs", "Izba2_Trim": "Izba_Trim", "Izba2_Cover": "Izba_Cover"}
 QUARTERS = "abcd"  # low left, low right, high left, high right, as uv runs
 
 
@@ -117,28 +105,33 @@ def main(root, *groups):
         shutil.rmtree(folder, ignore_errors=True)  # only what this script made
     rows_path = os.path.join(root, "suburbs_rows.json")
     rows = json.load(open(rows_path)) if groups and os.path.exists(rows_path) else {}
+    rows = {k: v if len(v) > 4 else [*v, v[0]] for k, v in rows.items()}
     for sheet in groups or every:
-        rows = {k: v for k, v in rows.items() if v[0] != sheet}
+        wears = SAME.get(sheet, sheet)
+        for kind in ("Color", "Normal", "Roughness") if wears != sheet else ():
+            a, b = (open(os.path.join(KIT, f"{one}_{kind}.png"), "rb").read() for one in (sheet, wears))
+            assert a == b, f"{sheet} no longer matches {wears}: give it maps of its own"
+        rows = {k: v for k, v in rows.items() if v[4] != sheet}
         used = set()
         with bpy.data.libraries.load(os.path.join(S.ROOT, "assets", "blender", f"Zone_{sheet}.blend")) as (source, into):
             into.objects = list(source.objects)
         for obj in into.objects:
             if obj is None or obj.type != "MESH" or (obj.name.startswith("House_") and obj.name not in COLLIDERS):
                 continue
-            data, middle, size, count = split(obj, sheet)
+            data, middle, size, count = split(obj, wears)
             for q, one in data.items():
                 if obj.name not in COLLIDERS:
                     used.add(q)
                 Z.pack(os.path.join(folder, "Meshes"), f"{obj.name}.{q}", json.dumps(one, separators=(",", ":")).encode())
-            rows[obj.name] = [sheet, [round(float(c), 4) + 0.0 for c in middle], [round(float(c), 4) for c in size], count]
-        for kind in ("Color", "Normal", "Roughness"):
+            rows[obj.name] = [wears, [round(float(c), 4) + 0.0 for c in middle], [round(float(c), 4) for c in size], count, sheet]
+        for kind in ("Color", "Normal", "Roughness") if wears == sheet else ():
             for q, data in quarters(os.path.join(KIT, f"{sheet}_{kind}.png")):
                 if q in used:
                     Z.pack(os.path.join(folder, "Maps"), f"{sheet}_{q}_{kind}", data)
         print(f"[stage] {sheet}: quarters {''.join(sorted(used))}", flush=True)
     json.dump(rows, open(rows_path, "w"))
     v = lambda a: "Vector3.new(" + ", ".join(f"{c:.4f}" for c in a) + ")"  # noqa: E731
-    lines = [f'\t{n} = {{ sheet = "{s}", middle = {v(m)}, size = {v(z)}, triangles = {t} }},' for n, (s, m, z, t) in sorted(rows.items())]
+    lines = [f'\t{n} = {{ sheet = "{s}", middle = {v(m)}, size = {v(z)}, triangles = {t} }},' for n, (s, m, z, t, _) in sorted(rows.items())]
     with open(CONFIG, "w", encoding="utf8", newline="\n") as file:
         file.write("--!strict\n-- The Suburbs kit's pieces (O1): the sheet each wears, its middle and size from its own origin, in studs.\n-- Written by assets/blender/scripts/stage_suburbs.py; change the kit scripts, not this file.\n\nexport type Piece = { sheet: string, middle: Vector3, size: Vector3, triangles: number }\n\nlocal SuburbsKit = {}\n\nSuburbsKit.PIECES = table.freeze({\n" + "\n".join(lines) + "\n} :: { [string]: Piece })\n\n" + RULES + "\nreturn table.freeze(SuburbsKit)\n")
     project(root)

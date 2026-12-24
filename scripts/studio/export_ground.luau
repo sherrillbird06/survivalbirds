@@ -1,5 +1,5 @@
 --!strict
--- Prints what lies where in the Suburbs piece and how high (Util/SuburbsPiece), for Blender to sculpt its ground
+-- Prints what lies where in the Suburbs piece and how high (Util/SuburbsLand), for Blender to sculpt its ground
 -- from. Needed again only when a path, a house or the height of the land changes.
 -- Run in Edit, then keep the "GRD|" lines of Studio's log file as assets/blender/ground_tables/suburbs_ground.txt.gz and
 -- run assets/blender/scripts/sculpt_suburbs_ground.py.
@@ -14,10 +14,14 @@
 local ServerStorage = game:GetService("ServerStorage")
 
 -- a copy, so that an edited module is read afresh
+local left = ServerStorage:FindFirstChild("TmpShared") -- from a run that failed
+if left then
+	left:Destroy()
+end
 local shared = game:GetService("ReplicatedStorage").Shared:Clone()
 shared.Name = "TmpShared"
 shared.Parent = ServerStorage
-local Piece = require(shared.Util.SuburbsPiece) :: any
+local Piece = require(shared.Util.SuburbsLand) :: any
 local Palette = require(shared.Config.TerrainPalette) :: any
 local Zone = require(shared.Config.SuburbsZone) :: any
 

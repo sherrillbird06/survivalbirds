@@ -267,7 +267,7 @@ def into(bm, obj):
 
 def body(bm):
     obj = shell()
-    cut(obj, lambda b: extrude(b, DOOR, -4, -2.0, "y"))  # the driver's door is off its latch
+    cut(obj, lambda b: extrude(b, DOOR, -4, -2.0, "y"))  # the near front door is off its latch
     into(bm, obj)
 
 
@@ -342,9 +342,9 @@ def seats(bm, cell):
     box(bm, (-3.5, -2.2, 1.2), (-2.0, 2.2, 2.0), 0.0, cell, "y")
     extrude(bm, [(-3.7, 1.7), (-3.2, 1.7), (-3.6, 3.5), (-3.95, 3.5)], -2.2, 2.2, "y", cell)
     box(bm, (2.1, -2.3, 2.55), (2.95, 2.3, 3.2), 0.0, cell, "y")  # the dash
-    ring = [(1.72 + 0.28 * math.sin(t), -1.2 + 0.68 * math.cos(t), 3.02 + 0.62 * math.sin(t)) for t in np.linspace(0, math.tau, 24 if cell else 10)]
+    ring = [(1.72 + 0.28 * math.sin(t), 1.2 + 0.68 * math.cos(t), 3.02 + 0.62 * math.sin(t)) for t in np.linspace(0, math.tau, 24 if cell else 10)]
     tube(bm, ring, 0.045, 8 if cell else 4)
-    tube(bm, [(1.74, -1.2, 3.0), (2.5, -1.2, 2.7)], 0.07, 8 if cell else 5)
+    tube(bm, [(1.74, 1.2, 3.0), (2.5, 1.2, 2.7)], 0.07, 8 if cell else 5)
 
 
 class Pressed(L.Part):
@@ -370,9 +370,18 @@ part("CarTails", plain("#5B2E28", 0.3, 0.5), lambda bm, cell: [box(bm, (-7.07, y
 part("CarSeats", plain("#3A332D", 0.85, 0.85), seats, voxel=None, cell=0.07, texels=48, relief=lambda co, n: 0.02 * soft(co, 2.0, 4, 3))
 
 
+def hoop(bm, shape, n):
+    """A closed ring of rubber: `shape` is [(radius, z)] all the way round its section, so the rim shows through."""
+    rings = [[bm.verts.new((r * math.cos(t), r * math.sin(t), z)) for r, z in shape] for t in np.linspace(0, math.tau, n, endpoint=False)]
+    for p, q in zip(rings, rings[1:] + rings[:1]):
+        for k in range(len(shape)):
+            m = (k + 1) % len(shape)
+            bm.faces.new((p[k], q[k], q[m], p[m]))
+
+
 def tyre(bm, cell):
     """Flat: the tread has spread and the rim stands on it."""
-    lathe(bm, [(0.60, -0.26), (0.84, -0.33), (1.0, -0.29), (1.05, -0.2), (1.05, 0.2), (1.0, 0.29), (0.84, 0.33), (0.60, 0.26)], 48 if cell else 16)
+    hoop(bm, [(0.60, -0.26), (0.84, -0.33), (1.0, -0.29), (1.05, -0.2), (1.05, 0.2), (1.0, 0.29), (0.84, 0.33), (0.60, 0.26)], 72 if cell else 20)
 
 
 def rim(bm, cell):
@@ -418,7 +427,7 @@ def yard_steel(atlas):
         for s in (-1, 1):
             if (i, s) == (0, 1):
                 continue  # one wheel was worth taking
-            k.add("Tyre", (x, s * 2.34, 0.82), (90, 0, 0 if s < 0 else 180)).add("Rim", (x, s * 2.34, 0.82), (90, 0, 0 if s < 0 else 180))
+            k.add("Tyre", (x, s * 2.34, 0.82), (90, 0, 0 if s < 0 else 180)).add("Rim", (x, s * 2.34, 0.82), (90, 0, 180 if s < 0 else 0))
     yield k
     yield L.Piece("Yard_Tyre_01", atlas).add("TyreRound", (0, 0, 0.33))
 

@@ -355,7 +355,7 @@ def concrete(name, seed, tint="#8E887B", one="#B9B3A3", two="#A38B48", coat3=Non
     return k.finish(color, k.add(rough, k.mul(grown, 0.15)))
 
 
-def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="#22282B", second=None, polish=None, grain=1.5):
+def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="#22282B", second=None, polish=None, grain=1.5, pale="#764C2F"):
     """Rolled steel gone to rust, under what is left of its paint. Wear = ridge, cavity, damp, moss;
     Paint = first coat, second coat, polish, the side a sign is painted on; Hurt = -, -, rust runs, dirt."""
     k = Coat(name, seed)
@@ -363,7 +363,7 @@ def steel(name, seed, paint=None, base="#5A3D2B", level=1.0, picture=None, ink="
     p1, p2, p3, front, _ = k.attribute("Paint")
     _, _, runs, soot, _ = k.attribute("Hurt")
     diff, disp = k.scan("rusty_metal_02", "diff", 3.6), k.grey(k.scan("rusty_metal_02", "disp", 3.6))
-    old, light, deep = hexes(base, "#764C2F", "#33271F")
+    old, light, deep = hexes(base, pale, "#33271F")
     metal = k.mix(0.72 if polish else 0.55, k.hsv(diff, 0.95, 0.58), old)
     metal = k.mix(k.mul(k.ramp(k.noise(3.5, 8), 0.50, 0.68), 0.45 if polish else 1.0), metal, light)
     metal = k.mix(k.ramp(k.noise(2.1, 7), 0.55, 0.75), metal, deep)

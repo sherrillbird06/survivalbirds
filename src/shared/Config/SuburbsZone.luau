@@ -89,7 +89,7 @@ SuburbsZone.HILLS = {
 
 -- The commuter platform, south of the track: the doors open on this side, away from the tower and the
 -- garage roofs (D20). Its middle, length and the planks at its east end.
-SuburbsZone.HALT = { at = v(-140, 211), length = 140, planks = -50, car = v(-84, 262) }
+SuburbsZone.HALT = { at = v(-140, 211), length = 140, planks = -50, car = v(-85, 264) }
 -- The rarely used stop, behind the cooperative: a freight now and then is the quiet way home.
 SuburbsZone.SIDING = { at = v(884, -400) }
 -- Where each line goes when it leaves: every zone's station is on one railway (Config/Areas has where the
@@ -493,7 +493,7 @@ SuburbsZone.POIS = {
 		title = "Village shop",
 		size = "Minor",
 		tier = 2,
-		at = v(-20, -190),
+		at = v(-404, -296),
 		radius = 40,
 		loot = "food, bottles",
 		scene = "a price list crossed out and rewritten higher each week",
@@ -513,7 +513,7 @@ SuburbsZone.POIS = {
 		title = "Burned house",
 		size = "Minor",
 		tier = 1,
-		at = v(-420, -400),
+		at = v(-393, -370), -- Field Lane 7
 		radius = 40,
 		loot = "a trunk in the cellar",
 		scene = "only the stove still stands; the bucket chain lies where it was dropped",
@@ -543,7 +543,7 @@ SuburbsZone.POIS = {
 		title = "Crossing keeper's hut",
 		size = "Minor",
 		tier = 2,
-		at = v(884, 238),
+		at = v(880, 222),
 		radius = 40,
 		loot = "tools, a map",
 		scene = "the last train is written in the log, then only dates",
@@ -639,13 +639,14 @@ SuburbsZone.PATROLS = {
 }
 
 -- Wrecks: name, where, turn in degrees. A third can be searched.
+type Wreck = { kind: string, at: Vector2, turn: number, search: boolean, jack: boolean? }
 SuburbsZone.WRECKS = {
-	{ kind = "Lada", at = v(-84, 262), turn = 70, search = true }, -- the hook: boot open, 60 studs from the doors
+	{ kind = "Lada", at = v(-85, 264), turn = 70, search = true }, -- the hook: boot open, 60 studs from the doors
 	{ kind = "Lada", at = v(-196, -108), turn = 14, search = true },
 	{ kind = "Uaz", at = v(-14, -146), turn = -22, search = false },
 	{ kind = "Moskvich", at = v(104, -164), turn = 100, search = true },
 	{ kind = "Truck", at = v(500, -82), turn = 86, search = false }, -- splits the boss's alley in two
-	{ kind = "Lada", at = v(420, -104), turn = 5, search = false }, -- on the jack
+	{ kind = "Lada", at = v(420, -104), turn = 5, search = false, jack = true },
 	{ kind = "Truck", at = v(-452, -128), turn = 8, search = true },
 	{ kind = "Lada", at = v(-640, -106), turn = -170, search = true }, -- the family's
 	{ kind = "Uaz", at = v(96, -478), turn = 64, search = true }, -- the fitters'
@@ -662,7 +663,7 @@ SuburbsZone.WRECKS = {
 	{ kind = "Lada", at = v(-240, -365), turn = 170, search = false },
 	{ kind = "Moskvich", at = v(-560, -338), turn = 6, search = true },
 	{ kind = "Truck", at = v(1000, -880), turn = 20, search = true },
-}
+} :: { Wreck }
 
 -- Lanes over 400 studs that are open on purpose; the check fails on any other.
 SuburbsZone.LONG_VIEWS = {

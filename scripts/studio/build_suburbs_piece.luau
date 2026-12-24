@@ -1,4 +1,4 @@
--- Studio step (Edit DataModel, an empty local place): builds the Suburbs' first street from Util/SuburbsPiece:
+-- Studio step (Edit DataModel, an empty local place): builds the Suburbs' lanes and garages from Util/SuburbsPiece:
 -- the ground, every Blender piece of the kit, and the plants. It needs ServerStorage.SuburbsKit
 -- (stage_suburbs.luau), the ground variants (stage_zone_kit.luau) and ServerStorage.ZonePlantKit
 -- (stage_plants.luau). Workspace attribute PiecePart picks one step: "ground", "sculpted", "pieces",
@@ -15,7 +15,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage.Shared
 local Zone = require(Shared.Config.SuburbsZone)
 local Layout = require(Shared.Util.ZoneLayout)
+local Land = require(Shared.Util.SuburbsLand)
 local Piece = require(Shared.Util.SuburbsPiece)
+local Coop = require(Shared.Util.SuburbsCoop)
 local Palette = require(Shared.Util.TerrainPalette)
 local PlantConfig = require(Shared.Config.ZonePlants)
 local ZoneMeadow = require(Shared.Util.ZoneMeadow)
@@ -254,7 +256,27 @@ local function daylight(item: any, wall: string): Part
 	return plate
 end
 
+-- Roblox climbs a truss, so an unseen one stands in each ladder.
+local LADDERS = { Coop_Ladder_01 = 10, Coop_LadderTall_01 = 12 } -- how high, in the two-stud steps a truss comes in
+local function rungs(frame: CFrame, tall: number): TrussPart
+	local truss = Instance.new("TrussPart")
+	truss.Name = "Rungs"
+	truss.Size = Vector3.new(2, tall, 2)
+	truss.CFrame = frame * CFrame.new(0, tall / 2, -0.4)
+	truss.Anchored, truss.CanTouch, truss.CanQuery = true, false, false
+	truss.Transparency, truss.CastShadow = 1, false
+	return truss
+end
+
+-- Workspace attribute PieceNear ("x,z,studs") puts up only what stands near a spot, so that a look at one street
+-- needn't hold the whole zone in Studio's memory.
 local function pieces(): string
+	local close = workspace:GetAttribute("PieceNear")
+	local spot, studs = Vector3.zero, math.huge
+	if close then
+		local x, z, far = string.match(close, "^(.-),(.-),(.+)$")
+		spot, studs = Vector3.new(tonumber(x) :: number, 0, tonumber(z) :: number), tonumber(far) :: number
+	end
 	local out = folder("SuburbsPiece")
 	local kit = ServerStorage.SuburbsKit
 	-- The tower comes and goes whole, so LandmarkController never swaps its far copy for half of it.
@@ -272,6 +294,9 @@ local function pieces(): string
 		logs[house.frame.Position] = LOGS[n * 3 % #LOGS + 1]
 	end
 	for i, item in list do
+		if ((item.frame.Position - spot) * Vector3.new(1, 0, 1)).Magnitude > studs then
+			continue
+		end
 		if ZoneKitConfig.PIECES[item.piece] then
 			ZoneKit.place(ServerStorage.ZoneKit, item.piece, item.frame).Parent = out
 			counts.Halt = (counts.Halt or 0) + 1
@@ -283,6 +308,9 @@ local function pieces(): string
 		model:PivotTo(item.frame)
 		if item.search then
 			model:SetAttribute("Search", true)
+		end
+		if LADDERS[item.piece] then
+			rungs(item.frame, LADDERS[item.piece]).Parent = model
 		end
 		if (SuburbsKit.PIECES[item.piece] :: any).sheet == "Izba_Logs" and logs[item.frame.Position] then
 			for _, part in model:GetChildren() do
@@ -439,9 +467,71 @@ local function shade(): string
 		cores[piece].at = info.middle + thin * ((low + high) / 2 - reach / 2)
 		return cores[piece].size, cores[piece].at
 	end
+	-- Short blocks down the middles of the logs in a burned wall, wherever there is log on both sides of them.
+	local function charred(model: Instance)
+		for _, part in if model:IsA("MeshPart") then { model } else model:GetDescendants() do
+			if not part:IsA("MeshPart") or part.Transparency == 1 then
+				continue
+			end
+			local mesh = part.MeshContent.Object :: EditableMesh
+			local size, middle = mesh:GetSize(), mesh:GetCenter()
+			local scale = part.Size / size
+			local walls = {} -- a piece is one wall, or two that meet at a corner
+			for _, side in { Vector3.zAxis, -Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis } do
+				local along = if side.X == 0 then Vector3.xAxis else Vector3.zAxis
+				if size:Dot(along) > 3 then
+					table.insert(walls, { side = side, along = along })
+				end
+			end
+			for _, one in walls do
+				local side, along = one.side, one.along
+				local out2 = side * (size:Dot(side:Abs()) / 2 + 0.5)
+				for y = 0.45, size.Y - 0.3, 0.45 do
+					local from: Vector3?, last: Vector3?
+					local function close()
+						if from and last and (last - from).Magnitude > 0.9 then
+							local reach = (last - from).Magnitude
+							block(
+								Vector3.new(reach, 0.3, 0.16),
+								part.CFrame
+									* CFrame.lookAt(
+										((from + last) / 2 - middle) * scale,
+										((from + last) / 2 - middle) * scale + side
+									)
+							)
+						end
+						from, last = nil, nil
+					end
+					for t = 0.6, size:Dot(along) - 0.6, 0.6 do
+						local spot = middle
+							+ along * (t - size:Dot(along) / 2)
+							+ Vector3.yAxis * (y - size.Y / 2)
+						local _: any, hit = mesh:RaycastLocal(spot + out2, side * -1.9)
+						local back: Vector3?
+						if hit then
+							_, back = mesh:RaycastLocal(hit - side * 1.6, side * 1.5)
+						end
+						local thick = if hit and back then (hit - back):Dot(side) else 0
+						if hit and thick > 0.45 then
+							local at = hit - side * (thick / 2)
+							if last and math.abs((at - last):Dot(side)) > 0.1 then
+								close()
+							end
+							from, last = from or at, at
+						else
+							close()
+						end
+					end
+					close()
+				end
+				task.wait()
+			end
+		end
+	end
 	local SLABS = { -- how much of its width and height a block may take; its depth is found
 		Garage_Roof = Vector3.new(0.95, 1, 0.97),
 		Garage_Door = Vector3.new(0.9, 0.95, 1),
+		Work_Door = Vector3.new(0.9, 0.95, 1),
 		Gate_Wall = Vector3.new(0.9, 0.9, 1),
 		Halt_Slab = Vector3.new(0.97, 1, 0.97),
 		Halt_Kassa = Vector3.new(0.9, 0.7, 0.9),
@@ -453,17 +543,55 @@ local function shade(): string
 	local BULKS = { -- lumps: a block well inside
 		Yard_Shed = Vector3.new(0.7, 0.6, 0.7),
 		Yard_Woodpile = Vector3.new(0.8, 0.6, 0.5),
-		Wreck_Lada = Vector3.new(0.7, 0.35, 0.8),
+		Tin_Shut = Vector3.new(0.9, 0.7, 0.9),
+		Coop_Sofa = Vector3.new(0.8, 0.4, 0.7),
+		Coop_Fridge = Vector3.new(0.8, 0.9, 0.8),
+		Coop_Drum = Vector3.new(0.34, 0.6, 0.34),
+		Camp_FireDrum = Vector3.new(0.4, 0.5, 0.4),
 	}
+	local FIXED: { [string]: { { Vector3 } } } =
+		{ -- cars: under their floors and in their beds, out of sight of an open door
+			Burned_Stove = { { Vector3.new(7.2, 7.4, 5.4), Vector3.new(-3.57, 4.2, 1.2) } },
+			Wreck_Lada = { { Vector3.new(10.5, 1.4, 4.6), Vector3.new(0, 1.8, 0) } },
+			Wreck_Moskvich = { { Vector3.new(9.5, 1.4, 4.8), Vector3.new(-1.6, 1.8, 0) } },
+			Wreck_Uaz = { { Vector3.new(13.6, 0.6, 4.8), Vector3.new(0, 1.55, 0) } },
+			Wreck_Truck = { { Vector3.new(20, 0.9, 2.2), Vector3.new(0, 2.6, 0) } },
+			Wreck_TruckBed = { -- a board is out of it
+				{ Vector3.new(12.6, 0.06, 5), Vector3.new(5, 4.3, -1.6) },
+				{ Vector3.new(12.6, 0.06, 1.8), Vector3.new(5, 4.3, 3.1) },
+			},
+		}
+	local up: { [Vector3]: boolean } = {} -- what pieces() put up
+	for _, model in built:GetDescendants() do
+		if model:IsA("Model") then
+			up[model:GetPivot().Position // 1] = true
+		end
+	end
 	for _, item in Piece.build() do
+		if SuburbsKit.PIECES[item.piece] and not up[item.frame.Position // 1] then
+			continue
+		end
 		local info: any = SuburbsKit.PIECES[item.piece] or ZoneKitConfig.PIECES[item.piece]
 		local base = string.match(item.piece, "^%a+_%a+") :: string
+		for _, one in FIXED[base] or ({} :: { { Vector3 } }) do
+			block(one[1], item.frame * CFrame.new(one[2]))
+		end
 		if BULKS[base] then
 			block(info.size * BULKS[base], item.frame * CFrame.new(info.middle))
 		elseif SLABS[base] then
 			local size, at = core(item.piece, info, SLABS[base])
 			if size and at then
 				block(size, item.frame * CFrame.new(at))
+			end
+		end
+		if item.piece == "Tin_Open_01" then -- under the sheets of its two slopes
+			for s = -1, 1, 2 do
+				block(
+					Vector3.new(5.1, 0.1, 20),
+					item.frame
+						* CFrame.new(s * 2.56, 7.9, 10.4)
+						* CFrame.Angles(0, 0, -s * math.atan2(1.6, 5.12))
+				)
 			end
 		end
 		local side = string.match(item.piece, "^Izba_%a_Roof(%a+)$")
@@ -498,6 +626,38 @@ local function shade(): string
 						* CFrame.new(0, up, -(if long then d else w))
 					wall(model, face, 2 * (if long then w else d), h, 0) -- in the middle of the logs
 				end
+			end
+		end
+		task.wait()
+	end
+	for _, house in Land.SPECIAL do -- the shop's walls and roof, and the logs the fire left
+		for _, model in built:GetChildren() do
+			local kit = SuburbsKit.PIECES[model.Name]
+			if not kit or (model:GetPivot().Position - house.frame.Position).Magnitude > 0.1 then
+				continue
+			elseif model.Name == "Shop_Stop_01" then
+				for turn = 0, 3 do
+					local long = turn % 2 == 0
+					local face = house.frame
+						* CFrame.Angles(0, turn * math.pi / 2, 0)
+						* CFrame.new(0, 0, -(if long then 15 else 12))
+					wall(model, face, if long then 22 else 28, 11, 0.7)
+				end
+				local slope = math.atan2(6.4, 12)
+				for s = -1, 1, 2 do
+					block(
+						Vector3.new(14.4, 0.12, 31.6),
+						house.frame
+							* CFrame.new(s * 6.5, 17.38 - 6.5 * math.tan(slope), 0)
+							* CFrame.Angles(0, 0, -s * slope)
+					)
+				end
+			elseif
+				string.match(model.Name, "^Burned_[FBL]%a+_0")
+				and model.Name ~= "Burned_Base_01"
+				and model.Name ~= "Burned_Fallen_01"
+			then
+				charred(model)
 			end
 		end
 		task.wait()
@@ -591,7 +751,19 @@ local function plants(): string
 			{ from = Vector2.new(a.X, a.Z), to = Vector2.new(b.X, b.Z), half = 1.6, tread = 4 }
 		)
 	end
-	table.insert(paths, { from = Vector2.new(172, -182), to = Vector2.new(470, -182), half = 6.5, tread = 6 })
+	for _, house in Land.SPECIAL do
+		if house.kit == "Shop" then -- its front door from the lane, and the back one
+			for _, door in { { 5, -14, -30 }, { -4, 14, 24 } } do
+				local a = house.frame * Vector3.new(door[1], 0, door[2])
+				local b = house.frame * Vector3.new(door[1], 0, door[3])
+				table.insert(
+					paths,
+					{ from = Vector2.new(a.X, a.Z), to = Vector2.new(b.X, b.Z), half = 5.5, tread = 5 }
+				)
+			end
+		end
+	end
+	table.move(Coop.ALLEYS, 1, #Coop.ALLEYS, #paths + 1, paths)
 	local only = RaycastParams.new()
 	only.FilterType = Enum.RaycastFilterType.Include
 	only.FilterDescendantsInstances = { built }

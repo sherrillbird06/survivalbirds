@@ -48,11 +48,11 @@ local function room(floor: number)
 end
 
 -- A house `size` across and deep with its porch on side `s` (1 is the right as it looks out).
-function SuburbsRooms.plan(size: Vector2, s: number, seed: number, open: boolean): { Item }
+function SuburbsRooms.plan(size: Vector2, s: number, seed: number, open: boolean, squat: boolean?): { Item }
 	if not open then
 		return {} -- nobody gets in, and the windows are too dirty to see through
 	end
-	local story = SuburbsRooms.STORIES[seed % 3 + 1]
+	local story = if squat then "Squat" else SuburbsRooms.STORIES[seed % 3 + 1]
 	local list, items = room(SuburbsRooms.FLOOR)
 	local put, random = list.put, Random.new(seed * 97)
 	local hx, front = size.X / 2 - WALL, -size.Y / 2 + WALL
@@ -106,6 +106,18 @@ function SuburbsRooms.plan(size: Vector2, s: number, seed: number, open: boolean
 		put("Room_Chair_01", -s * 1.2, front + 3.4, 170) -- turned to the window
 		put("Room_Bucket_01", -s * (hx - 1.0), front + 6.4, 10)
 		put("Room_Books_01", -s * 2.6, front + 3.4, 60)
+	elseif story == "Squat" then
+		-- three sleep here, close to a stove that is still warm; what they eat is on the table
+		put("Camp_Bedroll_01", s * (hx - 1.6), front + 0.9, 178)
+		put("Camp_Bedroll_01", s * (hx - 5.0), front + 3.2, 171)
+		put("Camp_Bedroll_01", s * 7.0, wall - 9.0, 90 * s + 4)
+		put("Room_Table_02", -s * (hx - 4.4), front + 0.2, 178)
+		put("Room_Plates_01", -s * (hx - 6.0), front + 1.0, 190, 2.8)
+		put("Room_Jars_01", -s * (hx - 3.2), front + 0.6, 176, 2.8)
+		put("Room_Lamp_01", -s * (hx - 4.6), front + 1.6, 0, 2.8)
+		put("Room_Chair_01", -s * (hx - 4.4), front + 5.4, 8)
+		put("Room_Crate_01", -s * hx, side(17.6), -90 * s, 0, true)
+		put("Room_Kindling_01", s * 9.2, wall - 3.2, 84 * s)
 	else
 		put("Room_Table_02", -s * (hx - 4.6), front + 1.9, 172)
 		put("Room_Bench_01", -s * (hx - 5.0), front + 7.4, 164)
@@ -148,6 +160,30 @@ function SuburbsRooms.plan(size: Vector2, s: number, seed: number, open: boolean
 	return items
 end
 
+-- The village shop: behind the counter and in the store, what nobody got to.
+function SuburbsRooms.shop(): { Item }
+	local list, items = room(1.4)
+	local put = list.put
+	list.enter("hall")
+	put("Room_Crate_01", -3.0, 3.9, 3, 0, true)
+	put("Coop_Fridge_01", 10.4, -8.6, 90)
+	put("Room_Board_01", 2.0, -8.0, 38, 0.03)
+	list.enter("store")
+	put("Room_Crate_01", 3.6, 4.7, 176, 0, true)
+	put("Room_Crate_01", 8.6, 4.7, 184)
+	put("Room_Crate_01", 8.5, 4.8, 170, 1.66)
+	put("Room_Bucket_01", -1.0, 5.2, 40)
+	return items
+end
+
+-- The burned house: a trunk they had got down under the floor.
+function SuburbsRooms.burned(): { Item }
+	local list, items = room(0.05)
+	list.enter("cellar")
+	list.put("Room_Chest_01", 5.2, 11.4, 8, 0, true)
+	return items
+end
+
 -- An open garage: the pit is down the middle, everything else is along the walls.
 function SuburbsRooms.garage(seed: number): { Item }
 	local list, items = room(0.1)
@@ -181,6 +217,37 @@ function SuburbsRooms.garage(seed: number): { Item }
 		put("Room_Chest_01", hx, 4.6, 90, 0, true)
 		put("Room_Chair_01", 1.4, 17.0, 184)
 		put("Room_Board_01", -2.4, 4.4, 84, 0.03)
+	end
+	return items
+end
+
+-- A workshop that stands open: a fitter's bench and racking, an engine on the floor, and somebody's search since.
+function SuburbsRooms.workshop(seed: number): { Item }
+	local list, items = room(0.1)
+	local put = list.put
+	list.enter("garage")
+	local hx, rear = 5.0, 20.4
+	put("Coop_Bench_01", hx, 13.4, 90)
+	put("Room_Lamp_01", hx - 0.5, 15.8, 90, 3.0)
+	put("Room_Jars_01", hx - 0.4, 14.8, 86, 3.0)
+	put("Room_Radio_01", hx - 0.5, 12.2, 80, 3.0)
+	put("Room_Shelf_01", hx, 13.6, 90, 6.2)
+	put("Coop_Rack_01", -hx, 15.6, -90)
+	put("Coop_Rack_01", -hx, 9.8, -90)
+	put("Room_Chest_01", 0, rear, 0, 0, true)
+	put("Room_Crate_01", 3.0, rear, 4, 0, true)
+	put("Room_Crate_01", 3.1, rear - 0.1, -8, 1.66)
+	put("Room_Bucket_01", -2.6, rear - 0.3, 20)
+	put("Coop_Drum_01", hx, 7.4, 90)
+	put("Yard_Tyre_01", hx - 0.1, 4.6, 70)
+	put("Yard_Tyre_01", hx, 4.7, 20, 0.66)
+	put("Room_Coats_01", -hx, 5.4, -90, 3.8)
+	put("Room_Boots_01", -hx + 0.2, 4.6, -80)
+	put("Room_Books_01", hx - 0.6, 11.2, 70, 3.0)
+	if seed % 2 == 0 then
+		put("Coop_Bottles_01", 2.6, 4.2, 40)
+	else
+		put("Coop_Engine_01", -3.2, 4.4, 12)
 	end
 	return items
 end

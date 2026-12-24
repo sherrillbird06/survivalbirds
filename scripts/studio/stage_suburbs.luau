@@ -104,8 +104,9 @@ for name, piece in Kit.PIECES do
 		local fixed = AssetService:CreateEditableMeshAsync(Content.fromObject(mesh), { FixedSize = true })
 		mesh:Destroy()
 		local part = AssetService:CreateMeshPartAsync(Content.fromObject(fixed), {
-			CollisionFidelity = if Kit.PRECISE[name]
-				then Enum.CollisionFidelity.PreciseConvexDecomposition
+			CollisionFidelity = if Kit.LOOSE[name]
+				then Enum.CollisionFidelity.Default
+				elseif Kit.PRECISE[name] then Enum.CollisionFidelity.PreciseConvexDecomposition
 				else Enum.CollisionFidelity.Box,
 		})
 		part.Name = quarter

@@ -89,3 +89,18 @@ each player's machine grows the squares round its camera from the same rules and
 - [x] `ZonePlantsController` grows and lets go of squares within a time budget per frame
 - [x] `build_suburbs_piece` "plants": old trees, and saplings and thickets beside them and by water, as parts
 - [x] Captures at the field, pond, stream and crossing road; cost per frame measured
+
+## Added 2026-12-23: the other lanes and the whole garage cooperative (owner: "Game looks good keep going.")
+
+- [x] House kits F, G and H and a second set of log, trim and roof variants, so no two neighbours match; every open house
+  furnished by `Util/SuburbsRooms`, each with its own story
+- [x] Every garage row: workshops, brick rows, tin boxes, the burned row; what stands in the alleys (`Util/SuburbsCoop`)
+- [x] Vehicles: Lada, Moskvich, UAZ and ZIL truck, set on the ground's slope (`SuburbsPiece.rest`)
+- [x] The village shop and the burned house on Field Lane; the squat's yard and the chop shop (`Util/SuburbsCamps`)
+- [x] Ground pads for the shop and the burned house; the 16 ground files sculpted and exported again
+- [x] Clear-sky haze set to 0 at dawn, midday and golden hour: it painted a brown band along the open horizon
+- [x] Specs, ways in, captures in docs/previews/O1 (`lanes_*`, `coop_*`)
+- [ ] Import (owner), playtest, frame rate
+
+Next: dachas, farm edge and tractor, chapel, gas point, dacha gate arch, halt hook, siding; then loot, camps' people,
+patrols, events, sounds, night lights. The boss waits for the owner's own yes.
