@@ -3,8 +3,9 @@
 -- spherecast wall collision, lean/peek, stance eye height, sprint FOV kick,
 -- ADS that pushes into first person, weapon recoil, and a trauma-based shake API.
 -- A gun's weight (SHEET: GUNPLAY (TARKOV WEIGHT), Util/GunFeel): each gun aims in its own time,
--- turns no faster than its weight lets while aimed and trails the mouse a little, sways with the
--- breath (more as stamina runs out), and punches the picture on every round without moving the aim.
+-- turns no faster than its weight lets while aimed, its sights drift the way it swings and come back
+-- (Config/Weapons drift; guns without it trail the mouse a little instead), it sways with the breath
+-- (more as stamina runs out), and punches the picture on every round without moving the aim.
 -- The camera is Scriptable, so Roblox's default camera scripts stay out of the way.
 
 local Players = game:GetService("Players")
@@ -61,6 +62,11 @@ local function newSpring(initial: number, tuning: { frequency: number, damping: 
 	return Spring.new(initial, tuning.frequency, tuning.damping)
 end
 
+-- 0 = the usual distance behind the shoulder, 1 = closed in behind a gun that is firing
+local closed = newSpring(0, CameraConfig.CLOSE_SPRING)
+local lastRoundAt = -math.huge
+local SWEEP_SHORT = 0.97 -- stops short of a wall, since a cast can't see what it already touches
+local closeBehind = CameraConfig.SHOULDER_OFFSET.Z -- studs behind, for the last gun that closes in
 local shoulder = newSpring(if rightShoulder then 1 else -1, CameraConfig.SHOULDER_SPRING)
 local aim = newSpring(0, CameraConfig.AIM_SPRING)
 local lean = newSpring(0, CameraConfig.LEAN_SPRING)
@@ -72,6 +78,9 @@ local recoil =
 -- the view punch: x = pitch, z = roll (radians); its field-of-view kick in degrees
 local punch = Spring.vector(Vector3.zero, 30, 0.6)
 local fovKick = Spring.new(0, 30, 0.6)
+-- the sights' drift off centre from swinging the gun: x = yaw, y = pitch (radians)
+local drift = Spring.vector(Vector3.zero, 14, 0.8)
+local drifted = Vector2.zero -- as shown and shot by this frame
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -140,6 +149,13 @@ function CameraController.setAimEnabled(enabled: boolean, fovScale: number?, wei
 	aimEnabled = enabled
 	aimFovScale = fovScale or CameraConfig.AIM_FOV_SCALE
 	handling = if enabled then weight else nil
+	lastRoundAt = -math.huge
+	local swing = handling and handling.drift
+	if swing then
+		drift.frequency, drift.damping = swing.frequency, swing.damping
+	else
+		drift:reset(Vector3.zero)
+	end
 	aim.frequency = if handling
 		then GunFeel.adsFrequency(handling.adsTime)
 		else CameraConfig.AIM_SPRING.frequency
@@ -148,7 +164,6 @@ function CameraController.setAimEnabled(enabled: boolean, fovScale: number?, wei
 	end
 end
 
--- Weapon kick in radians. Part of it moves the aim for good; the rest springs back.
 -- Hands the camera to another controller (customizer, main menu) until released.
 function CameraController.setOverride(active: boolean)
 	overridden = active
@@ -172,6 +187,7 @@ function CameraController.setMenuOpen(open: boolean)
 	end
 end
 
+-- Weapon kick in radians. Part of it moves the aim for good; the rest springs back.
 function CameraController.recoil(pitchKick: number, yawKick: number, keep: number?)
 	local permanent = keep or CameraConfig.RECOIL_PERMANENT
 	-- what stays moves where the player is steering too, so the aimed view's lag doesn't undo it
@@ -187,6 +203,9 @@ end
 -- (the roll swaps sides each round), the field of view kicks, and the round adds camera trauma.
 -- None of it moves the aim, and all of it scales with the camera shake setting.
 function CameraController.punch(gun: Weapons.Punch, scoped: boolean)
+	if not isAiming() then
+		lastRoundAt = os.clock()
+	end
 	local scale = ProfileController.settings().cameraShake
 	if scale <= 0 then
 		return
@@ -209,7 +228,13 @@ function CameraController.setStaminaShare(share: number)
 	staminaShare = math.clamp(share, 0, 1)
 end
 
--- Where the camera points before the punch, shake and nudge: the line shots are aimed along.
+-- How far the sights have drifted from the middle of the view (radians: x yaw, y pitch), for the gun
+-- drawn in front of the camera.
+function CameraController.getDrift(): Vector2
+	return drifted
+end
+
+-- Where the sights point, before the punch, shake and nudge: the line shots are aimed along.
 function CameraController.getAimCFrame(): CFrame
 	return aimCFrame
 end
@@ -325,18 +350,32 @@ local function readLookInput(dt: number, settings: Types.Settings)
 end
 
 -- The view follows where the player steers it: at once with nothing aimed, and while aiming a gun
--- trailing a little and turning no faster than its weight lets.
+-- turning no faster than its weight lets. A gun with drift moves with the hand and swings its sights
+-- off centre; one without trails a little.
 local function followLook(dt: number)
 	local alpha = math.clamp(aim.position, 0, 1)
 	local weight = handling
+	local before = Vector2.new(yaw, pitch)
 	if weight == nil or alpha <= 0 then
 		yaw, pitch = wantedYaw, wantedPitch
-		return
+	else
+		local cap = math.rad(weight.turnRate) / alpha
+		local lag = weight.turnLag * alpha
+		local look = GunFeel.followAim(before, Vector2.new(wantedYaw, wantedPitch), dt, lag, cap)
+		yaw, pitch = look.X, look.Y
+		if weight.drift then
+			local held =
+				GunFeel.holdBack(look, Vector2.new(wantedYaw, wantedPitch), cap, CameraConfig.TURN_HOLD)
+			wantedYaw, wantedPitch = held.X, held.Y
+		end
 	end
-	local cap = math.rad(weight.turnRate) / alpha
-	local lag = weight.turnLag * alpha
-	local look = GunFeel.followAim(Vector2.new(yaw, pitch), Vector2.new(wantedYaw, wantedPitch), dt, lag, cap)
-	yaw, pitch = look.X, look.Y
+	local swing = weight and weight.drift
+	if swing then
+		GunFeel.stepDrift(drift, Vector2.new(yaw, pitch) - before, swing.gain, dt)
+		drifted = GunFeel.shown(drift.position, math.rad(swing.most)) * alpha
+	else
+		drifted = Vector2.zero
+	end
 end
 
 local function nudgeRotation(): CFrame
@@ -390,18 +429,21 @@ local function update(dt: number)
 	shoulder.target = if rightShoulder then 1 else -1
 	aim.target = if aiming then 1 else 0
 	lean.target = (if leanRight then 1 else 0) - (if leanLeft then 1 else 0)
+	local close = if handling and not aiming and not sprinting then handling.close else nil
+	local closing = close ~= nil and os.clock() - lastRoundAt < CameraConfig.CLOSE_HOLD
+	closed.target = if closing then 1 else 0
+	closed:step(dt)
 	fov.target = if aiming
 		then settings.fieldOfView * aimFovScale
+		elseif closing then settings.fieldOfView * CameraConfig.CLOSE_FOV
 		elseif sprinting then settings.fieldOfView + CameraConfig.SPRINT_FOV_BONUS
 		else settings.fieldOfView
-	recoilTarget *= math.exp(-CameraConfig.RECOIL_RECOVERY * dt)
-	recoil.target = recoilTarget
 	shoulder:step(dt)
 	aim:step(dt)
 	lean:step(dt)
 	height:step(dt)
 	fov:step(dt)
-	recoil:step(dt)
+	recoilTarget = GunFeel.stepRecoil(recoil, recoilTarget, CameraConfig.RECOIL_RECOVERY, dt)
 	local punched = punch:step(dt)
 	local kickedFov = fovKick:step(dt)
 
@@ -425,12 +467,26 @@ local function update(dt: number)
 
 	local thirdPerson = if CameraConfig.FIRST_PERSON then 0 else 1 - aim.position
 	local offset = CameraConfig.SHOULDER_OFFSET
-	local localOffset = Vector3.new(offset.X * shoulder.position, offset.Y, offset.Z) * thirdPerson
-	local position = sweep(pivot, pivot + rotation:VectorToWorldSpace(localOffset))
+	if close then
+		closeBehind = close
+	end
+	local behind = offset.Z + (closeBehind - offset.Z) * closed.position
+	-- out to the shoulder first, then straight back along the aim: a wall behind only shortens the
+	-- second step, so closing in never moves the shot sideways
+	local out =
+		rotation:VectorToWorldSpace(Vector3.new(offset.X * shoulder.position, offset.Y, 0) * thirdPerson)
+	local side = sweep(pivot, pivot + out)
+	if (side - pivot).Magnitude < out.Magnitude - 1e-3 then
+		side = pivot + (side - pivot) * SWEEP_SHORT
+	end
+	local position = sweep(side, side - rotation.LookVector * behind * thirdPerson)
 
-	aimCFrame = CFrame.new(position) * rotation * CFrame.Angles(0, 0, -lean.position * CameraConfig.LEAN_ROLL)
+	local view = CFrame.new(position)
+		* rotation
+		* CFrame.Angles(0, 0, -lean.position * CameraConfig.LEAN_ROLL)
+	aimCFrame = view * CFrame.Angles(drifted.Y, drifted.X, 0)
 	local cone, rollMax = CameraConfig.PUNCH_CONE, CameraConfig.PUNCH_ROLL_MAX
-	camera.CFrame = aimCFrame
+	camera.CFrame = view
 		* CFrame.Angles(math.clamp(punched.X, -cone, cone), 0, math.clamp(punched.Z, -rollMax, rollMax))
 		* nudgeRotation()
 		* shakeRotation(dt)
@@ -468,8 +524,11 @@ local function onCharacterAdded(character: Model)
 	recoil:reset(Vector3.zero)
 	punch:reset(Vector3.zero)
 	fovKick:reset(0)
+	drift:reset(Vector3.zero)
 	height:reset(0)
 	aim:reset(0)
+	closed:reset(0)
+	lastRoundAt = -math.huge
 
 	-- Parts added while in first person (e.g. an equipped tool) must be hidden too.
 	character.DescendantAdded:Connect(function(descendant: Instance)
@@ -532,6 +591,7 @@ local function qaLook()
 	yaw, pitch = wantedYaw, wantedPitch
 	recoilTarget = Vector3.zero
 	recoil:reset(Vector3.zero)
+	drift:reset(Vector3.zero)
 end
 
 function CameraController.start()

@@ -52,6 +52,17 @@ return function(t: Spec.T)
 		t.near(GunSound.slap({ 30, 20, 4 }) or 0, 40 / 1130, 1e-6, "the nearest that counts")
 	end)
 
+	t.test(
+		"a hit past 40 studs answers with the far thwack, shorter and quieter than the close thud",
+		function()
+			t.equal(GunSound.farHit(12), false, "close")
+			t.equal(GunSound.farHit(40), false, "at the line")
+			t.truthy(GunSound.farHit(41), "past it")
+			local far, near = Audio.SOUNDS.Hit_Far, Audio.SOUNDS.Hit_Flesh
+			t.truthy(#far.ids > 0 and far.volume < near.volume and (far.speed or 1) > 1, "short and quiet")
+		end
+	)
+
 	t.test("every layered gun is a gun, with its variants named", function()
 		for id, gun in Audio.GUNS do
 			local def = Weapons.get(gun.weapon)

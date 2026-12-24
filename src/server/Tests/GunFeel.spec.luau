@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Spec = require(script.Parent.Spec)
+local CameraConfig = require(ReplicatedStorage.Shared.Config.Camera)
 local Weapons = require(ReplicatedStorage.Shared.Config.Weapons)
 local Spring = require(ReplicatedStorage.Shared.Util.Spring)
 local GunFeel = require(ReplicatedStorage.Shared.Util.GunFeel)
@@ -122,7 +123,6 @@ return function(t: Spec.T)
 			def("R4Carbine").handling :: Weapons.Handling,
 			def("K91Rifle").handling :: Weapons.Handling
 		t.truthy(p9.turnRate > r4.turnRate and r4.turnRate > k91.turnRate, "turn rate falls with weight")
-		t.truthy(p9.turnLag < r4.turnLag and r4.turnLag < k91.turnLag, "lag grows with weight")
 	end)
 
 	t.test("the breath sway is small when rested and four times as wide when spent", function()
@@ -171,5 +171,70 @@ return function(t: Spec.T)
 		local eased = GunFeel.followAim(Vector2.zero, Vector2.new(0.001, 0), 1 / 60, 0.05, cap)
 		t.truthy(eased.X > 0 and eased.X < 0.001, "a small turn still eases in")
 		t.equal(GunFeel.impulseForPeak(1, 0, 0.5), 0, "frequency 0")
+	end)
+
+	t.test("the R-4's view never trails the mouse", function()
+		t.equal((def("R4Carbine").handling :: Weapons.Handling).turnLag, 0)
+	end)
+
+	t.test("a flick past the cap leaves at most the given time of turning to make up", function()
+		local cap = math.rad(260)
+		local at = GunFeel.holdBack(Vector2.zero, Vector2.new(3, 0), cap, 0.05)
+		t.near(at.X, cap * 0.05, 1e-6, "cut short")
+		local small = Vector2.new(0.01, -0.01)
+		t.equal(GunFeel.holdBack(Vector2.zero, small, cap, 0.05), small)
+	end)
+
+	-- A quarter-second swing at `speed` degrees a second, then still: the most the sights drift and
+	-- what's left `after` seconds on.
+	local function swing(fps: number, speed: number, after: number): (number, number)
+		local d = (def("R4Carbine").handling :: Weapons.Handling).drift :: Weapons.Drift
+		local spring = Spring.vector(Vector3.zero, d.frequency, d.damping)
+		local most = 0
+		for _ = 1, fps / 4 do
+			GunFeel.stepDrift(spring, Vector2.new(speed / fps, 0), d.gain, 1 / fps)
+			most = math.max(most, GunFeel.shown(spring.position, d.most).X)
+		end
+		for _ = 1, math.floor(after * fps + 0.5) do
+			GunFeel.stepDrift(spring, Vector2.zero, d.gain, 1 / fps)
+		end
+		return most, GunFeel.shown(spring.position, d.most).Magnitude
+	end
+
+	t.test("the R-4's sights drift the way it swings, re-centre, and do the same at any fps", function()
+		local slow, slowLeft = swing(60, 150, 0.35)
+		local fast, fastLeft = swing(240, 150, 0.35)
+		t.truthy(slow > 1 and slow < 2.5, `leads the swing ({slow} degrees)`)
+		t.near(slow, fast, 0.02 * fast, "60 and 240 fps peak alike")
+		t.truthy(slowLeft < 0.05 * slow and fastLeft < 0.05 * fast, "back on centre 0.35 s after")
+		local tracking = swing(60, 20, 0)
+		t.truthy(tracking < 0.4, `slow tracking moves them little ({tracking})`)
+	end)
+
+	t.test("the sights never drift past their limit, however hard the swing", function()
+		local d = (def("R4Carbine").handling :: Weapons.Handling).drift :: Weapons.Drift
+		t.truthy(GunFeel.shown(Vector3.new(50, -50, 0), d.most).Magnitude <= d.most + 1e-6, "limited")
+		t.near(GunFeel.shown(Vector3.new(0.05, 0, 0), d.most).X, 0.05, 0.001, "small drift shown as it is")
+		t.equal(GunFeel.shown(Vector3.zero, d.most), Vector2.zero)
+		local still = Spring.vector(Vector3.zero, d.frequency, d.damping)
+		GunFeel.stepDrift(still, Vector2.new(1, 0), d.gain, 0)
+		t.equal(still.position, Vector3.zero, "a frame of no time changes nothing")
+	end)
+
+	t.test("one shot's aim recoil peaks alike at 30, 60 and 240 fps", function()
+		local function peak(fps: number): number
+			local tuning = CameraConfig.RECOIL_SPRING
+			local recoil = Spring.vector(Vector3.zero, tuning.frequency, tuning.damping)
+			local kick = Vector3.new(1, 0, 0)
+			local most = 0
+			for _ = 1, fps do
+				kick = GunFeel.stepRecoil(recoil, kick, CameraConfig.RECOIL_RECOVERY, 1 / fps)
+				most = math.max(most, recoil.position.X)
+			end
+			return most
+		end
+		local fast = peak(240)
+		t.near(peak(60), fast, 0.02 * fast, "60 against 240")
+		t.near(peak(30), fast, 0.03 * fast, "30 against 240")
 	end)
 end

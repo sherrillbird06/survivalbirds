@@ -30,11 +30,24 @@ export type Punch = {
 	scopedPitch: number?,
 	scopedRoll: number?,
 }
--- The gun kicking in the hands (Util/Pose, ViewmodelController): degrees muzzle-up, studs back.
-export type Kick = { pitch: number, back: number, frequency: number, damping: number }
+-- The gun kicking in the hands (Util/Pose, ViewmodelController): degrees muzzle-up, studs back, and
+-- degrees it tips to one side or the other, seen down the sight.
+export type Kick = { pitch: number, back: number, roll: number?, frequency: number, damping: number }
 -- Weight: seconds to come up to the eye; while aimed, the fastest it turns (degrees a second) and how
 -- long the view trails the mouse; how wide the breath sway is (degrees) when rested.
-export type Handling = { adsTime: number, turnRate: number, turnLag: number, breath: number }
+-- A gun with `drift` moves with the mouse and shows its weight in the sights instead: they lead the way
+-- you swing by `gain` seconds of the turn, up to `most` degrees off, and come back by the spring (a
+-- heavier gun drifts farther and comes back slower). Rounds go where the sights point.
+-- `close`: how far behind the shoulder the view sits while the gun fires unaimed (Config/Camera CLOSE_HOLD).
+export type Drift = { gain: number, most: number, frequency: number, damping: number }
+export type Handling = {
+	adsTime: number,
+	turnRate: number,
+	turnLag: number,
+	breath: number,
+	drift: Drift?,
+	close: number?,
+}
 -- Gamepad rumble per round: the motor, its strength and seconds, then an optional tail.
 export type Rumble =
 	{ large: boolean, strength: number, seconds: number, tail: number?, tailSeconds: number? }
@@ -166,8 +179,15 @@ local DEFS: { WeaponDef } = {
 			keep = 0.45,
 		},
 		punch = { pitch = 0.26, roll = 0.39, fov = -0.52, frequency = 40, damping = 0.65, trauma = 0.03 },
-		kick = { pitch = 3, back = 0.03, frequency = 38, damping = 0.6 },
-		handling = { adsTime = 0.32, turnRate = 260, turnLag = 0.04, breath = 0.08 },
+		kick = { pitch = 4, back = 0.07, roll = 2, frequency = 34, damping = 0.6 },
+		handling = {
+			adsTime = 0.32,
+			turnRate = 260,
+			turnLag = 0,
+			breath = 0.08,
+			drift = { gain = 0.016, most = 3, frequency = 14, damping = 0.8 },
+			close = 2.5,
+		},
 		rumble = { large = false, strength = 0.35, seconds = 0.04 },
 		ads = { fovScale = 0.8, sight = "RedDot", eyeDistance = 1.15 },
 		grip = CFrame.new(0, -0.1, 0.05),

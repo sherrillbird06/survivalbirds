@@ -131,8 +131,8 @@ function HudController.start()
 		end
 	end
 
-	-- The armed readout has a ScreenGui of its own with no safe-area inset, so the reticle sits at
-	-- the true centre of the screen, where shots go.
+	-- The armed readout has a ScreenGui of its own with no safe-area inset, so its centre
+	-- is the camera's own and the reticle lands where shots go.
 	local combatGui = Instance.new("ScreenGui")
 	combatGui.Name = "AG_Combat"
 	combatGui.IgnoreGuiInset = true

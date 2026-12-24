@@ -25,6 +25,7 @@ export type Sound = {
 	files: { string }?, -- the SYNTH or GUNS files behind `ids`
 	volume: number,
 	pitch: number?, -- random spread either side of 1
+	speed: number?, -- played this much faster (and so shorter and higher)
 	rollOff: number?, -- studs to full fade out, for sounds in the world
 }
 
@@ -268,6 +269,14 @@ Audio.SOUNDS = {
 	Swing = store({ 79732830869206 }, 0.55, 0.12, 35),
 	-- hits you can hear land: a wet thud on a body, a crunch on a head, a body dropping on a kill
 	Hit_Flesh = store({ 127713737439439, 9113568338 }, 0.75, 0.1, 60),
+	-- a round of yours landing past FAR_HIT.from: a short dry thwack, so a far hit never feels like a miss
+	Hit_Far = {
+		ids = { "rbxassetid://127713737439439", "rbxassetid://9113568338" },
+		source = "STORE",
+		volume = 0.45,
+		pitch = 0.06,
+		speed = 1.45,
+	},
 	Hit_Head = store({ 9113660941 }, 0.95, 0.06, 80),
 	Kill_Fall = store({ 9113480917 }, 1, 0.08, 90),
 	-- the slide or bolt locking back on the last round
@@ -499,6 +508,9 @@ Audio.TAIL = table.freeze({
 		Open = table.freeze({ decay = 0.7, wet = -15, echoDelay = 0.5, echoFeedback = 0.1, echoWet = -30 }),
 	}) :: { [string]: TailSpace },
 })
+-- A body hit past this many studs is answered by Hit_Far instead of the close thud, a moment after the
+-- shot so the report doesn't cover it.
+Audio.FAR_HIT = table.freeze({ from = 40, wait = 0.045 })
 -- Your heart when you're hurt (InjuryController): one beat, looped faster the worse it is.
 Audio.HEARTBEAT = table.freeze({ id = "rbxassetid://71395510617597", volume = 0.75 })
 -- The Geiger counter on your forearm (WatchController): a loop of clicks, faster the hotter.

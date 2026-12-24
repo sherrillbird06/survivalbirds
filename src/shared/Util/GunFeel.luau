@@ -2,8 +2,8 @@
 -- The math behind a gun's weight (SHEET: GUNPLAY (TARKOV WEIGHT)): how hard to strike a spring so
 -- the view punch or the kick in the hands peaks at the angle the config gives, how much of a kick
 -- has died away by the next round, how fast to aim for a gun's ADS time, how the aimed view trails
--- the mouse with its turn capped by the gun's weight, and the breath sway that grows as stamina runs
--- out. All of it is time-based, so it reads the same at 60 and 240 fps. CameraController,
+-- the mouse with its turn capped by the gun's weight, how the sights drift the way a gun is swung and
+-- come back to centre, and the breath sway that grows as stamina runs out. All of it is time-based, so it reads the same at 60 and 240 fps. CameraController,
 -- ViewmodelController and Util/Pose apply it.
 
 local GunFeel = {}
@@ -12,6 +12,9 @@ local GunFeel = {}
 local ADS_SETTLED = 4.74
 local BREATH_PERIOD = 4 -- seconds for one breath, in and out
 local SPENT_WIDTH = 4 -- the sway this many times wider with no stamina left
+local SLICE = 1 / 240 -- the longest step the aim recoil is worked out in
+
+local Spring = require(script.Parent.Spring)
 
 -- The velocity to give a spring at rest so it peaks at `peak` (Util/Spring: `frequency` is angular
 -- speed, `damping` the ratio).
@@ -60,6 +63,52 @@ function GunFeel.followAim(current: Vector2, wanted: Vector2, dt: number, lag: n
 		step = step.Unit * most
 	end
 	return current + step
+end
+
+-- Where the player is steering, held within `seconds` of turning at `cap` from where the view is: a
+-- flick faster than the gun's weight allows is cut short, so the view stops when the hand does
+-- instead of catching up afterwards.
+function GunFeel.holdBack(current: Vector2, wanted: Vector2, cap: number, seconds: number): Vector2
+	local gap = wanted - current
+	local most = cap * seconds
+	return if gap.Magnitude > most then current + gap.Unit * most else wanted
+end
+
+-- One frame of the sights drifting off centre (Arma 3's weapon inertia): `turned` is how far the view
+-- turned this frame, and the sights lead that way by `gain` seconds of it, then come back by the
+-- spring. The spring stays linear and only what's shown is limited (`shown`), so the drift is the
+-- same at any frame rate.
+function GunFeel.stepDrift(drift: Spring.Spring3, turned: Vector2, gain: number, dt: number)
+	if dt <= 0 then
+		return
+	end
+	local rate = turned / dt
+	drift.target = Vector3.new(rate.X, rate.Y, 0) * gain
+	drift:step(dt)
+end
+
+-- The drift to show and shoot by: as it is when small, easing up to `most` and never past it.
+function GunFeel.shown(drift: Vector3, most: number): Vector2
+	local flat = Vector2.new(drift.X, drift.Y)
+	local size = flat.Magnitude
+	if size < 1e-9 or most <= 0 then
+		return Vector2.zero
+	end
+	return flat / size * most * math.tanh(size / most)
+end
+
+-- The aim recoil's spring chasing a kick that dies away at `recovery` a second, in short slices so a
+-- 60 fps frame peaks where a 240 fps one does. Returns what's left of the kick.
+function GunFeel.stepRecoil(recoil: Spring.Spring3, kick: Vector3, recovery: number, dt: number): Vector3
+	local slices = math.max(1, math.ceil(dt / SLICE - 1e-6))
+	local slice = dt / slices
+	local fade = math.exp(-recovery * slice)
+	for _ = 1, slices do
+		kick *= fade
+		recoil.target = kick
+		recoil:step(slice)
+	end
+	return kick
 end
 
 -- The aim's drift from breathing at `seconds` (x right, y up, degrees): a slow figure eight,

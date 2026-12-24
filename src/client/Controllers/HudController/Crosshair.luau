@@ -1,14 +1,15 @@
 --!strict
 -- The combat HUD's reticle (docs/superpowers/specs/2026-12-10-combat-ui-design.md): a thin circle
 -- whose radius matches the weapon's current spread cone, a small dot for a blade, and the red dot
--- shown when aiming through a red-dot sight. Iron sights need no overlay: the viewmodel's posts
--- line up with the screen centre.
+-- shown when aiming through a red-dot sight. All of it sits where the round will go (AimPoint). Iron
+-- sights need no overlay: the viewmodel's own posts line up with that point.
 
 local Workspace = game:GetService("Workspace")
 
 local CameraController = require(script.Parent.Parent.CameraController)
 local WeaponController = require(script.Parent.Parent.WeaponController)
 local HudStyle = require(script.Parent.HudStyle)
+local aimPoint = require(script.Parent.AimPoint)
 
 local MIN_DIAMETER = 10
 local MAX_DIAMETER = 160
@@ -77,6 +78,7 @@ function Crosshair.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())?
 		local radius = math.tan(spread) / math.tan(math.rad(camera.FieldOfView / 2)) * halfHeight
 		local diameter = math.clamp(radius * 2, MIN_DIAMETER, MAX_DIAMETER)
 		ring.Size = UDim2.fromOffset(diameter, diameter)
+		holder.Position = aimPoint()
 	end
 end
 

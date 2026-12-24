@@ -108,7 +108,7 @@ end
 
 local function pitchOf(def: Audio.Sound): number
 	local spread = def.pitch or 0
-	return 1 + rng:NextNumber(-spread, spread)
+	return (def.speed or 1) * (1 + rng:NextNumber(-spread, spread))
 end
 
 -- The world's sounds go through this group, so the gas mask muffles them (WeatherController's too).
@@ -645,6 +645,8 @@ function SoundController.init()
 			if hit.headshot then
 				SoundController.play("Hit_Head")
 				CameraController.shake(0.06)
+			elseif GunSound.farHit((CameraController.getEyePosition() - hit.position).Magnitude) then
+				task.delay(Audio.FAR_HIT.wait, SoundController.play, "Hit_Far")
 			else
 				SoundController.play("Hit_Flesh")
 			end

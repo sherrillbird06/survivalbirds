@@ -9,7 +9,7 @@ range, firing as fast as it allows ("mash"), paced ("paced", one round every `pa
 in 5-round bursts that re-aim between ("burst5") or a whole magazine ("spray"), with and without
 the player pulling down half the climb.
 """
-import math, random
+import math, random, statistics
 
 DT = 1 / 240
 SPRING_F, SPRING_D = 24, 0.8
@@ -44,7 +44,7 @@ SCENARIOS = {
             ("mash", True, 25, 0)],
 }
 
-def run(w, pattern, comp, rng, distance=30, aimed=True, pace=0.35):
+def run(w, pattern, comp, rng, distance=30, aimed=True, pace=0.35, impacts=None):
     interval = 60 / w["rpm"]
     resets = set()
     if pattern == "paced":
@@ -91,6 +91,8 @@ def run(w, pattern, comp, rng, distance=30, aimed=True, pace=0.35):
             ay = perm[1] + pos[1] + r * math.cos(th) + sway_amp * math.sin(a)
             y = math.tan(math.radians(ap)) * distance
             x = math.tan(math.radians(ay)) * distance
+            if impacts is not None:
+                impacts.append((x, y))
             if abs(y) <= 0.8 and abs(x) <= 1.0:
                 hits += 1
             bloom = min(w["maxBloom"], bloom + w["perShot"])
@@ -119,12 +121,34 @@ def score(name, w, runs=100, seed=1):
             out[key] = sum(run(w, pattern, comp, rng, distance, aimed, pace) for _ in range(runs)) / runs
     return out
 
+def group(points):
+    """The numbers a test range measures: climb, sideways SD and range (studs), chest hits."""
+    xs = [x for x, _ in points]; ys = [y for _, y in points]
+    return dict(climb=max(ys) - min(ys), sd=statistics.pstdev(xs), range=max(xs) - min(xs),
+                chest=sum(abs(y) <= 0.8 and abs(x) <= 1.0 for x, y in points))
+
+def spray_group(name, distance=25, runs=400, seed=1):
+    """A whole magazine held down with no pull: (5th percentile, median, 95th) of each number."""
+    rng = random.Random(seed)
+    results = []
+    for _ in range(runs):
+        points = []
+        run(WEAPONS[name], "spray", 0, rng, distance, impacts=points)
+        results.append(group(points))
+    def spread(key):
+        values = sorted(result[key] for result in results)
+        return tuple(values[int(len(values) * q)] for q in (0.05, 0.5, 0.95))
+    return {key: spread(key) for key in results[0]}
+
 def main():
     print(f"{'gun':4s} {'scenario':32s} {'before':>7s} {'G1':>7s}")
     for name, w in WEAPONS.items():
         old = score(name, BEFORE[name])
         for key, v in score(name, w).items():
             print(f"{name:4s} {key:32s} {old[key]*100:6.1f}% {v*100:6.1f}%")
+    print("\nR4, 30 rounds held at 25 studs, no pull (5% / median / 95% of 400 magazines)")
+    for key, (low, middle, high) in spray_group("R4").items():
+        print(f"  {key:6s} {low:6.2f} {middle:6.2f} {high:6.2f}")
 
 if __name__ == "__main__":
     main()

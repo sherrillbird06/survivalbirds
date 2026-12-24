@@ -49,6 +49,11 @@ function GunSound.slap(walls: { number }): number?
 	return if nearest <= slap.reach then nearest * 2 / Audio.GUN.soundSpeed else nil
 end
 
+-- Whether a hit of yours this many studs off is heard as the far thwack (Audio.FAR_HIT).
+function GunSound.farHit(distance: number): boolean
+	return distance > Audio.FAR_HIT.from
+end
+
 -- Whether a case landing at `land` is heard, `last` being when the one before it landed: none within
 -- GUN.casing.gap of it.
 function GunSound.caseDue(last: number?, land: number): boolean

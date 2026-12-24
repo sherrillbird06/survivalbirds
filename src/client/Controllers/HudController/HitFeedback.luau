@@ -11,6 +11,7 @@ local Net = require(Shared.Net)
 local Theme = require(Shared.Config.Theme)
 local CombatHud = require(Shared.Util.CombatHud)
 local HudStyle = require(script.Parent.HudStyle)
+local aimPoint = require(script.Parent.AimPoint)
 
 type Popup = { line: Frame, label: TextLabel, startedAt: number }
 
@@ -134,6 +135,7 @@ function HitFeedback.mount(_gui: ScreenGui, combat: Frame): ((dt: number) -> ())
 
 	return function()
 		local now = os.clock()
+		holder.Position = aimPoint()
 		local markerAlpha = math.clamp((now - markerAt) / MARKER_TIME, 0, 1)
 		stroke.Transparency = markerAlpha * markerAlpha
 
